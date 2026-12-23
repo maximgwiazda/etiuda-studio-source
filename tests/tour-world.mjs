@@ -11,7 +11,6 @@
  * A call the bridge answers by writing the catalog (a verb of src/studio.mjs that changes a draft) is one of WRITES; a call that would leave
  * the computer is one of OUTWARD. The legs hold the claims over those two lists.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

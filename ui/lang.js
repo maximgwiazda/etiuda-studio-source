@@ -97,9 +97,6 @@
     "The change of team leader lapsed: the new team leader's Studio did not take the team over in time.": "Zmiana lidera zespołu wygasła: Studio nowego lidera zespołu nie przejęło zespołu na czas.",
     "{OLD} stays team leader.": "Lider zespołu bez zmian: {OLD}.",
 
-    /* copywriter */
-    "Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.": "Członkowie zespołu czekają na dołączenie, ale to Studio nie może ich wpuścić, dopóki jego licencja jest wstrzymana. Zalogowanie się kontem z licencją, z menu, w Ustawieniach, w części Konto, kończy wstrzymanie, a oni dołączą sami.",
-
     /* F5 and F9, the copywriter's (ffffa87c and 56e3a11d) */
     "This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Review.":
       "Ten katalog nie ma jeszcze odpowiedzi, więc import trafi do niego, zamiast tworzyć nowy katalog, a wiersze od razu do niego wejdą, zamiast czekać w części Do przejrzenia.",
@@ -2212,19 +2209,12 @@
     "{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.":
       "Plik {FILE} jest uszkodzony i nie da się go odczytać, więc tego katalogu nie można otworzyć. Studio zostawiło plik bez zmian.",
     /* The licence the cover says (board 745, and the ruling). The copywriter's words. */
-    "The licence file could not be read just now, perhaps because another program has it open. Publishing goes on as normal, and Studio tries again at its next look.":
-      "Nie udało się teraz odczytać pliku licencji, być może dlatego, że ma go otwartego inny program. Publikowanie działa normalnie, a Studio spróbuje ponownie przy następnym sprawdzeniu.",
     /* A trial is a signed licence (src/licence.mjs TRIAL_KIND). */
     "Trial licence until {DATE}": "Licencja próbna do dnia {DATE}",
     /* Review xi: a licence held by sign-in whose organisation, seats and updates the service has
        not said. The copywriter's words. */
     "A licence is held through this account's sign-in; its organisation and seats show once the service has answered.": "Licencja jest przypisana do tego konta przez logowanie; organizacja i liczba miejsc pojawią się, gdy usługa odpowie.",
-    "No licence": "Brak licencji",
-    "Sign in with an account that holds a licence, from the Menu, under Settings, then Account.":
-      "Należy zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto.",
-    "The licence ended on {DATE}": "Licencja wygasła dnia {DATE}",
     "The licence has ended": "Licencja wygasła",
-    "A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.": "Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
     /* The licence states a seat count, not names (licence format 3): the lead engineer's draft in
        both languages, for the copywriter to finish. A seat is "miejsce", never "stanowisko", which
        is the desk in Etiuda's Polish. */
@@ -2236,15 +2226,6 @@
     /* the copywriter's (081eb32e) */
     "This Studio's saved data were written by a newer Etiuda Studio, so this version leaves them untouched. Installing the newest Etiuda Studio opens them as they were.":
       "Dane tego Studia zapisała nowsza wersja Etiudy Studio, więc ta wersja zostawia je nietknięte. Po zainstalowaniu najnowszej wersji Etiudy Studio otworzą się bez zmian.",
-    /* the copywriter's (081eb32e) */
-    /* the copywriter's (081eb32e) */
-    "{FILE} was not used: {WHY}": "Plik {FILE} nie został użyty: {WHY}",
-    "this copy of Studio cannot check a licence yet":
-      "ta kopia programu nie może jeszcze sprawdzać licencji",
-    "its signature does not match its contents": "podpis nie zgadza się z treścią",
-    "it is a licence of a format this version does not read":
-      "to licencja w formacie, którego ta wersja nie czyta",
-    "it cannot be read as a licence": "nie da się go odczytać jako licencji",
 
     /* Something is still in use. The Polish takes the bare number behind a colon, because "są na niej 2 odpowiedzi" would need the count's own verb forms. */
     "Move or delete its replies first: {N}.": "Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0{N}.",
@@ -2415,6 +2396,12 @@
       "W odpowiedzi usługi AI nie było tekstu, który Studio mogłoby odczytać.",
     "The AI service stopped its answer early, at the length it allows: {CHARS}":
       "Usługa AI urwała odpowiedź przed końcem, na długości, na jaką pozwala: {CHARS}",
+    "No AI service is available here. The organisation's IT department can set one.":
+      "Usługa AI nie jest tu dostępna. Może ją ustawić dział IT organizacji.",
+    "No model is named for the AI service, so nothing was sent. The organisation's IT department can name one.":
+      "Dla usługi AI nie wskazano modelu, więc nic nie zostało wysłane. Może go wskazać dział IT organizacji.",
+    "The AI service did not accept the key it was given, status {STATUS}. The organisation's IT department can check it.":
+      "Usługa AI nie przyjęła podanego klucza, kod {STATUS}. Może go sprawdzić dział IT organizacji.",
     "The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.":
       "Usługę AI ustawiono w zasadach grupy organizacji, więc tego ustawienia nie można tu zmienić.",
     "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
@@ -2460,6 +2447,10 @@
     "Testing…": "Sprawdzanie…",
     "Connected: {HOST} answered, model {MODEL}.": "Połączono: {HOST} odpowiada, model {MODEL}.",
     "What a job sends goes to {HOST} and nowhere else.": "To, co wysyła zadanie, trafia do {HOST} i nigdzie indziej.",
+    "The organisation's IT department chose this AI service, and only it can change it.":
+      "Tę usługę AI wybrał dział IT organizacji i\u00a0tylko on może ją zmienić.",
+    "Enter the key you were given for this service.":
+      "Należy wpisać klucz otrzymany do tej usługi.",
     "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.":
       "Organizacja ustawiła klucz usługi AI bez wskazania usługi, więc nie można z niej korzystać. Może ją wskazać dział IT organizacji.",
     "Set by the organisation": "Ustawione przez organizację",
@@ -2489,8 +2480,12 @@
     "Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.":
       "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji.",
     "Splitting… part {N} of {TOTAL}": "Dzielenie… część {N} z {TOTAL}",
-    "{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.":
-      "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia.",
+    "Parts imported before Cancel: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.":
+      "Części zaimportowane przed anulowaniem: {N} z\u00a0{TOTAL}. Odpowiedzi z\u00a0nich czekają w\u00a0części Do przejrzenia; z\u00a0reszty tekstu nic nie zaimportowano.",
+    "The AI service changed during the import. Parts imported before that: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.":
+      "Usługa AI zmieniła się podczas importu. Części zaimportowane wcześniej: {N} z\u00a0{TOTAL}. Odpowiedzi z\u00a0nich czekają w\u00a0części Do przejrzenia; z\u00a0reszty tekstu nic nie zaimportowano.",
+    "Nothing was imported. Part of the text had already been sent to the AI service, but its answer could not be used.":
+      "Nic nie zaimportowano. Część tekstu wysłano już do usługi AI, ale jej odpowiedzi nie dało się wykorzystać.",
     "This text is too long for one import: it has {CHARS}, and the limit is {MAX}. Nothing was sent. A shorter part can be imported, or the whole text pasted on the Import page, which splits it without sending it.":
       "Ten tekst jest za długi na jeden import: ma\u00a0{CHARS}, a limit to {MAX}. Nic nie zostało wysłane. Można wczytać krótszą część albo wkleić całość na stronie importu, która podzieli tekst bez wysyłania.",
     "the draft is no longer waiting, so nothing was accepted": "szkic już nie czeka na przyjęcie, więc niczego nie przyjęto",
@@ -3879,9 +3874,6 @@
     /* An act asked from a sheet of a licence this Studio no longer acts on. */
     "The licence shown changed while this was open, so nothing was sent. Start again.":
       "Wyświetlana licencja zmieniła się w międzyczasie, więc nic nie wysłano. Należy zacząć jeszcze raz.",
-    "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.":
-      "Licencje są teraz utrzymywane przez logowanie. Plik licencji tego Studia zostaje na swoim miejscu, ale już się nie liczy: do publikowania potrzeba zalogowania tego Studia, a logowanie przynosi licencję, którą ma to konto.",
-    "the key that signed it was withdrawn by Etiuda": "Etiuda wycofała klucz, którym ją podpisano",
     "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.":
       "Zegar tego komputera różni się o ponad pięć minut, więc usługa licencji nie przyjęła prośby. Nic nie zmieniono. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie.",
     "There have been too many tries in the last hour. Try again later.": "W ostatniej godzinie było za dużo prób. Można spróbować ponownie później.",
@@ -3967,15 +3959,6 @@
     /* The copywriter's lines for the first-hour finding 17: the door says catalog, never project. */
     "The trial has ended. Catalogs open again once a licence is bought.":
       "Okres próbny zakończył się. Katalogi otworzą się ponownie po zakupie licencji.",
-    /* the copywriter's words (the refused licence file) */
-    "The licence file {FILE} was refused: {WHY}.": "Plik licencji {FILE} został odrzucony: {WHY}.",
-    "The licence file was refused: {WHY}.": "Plik licencji został odrzucony: {WHY}.",
-    "the key that signed it has since been withdrawn by Etiuda": "klucz, którym go podpisano, został od tego czasu wycofany przez Etiudę",
-    "the key that signed it was not allowed to sign on the day it was issued": "klucz, którym go podpisano, nie mógł podpisywać w dniu jego wystawienia",
-    "Etiuda never vouched for the key that signed it": "Etiuda nigdy nie poświadczyła klucza, którym go podpisano",
-    "This needs a newer version of Studio. If none is available, write to contact@etiuda.dev.": "Potrzebna jest nowsza wersja Studia. Jeśli nie jest dostępna, można napisać na contact@etiuda.dev.",
-    "Studio requests a licence this version can read each time it opens. If none arrives, write to contact@etiuda.dev.": "Przy każdym uruchomieniu Studio prosi o licencję, którą ta wersja potrafi odczytać. Jeśli żadna nie dotrze, można napisać na contact@etiuda.dev.",
-    "Signing in again requests a new licence. If it is refused too, write to contact@etiuda.dev with this message.": "Ponowne zalogowanie pobierze nową licencję. Jeśli i ona zostanie odrzucona, można napisać na contact@etiuda.dev, podając treść tego komunikatu.",
     "This account holds no licence on this computer, so no catalog opens yet.":
       "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
     /* A seat held but not taken (unseatedWords): the copywriter's words. */
@@ -5558,7 +5541,6 @@
     "Back to publishing": "Wróć do publikacji",
     "Back to publishing: {STATE}": "Wróć do publikacji: {STATE}",
     "Minimise": "Minimalizuj",
-    "Publishing needs a licence": "Publikacja wymaga licencji",
     "Not read": "Nie odczytano",
     "This computer cannot sign the revision": "Ten komputer nie może podpisać wersji",
     "Earlier revisions were signed, so an unsigned one is not published.": "Wcześniejsze wersje były podpisane, więc niepodpisana nie zostanie opublikowana.",

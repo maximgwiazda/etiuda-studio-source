@@ -26,7 +26,6 @@
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

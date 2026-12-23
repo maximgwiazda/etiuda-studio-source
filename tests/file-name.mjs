@@ -17,7 +17,6 @@
  * Nothing here is a catalog of anybody's: every draft is invented, and the piles come from the
  * committed generator.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

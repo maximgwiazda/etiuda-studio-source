@@ -1,5 +1,4 @@
 import "./reg-stand-on.mjs";
-import "./licensed-env.mjs"; /* a publish with no licence refuses since fold 87 (S-2): the stand publishes as a paying lead */
 /* A MEMBER'S DESK READING A CATALOG STUDIO PUBLISHED FROM AN IMPORT (board class B, the grew drop).
  *
  * Not a leg: tests/catalog-use.mjs 890sq calls it. It makes Studio's two import starts (copy-import, landCatalog; a teammate's desk

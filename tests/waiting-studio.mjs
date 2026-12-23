@@ -259,26 +259,10 @@ async function run() {
   const desksFor = async (dir) => desksForMap[dir] || { team: null, requests: [] };
 
   /* Leg 4: the badge count equals the Proposals and Team screens counts */
-  const counts = await countWaiting({ projects, listProposals, desksFor, licencePaused: false });
+  const counts = await countWaiting({ projects, listProposals, desksFor });
   check(counts.proposalsWaiting === 2, "ws4a proposals count matches waiting proposals with pending > 0 (2)");
   check(counts.requestsWaiting === 1, "ws4b requests count matches waiting requests (1)");
   check(counts.totalWaiting === 3, "ws4c total badge count equals proposals plus requests (3)");
-
-  /* Leg 5: nothing toasts while the licence pauses proposals */
-  const fakeElec5 = makeFakeElectron();
-  const store5 = { told: [] };
-  const resPaused = await checkWaiting({
-    electron: fakeElec5,
-    projects,
-    listProposals,
-    desksFor,
-    licencePaused: true,
-    store: store5,
-    writeStore: () => {},
-    windowState: { isVisible: true, isMinimized: false, isFocused: false },
-    lang: "en",
-  });
-  check(fakeElec5._notifications.length === 0, "ws5a nothing toasts while licence pauses proposals");
 
   /* Leg 1: a new proposal toasts once, across a restart too */
   const fakeElec1 = makeFakeElectron();
@@ -290,7 +274,6 @@ async function run() {
     projects: [catalog1],
     listProposals,
     desksFor: async () => ({ team: desksForMap["/catalogs/cat1"].team, requests: [] }),
-    licencePaused: false,
     store: savedStore,
     writeStore,
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -312,7 +295,6 @@ async function run() {
     projects: [catalog1],
     listProposals,
     desksFor: async () => ({ team: null, requests: [] }),
-    licencePaused: false,
     store: savedStore,
     writeStore,
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -328,7 +310,6 @@ async function run() {
     projects: [catalog1],
     listProposals,
     desksFor: async () => ({ team: null, requests: [] }),
-    licencePaused: false,
     store: restartStore,
     writeStore,
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -346,7 +327,6 @@ async function run() {
     projects: [catalog1],
     listProposals: async () => ({ inbox: "", proposals: [] }),
     desksFor,
-    licencePaused: false,
     store: savedStore2,
     writeStore: writeStore2,
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -365,7 +345,6 @@ async function run() {
     projects: [catalog1],
     listProposals: async () => ({ inbox: "", proposals: [] }),
     desksFor,
-    licencePaused: false,
     store: savedStore2,
     writeStore: writeStore2,
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -380,7 +359,6 @@ async function run() {
     projects,
     listProposals,
     desksFor,
-    licencePaused: false,
     store: { trayNotes: false, told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -394,7 +372,6 @@ async function run() {
     projects,
     listProposals,
     desksFor,
-    licencePaused: false,
     store: { notifyProposals: false, notifyRequests: true, told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -409,7 +386,6 @@ async function run() {
     projects,
     listProposals,
     desksFor,
-    licencePaused: false,
     store: { notifyProposals: true, notifyRequests: false, told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -426,7 +402,6 @@ async function run() {
     projects: [catalog1],
     listProposals,
     desksFor: async () => ({ team: null, requests: [] }),
-    licencePaused: false,
     store: { told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -445,7 +420,6 @@ async function run() {
     projects: [catalog1],
     listProposals: async () => ({ inbox: "", proposals: [] }),
     desksFor,
-    licencePaused: false,
     store: { told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -530,7 +504,6 @@ async function run() {
       },
       requests: [],
     }),
-    licencePaused: false,
     store: { told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -565,7 +538,6 @@ async function run() {
       },
       requests: [],
     }),
-    licencePaused: false,
     store: { told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -598,7 +570,6 @@ async function run() {
       team: { id: "team-alpha", name: "Harbourlight Team", roster: [] },
       requests: [],
     }),
-    licencePaused: false,
     store: { told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -636,7 +607,6 @@ async function run() {
       },
       requests: [],
     }),
-    licencePaused: false,
     store: { told: [] },
     writeStore: () => {},
     windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -684,7 +654,6 @@ async function run() {
       projects: [catalog1],
       listProposals,
       desksFor: async () => ({ team: desksForMap["/catalogs/cat1"].team, requests: [] }),
-      licencePaused: false,
       store: savedStore14,
       writeStore: writeStore14,
       windowState: { isVisible: true, isMinimized: false, isFocused: true },
@@ -699,7 +668,6 @@ async function run() {
       projects: [catalog1],
       listProposals,
       desksFor: async () => ({ team: desksForMap["/catalogs/cat1"].team, requests: [] }),
-      licencePaused: false,
       store: savedStore14,
       writeStore: writeStore14,
       windowState: { isVisible: true, isMinimized: false, isFocused: false },
@@ -721,7 +689,6 @@ async function run() {
         return proposalsFor[dir];
       },
       desksFor: async () => ({ team: null, requests: [] }),
-      licencePaused: false,
       readStore: () => liveStore,
       store: liveStore,
       writeStore: (next) => {

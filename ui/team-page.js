@@ -1292,7 +1292,6 @@
     const keepWords = T("This Studio holds no licence yet, so it cannot work with the team. Once it is signed in with an account that holds the licence, from the Menu, under Settings, then Account, this computer works with the team as the first one does."); /* plant:h2-licence */
     return ""
       + (d.keyToRestore ? '<p class="lede alert" data-key-restore>' + esc(T("This computer cannot open the team's newest file until Studio is signed in to the account that leads the team. Until then it cannot publish or change the team's members.")) + "</p>" : "") /* plant:rmo-key-restore-page */
-      + (d.admitPaused && asks.length ? '<p class="lede alert" data-admit-paused>' + esc(T("Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.")) + "</p>" : "") /* plant:f9-page-banner */ /* plant:txcu-945f9b */
       + (d.lapse && d.lapse.step ? '<p class="lede" data-lapse="' + esc(d.lapse.step) + '">' + esc(lapseSaid(d.lapse)) + "</p>" : "") /* plant:g2s-page-desks */
       + (d.syncNote ? '<p class="lede" data-sync-note="' + esc(d.syncNote) + '">' + esc(syncNoteSaid(d.syncNote)) + "</p>" : "") /* plant:rs932-page */
       /* A Remove whose withdrawal the service refused as a co-administrator's (MU5): said by the person's name, or without one where none was

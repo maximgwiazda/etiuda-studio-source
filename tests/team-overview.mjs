@@ -40,7 +40,6 @@
  *  974e1  an empty sealed team on the relay draws End, and its read counts no invitation.
  */
 import "./reg-stand-on.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

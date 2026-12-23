@@ -19,7 +19,6 @@
  * 8 to 11, the count on the bubble: along the whole walk, past steps that are left out, over the step back to the practice catalog, Back, Skip
  * and a restart, and in Polish
  */
-import "./licensed-env.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

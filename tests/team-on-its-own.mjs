@@ -20,7 +20,7 @@
  * tib12 the Team page draws no line naming the relay under its tabs (the owner's ruling), either shape, EN and PL
  * ton16 past three, a fourth and a fifth press make a fourth and a fifth team: no count of teams refuses (the owner's ruling:
  *       "three teams per Studio go"). MOVED from ton3, whose last clause was "past three the limit's sentence refuses".
- * ton4  through the shell: a Studio with no signing key refuses in the key's sentence and writes nothing
+ * ton4  through the shell: a Studio with no signing key is stopped, so the press is refused and writes nothing
  * ton5  Team with no team and no catalog in the Library offers New team (team-new), and nothing else to press
  * ton6  Team with no team and one catalog offers the same press, and not that catalog's own page (no Publishing row, no folder)
  * ton7  Team with no team and two catalogs asks no question about a catalog: no list of catalogs, no team-start-at
@@ -145,7 +145,8 @@ async function loadShell(ud, thread, more) {
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", STUDIO_KEY_PASSPHRASE: PASS,
     STUDIO_PROJECTS: path.join(ud, "projects"), STUDIO_SIGNING_KEY: path.join(ud, Sign.KEY_FILE), STUDIO_TEST_RELAY_SYNC: "none" }, more || {});
   const was = {};
-  Object.assign(env, await seatEnv(ud, true, (more || {})), (more || {}));
+  /* A profile whose key the leg took away is opened as it is, stopped. */
+  Object.assign(env, await seatEnv(ud, fs.existsSync(path.join(ud, Sign.KEY_FILE)), (more || {})), (more || {}));
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
   const load = Module._load, before = cacheMark();
   const dropCache = () => dropSince(before, main);
@@ -255,10 +256,10 @@ await leg("ton4", async () => {
     /* The seat's own service record is written as the shell starts and as it answers; what the press may write is a team, a key and a mirror. */
     const before = snap({ projects: w.projects });
     const r = await sh.ask("studio:team-new");
-    const ok = !!r && !!r.error && said(r).indexOf(Relay.GRANT_SAID.nokey) >= 0 && snap({ projects: w.projects }) === before
+    const ok = !!r && !!r.error && !!r.said && r.said.why === "stopped" && snap({ projects: w.projects }) === before
       && !fs.existsSync(w.tf) && Store.relayTeams(w.tf).length === 0;
     if (!ok) process.stderr.write("ton4 " + said(r) + NL);
-    check(ok, "ton4 with no signing key the press is refused in the key's sentence and writes no team, key or mirror");
+    check(ok, "ton4 with no signing key Studio is stopped: the press is refused and writes no team, key or mirror");
   } finally { await sh.done(); }
 });
 

@@ -87,8 +87,7 @@ const Computer = await import("../src/computer-key.mjs");
 const Studio = await import("../src/studio.mjs");
 const { makePair, osFile, readKeyFile, unlockKey, OS_WRAP } = await import("../src/sign.mjs");
 const { withChannel, withDesk, writeTeam, heldTeam, withName, revFloor } = await import("../src/team.mjs");
-const { seatEnv } = await import("./seated.mjs");
-const { licensedOpts } = await import("./licensed.mjs");
+const { seatEnv, seatState } = await import("./seated.mjs");
 const { relayTeamAt } = await import("./relay-team.mjs");
 const { copyPlants } = await import("./plant-copy.mjs");
 const LS = nodeRequire("../src/lead-store.cjs");
@@ -304,9 +303,9 @@ async function signedIn(svc, ud, keyAt, sub) {
   const seed = crypto.randomBytes(32).toString("hex");
   fs.writeFileSync(path.join(ud, "computer-key.json"), JSON.stringify(own));
   const signed = await Client.signIn(svc.ask, open, "microsoft", idToken(sub, await RQ.signinNonce(own.key, seed)), Date.now(), seed);
-  fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(Object.assign({ by: "signin", lead: open.public, provider: "microsoft",
+  seatState(path.join(ud, "licence-service.json"), Object.assign({ by: "signin", lead: open.public, provider: "microsoft",
     checked: Date.now(), tried: Date.now(), refreshSealed: Buffer.from(SHELL_VAULT.encryptString("refresh-" + sub)).toString("base64") }, Client.keepWho({}, signed),
-    { signinPerson: labPerson(sub) })));
+    { signinPerson: labPerson(sub) }));
   fs.writeFileSync(path.join(ud, "work-owner.json"), JSON.stringify({ person: labPerson(sub) }));
   return signed;
 }
@@ -336,7 +335,7 @@ async function computerA(world, svc, lab) {
   team.roster.find((e) => e.desk.id === desk.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, desk.box.pub, teamId, 1, desk.keyId);
   const written = (await writeTeam(mirror, withChannel(team, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: pass })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
-  await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass, ...(await licensedOpts()) });
+  await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass });
   const signed = await signedIn(svc, ud, keyAt, "quill-lead");
   /* The catalogs folder the shell lists, named in its store as a folder the person chose (the lab's environment is gone once it loads). */
   fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ root: path.join(lab, "a-projects") }));
@@ -510,7 +509,7 @@ async function legs() {
     A.relayT.answer = async (m, u) => (String(u).indexOf("/t/" + A.rt + "/") >= 0 ? refused503() : null);
     const mirrorWas = mirrorFiles(A.mirror);
     const pub2 = await Studio.publishProject(A.dir, { notes: "Edition two.", leadKey: A.keyAt, teamKeys: K.teamKeysOf(A.teamsFile, A.vault), key: A.keyAt,
-      passphrase: labSecret(A.keyAt), ...(await licensedOpts()) }).catch((e) => ({ error: String(e && e.message) }));
+      passphrase: labSecret(A.keyAt) }).catch((e) => ({ error: String(e && e.message) }));
     for (let i = 0; i < 3; i++) { await A.shell.fire("focus"); await wait(300); }
     const mirrorNow = mirrorFiles(A.mirror);
     const outbox = Object.keys(mirrorNow).filter((r) => mirrorWas[r] !== mirrorNow[r] && !acked(A.mirror, r, mirrorNow[r]));

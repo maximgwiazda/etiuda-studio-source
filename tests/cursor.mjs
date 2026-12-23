@@ -38,8 +38,6 @@ import { windowWall } from "./window-wall.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { ROOT, plantWalkable, walkScreens } from "./screen-walk.mjs";
 import { uiCode } from "./ui-code.mjs";
-/* Every publish here finds the licence a paying lead holds, as the walk's fixture publishes once (tests/licensed-env.mjs). */
-import "./licensed-env.mjs";
 
 const SCRATCH = path.join(ROOT, "scratch", "cursor");
 

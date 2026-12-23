@@ -22,7 +22,6 @@
  * these is a guess about bytes and a guess that rescues one file by breaking another has made
  * things worse.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

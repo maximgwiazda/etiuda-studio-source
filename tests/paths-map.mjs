@@ -18,7 +18,6 @@
  *
  * NR_ONLY=<leg> runs one leg.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

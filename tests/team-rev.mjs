@@ -33,7 +33,7 @@ import { HEAD_NAME, headOf } from "../src/relay.mjs";
 import { writeSpan } from "../src/stats.mjs";
 import { writeWhole } from "../src/whole-write.cjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, seatState, keyByShell } from "./seated.mjs";
 import { dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
 import { onTeamRecord } from "./plain-publish.mjs";
@@ -594,7 +594,7 @@ async function loadShellHelper(ud) {
   };
 
   dropEntry(main);
-  const mod = nodeRequire(main);
+  const mod = keyByShell(nodeRequire(main), ud);
 
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
   got.ask = async (ch, ...a) => {
@@ -1602,6 +1602,7 @@ async function runTeamRev(argv) {
       /* MOVED (B1b): the press studio:key-aside went with its screen; the act it ran, setKeyAsideAndMakeNew, is Forget my other computers' fresh key. */
       const key2 = await mod.setKeyAsideAndMakeNew().catch((e) => ({ error: String(e && e.message || e) }));
       if (!key2 || key2.error || !key2.keyId) return false;
+      seatState(path.join(testUd, "licence-service.json"), { by: "signin", provider: "microsoft" }); /* the seat under the new key, as the act's sign-in brings it */
 
       /* 4. Hand over the plain team */
       const hoRes = await got.ask("studio:team-handover", projDir);

@@ -7,7 +7,6 @@
  * (was "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first."), and the page's translation table
  * holds its Polish. The page's own line, the state's wording on a catalog's Team page, keeps the old sentence, so its entry stays.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

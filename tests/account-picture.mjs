@@ -65,7 +65,7 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, keyByShell, seatState } from "./seated.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { dropEntry } from "./cache-drop.mjs";
@@ -464,7 +464,7 @@ async function shellOn(o = {}) {
     return load.apply(this, arguments);
   };
   let mod = null;
-  try { dropEntry(main); mod = require(main); } finally { Module._load = load; }
+  try { dropEntry(main); mod = keyByShell(require(main), ud); } finally { Module._load = load; }
   const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(o.root, "ui", "index.html")).href }, sender: undefined };
   const ask = async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
   const file = (name) => path.join(ud, name);
@@ -545,7 +545,7 @@ await leg("ap10", "a refusal of User.Read is remembered by its date through a si
     const within = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
     await sh.ask("studio:licence-signout");
     const stale = Object.assign({}, readJson(sh.file("licence-service.json")), { pictureOff: Date.now() - 31 * 86400000 });
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(stale));
+    seatState(sh.file("licence-service.json"), stale);
     setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access User.Read", claims: { name: NAME } }, ADMIN));
     const after = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
     const parts = { refused: refused.pages.length === 2 && scopeOf(refused.pages[0]).endsWith(" User.Read") && !/User\.Read/.test(scopeOf(refused.pages[1])) && !!refused.said && refused.said.by === "admin",
@@ -565,20 +565,20 @@ await leg("ap11", "the picture is handed only for the account it came with; a Go
     await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
     const st = readJson(sh.file("licence-service.json")) || {};
     const mine = (await sh.ask("studio:licence")).picture;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({}, st, { signinPerson: "0".repeat(32) })));
+    seatState(sh.file("licence-service.json"), Object.assign({}, st, { signinPerson: "0".repeat(32) }));
     const other = (await sh.ask("studio:licence")).picture;
     /* As a lead signed in with Google, its proof due: the renewal's token names the address kept, then another. */
     const google = Object.assign({}, st, { by: "signin", provider: "google", checked: 1, tried: 1 });
     delete google.adminCard;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(google));
+    seatState(sh.file("licence-service.json"), google);
     const gPerson = C.accountOf(jwt({ iss: "https://accounts.google.com", sub: "harbour-lamp-person" })).person;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({}, google, { signinPerson: gPerson })));
+    seatState(sh.file("licence-service.json"), Object.assign({}, google, { signinPerson: gPerson }));
     fs.writeFileSync(sh.file("account-picture.json"), JSON.stringify({ format: 1, person: gPerson, provider: "google", source: GPIC, url: "data:image/png;base64," + PNG.toString("base64") }) + "\n");
     const renewWith = async (picture) => {
       standIn(GG, { claims: { name: NAME, picture }, check: { ok: true, proof: "due" }, renew: { ok: true } });
       asked.length = 0;
       try { await sh.ask("studio:licence-check"); } catch { /* what the check takes after is not this leg's */ }
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({}, readJson(sh.file("licence-service.json")), { checked: 1, tried: 1 })));
+      seatState(sh.file("licence-service.json"), Object.assign({}, readJson(sh.file("licence-service.json")), { checked: 1, tried: 1 }));
       return asked.filter((x) => /googleusercontent/.test(x.url)).map((x) => x.url);
     };
     const same = await renewWith(GPIC);
@@ -662,7 +662,7 @@ await leg("ap15", "when another account signs in, the last account's picture is 
 /* ---- ap12, the page ------------------------------------------------------------------------------------------------------ */
 const APP = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
 const CSS = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
-const HELD = { licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null, unusable: null }, grant: null, by: "signin", checked: "2026-11-28",
+const HELD = { licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null }, grant: null, by: "signin", checked: "2026-11-28",
   checkedAt: Date.now() - 60000, unanswered: false, keyChanged: false, hasKey: true, signing: { keyId: "", problem: null }, signIn: ["microsoft", "google"],
   provider: "microsoft", signinAsk: false, signinOwner: false };
 /* ---- ap21, a switch a held file stopped ----------------------------------------------------------------------------------- */
@@ -1033,7 +1033,7 @@ await leg("ap18", "Google's token at a sign-in naming the account and no picture
     await signed({});
     const silent = sentPictures.length === 1 && !!readJson(sh.file("account-picture.json"));
     const st = stateOf(sh);
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(st, { by: "signin", checked: 1, tried: 1 })));
+    seatState(sh.file("licence-service.json"), Object.assign(st, { by: "signin", checked: 1, tried: 1 }));
     standIn(GG, { claims: { name: NAME }, check: { ok: true, proof: "due" }, renew: { ok: true } });
     try { await sh.ask("studio:licence-check"); } catch { /* what the check takes after is not this leg's */ }
     await sh.mod.pictureShared();
@@ -1055,7 +1055,7 @@ await leg("ap19", "a picture's delete refused: the sign-out goes on, the key's e
     const st = stateOf(sh), at = path.join(sh.file("people-pictures"), st.signinPerson, "org", "a".repeat(64) + "-" + "b".repeat(64) + ".jpg");
     fs.mkdirSync(path.dirname(at), { recursive: true });
     fs.writeFileSync(at, "held");
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(st, { by: "signin", signinOwner: true })));
+    seatState(sh.file("licence-service.json"), Object.assign(st, { by: "signin", signinOwner: true }));
     /* A state file another program holds says nothing of who is signed in: a sweep then takes nothing. */
     const read = fs.readFileSync;
     fs.readFileSync = (p, ...a) => { if (/licence-service\.json$/.test(String(p))) throw Object.assign(new Error("EBUSY: held"), { code: "EBUSY" }); return read(p, ...a); };
@@ -1110,7 +1110,7 @@ await leg("ap17", "a list's pictures are fetched by pseudonym, checked, kept in 
     const stale = path.join(root, "f".repeat(32), "org");
     fs.mkdirSync(stale, { recursive: true });
     /* The Administration page is an owner's or a co-administrator's; the stand-in can seat neither, so the seat is written as one. */
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(stateOf(sh), { by: "signin", signinOwner: true })));
+    seatState(sh.file("licence-service.json"), Object.assign(stateOf(sh), { by: "signin", signinOwner: true }));
     const listed = await sh.ask("studio:licence-people");
     const carried = listed.people && listed.people[0].picture === sha(one) && !("picture" in listed.people[1]) && !fs.existsSync(path.dirname(stale));
     const got = await sh.ask("studio:people-pictures", "org");
@@ -1151,13 +1151,13 @@ await leg("ap17", "a list's pictures are fetched by pseudonym, checked, kept in 
     await sh.ask("studio:people-pictures", "org");
     const there = files().length === 1;
     /* An account that no longer administers keeps none of the organisation's pictures. */
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(stateOf(sh), { signinOwner: false, signinAdministers: [] })));
+    seatState(sh.file("licence-service.json"), Object.assign(stateOf(sh), { signinOwner: false, signinAdministers: [] }));
     const unheldState = stateOf(sh);
     delete unheldState.adminCard;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(unheldState));
+    seatState(sh.file("licence-service.json"), unheldState);
     const no = await sh.ask("studio:licence-people");
     const unheld = no.reason === "refused" && files().length === 0;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(stateOf(sh), { signinOwner: true })));
+    seatState(sh.file("licence-service.json"), Object.assign(stateOf(sh), { signinOwner: true }));
     await sh.ask("studio:licence-signout");
     const out = !fs.existsSync(root) && JSON.stringify((await sh.ask("studio:people-pictures", "org")).pictures || {}) === "{}";
     const lead = await C.listPeople(async () => ({ status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people: [{ person: A, signedIn: "2026-11-16", name: "Ada Lamp", picture: sha(one) }],

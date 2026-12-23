@@ -124,7 +124,7 @@
  *        or mirror, the project's place as it was)
  *   rs926c a desk of the team the handler made reads its team file and an edition the project published into its own place,
  *        through the lab relay, whose space the runner makes as for any kept relay team
- *   rs926e a Studio with no signing key, asked for the relay, is refused in the licence sentence and makes nothing: a grant names
+ *   rs926e a Studio with no signing key, asked for the relay, is refused in the gate's sentence and makes nothing: a grant names
  *        a key, so the relay no longer makes the key (board 935, G3; the leg was the first team making it)
  *   rs962s6g board 962 stage 6, U1: a desk on a relay team of two catalogs follows A only once B is taken off (its team file, its
  *        mirror's files, the head), and once A is taken off too the runner deletes the head and the desk holds none
@@ -319,8 +319,7 @@ import { relayWorld, makeVault, keyPair, boxPair, agreeWith, deskProgram, settle
   placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, grantKit, deskCert, deskSeat, LAB_LICENCE } from "./relay-lab.mjs";
 import { dropPlantsTree } from "./plants-tree.mjs";
 import { processStart as lockProcessStart } from "../tools/machine-lock.mjs";
-import { seatEnv, keyConfirmed } from "./seated.mjs";
-import { licensedOpts } from "./licensed.mjs";
+import { seatEnv, keyConfirmed, keyByShell, seatState, seatKeyGone } from "./seated.mjs";
 import { publishAt, onTeamRecord, oneTeam } from "./plain-publish.mjs";
 import { pageLine, markHolder } from "./plant-copy.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
@@ -353,8 +352,6 @@ const nodeRequire = createRequire(import.meta.url);
 const asked = async (p) => { try { return await import(p); } catch (e) { return { missing: String(e && e.message || e) }; } };
 const Relay = await asked("../src/relay.mjs");
 const { deskSnapshot, removedHeld } = await asked("../src/removed.mjs");
-/* The paid licence a publish through the node modules needs (a publish with none refuses): tests/licensed.mjs. */
-const LIC = await licensedOpts();
 
 /* What this process still has going: a relay runner a leg built, a channel (the shell's or a desk's) and a timer the shell
    or the channel armed. After each leg the harness reads it. Anything still going fails that leg by name, and is stopped
@@ -925,7 +922,7 @@ LEGS.rs8q = async () => {
   const made = await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }]);
   const shelf = (await S.addTag(made.dir, "shelf", { en: "General" })).tag.id;
   const card = (await S.addCard(made.dir, shelf, "Lamp hours", "The lamps are lit at dusk.")).card.id;
-  await publishAt(S, made.dir, share, { notes: "Edition 1.", now: "2026-10-17T09:00:00.000Z", ...LIC });
+  await publishAt(S, made.dir, share, { notes: "Edition 1.", now: "2026-10-17T09:00:00.000Z" });
   const eds = editionsIn(made.dir);
   const from = JSON.parse(fs.readFileSync(path.join(made.dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE), "utf8"));
   const pair = crypto.generateKeyPairSync("ed25519");
@@ -1722,7 +1719,7 @@ LEGS.rs12 = async () => {
   team.roster.find((e) => e.desk.id === X.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, X.box.pub, teamId, 1, X.keyId);
   await writeTeam(mirror, withChannel(team, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: labSecret(keyAt) });
   const publish = (notes, now) => S.publishProject(proj, { notes, now, leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault),
-    key: keyAt, passphrase: labSecret(keyAt), ...LIC });
+    key: keyAt, passphrase: labSecret(keyAt) });
   const pub1 = await publish("Edition one.", "2026-10-18T07:00:00.000Z");
   const t = world.transport("studio"), lines = [];
   const runner = trackRunner({ roots: GRANT_ROOTS, teamsFile, vault, keyFile: keyAt, secret: () => labSecret(keyAt), request: t.request, connect: t.connect,
@@ -1800,7 +1797,7 @@ async function quayEdition(lab, folder) {
   const aside = path.join(lab, "quay-edition-aside");
   fs.mkdirSync(aside, { recursive: true });
   await S.setPublishFolder(made.dir, aside);
-  await S.publishProject(made.dir, { notes: "Edition 1.", now: "2026-10-18T09:00:00.000Z", ...LIC });
+  await S.publishProject(made.dir, { notes: "Edition 1.", now: "2026-10-18T09:00:00.000Z" });
   await S.setPublishFolder(made.dir, folder);
   const eds = editionsIn(made.dir);
   const from = JSON.parse(fs.readFileSync(path.join(made.dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE), "utf8"));
@@ -2448,7 +2445,9 @@ async function loadStudioShell(ud, o) {
   /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not). */
   /* A leg that has the lab's root trusted (STUDIO_VENDOR_KEY, set for its length) has its licence signed by that root. */
   const trusted = Object.assign({}, process.env.STUDIO_VENDOR_KEY ? { STUDIO_VENDOR_KEY: process.env.STUDIO_VENDOR_KEY } : {}, opts.env || {});
-  Object.assign(env, await seatEnv(ud, true, trusted, trusted.STUDIO_VENDOR_KEY === GRANT_ROOT_PUB ? grantKit.ROOT.privateKey : undefined), opts.env || {});
+  const keyFile = trusted.STUDIO_SIGNING_KEY || path.join(ud, "signing-key.json"), keyless = !fs.existsSync(keyFile);
+  Object.assign(env, await seatEnv(ud, opts.works !== false, trusted, trusted.STUDIO_VENDOR_KEY === GRANT_ROOT_PUB ? grantKit.ROOT.privateKey : undefined), opts.env || {});
+  if (keyless) namePassphraseFile(keyFile); /* the seat's own, no lab lead's (rsos) */
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
   armTimerTrack();
   /* A copy of src/wire.cjs that an earlier leg required under node alone has no net (rs10), and is not the one the shell loads. */
@@ -2486,7 +2485,7 @@ async function loadStudioShell(ud, o) {
   let opened = false, shellMain = null;
   try {
     dropCache();
-    shellMain = nodeRequire(main);
+    shellMain = keyByShell(nodeRequire(main), ud);
     /* The shell holds src/wire.cjs's exports and reads relayConnect from them at each sync: the lab's socket in its place. */
     if (opts.relay) nodeRequire(path.join(ROOT, "src", "wire.cjs")).relayConnect = opts.relay.connect;
     for (let i = 0; i < 1250 && !got.windows.length; i++) await wait(20);
@@ -2827,7 +2826,7 @@ LEGS.rs962z = async () => {
    run in this process, and the relay is the lab's, reached through the shell's own wire (net.fetch answered by a lab transport). */
 /* A lead signed in, the path a customer walks: with a provider offered, a Studio nobody signed in to holds publishing to a team,
    statistics and proposals (decision 16; sign-in.mjs si77 and licence-studio ls16a hold that state). */
-const signedIn = (ud) => fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+const signedIn = (ud) => seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
 async function shellLead(world, lab, o) {
   const x = o || {}, ud = path.join(lab, "ud");
   fs.mkdirSync(ud, { recursive: true });
@@ -3002,7 +3001,7 @@ LEGS.rsDoorSvc = async () => {
     s.runner.doorsAgain();
     await sync(); await sync();
     const again = sets.splice(1), signedAgain = again.length === 1 && JSON.stringify(again[0]) === JSON.stringify(first[0]);
-    const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), wired = /Kept\.moveDropped\([^\n]*\n\s*writeServiceState\(next\);\s*if \(relayRunner\) relayRunner\.doorsAgain\(\);/.test(main);
+    const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), wired = /Kept\.moveDropped\([^\n]*\n\s*signinsOlderGone\(""\);\s*writeServiceState\(next\);\s*if \(relayRunner\) relayRunner\.doorsAgain\(\);/.test(main);
     reply.ok = false;
     refs.now = [];
     await sync();
@@ -3749,7 +3748,7 @@ LEGS.rsA4shell = async () => {
     const made = await until(() => !!world.store(S.rt) && !!world.store(S.rt).get("dev:" + A.keyId), 20000);
     await S.shell.fire("focus"); await until(() => false, 300);
     const unsignedDoor = S.t.log.filter((l) => /door/.test(l)).length === 0 && world.store(S.rt).get("door") === undefined;
-    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: A4_REF }));
+    seatState(path.join(S.ud, "licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: A4_REF });
     fs.writeFileSync(path.join(S.ud, "team-people.json"), JSON.stringify({ [S.teamId]: { [a4Person("ada")]: { code: a4Code("ada"), at: Date.now() } } }));
     const opened = await focusUntil(() => a4Door(world, S) === A4_REF);
     const D = a4Desk(world, S.lab, S, "a4s-ada", "ada"), E = a4Desk(world, S.lab, S, "a4s-eve", "eve");
@@ -3801,7 +3800,7 @@ LEGS.rsA4gather = async () => {
   const got = {};
   try {
     await until(() => !!world.store(S.rt) && !!world.store(S.rt).get("dev:" + roster[0].keyId), 20000);
-    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: A4_REF }));
+    seatState(path.join(S.ud, "licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: A4_REF });
     fs.writeFileSync(path.join(S.ud, "team-people.json"), JSON.stringify({ [S.teamId]: Object.fromEntries(words.map((w) => [a4Person(w), { via: "admit", at: Date.now() }])) }));
     await focused(() => a4Door(world, S) === A4_REF);
     const ada = await knock("ada"); got.first = await focused(() => on(ada));
@@ -3981,7 +3980,7 @@ LEGS.rs926c = async () => {
   await writeTeam(mirror, roster, { key: R.keyAt, passphrase: labSecret(R.keyAt) });
   /* An edition from Studio's own publish, which names no folder: the project's own place is the mirror. */
   const pub = await R.S.publishProject(R.proj, { notes: "Edition one.", now: "2026-10-20T07:00:00.000Z", leadKey: R.keyAt,
-    teamKeys: K.teamKeysOf(R.teamsFile, R.vault), key: R.keyAt, passphrase: labSecret(R.keyAt), ...LIC });
+    teamKeys: K.teamKeysOf(R.teamsFile, R.vault), key: R.keyAt, passphrase: labSecret(R.keyAt) });
   const lines = [], t = world.transport("studio");
   const runner = trackRunner({ roots: GRANT_ROOTS, teamsFile: R.teamsFile, vault: R.vault, keyFile: R.keyAt, secret: () => labSecret(R.keyAt), request: t.request,
     connect: t.connect, watch: false, pollMs: 1e9, say: (l) => lines.push(l) });
@@ -4038,7 +4037,7 @@ LEGS.rs962s6g = async () => {
   const roster = withDesk(held, { id: X.keyId, key: X.pub, box: X.box.pub });
   roster.roster.find((e) => e.desk.id === X.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, X.box.pub, teamId, 1, X.keyId);
   await writeTeam(mirror, roster, { key: R.keyAt, passphrase: labSecret(R.keyAt) });
-  const signed = { leadKey: R.keyAt, key: R.keyAt, passphrase: labSecret(R.keyAt), userData: R.ud, ...LIC };
+  const signed = { leadKey: R.keyAt, key: R.keyAt, passphrase: labSecret(R.keyAt), userData: R.ud };
   await R.S.publishProject(R.proj, Object.assign({ notes: "A one.", now: "2026-11-09T07:00:00.000Z", teamKeys: keys() }, signed));
   await R.S.publishProject(B, Object.assign({ notes: "B one.", now: "2026-11-09T07:05:00.000Z", teamKeys: keys() }, signed));
   const idA = R.projectJson().id, idB = JSON.parse(fs.readFileSync(path.join(B, "project.json"), "utf8")).id;
@@ -4627,10 +4626,12 @@ LEGS.rs935c = async () => {
 /* The lead's choice of the relay, through the shell's own handler, with a key and no grant that holds: it is refused in the licence
    sentence, with nothing written (the lab, byte for byte as it was), no request and no team; the cases are none, ended, another
    key's and a file that is no grant. */
+/* A Studio with no signing key holds no seat, so every closed channel answers it in the gate's own sentence, before the relay's. */
+const STOPPED_SAID = "Studio works after signing in with a trial or a licence, so nothing was done.";
 async function relayRefused(name, o, noKey) {
   const lab = labDir("relay-" + name), R = await leadAtRest(lab, "Lantern Quay", noKey, o);
   if (o && o.garbage) fs.writeFileSync(path.join(R.ud, "relay-grant.json"), "{ this is not a grant");
-  const shell = await loadStudioShell(R.ud, { env: Object.assign({}, R.env, noKey ? { STUDIO_KEY_PASSPHRASE: "" } : {}), thread: R.thread });
+  const shell = await loadStudioShell(R.ud, { env: Object.assign({}, R.env, noKey ? { STUDIO_KEY_PASSPHRASE: "" } : {}), works: !noKey, thread: R.thread });
   /* THE SHELL'S OWN START-UP WRITES SETTLE BEFORE THE SNAPSHOT. Loading the shell asks the licence once, and that look
      writes studio.json a moment later; alone it lands before the snapshot, but in a whole-file run under load it landed
      inside the press's window and read as the press writing (rs926k, twice, 2026-11-10). So the lab must hold still for
@@ -4649,7 +4650,7 @@ async function relayRefused(name, o, noKey) {
     { await settleTree(); before = treeOfButHold(lab); reply = await madeWithCatalog(shell, R.proj); after = treeOfButHold(lab); }
   } finally { await shell.done(); }
   const spoke = shell.said.filter((l) => /team t-[0-9a-f]+:|server could not/.test(l));
-  const wantFrame = noKey ? (Relay.GRANT_SAID ? Relay.GRANT_SAID.nokey : null)
+  const wantFrame = noKey ? STOPPED_SAID
     : (o && o.noGrant && !o.garbage) ? (Relay.GRANT_SAID ? Relay.GRANT_SAID.none : null)
     : (o && o.grantOpts && o.grantOpts.fields && o.grantOpts.fields.until) ? (Relay.GRANT_SAID ? Relay.GRANT_SAID.ended : null)
     : (o && o.grantOpts && o.grantOpts.fields && o.grantOpts.fields.lead) ? (Relay.GRANT_SAID ? Relay.GRANT_SAID.lead : null)
@@ -4685,14 +4686,14 @@ LEGS.rs935d = async () => {
     + " holds: " + out.map(([n, r]) => n + " (" + refusedLine935(r) + ")").join("; "));
 };
 
-/* A Studio with no signing key holds no grant, for a grant names a key: the relay is refused in the same sentence, nothing is made
+/* A Studio with no signing key holds no grant, for a grant names a key: the press is refused at the gate, nothing is made
    (the relay no longer makes the key, as a team on a folder does), and the lead is left to the folder. This leg was the first team making
    the key on the relay (rs926e), which a grant that names a key can no longer allow. */
 LEGS.rs926e = async () => {
   const r = await relayRefused("rs926e", undefined, true);
   const ok = { none: !r.key, said: r.said, nothing: r.nothing, quiet: r.relays === 0 && r.place && r.spoke.length === 0 };
   check(Object.keys(ok).every((k) => ok[k]),
-    "rs926e a Studio with no signing key, asked for the relay, is refused in the licence sentence and makes nothing, neither the key nor a team: "
+    "rs926e a Studio with no signing key, asked for the relay, is refused in the gate's sentence and makes nothing, neither the key nor a team: "
     + Object.keys(ok).map((k) => k + " " + ok[k]).join(", "));
 };
 
@@ -4763,7 +4764,7 @@ LEGS.rs935n = async () => {
   const endedUntil = Date.now() - DAY;
   const endedDate = new Date(endedUntil).toISOString().slice(0, 10);
   const cases = [
-    ["case a (no key)", { noKey: true }, Relay.GRANT_SAID && Relay.GRANT_SAID.nokey, null],
+    ["case a (no key)", { noKey: true }, STOPPED_SAID, null],
     ["case b (no grant)", { noGrant: true }, Relay.GRANT_SAID && Relay.GRANT_SAID.none, null],
     ["case c (ended)", { grantOpts: { fields: { issued: Date.now() - 10 * DAY, until: endedUntil } } }, Relay.GRANT_SAID && Relay.GRANT_SAID.ended, { DATE: endedDate }],
     ["case d (another key)", { grantOpts: { fields: { lead: keyPair(false).pub } } }, Relay.GRANT_SAID && Relay.GRANT_SAID.lead, null],
@@ -4781,7 +4782,7 @@ LEGS.rs935n = async () => {
     const world = await relayWorld(), lane = world.transport("shell"), sentCalls = [];
     const relay = { request: async (method, url, headers, body) => { if (!/\/catalog\/offers$/.test(String(url))) sentCalls.push(String(method) + " " + String(url)); return lane.request(method, url, headers, body); },
       connect: lane.connect };
-    const shell = await loadStudioShell(R.ud, { relay, env: Object.assign({}, R.env, noKey ? { STUDIO_KEY_PASSPHRASE: "" } : {}), thread: R.thread });
+    const shell = await loadStudioShell(R.ud, { relay, env: Object.assign({}, R.env, noKey ? { STUDIO_KEY_PASSPHRASE: "" } : {}), works: !noKey, thread: R.thread });
     let reply = null, before = null, after = null;
     try {
       { before = treeOfButHold(lab); reply = await madeWithCatalog(shell, R.proj); after = treeOfButHold(lab); }
@@ -4834,7 +4835,7 @@ async function earlierTeam(R, lab) {
 async function publishedBefore(R, lab, key) {
   const E = await earlierTeam(R, lab);
   /* The team is the lead's, so the team's publish is the lead's (leadKey); the edition's signature is `key`'s, another key's or none (was: leadKey and key both `key`, into a share no team held). */
-  const named = key === false ? { leadKey: R.keyAt, ...LIC } : { leadKey: R.keyAt, key: key || R.keyAt, passphrase: labSecret(key || R.keyAt), ...LIC };
+  const named = key === false ? { leadKey: R.keyAt } : { leadKey: R.keyAt, key: key || R.keyAt, passphrase: labSecret(key || R.keyAt) };
   const pub = await E.publish(Object.assign({ notes: "Edition one.", now: "2026-10-20T07:00:00.000Z" }, named));
   await E.leave();
   return { share: E.mirror, pub };
@@ -5056,7 +5057,7 @@ LEGS.rsce1 = async () => {
 LEGS.rsce2 = async () => {
   const lab = labDir("relay-rsce2"), R0 = await leadAtRest(lab, "Lantern Quay");
   /* MOVED 2026-11-26: the two editions went into a plain share (publishProject { folder: share }); they go into a team of its own now (earlierTeam), left before the move. */
-  const E0 = await earlierTeam(R0, lab), named = { leadKey: R0.keyAt, key: R0.keyAt, passphrase: labSecret(R0.keyAt), ...LIC };
+  const E0 = await earlierTeam(R0, lab), named = { leadKey: R0.keyAt, key: R0.keyAt, passphrase: labSecret(R0.keyAt) };
   const one = await E0.publish(Object.assign({ notes: "Edition one.", now: "2026-10-20T07:00:00.000Z" }, named));
   let two = null;
   try {
@@ -5149,7 +5150,7 @@ LEGS.rs920 = async () => {
       const pendingKeys = typeof K.pendingEpochsOf === "function" ? K.pendingEpochsOf(s.teamsFile) : {};
       const r = await S.publishProject(proj, {
         notes: "After a removal that did not land.", now: "2026-10-19T09:00:00.000Z",
-        leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), ...LIC,
+        leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt),
         teamKeys: K.teamKeysOf(s.teamsFile, s.vault), pendingKeys,
       });
       published = !!(r && r.refused === null && r.ec && fs.existsSync(r.ec));
@@ -5250,7 +5251,7 @@ LEGS.rs920b = async () => {
     const pendingKeys = typeof K.pendingEpochsOf === "function" ? K.pendingEpochsOf(s.teamsFile) : {};
     await S.publishProject(proj, {
       notes: "After rollback attempt.", now: "2026-10-19T09:00:00.000Z",
-      leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), ...LIC,
+      leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt),
       teamKeys: K.teamKeysOf(s.teamsFile, s.vault), pendingKeys, teamsFile: s.teamsFile,
     });
   } catch (e) {
@@ -5287,7 +5288,7 @@ LEGS.rsC2 = async () => {
   let threw = "", ecName = "", mid = {}, look = null, atTwo = false, reached = false, before = false, why = "";
   try {
     const pub = await S.publishProject(proj, { notes: "Edition one.", now: "2026-10-19T09:00:00.000Z",
-      leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), teamKeys: K.teamKeysOf(s.teamsFile, s.vault), ...LIC });
+      leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), teamKeys: K.teamKeysOf(s.teamsFile, s.vault) });
     ecName = path.basename(String(pub && pub.ec || ""));
     await s.runner.sync(); await s.runner.idle();
     const nextKey = crypto.randomBytes(32);
@@ -6407,7 +6408,7 @@ LEGS.g2s26 = async () => {
     const open = unlockKey(readKeyFile(box.keyAt), labSecret(box.keyAt));
     const list = Lic.createTestRevocations({ keys: [grantKit.DELEGATE.pub], serial: 1 }, licRoot.privateKey, "test-licence-root");
     const answer = await Client.quietCheck(async () => ({ status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, grant: fresh, revoked: list })) }), open, Date.now());
-    const got = await Client.take(answer, { lead: lead, licenceFile: path.join(box.ud, "etiuda-studio-licence.json"),
+    const got = await Client.take(answer, { lead: lead, dir: box.ud,
       grantFile: path.join(box.ud, "relay-grant.json"), trustedKey: trusted, roots: GRANT_ROOTS, now: Date.now() });
     during.kept = got.grant;
   };
@@ -7121,7 +7122,7 @@ LEGS.g2s48 = async () => {
 LEGS.g2s47 = async () => {
   const Client = await import("../src/licence-client.mjs");
   const HOUR = 60 * 60 * 1000, ok = {}, bad = [];
-  const ctxOf = (s, now) => ({ lead: s.lead.public, licenceFile: path.join(s.ud, "etiuda-studio-licence.json"), grantFile: path.join(s.ud, "relay-grant.json"),
+  const ctxOf = (s, now) => ({ lead: s.lead.public, dir: s.ud, grantFile: path.join(s.ud, "relay-grant.json"),
     trustedKey: GRANT_ROOT_PUB, roots: GRANT_ROOTS, now });
   const heldGrant = (s) => { try { return JSON.parse(fs.readFileSync(path.join(s.ud, "relay-grant.json"), "utf8")); } catch { return null; } };
   const posts = (s) => s.t.sent.filter((l) => /^POST https:\/\/etiuda\.dev\/relay\/v1\/t\/[0-9a-f]{32}\/grant\n/.test(l))
@@ -7521,7 +7522,7 @@ LEGS.rsk10 = async () => {
     /* Signed in first, as the shell's sign-in leaves licence-service.json, under a key made here, and Check now: the project opened
        keeps its relay team, whose create under that key the relay refuses, its space being the team key's. */
     const signInWith = async (pub) => {
-      fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", lead: pub, checked: 0, tried: 0 }) + "\n");
+      seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft", lead: pub, checked: 0, tried: 0 });
       return shell.ask("studio:licence-check");
     };
     const made0 = !why ? await shell.mod.makeKey() : null;
@@ -7888,7 +7889,7 @@ async function rsroBehind(tag, third) {
 }
 
 /* A second computer whose signing key in place is a passphrase-wrapped copy of the lead's key, which it cannot open (the restore route,
-   the ruling and the lead engineer's): it follows nothing, and its Desks screen says the key must come here.
+   the ruling and the lead engineer's): it holds no seat, so it is stopped, it follows nothing, and its door says the key does not open.
    MOVED (B1b): was "A second computer whose signing key is its backup copy put in place and not restored ...: it follows nothing, and its
    Desks screen says the key must be restored here".
    RETIRED (B1b, the key screens go: the restore and its passphrase went, and the person's store takes no key over one of the same public
@@ -7901,13 +7902,14 @@ LEGS.rsro4 = async () => {
   await w.onA(async (sh) => { await sh.ask("studio:member-remove", w.R.proj, w.rec.team, w.D2.keyId, true); await shellSettled(sh); });
   const before = await w.onB(async (sh) => {
     const d = await sh.ask("studio:desks", w.R.proj); await shellSettled(sh);
-    return { restore: !!(d && d.keyToRestore), keysB: w.keysB(), mirror: !!w.mirrorBNow() };
+    const door = await sh.ask("studio:licence");
+    return { said: (d && d.error) || "", why: (door && door.licence && door.licence.unseated) || "", keysB: w.keysB(), mirror: !!w.mirrorBNow() };
   });
   const ok = {
-    behind: before.restore === true && before.keysB.indexOf(2) < 0,
+    stopped: before.said === STOPPED_SAID && before.why === "key" && before.keysB.indexOf(2) < 0,
   };
   check(Object.keys(ok).every((k) => ok[k]),
-    "rsro4 a second computer whose signing key in place is a passphrase copy it cannot open follows nothing and says the key must come here"
+    "rsro4 a second computer whose signing key in place is a passphrase copy it cannot open is stopped, follows nothing, and its door says the key does not open"
     + " (MOVED (B1b): was \"a second computer whose signing key is its backup copy, not restored, follows nothing and says the key must be"
     + " restored here; restored once, it catches up to epoch 2 by itself and publishes at epoch 2, never at 1\"): "
     + JSON.stringify({ ok, before }));
@@ -8508,7 +8510,7 @@ LEGS.rsod3 = async () => {
     S = await shellLead(world, lab, { roster: [A], recovery: true, verbs: ["watchAdmit", "seatProofs", "removeMember", "signTeamAgain", "resealBehind", "readAllTeams"], refuses, wrap: (t) => ordersTold(L, t, null).t,
       onAdmit: (r) => lets.push({ epoch: r.team.epoch, ids: r.admitted.slice() }) });
     await until(() => !!world.store(S.rt) && !!world.store(S.rt).get("dev:" + A.keyId), 20000);
-    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: A4_REF }));
+    seatState(path.join(S.ud, "licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: A4_REF });
     fs.writeFileSync(path.join(S.ud, "team-people.json"), JSON.stringify({ [S.teamId]: { [ada]: { via: "admit", at: Date.now() } } }));
     await orderPass(S.shell, () => a4Door(world, S) === A4_REF);
     const D1 = await knock("rsod3-ada", "ada");
@@ -9539,7 +9541,13 @@ async function storeTakeAt(ud, place, o) {
   const shellKey = path.join(ud, "signing-key.json");
   const shell = await loadStudioShell(ud, { relay: x.relay, env: Object.assign({ STUDIO_SIGNING_KEY: shellKey }, x.env || {}), store: true,
     thread: (verb, ...a) => ((x.verbs || ["storeOpen"]).includes(verb) ? Promise.resolve().then(() => Studio[verb](...a)) : Promise.resolve({})) });
-  try { return { took: await storeTake(shell, place), shell }; }
+  seatKeyGone(ud);
+  try {
+    const took = await storeTake(shell, place);
+    signedIn(ud); /* seated under the key it took, and the page's look at the licence then starts what a stop held back */
+    await shell.ask("studio:licence");
+    return { took, shell };
+  }
   catch (e) { shell.done(); throw e; }
 }
 
@@ -10743,7 +10751,6 @@ const PLANTS = [
   { leg: "rs926b", file: "src/studio.mjs", mark: "rs926-undo", line: "    ;" },
   { leg: "rs926c", file: "shell/main.js", mark: "rs926-key", line: "  ;" },
   { leg: "rs962s6g", file: "src/relay.mjs", mark: "rs-head-gone", line: "      ;" },
-  { leg: "rs926e", file: "shell/main.js", mark: "g3-handler", line: "  const no = null;" },
   { leg: "rs935d", file: "shell/main.js", mark: "g3-handler", line: "  const no = null;" },
   { leg: "rs935c", file: "src/relay.mjs", mark: "g3-judge", line: "  const no = null;" },
   { leg: "rs935b", file: "src/relay.mjs", mark: "g3-create2", line: "    sig: signHex(o.open, C.createBytes(o.rt, o.open.keyId, o.t)) }));" },

@@ -193,7 +193,7 @@ const baseInForceCol = (col, licExpr, nowExpr, rowPrefix) => {
   return "MAX(1, " + p + " - COALESCE((SELECT SUM(" + col + ") FROM " + passedWhere(licExpr, nowExpr) + "), 0) - " + invoicedPassed(col, licExpr, nowExpr, rowPrefix) + ")"; /* plant:pay-in-force */
 };
 /** SQL expression for a licence's `seats` in force at `nowExpr`: stored count less passed subscriptions and invoiced seats past their
- *  end, never below one, so a licence file always states a seat its owner's programs read. `col` is always "seats", the one count. */
+ *  end, never below one, so a licence always states a seat its owner's programs read. `col` is always "seats", the one count. */
 const inForceCol = (col, licExpr, nowExpr, rowPrefix, exceptSql) => {
   const p = (rowPrefix ? rowPrefix + "." : "") + col;
   return exceptSql

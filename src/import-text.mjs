@@ -849,6 +849,10 @@ async function importText(o) {
   /* THE PIECE BEFORE, WAITING: its cards before `next` are proposed once this piece's answer
      confirms the cut, and none of them is proposed before that. */
   let held = null;
+  /* AN ANSWER SET ASIDE to be read again: kept here until a later one arrives, for a run stopped first. */
+  let spare = null;
+  /* Which part each card came in, by where the part begins: a re-read is the same part. */
+  const partOf = new Map();
   /* THE STRETCHES NO ANSWER COVERED, each a cut made blind; the review flags the cards beside it. */
   const unread = [];
   let retried = false, alone = true;
@@ -862,6 +866,8 @@ async function importText(o) {
     const at = Date.now();
     const answer = await ask({ prompt: promptFor(reword, opts.known), body: piece.text,
                                model: opts.model });
+    /* `stopped`: the caller sent nothing for this piece and takes no more, so it is no ask; what came in before stays. */
+    if (answer && answer.stopped) { cancelled = true; break; }
     const ms = Date.now() - at;
     const doc = answer && answer.ok ? parseProposal(answer.text) : null;
     const got = doc && Array.isArray(doc.cards) ? doc.cards : [];
@@ -872,10 +878,13 @@ async function importText(o) {
     else row.refusal = !answer || !answer.ok ? (answer ? answer.refusal : "no answer")
       : "the answer is not the JSON this import asked for";
     asked.push(row);
+    if (doc) spare = null;
+    got.forEach(c => partOf.set(c, piece.at));
     if (typeof opts.onPiece === "function") {
       try { opts.onPiece({ n: asked.length, total: totalParts, piece, answer }); } catch {}
     }
-    if (isCancelled()) {
+    /* On the last piece nothing is left unsent, so the run ends as a whole one. */
+    if (isCancelled() && !piece.last) {
       cancelled = true;
       if (doc) got.forEach(c => proposed.push(c));
       break;
@@ -912,9 +921,12 @@ async function importText(o) {
       where.forEach(w => { if (w.from >= 0 && (!first || w.from < first.from)) first = w; });
       if (first && piece.at + first.to > held.piece.at + held.piece.text.length) {
         row.dropped = true;
+        const end = held.piece.at + held.piece.text.length;
+        spare = got.filter((c, i) => where[i].from >= 0 && piece.at + where[i].to > end);
         const h = holdBack(held.piece, held.cards, held.next);
         if (h.next === "grow") {
           held.row.grown = true;
+          spare = held.cards;
           from = held.piece.at; span = 2 * held.span; held = null;
           continue;
         }
@@ -932,13 +944,14 @@ async function importText(o) {
       const two = holdBack(piece, got, h.next);
       if (typeof two.next === "number") h = two;
     }
-    if (h.next === "grow") { row.grown = true; span = 2 * (span || chunk); continue; }
+    if (h.next === "grow") { row.grown = true; spare = got; span = 2 * (span || chunk); continue; }
     if (h.held) row.held = h.held;
     held = { piece, cards: got, keep: h.keep, next: h.next, span, row };
     from = h.next; span = chunk;
   }
   if (cancelled) {
     if (held) { (held.cards || []).forEach(c => proposed.push(c)); held = null; }
+    if (spare) spare.forEach(c => proposed.push(c));
   } else {
     settle();
   }
@@ -977,6 +990,8 @@ async function importText(o) {
     if (bad) { refused.push(bad); return; }
     kept.push({ i, card: c, bodies: out });
   });
+  /* THE PARTS IMPORTED: those with a card that passed. A run stopped short of the text never counts every part. */
+  const came = Math.min(new Set(kept.map(k => partOf.get(k.card))).size, cancelled && totalParts > 1 ? totalParts - 1 : totalParts);
 
   /* ---- the second pass, which only joins --------------------------------------------------- */
 
@@ -1347,7 +1362,7 @@ async function importText(o) {
     awaiting: findings.filter(f => f.severity === "awaiting").length,
     pin: Engine.pin().commit,
   };
-  return { catalog, report, cancelled, askedCount: asked.length, totalParts };
+  return { catalog, report, cancelled, came, askedCount: asked.length, totalParts };
 }
 
 /* THE FRAME IS WRITTEN AT THE CALL, NEVER PASSED INTO A HELPER. tests/polish.mjs reads the

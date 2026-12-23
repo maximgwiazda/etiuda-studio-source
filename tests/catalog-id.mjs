@@ -10,7 +10,6 @@
  * project are read back for the id they carry. An import into an existing project is the
  * control: its pile keeps an id of its own, as the review queue needs.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

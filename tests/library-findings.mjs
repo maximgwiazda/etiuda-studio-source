@@ -28,7 +28,6 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { licensedOpts } from "./licensed.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -125,12 +124,11 @@ async function main() {
     const F = await Studio.newProject(root, "Clean notes", [{ code: "en", name: "English" }]);
     const ft = (await Studio.addTag(F.dir, "shelf", { en: "Opening" })).tag.id;
     await Studio.addCard(F.dir, ft, "Hours", "We open at nine.");
-    const licence = await licensedOpts();
     const plans = {};
     for (const x of [F, D, E]) {
       opens[x.dir] = opens[x.dir] || await wire(Studio.openProject(x.dir));
       opens[x.dir].project.teams = [{ team: "t-0123456789abcdef" }];
-      plans[x.dir] = await wire(Studio.publishPlan(x.dir, licence));
+      plans[x.dir] = await wire(Studio.publishPlan(x.dir));
     }
     const lintOf = (x) => opens[x.dir].lint;
     const heldBy = (x) => { const l = lintOf(x); return (l.errors | 0) + (l.warnings | 0) + (l.suggestions | 0); };

@@ -66,7 +66,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { dropEntry } from "./cache-drop.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, keyByShell } from "./seated.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -1625,7 +1625,7 @@ async function directoryShell() {
   const out = { net };
   try {
     let mod = null;
-    try { dropEntry(main); mod = nodeRequire(main); } finally { Module._load = load; }
+    try { dropEntry(main); mod = keyByShell(nodeRequire(main), ud); } finally { Module._load = load; }
     const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(tree, "ui", "index.html")).href }, sender: undefined };
     const ask = async (ch, ...a) => handlers[ch](ev, ...a);
     await mod.makeKey();
@@ -1747,7 +1747,7 @@ async function orgShell(run) {
   };
   try {
     let mod = null;
-    try { dropEntry(main); mod = nodeRequire(main); } finally { Module._load = load; }
+    try { dropEntry(main); mod = keyByShell(nodeRequire(main), ud); } finally { Module._load = load; }
     const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(tree, "ui", "index.html")).href }, sender: undefined };
     const ask = async (ch, ...a) => handlers[ch](ev, ...a);
     await mod.makeKey();

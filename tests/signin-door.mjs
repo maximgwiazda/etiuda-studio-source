@@ -14,7 +14,7 @@
  *         managed computer the copywriter's no-role sentence with the policy's contact after it
  *   sdr5  offline: the sentence alone, no buttons; the window's online event brings the buttons back by itself
  *   sdr6  waiting for the browser: the heading, the line, the three steps, Open the browser again, Cancel and the link; the left unchanged
- *   sdr7  later runs (trial over, licence ended, licence file refused, administrator with no seat): the heading stays, the moment's line, no
+ *   sdr7  later runs (trial over, licence ended, administrator with no seat): the heading stays, the moment's line, no
  *         rule or press; the account on the right with its acts, Buy first in the row where it stands
  *   sdr8  a managed computer: the managed line and rule, the press opens the first three managed points, one button, no caption, and no
  *         trial promised anywhere on the door
@@ -96,16 +96,14 @@ const W = {
 };
 
 const OFFERED = ["microsoft", "google"];
-const NONE = { licence: { status: "none", trial: null, unusable: null }, works: false, grant: null, by: null, signIn: OFFERED, provider: null };
+const NONE = { licence: { status: "none", trial: null }, works: false, grant: null, by: null, signIn: OFFERED, provider: null };
 const MANAGED = Object.assign({}, NONE, { signIn: ["microsoft"],
   policy: { any: true, managed: true, shared: false, personal: false, provider: "microsoft", tenant: "", contact: "" } });
-const OVER = { licence: { status: "trial-ended", trial: { until: "2026-11-20", ends: Date.parse("2026-11-20T00:00:00Z"), over: true, signed: true }, unusable: null },
+const OVER = { licence: { status: "trial-ended", trial: { until: "2026-11-20", ends: Date.parse("2026-11-20T00:00:00Z"), over: true, signed: true } },
   works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED, accountName: "Ada Nowak",
   buy: { offer: true } };
-const ENDED = { licence: { status: "paid-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "google", signIn: OFFERED };
-const FILE = { licence: { status: "none", trial: null, unusable: { reason: "signature", file: "etiuda-studio-license.js" } }, works: false, grant: null,
-  by: "signin", provider: "microsoft", signIn: OFFERED };
-const ADMIN = { licence: { status: "active", trial: null, unusable: null }, works: false, grant: null, by: "admin", provider: "microsoft", signIn: OFFERED,
+const ENDED = { licence: { status: "paid-ended", trial: null }, works: false, grant: null, by: "signin", provider: "google", signIn: OFFERED };
+const ADMIN = { licence: { status: "active", trial: null }, works: false, grant: null, by: "admin", provider: "microsoft", signIn: OFFERED,
   accountName: "Ada Nowak", admin: { provider: "microsoft", org: "North Quay", seats: { lead: { held: 1, of: 2 }, desk: { held: 2, of: 10 } }, waiting: { desk: 0 } } };
 
 /** The page over `lic` on the stand-in: `o.fail` a refusal the door shows, `o.signing` a wait, `o.online` false for offline. */
@@ -220,7 +218,7 @@ async function markupSuite(source, ck) {
     const parts = {};
     for (const lang of ["en", "pl"]) {
       const o = door(OVER, { lang, source }), day = o.P.__get("signDay")("2026-11-20"), or = o.r();
-      const e = door(ENDED, { lang, source }), f = door(FILE, { lang, source }), a = door(ADMIN, { lang, source });
+      const e = door(ENDED, { lang, source }), a = door(ADMIN, { lang, source });
       const noRule = (x) => !/data-door-rule|data-act="door-more"/.test(x.l()) && h1Of(x.l()) === W.head[lang];
       parts[lang] = {
         over: noRule(o) && tied(ledeOf(o.l())) === tied(W.over[lang].replace("{STUDIO_END}", day))
@@ -228,7 +226,6 @@ async function markupSuite(source, ck) {
           && /<div class="si-acts" style="margin-top:0"><button class="btn sm solid" data-act="buy-open" data-buy-open>[\s\S]*?<\/button><button class="btn sm" data-act="acct-check">/.test(or)
           && /data-act="lic-signin"[^>]*data-other/.test(or) && /data-act="acct-signout"/.test(or) && plain(or).indexOf(W.save[lang]) >= 0,
         ended: noRule(e) && ledeOf(e.l()) === W.ended[lang] && /data-act="acct-check"/.test(e.r()),
-        file: noRule(f) && ledeOf(f.l()).indexOf("etiuda-studio-license.js") >= 0 && /data-door-save/.test(f.r()),
         admin: noRule(a) && ledeOf(a.l()) === W.admin[lang] && /^<div class="r"><h2>Ada Nowak<\/h2>/.test(a.r())
           && /<button class="btn sm solid" data-act="acct-open">[\s\S]*data-act="acct-check"[\s\S]*data-act="lic-signin"[^>]*data-other[\s\S]*data-act="acct-signout"/.test(a.r()),
       };

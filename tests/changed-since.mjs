@@ -26,7 +26,6 @@
  * (cds-card-same) reddens cds3a; a first edition read against the draft itself (cds-first), cds1; the tag comparator
  * (cds-tag-same), cds3a; a tag and a card gone from the draft left out (cds-gone-tag, cds-gone-card), cds3a. ETIUDA_PLANTS=off skips them and counts each.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

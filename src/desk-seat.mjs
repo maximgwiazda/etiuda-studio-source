@@ -167,7 +167,7 @@ const utcDay = (ms) => { const t = new Date(ms); return Number.isNaN(t.getTime()
 
 /**
  * A seat.json as this lead takes it: `o` {desk (the roster's id), deskKey (the roster's key for it), ref (the licence reference
- * this Studio's quiet check was answered), now (ms), and verifyLicence's o.revoked or o.file where kept; own, set by checkOwnSeat alone,
+ * this Studio's quiet check was answered), now (ms), and verifyLicence's o.revoked or o.dir where kept; own, set by checkOwnSeat alone,
  * takes a lead seat's mark}. {ok: true, person,
  * issued, until} where its certificate stands (its mark is checked for its shape, as its signed bytes carry it, and handed on
  * nowhere: board 1017; a certificate carrying `code` is refused); else {ok: false, why}: "shape" (no format 2, a certificate of another form, or one past CERT_MAX),
@@ -208,7 +208,7 @@ function checkSeat(doc, o) {
 /**
  * THIS STUDIO'S OWN SEAT CERTIFICATE, as its gate takes it (by ruling, Studio's gate rests on the sign-in's seat
  * certificate alone): `c` the certificate, `o` {key (this Studio's signing key's public half, 64 hex), now (ms: the floor's clock), and
- * viaHolds's o.trustedKey, o.revoked or o.file}. Judged as checkSeat judges a desk's, the desk being this key: its shape, unmarked or
+ * viaHolds's o.trustedKey, o.revoked or o.dir}. Judged as checkSeat judges a desk's, the desk being this key: its shape, unmarked or
  * marked a lead seat's (a sign-in's certificate carries the mark since the service signs it, one before it does not); the
  * delegation tracing to the root on the day it was issued and not revoked; the delegated key's signature; naming this key; not past
  * `until`. Answers checkSeat's {ok, ...} or {ok: false, why}.

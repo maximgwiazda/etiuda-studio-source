@@ -16,7 +16,6 @@
  *      content as it was), and a save, another act that stamps `edited` without a journal entry and then the undo do not
  *   5  the shell answers the ask through one channel and the page reaches it through the bridge, and the channel stands in the closed list
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -104,7 +104,6 @@
  *
  * WHAT IT CANNOT SEE: the shell's own close (shell/main.js), which this page's hold answers; tests/tray-studio.mjs holds that wiring.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

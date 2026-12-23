@@ -18,7 +18,6 @@
  * name no single card, and the parse is timid on purpose: the row carries no target rather than
  * one that lands somewhere plausible, so their cards in Review offer no Mend: A leaves them as they are.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";

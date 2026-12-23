@@ -15,7 +15,6 @@
  * .js file under a commonjs package cannot be imported by path). BEFORE is read out of the
  * engine's object database by git cat-file, never from a working tree.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";

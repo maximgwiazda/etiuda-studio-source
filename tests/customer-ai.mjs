@@ -379,7 +379,7 @@ const bytes = (o) => Buffer.from(JSON.stringify(o));
   const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const settings = main.match(/writeWhole\(aiServiceAt\(\), JSON\.stringify\(\{([^}]*)\}/);
   const fields = settings ? settings[1].split(",").map(s => s.split(":")[0].trim()).sort().join(",") : "";
-  const keyWrites = (main.match(/aiKeyWrite\(([^)]*)\)/g) || []).filter(s => !/aiKeyWrite\(doc\)/.test(s));
+  const keyWrites = (main.match(/aiKeyWrite\(([^)]*)\)/g) || []).filter(s => !/aiKeyWrite\(doc[,)]/.test(s));
   check(fields === "endpoint,format,kind,model,provider"
     && keyWrites.length > 0 && keyWrites.every(s => /aiKeyWrite\((?:null|sealed|C\.keySealed\()/.test(s)),
     "ca13 shell/main.js writes ai-service.json with {" + fields + "} and no key, and writes the key file only with keySealed's"

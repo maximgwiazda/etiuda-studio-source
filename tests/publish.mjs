@@ -27,7 +27,6 @@
  * engine differentially where the engine has no class of its own to answer with.
  */
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";

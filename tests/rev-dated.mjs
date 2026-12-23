@@ -33,7 +33,6 @@
  * planted source and must print PLANT-RED, and the source is put back by its sha256 before the next plant. Every word in
  * the fixtures is invented. Node only, no window. Exit 0 when every check holds, 1 when any fails.
  */
-import "./licensed-env.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

@@ -105,7 +105,6 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { writeTextImport } from "../src/import-text.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
-import "./licensed-env.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";

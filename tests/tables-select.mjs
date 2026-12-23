@@ -54,7 +54,6 @@
  *
  * WHAT IT CANNOT SEE: the real window, which is the window legs'. Node only, no Electron window.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

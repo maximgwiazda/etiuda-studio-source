@@ -59,7 +59,7 @@ export function teamDefaultName(lang, person) {
 
 /** Count unanswered proposals and waiting requests across catalogs. */
 export async function countWaiting(opts) {
-  const { projects, listProposals, desksFor, licencePaused } = opts || {};
+  const { projects, listProposals, desksFor } = opts || {};
   const list = Array.isArray(projects) ? projects : [];
 
   let proposalsWaiting = 0;
@@ -73,7 +73,7 @@ export async function countWaiting(opts) {
 
     /* Unanswered proposals per catalog */
     let projectProposals = [];
-    if (!licencePaused && typeof listProposals === "function") {
+    if (typeof listProposals === "function") {
       try {
         const res = await listProposals(dir);
         const all = (res && Array.isArray(res.proposals)) ? res.proposals : [];
@@ -119,7 +119,6 @@ export async function checkWaiting(opts) {
     projects,
     listProposals,
     desksFor,
-    licencePaused = false,
     store = {},
     readStore,
     writeStore,
@@ -131,7 +130,7 @@ export async function checkWaiting(opts) {
     hidden = null,
   } = opts || {};
 
-  const counts = await countWaiting({ projects, listProposals, desksFor, licencePaused });
+  const counts = await countWaiting({ projects, listProposals, desksFor });
 
   const currentStore = (typeof readStore === "function" ? readStore() : store) || {};
   const toldSet = new Set(Array.isArray(currentStore.told) ? currentStore.told : []);
@@ -151,7 +150,7 @@ export async function checkWaiting(opts) {
     windowState.isFocused
   );
 
-  const canToast = masterNotesOn && !isFocusedInFront && !licencePaused;
+  const canToast = masterNotesOn && !isFocusedInFront;
 
   const shownToasts = [];
   const list = Array.isArray(projects) ? projects : [];

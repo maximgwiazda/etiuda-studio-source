@@ -1,7 +1,6 @@
 /* Every line the pinned lint writes for the six fields of the format revision is a frame a Polish screen can say (board 834,
  * node tests/format-said.mjs. The lines are the engine's, planted one fault at a time; the sixteen Polish values
  * still the copywriter's carry "[PL pending] " and are counted and printed, never failed on. */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

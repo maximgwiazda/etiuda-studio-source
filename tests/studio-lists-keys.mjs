@@ -30,7 +30,6 @@
  * STUDIO_LISTS_SHOTS_ONLY=a,b names the lists, STUDIO_LISTS_SHOTS_THEMES=light the themes and STUDIO_LISTS_SHOTS_PREFIX=v2- a prefix for the file names.
  * WHAT IT CANNOT SEE: the real window, which is the window legs'. Node only.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

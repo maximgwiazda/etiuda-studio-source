@@ -47,7 +47,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { plantText } from "./plant-copy.mjs";
 import * as Sign from "../src/sign.mjs";
 import * as Store from "../src/team-store.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, seatState } from "./seated.mjs";
 import { ON_RELAY } from "./relay-team.mjs";
 import { dropEntry, dropWhere } from "./cache-drop.mjs";
 import { onTeamRecord } from "./plain-publish.mjs";
@@ -398,7 +398,7 @@ async function iw3(mainPath) {
   const watch = [];
   const shell = await loadAt("iw3", watch, mainPath);
   try {
-    fs.writeFileSync(path.join(shell.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+    seatState(path.join(shell.ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
     const listed = path.join(shell.projects, "Harbour lamps");
     fs.mkdirSync(path.join(listed, "inbox"), { recursive: true });
     const desk = path.join(listed, "desks", "k-0123456789abcdef");
@@ -593,7 +593,7 @@ async function iw5(mainPath, through) {
     fs.writeFileSync(awayFile, "no\n");
     const missing = path.join(hostile.away, "gone.ec");
     const keyFile = path.join(shell.ud, "signing-key.json");
-    fs.writeFileSync(keyFile, "{}\n");
+    if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, "{}\n");
     const leakDir = path.join(path.dirname(shell.projects), "leaked-show");
     fs.mkdirSync(leakDir, { recursive: true });
     fs.writeFileSync(path.join(leakDir, "note.ec"), "out\n");
@@ -859,15 +859,10 @@ async function iw6(mainPath) {
     const away = path.resolve(hostile.away);
     const dot = path.resolve(hostile.dotdot);
     watch.push(away, dot, hostile.unc);
-    /* A Studio that does not work: no seat certificate (licence-service.json gone) and no licence the root signed (the licence
-       file seatEnv handed it moved aside), since the gate rests on either (the licence file mends). WAS: the sign-in
-       state alone, which the gate no longer reads. */
+    /* A Studio that does not work: no seat certificate, licence-service.json gone. */
     fs.rmSync(path.join(shell.ud, "licence-service.json"), { force: true });
-    const licFile = process.env.STUDIO_LICENSE_FILE, licAside = licFile ? licFile + ".aside" : "";
-    if (licFile && fs.existsSync(licFile)) fs.renameSync(licFile, licAside);
     const unsigned = await askPeople(shell, "studio:people-list", hostile.away);
-    if (licAside && fs.existsSync(licAside)) fs.renameSync(licAside, licFile);
-    fs.writeFileSync(path.join(shell.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+    seatState(path.join(shell.ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
     const listed = path.join(shell.projects, "Harbour lamps");
     fs.mkdirSync(listed, { recursive: true });
     const outside = await askPeople(shell, "studio:people-list", hostile.away);
@@ -1060,7 +1055,7 @@ async function iw7(mainPath) {
        src/root-hold.cjs); that look is made here, as the page makes it, so that what the asks below touch is theirs. */
     await shell.ask("studio:projects");
     await settleHits(shell);
-    fs.writeFileSync(path.join(shell.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+    seatState(path.join(shell.ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
     const catalog = vol.catalog;
     const note = path.join(catalog, "note.ec");
     const inboxFile = path.join(catalog, "inbox", "p.json");
@@ -1158,6 +1153,7 @@ async function iw8(mainPath) {
     const keyPath = path.join(shell.ud, Sign.KEY_FILE);
     const keyDoc = await Sign.makeKeyFile({ passphrase: "pass" });
     fs.writeFileSync(keyPath, JSON.stringify(keyDoc, null, 1) + "\n");
+    seatState(path.join(shell.ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
     const teamId = "t-0123456789abcdef";
     const share = path.join(shell.ud, "share");
     fs.mkdirSync(share, { recursive: true });
@@ -1236,7 +1232,7 @@ async function iw9(mainPath) {
   const shell = await loadAt("iw9", [], mainPath);
   try {
     /* The wall is judged here, not the sign-in gate: this Studio is signed in under a trial, as iw3's and iw7's are. */
-    fs.writeFileSync(path.join(shell.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+    seatState(path.join(shell.ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
     const listed = path.join(shell.projects, "Harbour lamps");
     fs.mkdirSync(listed, { recursive: true });
     fs.writeFileSync(path.join(listed, "project.json"), JSON.stringify({ id: "cat-listed" }));

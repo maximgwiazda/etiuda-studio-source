@@ -9,7 +9,6 @@
  * tests/page-stand-in.mjs paints them. A finding as a Review card is tests/review-publish.mjs's. Markup and files only.
  * Section 6: a finding left as it is (the review door's "Leave as it is", project.json's findingsLeft), with its plants.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

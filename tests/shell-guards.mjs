@@ -43,7 +43,7 @@
  *      finding 26; tests/chosen-said.mjs holds the page's half)
  *   6  an installed copy removes Chromium's debugging switches before ready and takes no variable
  *      that points it at another file or folder, where the tree's own shell takes every one
- *      (6e and 6f: the same again with the US spelling of the licence variable, in a second pass; 6g: 6d again with it)
+ *      (6c: its debugging switches are removed and said)
  *   7  a launch the door refuses has written nothing: the profile's store is pinned only after
  *      the refusal has passed, in runStudio and in the installer gate's launch()
  *   8  the proxy is chosen before ready from Windows' own setting, planted and never read from the
@@ -96,8 +96,8 @@
  *      travels in the key file; this leg holds that too.
  *   20 the shell's maintenance readings report "not recorded" for both start and crash when nothing
  *      was recorded (the test architect's read)
- *   21 studioWorks, sliced from the shell, is true only on this Studio's own seat certificate or under a licence the root signed
- *      (a trial, a licence, a held file over one verified), for every state licenceState answers (21a, review xi); the licence answer carries it as works in each (21b), and the page reads none
+ *   21 Studio works only on its own seat certificate: a licence file an earlier build left beside it changes no answer, is not read and stays as
+ *      it was (21b), no verb that writes or sends an edition is reached but behind the gate (21a); the page reads the answer's works in one place and none
  *      of it (21c, 21d); every channel the shell opens is named in exactly one of OPEN_STOPPED and CLOSED_STOPPED, and neither
  *      names one it does not open (21e), each fault planted once into the table (21f to 21h)
  *   22 the gate: a Studio that does not work refuses what the table closes and reaches nothing to do it (22b), serves what it opens
@@ -118,8 +118,7 @@ import * as Engine from "../src/engine.mjs";
 import * as Studio from "../src/studio.mjs";
 import { readCatalogDocument } from "../src/diff.mjs";
 import { dropScratch } from "./scratch.mjs";
-import { seatEnv, standGateOpen, keyConfirmed, SEAT_SIGN } from "./seated.mjs";
-import { licensedOpts } from "./licensed.mjs";
+import { seatEnv, standGateOpen, withGateOpen, keyByShell, keyConfirmed, SEAT_PASS, SEAT_ROOT, SEAT_SIGN, seatState } from "./seated.mjs";
 import { withoutComments } from "./source-text.mjs";
 import { WINDOWS_VAR, WINDOWS_DAY } from "./window-wall.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
@@ -144,8 +143,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 217 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 : 246 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2; /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
-let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
+const EXPECTED = PLANTS_OFF ? 213 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 : 241 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2; /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
 const CONN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\Connections";
@@ -204,8 +202,9 @@ async function loadShell(name, o) {
   if (opts.store) fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify(opts.store));
   /* A lead signed in, the path a customer walks: with a provider offered, a Studio nobody signed in to holds publishing to a team,
      statistics and proposals (decision 16; sign-in.mjs si77 and licence-studio ls16a hold that state). */
-  if (opts.signedIn) fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
-  const seated = opts.works === "own" ? {} : await seatEnv(ud, opts.works === undefined ? true : opts.works, opts.env);
+  if (opts.signedIn) seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
+  /* "own" leaves the profile as the leg wrote it; "open" stands the gate open in memory, for a Studio with no key, which no seat can stand for. */
+  const seated = opts.works === "own" || opts.works === "open" ? {} : await seatEnv(ud, opts.works === undefined ? true : opts.works, opts.env);
   const got = { handlers: {}, heard: {}, windows: [], boxes: [], calls: [], opened: [], trashed: [], held: [], said: [], dialogs: [], saves: [],
                switched: [], removed: [], spell: [], menus: [], sent: [], children: [], logged: [], clipboard: [], js: [] };
   /* `main` loads a copy of the shell from elsewhere (section 6); `switches` are on its command line. */
@@ -433,7 +432,7 @@ async function loadShell(name, o) {
     dropEntry(main);
     dropEntry(path.join(path.dirname(main), "..", "engine", "pinned", "shell", "win-proxy.cjs"));
     dropEntry(path.join(path.dirname(main), "..", "src", "keyring-bus.cjs"));
-    got.mod = require(main);
+    got.mod = keyByShell(opts.works === "open" ? withGateOpen(main, () => require(main)) : require(main), ud);
     for (let i = 0; i < 1250 && !got.windows.length; i++) await settle();
     opened = true;
   } finally {
@@ -865,12 +864,11 @@ async function main() {
           && o.notes === "archive words" && o.override === "an override" && o.fileName === "first.ec",
       "2i the publish channel hands the thread the lead's note for the edition as sent, beside the notes, the override and the file name: "
       + JSON.stringify([o.notes, o.leadNotes, o.override, o.fileName]));
-    /* seat and seen joined (review xi): this Studio's own seat certificate and what it has seen, both the process's, never the page's. */
-    check(got.length === 1 && Object.keys(o).filter((k) => o[k] !== undefined).sort().join() === "by,fileName,leadKey,leadNotes,licenceFile,notes,override,pendingKeys,seen,teamKeys,unsealed,userData"
-          && o.licenceFile !== "C:/page/own.js" && !("licence" in o) && !("trustedKey" in o) && !("released" in o)
+    check(got.length === 1 && Object.keys(o).filter((k) => o[k] !== undefined).sort().join() === "by,fileName,key,leadKey,leadNotes,notes,override,passphrase,pendingKeys,teamKeys,unsealed,userData"
+          && !("licenceFile" in o) && !("licence" in o) && !("trustedKey" in o) && !("released" in o)
           && !("trialFrom" in o) && o.by !== "Page Person",
-      "2j the same publish hands it no licence, no key to trust, no release date no first-run day and no name of who publishes from the page, and the licence file is the process's own: "
-      + JSON.stringify(Object.keys(o).sort()) + " " + JSON.stringify(o.licenceFile));
+      "2j the same publish hands it no licence, no key to trust, no release date no first-run day and no name of who publishes from the page, and no licence file: "
+      + JSON.stringify(Object.keys(o).sort()));
   }
 
   /* 2w THE ONE DOOR'S SHELL HALF (studio-import, the test architect's read, condition 3): the file picked is asked of the thread's
@@ -1022,9 +1020,8 @@ async function main() {
       + JSON.stringify({ n: four.length, distinct: new Set(four).size, each }));
   }
 
-  /* 2v THE SAME DOOR WHERE SIGNING CANNOT HAPPEN, OR THE PUBLISH FAILS WITH THE SECRET IN HAND. Bytes the vault opens that are
-     not the key go out unsigned and the cover says the key did not open, never Signed; a key file that cannot be read says
-     so, not "no key yet". A missing project throws before publishProject's try. The fourth case is inside that try: the
+  /* 2v THE SAME DOOR WHERE SIGNING CANNOT HAPPEN, OR THE PUBLISH FAILS WITH THE SECRET IN HAND. A key
+     that does not open, or whose file does not read, holds no seat, so Studio is stopped and nothing is published. A missing project throws before publishProject's try. The fourth case is inside that try: the
      project is read, the secret is handed on because the key opens, and the publisher then refuses because that edition's
      name is already taken in the archive. The name is taken by a file: a directory is an edition, and stampEdition steps
      past it, so the refusal would land before the key is opened. The fifth is the share's own taken name, also after the
@@ -1044,17 +1041,13 @@ async function main() {
     const added1 = drifted(env1);
     const files1 = written(r1);
     s1.done();
-    const o1 = (s1.calls.find((c) => c[0] === "publishProject") || [])[2] || {};
-    const g1 = (p1 && p1.signing) || {};
-    const ec1 = r1 && !r1.error && r1.ec ? JSON.parse(fs.readFileSync(r1.ec, "utf8")) : null;
+    const stoppedAll = (s, ...rs) => rs.every((r) => !!r && !!r.said && r.said.why === "stopped") && !s.calls.some((c) => /^publish/.test(c[0]));
     fs.writeFileSync(at, "{ not a key file");
     const s2 = await loadShell("publish-unsigned", { thread: realThread, env: projectsBeside(dir) });
     const p2 = await s2.ask("studio:publish-plan", dir);
     const r2 = await s2.ask("studio:publish", dir, {});
     await drained();
     s2.done();
-    const o2 = (s2.calls.find((c) => c[0] === "publishProject") || [])[2] || {};
-    const g2 = (p2 && p2.signing) || {};
     fs.writeFileSync(at, JSON.stringify(Sg2.osFile(pair, FAKE_VAULT_STORAGE.encryptString(pair.der)), null, 1));
     const s3 = await loadShell("publish-unsigned", { thread: realThread, env: projectsBeside(dir) });
     const env3 = envCopy();
@@ -1102,15 +1095,13 @@ async function main() {
       + holds(spelt(pair.der), r4, files4.text, added4.join("\n"), ...surfaces(s4))
       + holds(spelt(pair.der), r5, files5.text, added5.join("\n"), ...surfaces(s5))
       + (readable ? 0 : 1);
-    check(g1.opens === false && !!g1.keyId && !("passphrase" in o1) && !!ec1 && !ec1.sig
-          && g2.opens === false && g2.unreadable === true && !g2.keyId && !("passphrase" in o2) && !!(r2 && !r2.error)
+    check(stoppedAll(s1, p1, r1) && stoppedAll(s2, p2, r2)
           && o3.passphrase === String(pair.der) && !!r3 && !!r3.error
           && o4.passphrase === String(pair.der) && !!(r4 && r4.error) && taken && leaks === 0,
-      "2v bytes that do not open the key go out unsigned and the plan says it did not open; an unreadable key file says so and"
-      + " goes out unsigned; a missing project, the archive's taken name and the share's taken name each reply with an error"
+      "2v under a key that does not open, or whose file does not read, Studio is stopped and publishes nothing; a missing project, the archive's taken name and the share's taken name each reply with an error"
       + " after the secret was in hand, and none of the replies, stdout, the log, a send, a child's argv or environment, or a"
       + " file the publish wrote carries a spelling of what the vault opened: "
-      + JSON.stringify([g1.opens, !!g1.keyId, "passphrase" in o1, !!(ec1 && ec1.sig), g2.unreadable, !!(r2 && !r2.error), !!(r3 && r3.error), !!(r4 && r4.error), taken, leaks]));
+      + JSON.stringify([stoppedAll(s1, p1, r1), stoppedAll(s2, p2, r2), !!(r3 && r3.error), !!(r4 && r4.error), taken, leaks]));
     /* The missing project throws before publishProject's try, and the shell's guard turns that throw into an error
        the page can read, so deleting the try stays green on 2v. A lint refusal is returned only from inside the try. */
     const dirL = await signProject("publish-lint");
@@ -1119,7 +1110,7 @@ async function main() {
     draft.cards[0].title.en = "";
     fs.writeFileSync(draftAt, JSON.stringify(draft));
     let back;
-    try { back = await St2.publishProject(dirL, await licensedOpts()); }
+    try { back = await St2.publishProject(dirL); }
     catch (e) { back = { threw: String(e && (e.refusal || e.message) || e) }; }
     check(back && back.refused === "lint" && Array.isArray(back.errors) && back.errors.length > 0 && !back.threw,
       "2v1 a catalog the lint refuses comes back from publishProject as a refusal, which is the try, and is not thrown past it: "
@@ -1226,7 +1217,7 @@ async function main() {
     const statsHanded = sc[2] || {};
     const pageHex = pageKey.toString("hex");
     check(sc.length === 3 && typeof statsHanded.key === "string" && statsHanded.key.endsWith("signing-key.json")
-          && statsHanded.passphrase === "" && !statsHanded.teamKeys
+          && statsHanded.passphrase === SEAT_PASS && !statsHanded.teamKeys
           && JSON.stringify(statsHanded).indexOf(pageHex) < 0 && !("teamKey" in (st || {})),
       "2za statistics are read with this process's signing key, and a team key the page sent is not handed over: "
       + JSON.stringify([statsHanded.key, statsHanded.passphrase, !!statsHanded.teamKeys, sc.length]));
@@ -1630,7 +1621,7 @@ async function main() {
     const forged = place ? Object.assign({}, place.copy, { der: otherPair.der }) : null;
     const storeThread = (verb, ...a) => (["storeCopy", "storeOpen"].indexOf(verb) >= 0
       ? Promise.resolve().then(() => St[verb](...a)) : Promise.resolve({ verb }));
-    const t = await loadShell("key-restored", { thread: storeThread });
+    const t = await loadShell("key-restored", { works: false, thread: storeThread });
     const newAt = Sg.defaultKeyFile(path.join(SCRATCH, "key-restored"));
     const wrong = place ? await storeSides(t).adopt({ copy: forged, pub: place.pub }, "adopt") : null;
     const noneYet = !fs.existsSync(newAt);
@@ -1789,7 +1780,7 @@ async function main() {
       const place = await storePlace(s);
       s.done();
       closed = true;
-      fresh = await loadShell(name + "-fresh", { thread: storeThread });
+      fresh = await loadShell(name + "-fresh", { works: false, thread: storeThread });
       const freshAt = Sg.defaultKeyFile(path.join(SCRATCH, name + "-fresh"));
       const plantedFresh = plantFresh ? await plantFresh(Sg, freshAt) : {};
       const planted = Object.assign({}, plantedHome, plantedFresh);
@@ -2126,25 +2117,17 @@ async function main() {
     standGateOpen(path.join(inst, "shell", "main.js"));
     const V = (n) => path.join(SCRATCH, "planted", n);
     for (const d of ["projects", "root", "share", "pack"]) fs.mkdirSync(V(d), { recursive: true });
-    for (const f of ["rows.csv", "old.js", "key.json", "licence.js"]) fs.writeFileSync(V(f), "");
+    for (const f of ["rows.csv", "old.js"]) fs.writeFileSync(V(f), ""); /* key.json is the seat's to write (tests/seated.mjs) */
     const env = { STUDIO_NET_LOG: V("net.json"), STUDIO_NO_PROXY_SERVER: "off", STUDIO_PROJECTS: V("projects"),
-      STUDIO_SIGNING_KEY: V("key.json"), STUDIO_LICENCE_FILE: V("licence.js"), STUDIO_TEST_ROOT: V("root"),
+      STUDIO_SIGNING_KEY: V("key.json"), STUDIO_TEST_ROOT: V("root"),
       STUDIO_TEST_FILE: V("rows.csv"), STUDIO_TEST_V1: V("old.js"),
       STUDIO_TEST_SAVE: V("out.ec"), STUDIO_TEST_PACK: V("pack") };
     const planted = Object.values(env).filter((v) => v !== "off");
     const DEBUG = ["remote-debugging-port", "remote-debugging-pipe"];
     const strings = (x, acc) => { if (typeof x === "string") acc.push(x);
       else if (x && typeof x === "object") Object.values(x).forEach((v) => strings(v, acc)); return acc; };
-    /* THE SECOND PASS is the same environment with the US spelling of the licence variable in place
-       of the British one. Both together would hide one: the shell reads STUDIO_LICENSE_FILE first, so
-       the British path is never taken beside it and 6a would fail for the wrong reason. */
-    const env2 = Object.assign({}, env, { STUDIO_LICENSE_FILE: V("licence-us.js") });
-    delete env2.STUDIO_LICENCE_FILE;
-    fs.writeFileSync(V("licence-us.js"), "");
-    const planted2 = Object.values(env2).filter((v) => v !== "off");
-    const read = async (main, e, list, tag) => {
-      e = e || env; list = list || planted;
-      const s = await loadShell((main ? "installed" : "tree-env") + (tag || ""), { env: e, main, switches: DEBUG });
+    const read = async (main) => {
+      const s = await loadShell(main ? "installed" : "tree-env", { env, main, switches: DEBUG });
       const answers = [];
       for (const [ch, ...a] of [["studio:projects"], ["studio:pick-root", "t"],
         ["studio:import-pick", "t", {}], ["studio:v1-pick", "t"], ["studio:bring-pick", "t", "All files"], ["studio:export-pick", "t", "n"],
@@ -2152,7 +2135,7 @@ async function main() {
         ["studio:publish-plan", "d"]]) answers.push(await s.ask(ch, ...a));
       s.done();
       const seen = strings([answers, s.calls, s.switched], []).map((v) => path.resolve(v.replace(/^log-net-log=/, "")));
-      return { s, took: list.filter((p) => seen.indexOf(path.resolve(p)) > -1) };
+      return { s, took: planted.filter((p) => seen.indexOf(path.resolve(p)) > -1) };
     };
     const tree = await read(null), installed = await read(path.join(inst, "shell", "main.js"));
     check(tree.took.length === planted.length && tree.s.dialogs.length === 0
@@ -2175,39 +2158,10 @@ async function main() {
       + (installed.took.length ? " " + JSON.stringify(installed.took) : "") + ", opens a dialog at each of"
       + " the six pickers (" + installed.s.dialogs.length + "), and its switches are "
       + JSON.stringify(installed.s.switched));
-    const tree2 = await read(null, env2, planted2, "-us"), installed2 = await read(path.join(inst, "shell", "main.js"), env2, planted2, "-us");
-    check(tree2.took.length === planted2.length && tree2.s.dialogs.length === 0,
-      "6e CONTROL of the second pass: with the US spelling STUDIO_LICENSE_FILE planted in place of the British one, the tree's shell takes all "
-      + tree2.took.length + " of " + planted2.length + " planted paths"
-      + (tree2.took.length < planted2.length ? " (not " + JSON.stringify(planted2.filter((p) => tree2.took.indexOf(p) < 0)) + ")" : ""));
-    check(installed2.took.length === 0 && installed2.s.dialogs.length === 6,
-      "6f an installed copy under the second pass takes " + installed2.took.length + " planted path(s)"
-      + (installed2.took.length ? " " + JSON.stringify(installed2.took) : "") + " and opens a dialog at each of the six pickers ("
-      + installed2.s.dialogs.length + ")");
     check(JSON.stringify(installed.s.removed) === JSON.stringify(DEBUG)
           && installed.s.said.filter((l) => /is not taken by an installed Studio/.test(l)).length === 2,
       "6c an installed copy removes " + JSON.stringify(installed.s.removed) + " before ready and says so in "
       + installed.s.said.filter((l) => /is not taken/.test(l)).length + " line(s)");
-    /* The publish's own fallback, which the command line reaches without the shell. */
-    const pub = async (root) => { try { return (await import(pathToFileURL(path.join(root, "src", "publish.mjs")).href)).licenceFileFor; }
-                                  catch (e) { return null; } };
-    const was = process.env.STUDIO_LICENCE_FILE, ud = path.join(SCRATCH, "publish-user-data");
-    process.env.STUDIO_LICENCE_FILE = env.STUDIO_LICENCE_FILE;
-    const fromTree = await pub(ROOT), fromInst = await pub(inst);
-    const t = fromTree && fromTree({ userData: ud }), i = fromInst && fromInst({ userData: ud });
-    if (was === undefined) delete process.env.STUDIO_LICENCE_FILE; else process.env.STUDIO_LICENCE_FILE = was;
-    check(t === env.STUDIO_LICENCE_FILE && typeof i === "string" && path.dirname(i) === ud,
-      "6d a publish with no licence file named takes STUDIO_LICENCE_FILE in the tree (" + (t === env.STUDIO_LICENCE_FILE)
-      + ") and the profile's own file when installed: " + (fromInst ? JSON.stringify(i) : "no licenceFileFor in src/publish.mjs"));
-    /* 6d AGAIN with the US spelling, which the fallback reads first: the shell's 6e and 6f closed the shell's half of it. */
-    const wasUs = process.env.STUDIO_LICENSE_FILE, wasGb = process.env.STUDIO_LICENCE_FILE;
-    process.env.STUDIO_LICENSE_FILE = env2.STUDIO_LICENSE_FILE; delete process.env.STUDIO_LICENCE_FILE;
-    const tUs = fromTree && fromTree({ userData: ud }), iUs = fromInst && fromInst({ userData: ud });
-    if (wasUs === undefined) delete process.env.STUDIO_LICENSE_FILE; else process.env.STUDIO_LICENSE_FILE = wasUs;
-    if (wasGb === undefined) delete process.env.STUDIO_LICENCE_FILE; else process.env.STUDIO_LICENCE_FILE = wasGb;
-    check(tUs === env2.STUDIO_LICENSE_FILE && typeof iUs === "string" && path.dirname(iUs) === ud,
-      "6g 6d again with the US spelling STUDIO_LICENSE_FILE: a publish takes it in the tree (" + (tUs === env2.STUDIO_LICENSE_FILE)
-      + ") and the profile's own file when installed: " + (fromInst ? JSON.stringify(iUs) : "no licenceFileFor in src/publish.mjs"));
   }
 
   /* ---- 6h, 6i. THE ROOT A RELAY GRANT TRACES TO IS THE VENDOR'S IN AN INSTALLED STUDIO (board 935, slice G3)
@@ -2237,7 +2191,7 @@ async function main() {
       : verb === "startRelayTeam" ? Promise.reject(new Error("the press reached the thread")) : {};
     const press = async (name, main) => {
       const keyFile = plant(name);
-      const s = await loadShell(name, { main, thread, env: { STUDIO_SIGNING_KEY: keyFile, STUDIO_KEY_PASSPHRASE: "x", STUDIO_RELAY_ROOT: kit.ROOT.pub } });
+      const s = await loadShell(name, { main, thread, env: { STUDIO_SIGNING_KEY: keyFile, STUDIO_KEY_PASSPHRASE: "a passphrase for the relay root gate", STUDIO_RELAY_ROOT: kit.ROOT.pub } });
       const reply = await s.ask("studio:team-new"); /* was studio:team-relay on a catalog, retired 2026-11-26: the same judge, with no catalog */
       s.done();
       return { s, reply, reached: s.calls.some((c) => c[0] === "startRelayTeam") };
@@ -3103,7 +3057,7 @@ async function main() {
     const known = seatOf("nela"), stranger = seatOf("piotr");
     const signedIn = (ud) => {
       fs.mkdirSync(ud, { recursive: true });
-      fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: DOOR_REF }));
+      seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: DOOR_REF });
     };
     const keepPerson = (ud, tid) => fs.writeFileSync(path.join(ud, "team-people.json"),
       JSON.stringify({ [tid]: { [personOf("nela")]: { code: "NEKA0123456789AB", at: Date.now() - DOOR_DAY } } }));
@@ -3315,7 +3269,7 @@ async function main() {
     w.done();
 
     /* 18f A KEY THAT NEEDS ITS PASSPHRASE: a known person's request is not let in while the key
-       does not open, the screen says so, and the run after it opens lets the desk in with nothing changed in the folder. */
+       does not open, since Studio is stopped then, and the run after it opens lets the desk in with nothing changed in the folder. */
     const ud3 = path.join(SCRATCH, "invite-wait");
     signedIn(ud3);
     const key3 = path.join(ud3, "pass-key.json"), lk = await Sg2.makeKeyFile({ passphrase: "pass-word-here" });
@@ -3339,14 +3293,10 @@ async function main() {
     await settled(() => rosterOf(share3).some((e) => e.desk && e.desk.id === d4 && e.door === "auto"), 600);
     const admits1 = rosterOf(share3).filter((e) => e.desk && e.desk.id === d4).length, in1 = rosterOf(share3).some((e) => e.desk && e.desk.id === d4 && e.door === "auto");
     v.done();
-    const row4 = ((said3 && said3.requests) || []).find((r) => r.id === d4) || {};
-    /* P2: the row's state ("asks", the door's code stage) is gone with the code door; the request is still listed, and names no invitation. */
-    /* MOVED (the hand-carried link removed): the screen's keyOpens went with the invitation facts that carried it; the page read none. */
-    check(held0 === 0 && !in0 && !!said3 && !said3.error && !!row4.id
-          && row4.invite === undefined && shutSame && admits1 === 1 && in1,
-      "18f with a signing key that needs its passphrase, a known person's request is not let in and the screen lists it, and the"
+    check(held0 === 0 && !in0 && !!said3 && !!said3.said && said3.said.why === "stopped" && shutSame && admits1 === 1 && in1,
+      "18f with a signing key that needs its passphrase Studio is stopped: a known person's request is not let in, and the"
       + " team file's bytes are the same while the key is shut; once it opens, the next run lets the desk in at the door with"
-      + " nothing changed in the folder: " + JSON.stringify([held0, in0, !!row4.id, row4.invite || null, shutSame, admits1, in1]));
+      + " nothing changed in the folder: " + JSON.stringify([held0, in0, said3 && said3.said && said3.said.why, shutSame, admits1, in1]));
   }
 
   /* ---- 19. NO PUBLISH AND NO SEAL MAKES THE KEY (the sense pass of 2026-10-14, finding 9, retired 2026-11-26) -------------------
@@ -3367,7 +3317,7 @@ async function main() {
        a key under the vault, signs that edition with it and lists it in the ring beside it, and asks the page for the backup nudge; the next publish signs with the same key,
        makes no other and asks no nudge". Now: the plan promises none, the publish keeps no key and the edition goes out unsigned, with no key in the reply and no nudge, twice. */
     const dirA = await signProject("first-key-project");
-    const sA = await loadShell("first-key", { thread: realThread, env: projectsBeside(dirA) });
+    const sA = await loadShell("first-key", { works: "open", thread: realThread, env: projectsBeside(dirA) });
     const atA = keyAt("first-key"), noneBefore = !fs.existsSync(atA);
     const planA = await sA.ask("studio:publish-plan", dirA);
     const r1 = await sA.ask("studio:publish", dirA, { notes: "the first edition" });
@@ -3396,7 +3346,7 @@ async function main() {
     const TmB = await import(pathToFileURL(path.join(ROOT, "src", "team.mjs")).href);
     const heldB = (await TmB.heldTeam(shareB, { key: otherAt })).team;
     await TmB.writeTeam(shareB, TmB.withSealed(heldB, false, null), { key: otherAt, passphrase: String(other.der) });
-    const sB = await loadShell("first-key-theirs", { signedIn: true, thread: realThread, env: projectsBeside(dirB) });
+    const sB = await loadShell("first-key-theirs", { works: "open", signedIn: true, thread: realThread, env: projectsBeside(dirB) });
     const atB = keyAt("first-key-theirs");
     const planB = await sB.ask("studio:publish-plan", dirB);
     const rB = await sB.ask("studio:publish", dirB, { notes: "n" });
@@ -3410,7 +3360,7 @@ async function main() {
 
     /* 19d CONTROL: a computer that cannot keep a key publishes unsigned as before, with nothing made and nothing refused */
     const dirD = await signProject("first-key-novault-project");
-    const sD = await loadShell("first-key-novault", { platform: "win32", thread: realThread,
+    const sD = await loadShell("first-key-novault", { works: "open", platform: "win32", thread: realThread,
       env: projectsBeside(dirD),
       safeStorage: Object.assign({}, FAKE_VAULT_STORAGE, { isEncryptionAvailable: () => false }) });
     const atD = keyAt("first-key-novault");
@@ -3442,7 +3392,7 @@ async function main() {
     const editProject = (dir, fn) => { const at = path.join(dir, "project.json"), p = JSON.parse(fs.readFileSync(at, "utf8")); fn(p);
       fs.writeFileSync(at, JSON.stringify(p, null, 1)); };
     const pressAll = async (name, dir) => {
-      const s = await loadShell(name, { thread: realThread, env: projectsBeside(dir) });
+      const s = await loadShell(name, { works: "open", thread: realThread, env: projectsBeside(dir) });
       const plan = await s.ask("studio:publish-plan", dir), pub = await s.ask("studio:publish", dir, { notes: name });
       s.done();
       return { made: fs.existsSync(keyAt(name)), makes: !!(plan && plan.signing && plan.signing.makes),
@@ -3503,7 +3453,7 @@ async function main() {
       fs.writeFileSync(heldAt, JSON.stringify(Sg2.osFile(held, FAKE_VAULT_STORAGE.encryptString(held.der)), null, 1));
       const place = { copy: St2.storeCopy(heldAt, String(held.der), {}).copy, pub: held.public };
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-      const s = await loadShell(name, { env: projectsBeside(dir), thread: (verb, ...a) =>
+      const s = await loadShell(name, { works: "open", env: projectsBeside(dir), thread: (verb, ...a) =>
         (holdOpen ? verb === "storeOpen" : verb === "teamFacts") ? wait(400).then(() => realThread(verb, ...a)) : Promise.resolve().then(() => realThread(verb, ...a)) });
       const [back, pub] = await Promise.all([storeSides(s).adopt(place, "adopt"), s.ask("studio:publish", dir, { notes: name })]);
       s.done();
@@ -3634,7 +3584,7 @@ async function main() {
       s.done(); s = null;
       const copyDoc = place ? place.copy : {};
       /* MOVED (B1b): was the restore's pick and its passphrase on a fresh profile; now the store's adoption there. */
-      fresh = await loadShell("a3-fresh", { signedIn: true, env: { STUDIO_PROJECTS: path.join(SCRATCH, "a3-project") }, thread: realThread });
+      fresh = await loadShell("a3-fresh", { works: "open", signedIn: true, env: { STUDIO_PROJECTS: path.join(SCRATCH, "a3-project") }, thread: realThread });
       const freshHome = path.join(SCRATCH, "a3-fresh");
       const freshKey = Sg2.defaultKeyFile(freshHome);
       const restored = place ? await storeSides(fresh).adopt(place, "adopt") : false;
@@ -3755,116 +3705,99 @@ async function main() {
   }
 
   /* ---- 21. DOES THIS STUDIO WORK, AND WHAT STAYS OPEN WHEN IT DOES NOT (the gate's first half:
-     sign in first, one 14-day trial, nothing before it). Nothing consults either yet, so this section holds their shape alone:
-     studioWorks against every state src/licence.mjs's licenceState can answer, read off its text, so a state added there turns
-     21a until it is judged; the licence answer's works in each state, reached through the shell as the page asks; and the table
+     sign in first, one 14-day trial, nothing before it): the verbs that write an edition, read off the shell's text as written, each behind
+     the gate (21a); the licence answer's works in each state a profile can be in, reached through the shell as the page asks; and the table
      against the channels the loaded shell opened, through answer() (ipcMain.handle) and hear() (ipcMain.on), the only two ways
      a channel is opened (21e counts ipcMain once in the shell's code and nowhere else in shell/ or src/). ---- */
   {
     const mainText = fs.readFileSync(MAIN, "utf8");
-    const fnAt = mainText.indexOf("\nfunction studioWorks(");
-    const fnEnd = fnAt < 0 ? -1 : mainText.indexOf("\n}\n", fnAt);
-    const studioWorks = fnAt < 0 || fnEnd < 0 ? null
-      : vm.runInNewContext(mainText.slice(fnAt, fnEnd + 2) + "\nstudioWorks;", {}, { filename: "studio-works-slice.js" });
-    const licText = fs.readFileSync(path.join(ROOT, "src", "licence.mjs"), "utf8");
-    const body = (name) => { const at = licText.indexOf(name); return at < 0 ? "" : licText.slice(at, licText.indexOf("\n}\n", at)); };
-    const statuses = [...new Set(Array.from((body("async function licenceState(") + body("function heldOpen(")).matchAll(
-      /status:\s*(?:\w+\s*\?\s*)?"([a-z-]+)"(?:\s*:\s*"([a-z-]+)")?/g), (m) => [m[1], m[2]]).flat().filter(Boolean))].sort();
-    const KNOWN = ["active", "held", "none", "paid-ended", "trial", "trial-ended"];
-    /* Since the ruling (review xi): this Studio's own seat certificate holding, or a licence the root signed by hand
-       under these states. It was: a sign-in's state under them. */
-    const UNDER = ["active", "held", "trial"];
-    const wrong = [];
-    for (const status of statuses) for (const root of [false, true]) for (const seated of [false, true]) {
-      let got;
-      try { got = studioWorks(Object.assign({ status }, root ? { root: true } : {}), seated); } catch (e) { got = "threw " + (e && e.message); }
-      if (got !== (seated || (root && UNDER.includes(status)))) wrong.push(status + "/" + root + "/" + seated + "=" + got);
-    }
-    const edges = studioWorks ? [studioWorks(null, false), studioWorks({ status: "active" }, false), studioWorks({ status: "active", root: "yes" }, "yes"), studioWorks()] : [true];
-    check(!!studioWorks && JSON.stringify(statuses) === JSON.stringify(KNOWN) && wrong.length === 0 && edges.every((v) => v === false),
-      "21a studioWorks is true where this Studio's own seat certificate holds, or under a licence the root signed in " + UNDER.join(", ")
-      + ", for each of licenceState's " + statuses.length + " states (" + statuses.join(", ") + "); a service-issued licence alone, nothing"
-      + " held, and anything but true are false" + (wrong.length ? "; wrong: " + wrong.join(" ") : ""));
+    /* 21a: publishing asks for no licence of its own, so the gate is all that stops it. The one call that writes an edition stands in
+       studio:publish's own answer, which the table closes; every other verb of an edition stands there too, or in the two functions that send
+       a team what it is owed, which only a sync and studio:publish call; and answer() and the sync refuse where Studio does not work. */
+    const setNamed = (name) => { const at = mainText.indexOf("const " + name + " = new Set(["); return at < 0 ? [] : Array.from(vm.runInNewContext("(" + mainText.slice(mainText.indexOf("[", at), mainText.indexOf("]);", at) + 1) + ")", {})); };
+    const gated = (text) => {
+      const heads = Array.from(text.matchAll(/^ ?answer\("([^"]+)"|^(?:async )?function (\w+)\(/gm), (m) => ({ at: m.index, ch: m[1] || "", fn: m[2] || "" }));
+      const home = (at) => heads.filter((h) => h.at < at).pop() || { ch: "", fn: "" };
+      const homes = (re) => Array.from(text.matchAll(re), (m) => { const h = home(m.index); return h.ch || h.fn; });
+      const closed = new Set(setNamed("CLOSED_STOPPED")), open = new Set(setNamed("OPEN_STOPPED"));
+      const behind = (h) => closed.has(h) && !open.has(h);
+      const once = text.slice(text.indexOf("\nasync function relayOnceNow()"), text.indexOf("\n}\n", text.indexOf("\nasync function relayOnceNow()")));
+      return { writes: homes(/thread\.call\("publishProject"/g), stray: homes(/thread\.call\("(?:publish\w*|sendOwedTo|owedSent)"/g).filter((h) => !behind(h) && !["owedSettled", "owedToTeam"].includes(h)),
+        sent: homes(/(?<!function )\b(?:owedSettled|owedToTeam)\(/g).filter((h) => !behind(h) && !["owedSettled", "relayOnceNow"].includes(h)),
+        gate: /if \(!OPEN_STOPPED\.has\(channel\) && !\(await worksNow\(\)\)\) return stoppedAnswer\(\);/.test(text)
+          && /!\(await worksNow\(\)\)\) return;/.test(once) && once.indexOf("worksNow()") < once.indexOf("owedSettled()"),
+        behind: behind("studio:publish") && behind("studio:publish-plan") };
+    };
+    const held = (g) => g.writes.join() === "studio:publish" && !g.stray.length && !g.sent.length && g.gate && g.behind;
+    const callers = ["src", "shell"].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => /\.(c|m)?js$/.test(f)).map((f) => d + "/" + f))
+      .filter((f) => /(?<!function )\bpublishFull\(/.test(withoutComments(fs.readFileSync(path.join(ROOT, f), "utf8"), f).replace(/^async function publish\(o\).*$/m, "")));
+    const g = gated(mainText), loose = gated(mainText.replace(/^ ?answer\("studio:publish-plan"/m, (m) => m.replace("answer(\"studio:publish-plan\"", "answer(\"studio:projects\"")));
+    check(held(g) && callers.join() === "src/studio.mjs" && !held(loose),
+      "21a the verb that writes an edition is called once, in studio:publish, and every other verb of an edition stands behind the gate with it; the module's"
+      + " publishFull is called by Studio's own publish alone; CONTROL: one standing in a channel the table opens is found: " + JSON.stringify([g, callers, loose.stray]));
 
-    /* 21b: each state put on a Studio as a lead's would be, a licence file at STUDIO_LICENSE_FILE signed by a throwaway root
-       STUDIO_VENDOR_KEY names, and licence-service.json as a sign-in, an administrator or an activation before it leaves it. The
-       held file is one the system refuses with EBUSY for as long as the read is asked, as licence-handling 15 plants it. */
+    /* 21b: each state a profile can be in, with and without a licence file an earlier build left beside Studio's data. Every such file is
+       whole and signed by the root this Studio trusts, so it is the one an earlier build worked on, or stopped at. A Studio that holds a seat
+       works whatever the file says; one that holds none is opened by nothing in it; and the file is not read, not said and left as it was. */
     const L = await import(pathToFileURL(path.join(ROOT, "src", "licence.mjs")).href);
-    const pair = crypto.generateKeyPairSync("ed25519");
-    const rootPub = pair.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
     const asFile = (doc) => "window.E_LICENSE = " + JSON.stringify(doc, null, 1) + ";\n";
-    const DAY = 86400000;
-    const paid = asFile(await L.createTestLicence({ issued: "2026-09-01", updatesUntil: "2027-09-01" }, pair.privateKey, "test-root"));
-    const paidOff = asFile(await L.createTestLicence({ issued: "2026-01-01", updatesUntil: "2027-01-01", paidUntil: Date.parse("2026-02-01T00:00:00Z") },
-      pair.privateKey, "test-root"));
-    const trialOn = asFile(await L.createTestTrialLicence({ issued: new Date().toISOString().slice(0, 10), ends: Date.now() + 7 * DAY },
-      pair.privateKey, "test-root"));
-    const trialOff = asFile(await L.createTestTrialLicence({ issued: "2026-01-01", ends: Date.parse("2026-01-15T00:00:00Z") },
-      pair.privateKey, "test-root"));
+    const DAY = 86400000, LEFT = "etiuda-studio-license.js";
+    const paid = asFile(await L.createTestLicence({ issued: "2026-09-01", updatesUntil: "2099-09-01" }, SEAT_SIGN, "test-root"));
+    const paidOff = asFile(await L.createTestLicence({ issued: "2026-01-01", updatesUntil: "2027-01-01", paidUntil: Date.parse("2026-02-01T00:00:00Z") }, SEAT_SIGN, "test-root"));
+    const trialOn = asFile(await L.createTestTrialLicence({ issued: new Date().toISOString().slice(0, 10), ends: Date.now() + 7 * DAY }, SEAT_SIGN, "test-root"));
+    const trialOff = asFile(await L.createTestTrialLicence({ issued: "2026-01-01", ends: Date.parse("2026-01-15T00:00:00Z") }, SEAT_SIGN, "test-root"));
     const SIGNED = { by: "signin", provider: "microsoft" };
+    const PAYS = Object.assign({}, SIGNED, { licenceShown: { org: "Harbour Ltd", seats: 3, updatesUntil: "2099-01-01", paidUntil: null } });
+    const TRIES = Object.assign({}, SIGNED, { licenceShown: { trialEnds: Date.now() + 5 * DAY } }), TRIED = Object.assign({}, SIGNED, { licenceShown: { trialEnds: Date.now() - 5 * DAY } });
     const ADMIN = { by: "admin", provider: "microsoft", adminCard: { org: "Org", seats: { held: 1, of: 7 } } };
-    /* [what the state is, licence-service.json, the licence file's text, the store, STUDIO_RELEASED, held, works, the status] */
-    /* Since the ruling (review xi) a licence the root signed by hand works with no sign-in, the one narrow path, so
-       the rows with nobody signed in, an administrator and an activation by key under such a licence now work (were: did not). This
-       harness's licences are the root's; the gate on a service-issued licence and the seat certificate is licence-studio lsx1. */
+    /* [what the state is, licence-service.json, whether a seat is held, the file's text, works, the status] */
     const STATES = [
-      ["nobody signed in, no licence", null, null, null, null, false, false, "none"],
-      ["signed in, no licence", SIGNED, null, null, null, false, false, "none"],
-      ["signed in, a store an older Studio left naming a first-run day", SIGNED, null, { trialFrom: "2020-01-01" }, null, false, false, "none"],
-      ["signed in, a file that cannot be used", SIGNED, "not a licence\n", null, null, false, false, "none"],
-      ["signed in, a trial running", SIGNED, trialOn, null, null, false, true, "trial"],
-      ["signed in, a trial ended", SIGNED, trialOff, null, null, false, false, "trial-ended"],
-      ["signed in, a paid licence ended", SIGNED, paidOff, null, null, false, false, "paid-ended"],
-      ["signed in, a licence", SIGNED, paid, null, null, false, true, "active"],
-      ["signed in, a licence whose updates ended before this build was released, read as any licence", SIGNED, paid, null, "2099-06-01", false, true, "active"],
-      /* Since review xi (A1) a held file rests only on a licence this Studio verified at that path: read once first ("after"), it is
-         held and works. The row was read only while held; the shell reads its licence as it starts, so "never read" is licence-handling xi1a. */
-      ["signed in, a licence file another program holds after this Studio read it", SIGNED, paid, null, null, "after", true, "held"],
-      ["an administrator, a licence the root signed", ADMIN, paid, null, null, false, true, "active"],
-      ["nobody signed in, a licence the root signed", null, paid, null, null, false, true, "active"],
-      ["activated by a purchase key before sign-in, a licence the root signed", { by: "key" }, paid, null, null, false, true, "active"],
-      ["nobody signed in, a trial the root signed, running", null, trialOn, null, null, false, true, "trial"],
+      ["nobody signed in", null, false, null, false, "none"],
+      ["signed in, no seat", SIGNED, false, null, false, "none"],
+      ["nobody signed in, a valid licence left", null, false, paid, false, "none"],
+      ["signed in, no seat, a valid licence left", SIGNED, false, paid, false, "none"],
+      ["signed in, no seat, a running trial left", SIGNED, false, trialOn, false, "none"],
+      ["signed in, no seat, a file that is no licence", SIGNED, false, "not a licence\n", false, "none"],
+      ["an administrator, a valid licence left", ADMIN, false, paid, false, "none"],
+      ["activated by a purchase key, a valid licence left", { by: "key" }, false, paid, false, "none"],
+      ["the service said the trial ended, a running trial left", TRIED, false, trialOn, false, "trial-ended"],
+      ["a seat held", PAYS, true, null, true, "active"],
+      ["a seat held, an ended trial left", PAYS, true, trialOff, true, "active"],
+      ["a seat held, an ended paid licence left", PAYS, true, paidOff, true, "active"],
+      ["a seat held, a file that is no licence", PAYS, true, "not a licence\n", true, "active"],
+      ["a seat held under a trial, an ended trial left", TRIES, true, trialOff, true, "trial"],
     ];
-    const seen = [];
+    const seen = [], answers = {};
     for (let i = 0; i < STATES.length; i++) {
-      const [name, service, text, store, released, held, works, status] = STATES[i];
-      const id = "works-" + (i + 1), ud = path.join(SCRATCH, id), file = path.join(ud, "etiuda-studio-license.js");
+      const [name, service, seat, text, works, status] = STATES[i];
+      const id = "works-" + (i + 1), ud = path.join(SCRATCH, id), file = path.join(ud, LEFT), touched = [], was = {};
       fs.mkdirSync(ud, { recursive: true });
       if (service) fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(service));
       if (text !== null) fs.writeFileSync(file, text);
-      const s = await loadShell(id, { works: "own", ...(store ? { store } : {}), env: { STUDIO_VENDOR_KEY: rootPub, STUDIO_LICENSE_FILE: file,
-        STUDIO_LICENCE_FILE: null, STUDIO_RELEASED: released, ETIUDA_SIGNIN_LAB: null } });
-      const realRead = fs.readFileSync;
-      if (held === "after") { try { await s.ask("studio:licence"); } catch { /* the held ask below says it */ } }
-      if (held) fs.readFileSync = function (p, ...rest) {
-        if (typeof p === "string" && path.resolve(p) === path.resolve(file)) {
-          const err = new Error("EBUSY: resource busy or locked, open '" + p + "'");
-          err.code = "EBUSY"; err.syscall = "open"; err.path = p;
-          throw err;
-        }
-        return realRead.call(this, p, ...rest);
-      };
-      let r = null;
-      try { r = await s.ask("studio:licence"); } finally { fs.readFileSync = realRead; s.done(); }
-      const lic = r && r.licence;
-      const ok = !!r && !r.error && typeof r.works === "boolean" && r.works === works && !!lic && lic.status === status
-        && (status !== "none" || !!lic.unusable === (text !== null))
-        /* THE REFUSED FILE NAME rides the answer (class B, 2026-11-22): the name and not the path, for the door to say. */
-        && (!(status === "none" && text !== null) || (lic.unusable && lic.unusable.file === "etiuda-studio-license.js"));
-      seen.push(name + " " + (r && r.works) + (ok ? "" : " WRONG(" + JSON.stringify(r && (r.error || lic)).slice(0, 160) + ")"));
+      for (const n of ["readFileSync", "openSync", "statSync", "existsSync"]) {
+        const real = was[n] = fs[n];
+        fs[n] = function (p, ...rest) { if (typeof p === "string" && path.basename(p) === LEFT) touched.push(n); return real.call(this, p, ...rest); };
+      }
+      let r = null, pub = null, sent = 0;
+      try {
+        const s = await loadShell(id, { works: seat ? true : "own", env: { STUDIO_VENDOR_KEY: SEAT_ROOT, ETIUDA_SIGNIN_LAB: null } });
+        try {
+          r = await s.ask("studio:licence");
+          pub = await s.ask("studio:publish", "d", { notes: "n" });
+          sent = s.calls.filter((c) => c[0] === "publishProject").length;
+        } finally { s.done(); }
+      } finally { for (const n of Object.keys(was)) fs[n] = was[n]; }
+      const lic = r && r.licence, stopped = !!pub && !!pub.said && pub.said.why === "stopped";
+      answers[name] = JSON.stringify([r && r.works, lic]);
+      const ok = !!r && !r.error && r.works === works && !!lic && lic.status === status && stopped === !works && sent === (works ? 1 : 0)
+        && JSON.stringify(r).indexOf(LEFT) < 0 && !touched.length && (text === null || fs.readFileSync(file, "utf8") === text);
+      seen.push(name + " " + (r && r.works) + (ok ? "" : " WRONG(" + JSON.stringify([r && (r.error || lic), stopped, sent, touched]).slice(0, 240) + ")"));
     }
-    LR_PROBE = async (main, id) => {
-      const ud = path.join(SCRATCH, id), file = path.join(ud, "etiuda-studio-license.js");
-      fs.mkdirSync(ud, { recursive: true });
-      fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(SIGNED));
-      fs.writeFileSync(file, "not a licence"+String.fromCharCode(10));
-      const s = await loadShell(id, { works: "own", main, env: { STUDIO_VENDOR_KEY: rootPub, STUDIO_LICENSE_FILE: file, STUDIO_LICENCE_FILE: null, ETIUDA_SIGNIN_LAB: null } });
-      let r = null;
-      try { r = await s.ask("studio:licence"); } finally { s.done(); }
-      return r && r.licence && r.licence.unusable ? r.licence.unusable.file : null;
-    };
-    check(seen.length === STATES.length && seen.every((x) => !/ WRONG\(/.test(x)),
-      "21b the licence answer carries works, a boolean, as studioWorks judges each state: " + seen.join("; "));
+    const same = answers["a seat held"] === answers["a seat held, an ended trial left"] && answers["a seat held"] === answers["a seat held, an ended paid licence left"]
+      && answers["signed in, no seat"] === answers["signed in, no seat, a valid licence left"];
+    check(seen.length === STATES.length && seen.every((x) => !/ WRONG\(/.test(x)) && same,
+      "21b Studio works on its own seat certificate alone, and publishes there and nowhere else: a licence file an earlier build left changes no answer,"
+      + " is neither read nor said, and stays as it was: " + seen.join("; "));
 
     /* 21c: only studioDoorState in ui/app.js reads works (preload reads nothing of it), comments taken out (strings stay, and
        an English sentence's "works" is no read). 21d plants a read of works outside studioDoorState. */
@@ -3988,7 +3921,7 @@ async function main() {
       const share = path.join(SCRATCH, "gate-share-" + tag);
       fs.mkdirSync(share, { recursive: true });
       await St2.setPublishFolder(b, share);
-      const pub = await St2.publishProject(b, Object.assign({ userData: path.join(SCRATCH, "gate-pub-" + tag) }, await licensedOpts()));
+      const pub = await St2.publishProject(b, { userData: path.join(SCRATCH, "gate-pub-" + tag) });
       return { root, a, b, edition: pub.edition };
     };
     const SAMPLE = (lib) => [["studio:teams"], ["studio:open", lib.a], ["studio:new", "Gamma"], ["studio:save-card", lib.a, {}],
@@ -4225,8 +4158,6 @@ async function main() {
         async () => (await outProbe(copyMain, "p8")).length > 0, "22d");
       await planted(9, "member-remove off the open side of the table", textOut('"studio:member-remove",\n', "\n"),
         async () => (await awayProbe(copyMain, "p9")).length > 0, "22e");
-      await planted(10, "the refused licence file name left off the answer (plant:lr-file-name)", textOut("file: lic.unusable.file ? path.basename(lic.unusable.file) : null", "file: null"),
-        async () => (await LR_PROBE(copyMain, "p10")) !== "etiuda-studio-license.js", "21b");
     }
 
     for (const n of Object.keys(wireWas)) wireMod[n] = wireWas[n];
@@ -4337,7 +4268,7 @@ async function main() {
     const projI = (d) => JSON.parse(fs.readFileSync(path.join(d, "project.json"), "utf8"));
     fs.writeFileSync(path.join(theirsI.dir, "project.json"), JSON.stringify(Object.assign(projI(theirsI.dir), { account: "a-" + "b".repeat(32) })));
     fs.mkdirSync(udI, { recursive: true });
-    fs.writeFileSync(path.join(udI, "licence-service.json"), JSON.stringify({ by: "signin", signinPerson: "c".repeat(32) }));
+    seatState(path.join(udI, "licence-service.json"), { by: "signin", signinPerson: "c".repeat(32) });
     const sI = await shell("mark-shared", local, { STUDIO_TEST_ROOT: rootI });
     const theirsWasI = fs.readFileSync(path.join(theirsI.dir, "project.json"), "utf8");
     const pickedI = await sI.ask("studio:pick-root", "Projects folder");

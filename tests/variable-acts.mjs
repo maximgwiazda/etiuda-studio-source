@@ -20,7 +20,6 @@
  *   va9  a name nothing fills takes another variable's, everywhere; a name that is a variable does not
  *   va10 what waits to be published names variables and scenarios, one each, and its count is the row's; Etiuda's own changed is "c"
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";

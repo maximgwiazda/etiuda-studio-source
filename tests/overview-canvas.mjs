@@ -30,9 +30,9 @@
  *
  * THE REVIEW COUNT ON EVERY CARD: every catalog shows "Review: N" when N is above nought, whether or not its Review was ever opened, and
  * none when nothing waits; read by studio:review-count, stubbed here by folder:
- *   oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (with a service set) or a finding shows
- *       "Review: 1" with its Review never opened this session, and counts in the head; the controls, the same catalog with nothing
- *       waiting and the same draft with no service set, show no chip and do not count; with nothing waiting anywhere the head says nothing there
+ *   oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (a service set or none) or a finding shows
+ *       "Review: 1" with its Review never opened this session, and counts in the head; the control, the same catalog with nothing
+ *       waiting, shows no chip and does not count; with nothing waiting anywhere the head says nothing there
  *   oc12 nothing is counted twice: one catalog with edits not published, taken as a base, and a waiting row says each
  *       once, and the head counts that catalog once
  *   oc13 while the counts are being read the head states no number (its dot neither amber nor green) and the cards no Review chip, and
@@ -419,9 +419,9 @@ async function main() {
       const d = (r, i) => r.cards[six[i].dir].join("|");
       const a = got["with a service"], b = got["no service"], c = got["nothing waiting"];
       const ok = [0, 1, 2, 3].every((i) => d(a, i) === "Review: 1") && d(a, 4) === "" && a.head === "catalogs needing you: 4"
-        && [0, 1, 3].every((i) => d(b, i) === "Review: 1") && d(b, 2) === "" && d(b, 4) === "" && b.head === "catalogs needing you: 3"
+        && [0, 1, 2, 3].every((i) => d(b, i) === "Review: 1") && d(b, 4) === "" && b.head === "catalogs needing you: 4"
         && [0, 1, 2, 3, 4].every((i) => d(c, i) === "") && c.head === "";
-      check(ok, "oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (service set) or a finding shows \"Review: 1\" with its Review never opened, and counts in the head; with nothing waiting, or a draft and no service, it shows no chip and does not count", got);
+      check(ok, "oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (a service set or none) or a finding shows \"Review: 1\" with its Review never opened, and counts in the head; with nothing waiting it shows no chip and does not count", got);
     }
     if (on("oc12")) {
       const o = copyCase({ facts: {}, reviews: {} });

@@ -695,8 +695,8 @@ export async function openStudio(who, opts) {
   const args = guardArgs.concat([ROOT, "--user-data-dir=" + ud, OWN_PORT]);
   /* A WINDOW LEG OPENS A STUDIO THAT WORKS. Since S-1b a Studio nobody signed in to answers every
      closed channel as a stop, so a window leg that walks the screens found its projects unopenable and its store unwritten. The
-     profile is seated as a lead's is (tests/seated.mjs) unless the leg says seat: false, for a leg about the stopped Studio itself,
-     or seat: "ended" for one whose trial has ended. What the leg's own env names wins over the seat's. The wall is asked first, so
+     profile is seated as a lead's is (tests/seated.mjs) unless the leg says seat: false, for a leg about the stopped Studio itself.
+     What the leg's own env names wins over the seat's. The wall is asked first, so
      a refused launch has written nothing. */
   refuseOrGo(who, args, Object.assign(studioEnv(o.env), { STUDIO_PROJECTS: o.projects }));
   const seat = o.seat === false ? {} : await seatEnv(ud, o.seat === undefined ? true : o.seat, o.env || {});

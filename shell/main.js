@@ -1214,7 +1214,7 @@ function hear(channel, fn) {
     worksNow().then((works) => { if (works) fn(e, ...a); });
   });
 }
-/* WHAT STAYS OPEN WHILE THIS STUDIO DOES NOT WORK (studioWorks, beside licenceNow; sign in
+/* WHAT STAYS OPEN WHILE THIS STUDIO DOES NOT WORK (worksNow, beside licenceNow; sign in
    first, one 14-day trial, nothing before it). Every channel answer() or hear() opens is named in exactly one of these two sets,
    by one test: a channel stays open only if it neither shows nor changes a project, and three kinds yield to the criterion: the way
    out (every export, so a person can always save what is theirs), an act that only takes away and gives no one anything, and the
@@ -1377,13 +1377,6 @@ function formerSeat(f, which) {
   try { s = JSON.parse(fs.readFileSync(f.seat, "utf8")); } catch { s = null; }
   const c = s && (which ? s[which] : s.lead || s.studio);
   return c && typeof c === "object" ? c : null;
-}
-
-/** WHERE THIS COPY'S LICENCE FILE IS. Sits in userData folder beside studio.json. */
-function licenceFileNow() {
-  return testOnly("STUDIO_LICENSE_FILE") || testOnly("STUDIO_LICENCE_FILE")
-    ? (testOnly("STUDIO_LICENSE_FILE") || testOnly("STUDIO_LICENCE_FILE"))
-    : studio().then((S) => S.defaultLicenceFile(app.getPath("userData")));
 }
 
 /* THE KEY'S FACTS FOR THE PAGE: the key as src/studio.mjs reads it, and how many desks it has admitted. The key travels with the
@@ -2193,7 +2186,7 @@ answer("studio:tabs", async (e, v) => {
 });
 
 /* RESET STUDIO: BACK TO A FRESH INSTALL (board 960/reset, the rulings 2026-11-09).
-   Studio's user-data folder emptied of everything but the licence files, the signing key with its backups (signing-key*.json,
+   Studio's user-data folder emptied of everything but the sign-in's records, the signing key with its backups (signing-key*.json,
    and a backup saved here under the save dialog's name, etiuda-studio-key-*.json), the teams
    with their keys (teams.json) and revision floor (team-revs.json): nothing a reset forgets may
    strand a team. "Local State" stays too: it holds the key safeStorage seals the team keys and an OS-kept signing key
@@ -3019,7 +3012,6 @@ const PROPOSALS_WAIT = "Taking proposals waits for sign-in.";
 const FLAGS_WAIT = "Answering flags waits for sign-in.";
 answer("studio:proposals", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT); /* plant:f5-proposals */
-  await notPaused();
   const home = reviewDir(dir);
   return thread.call("listProposals", home, withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(home), key: await keyFileNow() }));
 }));
@@ -3028,14 +3020,12 @@ answer("studio:proposals", async (e, dir) => guard(async () => {
    no stamp of opened (studio:open is not used for it). The page adds the parts up by its own rule (reviewCount). */
 answer("studio:review-count", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT);
-  await notPaused();
   const home = reviewDir(dir), removed = await removedFor(home); /* plant:txic-review */
   return thread.call("reviewCounts", home, withHere({ teamKeys: (await teamsNow()).teamKeys, removed }));
 }));
 
 answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT);
-  await notPaused();
   const home = reviewDir(dir);
   return thread.call("openProposal", home, await proposalFile(home, file, true),
     withHere({ lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() }));
@@ -3054,7 +3044,6 @@ function shownFingerprints(seen) {
 answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, seen) =>
   guard(async () => {
     await signInWaits(PROPOSALS_WAIT);
-    await notPaused();
     const home = reviewDir(dir);
     return thread.call("decideProposal", home, await proposalFile(home, file, true), decisions || {},
       String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow(), by: accountFullName(), seen: shownFingerprints(seen) }); /* plant:decide-seen-wall */
@@ -3063,7 +3052,6 @@ answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, see
 /* One answer of Review taken back, named by what its write answered (src/studio.mjs undoAnswer). */
 answer("studio:answer-undo", async (e, dir, id) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT);
-  await notPaused();
   return thread.call("undoAnswer", reviewDir(dir), String(id || ""), { by: accountFullName() });
 }));
 
@@ -3090,7 +3078,6 @@ const PASS_SAID = {
 };
 async function passAsked(dir, act) {
   await signInWaits(PROPOSALS_WAIT);
-  await notPaused();
   const at = authoredPlace(reviewDir(dir));
   if (!at || !relayRunner || typeof relayRunner.passOn !== "function") throw (await refusal()).refuse(PASS_SAID.not);
   /* Looked at again whatever came of it: a press whose answer was lost may have reached the server. */
@@ -3111,7 +3098,6 @@ answer("studio:pass-back", async (e, dir, ids) => guard(async () => passAsked(di
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
   await signInWaits(FLAGS_WAIT);
-  await notPaused();
   const home = reviewDir(dir);
   /* The page names the card and the digests of the flags it showed; a bare id is the card's alone. */
   const pick = id && typeof id === "object"
@@ -3197,7 +3183,7 @@ async function findOldKey(targetPub) {
    the file naming the team is written, and taken out again if that write fails. */
 async function withKept(facts) {
   if (!facts) return facts;
-  const K = await teamStore(), at = await teamsAt(), paused = await licencePausedNow();
+  const K = await teamStore(), at = await teamsAt();
   const kept = facts.team ? K.keptTeam(at, facts.team.id) : null;
   const relayRow = K.relayTeams(at).find((w) => (facts.folder && path.resolve(w.folder) === path.resolve(facts.folder)) || (facts.mark && w.team === facts.mark) || (facts.id && w.team === facts.id));
   if (relayRow) facts.relay = true;
@@ -3216,8 +3202,7 @@ async function withKept(facts) {
     facts.made = Object.assign({}, kept.made, mine ? { name: mine } : {});
   }
   return Object.assign(facts, { keyHeld: !!kept && !!facts.team && kept.epochs.indexOf(facts.team.epoch) >= 0,
-    canKeep: vault.available(), ...(noKeyring() ? { noKeyring: true } : {}), restorable: !facts.team && facts.folder ? K.teamForFolder(at, facts.folder) : null,
-    admitPaused: paused });
+    canKeep: vault.available(), ...(noKeyring() ? { noKeyring: true } : {}), restorable: !facts.team && facts.folder ? K.teamForFolder(at, facts.folder) : null });
 }
 /* The Desks screen as the page reads it: the folder's team as this Studio's key judges it, with the desks asking. */
 async function desksNow(dir) {
@@ -3965,7 +3950,7 @@ answer("studio:policy-copy", async (e, dir) => guard(async () => {
    the screen. One run at a time: a trigger during a run asks for one more after it, and its promise is that one's. */
 
 const teamWatchLib = lazy("team-watch.mjs");
-const watchMemo = new Map(), watchActed = new Map(), watchHeld = new Set(), watchPaused = new Map(), watchEditions = new Map(), watchLooked = new Map();
+const watchMemo = new Map(), watchActed = new Map(), watchHeld = new Set(), watchEditions = new Map(), watchLooked = new Map();
 let watchRun = null, watchMore = null;
 function teamWatch(force) {
   if (relayClosed) return Promise.resolve();
@@ -4040,12 +4025,6 @@ async function resealLed(t) {
     process.stderr.write("studio  the team's newest editions could not be sealed again at " + t.folder + ": " + String(err && err.message || err) + "\n");
   }
 }
-async function watchUnlock() {
-  const Sgn = await signLib(), secret = await keySecret();
-  let opened = null;
-  try { opened = secret ? Sgn.unlockKey(Sgn.readKeyFile(await keyFileNow()), secret) : null; } catch { opened = null; }
-  return { opened, secret };
-}
 async function watchOnce(force) { /* plant:txjl-8jlc-5 */
   await rearmUseWatches();
   /* An admission a Remove left owed at the service is withdrawn now, beside the look and not awaited by it; it only takes away, so
@@ -4061,8 +4040,7 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
   try { await ordersPass(); } catch (err) { process.stderr.write("studio  an administrator's change of a team's people could not be made: " + String(err && err.message || err) + "\n"); }
   try { await moveKeptPrune(); } catch (err) { process.stderr.write("studio  the catalogs kept from a move could not be looked at: " + String(err && err.message || err) + "\n"); }
   const K = await teamStore(), W = await teamWatchLib(), at = await teamsAt();
-  const Use = await catalogUse(), paused = await licencePausedNow();
-  let opened = undefined, secret = null;
+  let secret = null;
   const moved = [];
   let under = null;
   /* The teams that waited for a read of the lead's list, now that the look set for it has come (joinRelookFor). */
@@ -4071,20 +4049,13 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
   const owed = Array.from(joinOwed), place = (t) => (owed.includes(t.team) ? owed.indexOf(t.team) : owed.length);
   for (const t of K.watchedTeams(at).sort((a, b) => place(a) - place(b))) await asTeamLead(t.team, async () => {
     /* The key opened for one leader's teams is not another's. */
-    if (asLead.getStore() && under !== asLead.getStore().pub) { under = asLead.getStore().pub; opened = undefined; secret = null; }
-    else if (!asLead.getStore() && under) { under = null; opened = undefined; secret = null; }
+    if (asLead.getStore() && under !== asLead.getStore().pub) { under = asLead.getStore().pub; secret = null; }
+    else if (!asLead.getStore() && under) { under = null; secret = null; }
     const forced = !!force && path.resolve(String(force)) === path.resolve(t.folder);
     const key = t.team + "|" + t.folder, was = watchActed.get(key);
     const work = t.folder;
     let stamp = W.folderStamp(work, watchMemo);
     const changed = stamp !== was;
-    /* The lead's pause note is looked at only when the folder moved, the watch is forced, or the licence's pause changed,
-       so a focus with nothing changed reads nothing (shell-guards 18d). */
-    if (changed || forced || watchPaused.get(key) !== paused) {
-      if (opened === undefined) { const u = await watchUnlock(); opened = u.opened; secret = u.secret; } /* plant:f9-watch-unlock */
-      Use.noteTeamPause(work, t.team, opened, paused);
-      watchPaused.set(key, paused);
-    }
     /* A sealed team's root editions are looked at as well (W.editionStamp): a stray edition sealed at the old key number by this
        lead's other Studio is sealed again at this look. A team the lead turned to Plain here has none to seal. */
     const keptHere = K.keptTeam(at, t.team), sealedHere = !keptHere || keptHere.sealed !== false;
@@ -4105,8 +4076,8 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
        (watchAdmit's `known`). */
     if (offWaits(t.team)) watchDeferred = true; /* the door is held, and looked at again at the next look */
     else if (!forced && !readBack.has(t.team) && gatherHolds(t.team)) watchDeferred = gathering = true; /* plant:gather-hold */
-    else if (Use.admitOpen(paused) && unreadOf(readServiceState())) watchDeferred = true; /* who is signed in is not known yet */
-    else if (Use.admitOpen(paused) && !!seatRefNow()) {
+    else if (unreadOf(readServiceState())) watchDeferred = true; /* who is signed in is not known yet */
+    else if (seatRefNow()) {
       if (secret === null) secret = await keySecret();
       if (!secret) {
         if (!watchHeld.has(key)) told = true;
@@ -5766,12 +5737,12 @@ function dropSetAside() {
 
 /* ---- THE LICENCE SERVICE (board 936, S6: the plan's L4) ------------------------------------------------------------------
  *
- * A lead who signs in gets a licence file and a relay grant with no command line (src/licence-client.mjs, which builds and
+ * A lead who signs in gets this Studio's seat certificate and a relay grant with no command line (src/licence-client.mjs, which builds and
  * judges; every call goes through src/wire.cjs licenceRequest, under the service's one address). What comes
- * back is judged before anything is kept: the licence by verifyLicence under the root with the revoked keys applied, written to
- * the licence file publishing reads; the grant by the pinned relay's own grantWhy for this lead, written to relay-grant.json
+ * back is judged before anything is kept: the licence by verifyLicence under the root with the revoked keys applied, what it
+ * says kept for the cover and the licence itself written to no file; the grant by the pinned relay's own grantWhy for this lead, written to relay-grant.json
  * beside the key, which is what the relay cover judges, so the relay is offered at once; the revoked keys' list only when the
- * root signed it and it is later than the one kept, beside the licence file.
+ * root signed it and it is later than the one kept, in this folder.
  *
  * THE QUIET CHECK runs on a schedule while Studio runs: a minute after it starts, then each hour asks planFor whether it is due,
  * which it is an hour after the last answered check or failed try, so a sign-out on the service lands within the hour. A Studio never activated is never
@@ -5781,11 +5752,11 @@ function dropSetAside() {
 const licenceClient = lazy("licence-client.mjs");
 const erasedLib = lazy("erased-desks.mjs");
 const licenceMod = lazy("licence.mjs");
-/* WHAT THIS STUDIO HAS SEEN (src/licence.mjs, review xi, A1, A3, A4): the licence it verified, the newest revoked keys' list and
+/* WHAT THIS STUDIO HAS SEEN (src/licence.mjs, review xi, A1, A3, A4): the newest revoked keys' list and
    the newest time, taken back once at the module's first load from licence-service.json where its digest, sealed by this account's
    keyring (vault), still opens to it, and kept there, sealed again, each time it changes in a way worth keeping; the signing key is
    never opened for it. A snapshot edited, sealed elsewhere, or with none, is not taken, and nothing is lowered by one. Where the
-   system cannot seal, nothing is kept across a restart. The publish thread runs apart, so it is handed the snapshot (seenFor). */
+   system cannot seal, nothing is kept across a restart. */
 let seenReady = null;
 async function licenceLib() {
   const L = await licenceMod();
@@ -5798,7 +5769,7 @@ async function seenStart(L) {
   let sealedHolds = false;
   try { sealedHolds = !!st.seen && typeof st.seenSealed === "string" && vault.available()
     && String(vault.open(Buffer.from(st.seenSealed, "base64"))) === L.seenDigest(st.seen); } catch { sealedHolds = false; }
-  if (sealedHolds) L.seenFrom(st.seen, await licenceFileNow(), L.trustedKeyNow()); /* plant:seen-start */
+  if (sealedHolds) L.seenFrom(st.seen, app.getPath("userData"), L.trustedKeyNow()); /* plant:seen-start */
   L.onSeen(() => seenKeepSoon());
 }
 /* KEPT BY A CHAIN, NOT A TIMER: changes arriving while a keep runs are kept once more after it, so the keyring is opened at most
@@ -5813,27 +5784,22 @@ function seenKeepSoon() {
 }
 async function seenKeep() {
   const L = await licenceLib();
-  const snap = L.seenNow(await licenceFileNow(), L.trustedKeyNow()), st = readServiceState();
-  /* A time alone, with no licence verified, no list and no certificate to hold it against, is nothing worth keeping (and the keyring is
+  const snap = L.seenNow(app.getPath("userData"), L.trustedKeyNow()), st = readServiceState();
+  /* A time alone, with no list and no certificate to hold it against, is nothing worth keeping (and the keyring is
      not asked about for it). */
-  if (!snap.licence && !snap.revoked && !(st.seatCerts && st.seatCerts.studio)) return;
+  if (!snap.revoked && !(st.seatCerts && st.seatCerts.studio)) return;
   /* Sealed without asking which keyring first (that question is the shell's diagnostic line, said once, and a fresh profile has no reason
      to say it); where the system cannot seal for real, seenStart's vault.available() refuses the snapshot at the next start. */
   let sealed = "";
   try { sealed = Buffer.from(vault.seal(L.seenDigest(snap))).toString("base64"); } catch { return; }
   writeServiceState(Object.assign({}, st, { seen: snap, seenSealed: sealed }));
 }
-/** The snapshot the publish thread and its cover are handed: what this process has seen for the licence file now. */
-async function seenFor() {
-  const L = await licenceLib();
-  return L.seenNow(await licenceFileNow(), L.trustedKeyNow());
-}
 /* The serial of the revoked keys' list Studio reads now (0 for none), and the highest it ever took, kept in the state so the
    schedule asks again at once where the list it held can no longer be read (src/licence-client.mjs planFor). */
 async function revokedSerialNow() {
   const L = await licenceLib();
   /* The files' own list, not what this Studio has seen (review xi, A3), so a list lost on disk is asked for again at once. */
-  const kept = L.diskRevocations(await licenceFileNow(), L.trustedKeyNow());
+  const kept = L.diskRevocations(app.getPath("userData"), L.trustedKeyNow());
   return kept && Number.isSafeInteger(kept.serial) ? kept.serial : 0;
 }
 async function keepRevokedSerial() {
@@ -5843,8 +5809,7 @@ async function keepRevokedSerial() {
 /* The service keys the licence root has revoked, as the runner reads them when a grant comes back refused. */
 async function revokedKeysNow() {
   const L = await licenceLib();
-  const file = await licenceFileNow();
-  const kept = L.keptRevocations(file, L.trustedKeyNow());
+  const kept = L.keptRevocations(app.getPath("userData"), L.trustedKeyNow());
   return kept && Array.isArray(kept.keys) ? kept.keys : [];
 }
 const LICENCE_FIRST_MS = 60000;
@@ -6131,8 +6096,6 @@ const LICENCE_SAID = {
   "signin-ask": "This Studio could not renew its sign-in. Sign in again below.",
   /* The service takes no Studio without a key of its computer's own (computerHere), which this sign-in, from before one was made, has none of. */
   computer: "This Studio could not renew its sign-in. Sign in again below.",
-  /* A Studio activated before sign-in, answered "signin" (src/licence-client.mjs afterCheckBefore): the copywriter's. */
-  "signin-moved": "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.",
   /* A provider pressed in the sign-in preview (signInOffer): the copywriter's. */
   "signin-preview": "Sign-in is not set up yet, so nothing was sent. This is a preview.",
   /* A desk's seat freed by the lead (board 980, stage 3); how each desk stands is said on its row. */
@@ -6439,30 +6402,10 @@ async function signInKeyFor(person) {
 }
 async function licenceCtx(lead, now, keyFile) {
   const L = await licenceLib(), Rl = await relayLib();
-  return { lead, now, licenceFile: await licenceFileNow(), grantFile: Rl.grantFileOf(keyFile || await asKeyHere(keyFileNow)),
+  return { lead, now, dir: app.getPath("userData"), grantFile: Rl.grantFileOf(keyFile || await asKeyHere(keyFileNow)),
     trustedKey: L.trustedKeyNow(), roots: relayRootsNow() };
 }
 const dayOf = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : null);
-/** Whether this Studio's licence is paused (trial ended, refund, revocation). */
-async function licencePausedNow() {
-  try {
-    const L = await licenceLib(), file = await licenceFileNow();
-    const lic = await L.licenceState(L.readLicenceFile(file), { file });
-    return !!lic.paused;
-  } catch { return false; }
-}
-
-/* BEHIND THE GATE (studioWorks): statistics and proposals over an ended trial's licence file are refused in the door's sentence
-   (src/licence.mjs TRIAL_PAUSED). The file is read at each ask, so a trial that ends while the gate's answer is kept is met here. */
-async function notPaused() {
-  const L = await licenceLib(), file = await licenceFileNow();
-  const lic = await L.licenceState(L.readLicenceFile(file), { file });
-  if (lic.status !== "trial-ended") return;
-  /* Marked as the pause, so the page can set the way to sign in beside the sentence (decision 16). */
-  const paused = (await refusal()).refuse(L.TRIAL_PAUSED); /* plant:eval-paused */
-  paused.said.why = "paused";
-  throw paused; /* plant:trial-paused */
-}
 /* A PAID ACT ON A STUDIO NOBODY SIGNED IN TO (decision 16; the review of 2026-11-12, finding 5): the page's paidWaits
    (ui/app.js), held here too, so a call that does not come through the page's own screen is refused as the page would refuse it,
    with the page's sentence, marked as the pause so Sign in stands beside it. With a provider offered (the preview's counted, as the
@@ -6479,19 +6422,10 @@ async function signInWaits(frame) {
   waits.said.why = "paused";
   throw waits;
 }
-/* DOES THIS STUDIO WORK NOW? (review xi: Studio's gate rests on the sign-in's seat certificate
-   alone.) On this Studio's own seat certificate, which the licence service signs for this Studio's key at each sign-in and renewal and
-   which runs at most thirty days (`seated`, seatedNow); or on a licence the root signed by hand, the one narrow path for a customer who
-   cannot sign in (`lic.root`), running, or held over one this computer verified. A sign-in's state alone, a licence file the service
-   issued, an administrator (no seat), an activation before sign-in, no licence and an ended trial do not. Pure, of licenceState's
-   answer and whether the certificate holds, and sliced by tests/shell-guards.mjs 21. licenceNow hands it to the page as `works`. */
-function studioWorks(lic, seated) {
-  return seated === true || (!!lic && lic.root === true && ["trial", "active", "held"].indexOf(lic.status) >= 0); /* plant:works-seat */
-}
 /** Why the sign-in here has ended from elsewhere (src/licence-client.mjs signinOut), for the page, whose door then stands alone whatever
- *  certificate is left; "" where it has not, or where a licence the root signed works with nobody signed in. */
-function signInOver(st, lic) {
-  return st.by === "signin" && ["ended", "removed", "role"].indexOf(st.signinOut) >= 0 && !studioWorks(lic, false) ? st.signinOut : "";
+ *  certificate is left; "" where it has not. */
+function signInOver(st) {
+  return st.by === "signin" && ["ended", "removed", "role"].indexOf(st.signinOut) >= 0 ? st.signinOut : "";
 }
 /* THIS STUDIO'S OWN SEAT CERTIFICATE NOW (review xi, A1 and A2): the one licence-service.json keeps (seatCerts.studio, which on a licence
    that follows Entra is its lead certificate), judged for this Studio's key on the floor's clock (src/desk-seat.mjs checkOwnSeat), with the key itself
@@ -6510,7 +6444,7 @@ function seatWhyOf(got) {
 }
 async function seatedNow() { return (await seatWhyNow()) === ""; }
 async function seatWhyNow() {
-  const L = await licenceLib(), D = await deskSeatLib(), file = await licenceFileNow();
+  const L = await licenceLib(), D = await deskSeatLib();
   let st = null, held = false;
   try { st = JSON.parse(fs.readFileSync(serviceStateAt(), "utf8")); }
   catch (e) { held = !!e && ["EPERM", "EACCES", "EBUSY"].indexOf(e.code) >= 0; st = null; } /* plant:state-seat */
@@ -6525,7 +6459,7 @@ async function seatWhyNow() {
     try { got = await keyJudged(await asKeyHere(keyFileNow)); } catch { got = null; }
     return got && !got.read ? "key" : "none";
   }
-  const got = D.checkOwnSeat(cert, { key: pub, now: L.clockFor({}, cert.issued), file });
+  const got = D.checkOwnSeat(cert, { key: pub, now: L.clockFor({}, cert.issued), dir: app.getPath("userData") });
   if (got.ok !== true) return seatWhyOf(got); /* plant:seat-check */
   if (!keyOpensHere.has(pub)) {
     if (!(await leadOpen())) return "key"; /* plant:seat-why-key */
@@ -6534,7 +6468,7 @@ async function seatWhyNow() {
   if (!held) seatSeen = { cert, pub };
   return "";
 }
-/** The certificate the publish thread is handed, where this Studio's own holds now; else undefined. */
+/** This Studio's own certificate, where it holds now; else undefined. */
 async function seatFor() { if (asLead.getStore()) return (await seatedNow()) ? formerSeat(asLead.getStore(), "studio") || undefined : undefined; return (await seatedNow()) && seatSeen ? seatSeen.cert : undefined; }
 /** The person this Studio is signed in as, by the pseudonym the licence service named them in the certificate of its sign-in, on the licence its
  *  desks' certificates name; "" where that certificate does not hold here. A former key's own is never read for it. */
@@ -6549,23 +6483,17 @@ async function stoppedAnswer() {
   stopped.said.why = "stopped";
   return bad(stopped);
 }
-/* DOES THIS STUDIO WORK, ASKED AT AN ACT'S OWN TURN (the gate): every channel the table closes, and
-   each background act Studio starts (the team watch, the catalog watches, the relay's sync, the waiting check),
-   asks it when it runs, never once at launch. Read as licenceNow reads it, the licence's state kept for thirty seconds against the
-   file's size and time so an edit's save does not verify a signature each time; a failure to judge is a Studio that does not work.
+/* DOES THIS STUDIO WORK, ASKED AT AN ACT'S OWN TURN (the gate; review xi: it rests on the sign-in's seat certificate alone): on this
+   Studio's own seat certificate, which the licence service signs for this Studio's key at each sign-in and renewal and which runs at
+   most thirty days (seatedNow). A sign-in's state alone, an administrator (no seat) and an ended trial do not. Every channel the table
+   closes, publishing among them, and each background act Studio starts (the team watch, the catalog watches, the relay's sync, the
+   waiting check), asks it when it runs, never once at launch; a failure to judge is a Studio that does not work. No act below the
+   gate judges it again: a publish goes out on this answer alone.
    The first time it turns from not working to working, the background acts the stopped Studio let go are started (resumeBackground). */
-let worksMemo = { key: "", lic: null }, worksWas = null;
+let worksWas = null;
 async function worksNow() {
   let works = false;
-  try {
-    const L = await licenceLib(), file = await licenceFileNow();
-    let at = "none";
-    try { const s = fs.statSync(file); at = s.size + ":" + s.mtimeMs; } catch { /* no file: the memo says so */ }
-    const key = [file, at, process.env.STUDIO_RELEASED || "", Math.floor(Date.now() / 30000)].join("|");
-    /* No licence is not kept for the thirty seconds, so a file another program held at launch is read again at the next ask. */
-    if (worksMemo.key !== key) { const lic = await L.licenceState(L.readLicenceFile(file), { file }); worksMemo = { key: lic.status === "none" ? "" : key, lic }; }
-    works = studioWorks(worksMemo.lic, await seatedNow());
-  } catch { works = false; }
+  try { works = await seatedNow(); } /* plant:works-seat */ catch { works = false; }
   const was = worksWas;
   worksWas = works;
   if (works && was === false) setImmediate(() => { resumeBackground(); });
@@ -6579,17 +6507,16 @@ function resumeBackground() {
   teamWatch("");
   relaySync();
 }
-/** What the Licence cover shows: the licence publishing acts on, the relay grant held for this key and its end, how this Studio
+/** What the Licence cover shows: the licence this Studio works on, the relay grant held for this key and its end, how this Studio
  *  was activated and when it was last checked, and whether the key changed since. No key or address. */
 async function licenceNow() {
-  const L = await licenceLib(), C = await licenceClient(), Rl = await relayLib();
-  const file = await licenceFileNow(), st = readServiceState(), lead = await leadPub(), now = Date.now();
-  const lic = await L.licenceState(L.readLicenceFile(file), { file });
+  const C = await licenceClient(), Rl = await relayLib();
+  const st = readServiceState(), lead = await leadPub(), now = Date.now();
   const g = lead ? C.grantHeld(Rl.grantFileOf(await keyFileNow()), lead, now, relayRootsNow()) : null;
   const seatWhy = await seatWhyNow();
   return {
-    licence: licenceShown(lic, st, seatWhy === "", now, seatWhy), /* plant:seat-why-shown */
-    /* Whether this Studio works now (studioWorks, on its own seat certificate or a licence the root signed): the gate's own answer. */
+    licence: licenceShown(st, seatWhy === "", now, seatWhy), /* plant:seat-why-shown */
+    /* Whether this Studio works now (worksNow, on its own seat certificate): the gate's own answer. */
     works: await worksNow(),
     grant: g ? { until: dayOf(g.until), paid: g.paid === true } : null,
     by: typeof st.by === "string" ? st.by : null,
@@ -6598,8 +6525,6 @@ async function licenceNow() {
     checkedAt: Number(st.checked) > 0 ? Number(st.checked) : null,
     unanswered: Number(st.tried) > Number(st.checked || 0),
     keyChanged: !!(st.by && lead && st.lead !== lead),
-    /* Activated before sign-in, by a purchase key, an address's code or a trial by code: the cover asks the lead to sign in. */
-    signinMoved: C.BEFORE_SIGNIN.has(st.by), /* plant:s4-moved-said */
     /* Sign-in (board 980): the providers offered, by name alone, the one signed in with, and whether a renewal needs the lead. */
     ...(await signInOffer()),
     provider: (st.by === "signin" || st.by === "admin") && typeof st.provider === "string" ? st.provider : null,
@@ -6607,7 +6532,7 @@ async function licenceNow() {
     accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
     picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
-    signinOut: signInOver(st, lic), /* plant:so-out-handed */
+    signinOut: signInOver(st), /* plant:so-out-handed */
     /* Whether this sign-in is kept here, so Sign out everywhere on a licence of the directory's seats asks no browser (directorySignOut). */
     signinKept: signinKeptHere(st),
     /* A renewal refused because the person was removed from the licence: Account says so in place of the renewal's line. */
@@ -6655,18 +6580,15 @@ async function licenceNow() {
     ...managedShown(), ...(policyWaits() ? { buy: null } : {}), ...policyUnreadShown(),
   };
 }
-/* THE LICENCE AS THE COVER SAYS IT (the lead engineer's pass, on the ruling): a licence the root signed by hand, from its
-   file, the one narrow path; else from the service's answer kept beside the sign-in (licenceShown, src/licence-client.mjs keepWho) and
-   whether this Studio's own certificate holds. A licence file the service issued is never read for it. With the certificate holding: the
+/* THE LICENCE AS THE COVER SAYS IT: from the service's answer kept beside the sign-in (licenceShown, src/licence-client.mjs keepWho) and
+   whether this Studio's own certificate holds. With the certificate holding: the
    trial and its end, or the licence, its organisation, seats and updates as the service last said them (null where it said none, and the
-   page then says it in its own line). Without: a trial the service said has ended reads ended, so the door says so; anything else is none,
-   naming the file only where something there cannot be used at all. `why` is seatWhyNow's: on none, a certificate held that this
+   page then says it in its own line). Without: a trial the service said has ended reads ended, so the door says so; anything else is none.
+   `why` is seatWhyNow's: on none, a certificate held that this
    Studio does not take is said as `unseated` ("refused", "update", "expired" or "key"), so the door names that and not a missing licence. */
-function licenceShown(lic, st, seated, now, why) {
+function licenceShown(st, seated, now, why) {
   const plain = (o) => ({ status: o.status, paused: !!o.paused, org: o.org || null, seats: o.seats || null, devicesEach: o.devicesEach || null,
-    updatesUntil: o.updatesUntil || null, trial: o.trial || null, unusable: o.unusable ? { reason: o.unusable.reason,
-    file: o.unusable.file ? path.basename(o.unusable.file) : null } : null, unseated: o.unseated || null });
-  if (lic && lic.root === true) return plain(lic);
+    updatesUntil: o.updatesUntil || null, trial: o.trial || null, unseated: o.unseated || null });
   const s = st && st.licenceShown && typeof st.licenceShown === "object" ? st.licenceShown : null;
   const ends = s && Number.isSafeInteger(s.trialEnds) ? s.trialEnds : null;
   const trial = (over) => ({ until: dayOf(ends), ends, over, signed: true });
@@ -6678,10 +6600,9 @@ function licenceShown(lic, st, seated, now, why) {
     return Object.assign(plain({ status: "active", org: s && s.org, seats: s && s.seats, devicesEach: s && s.seats ? 3 : null, updatesUntil: s && s.updatesUntil }), paid);
   }
   if (ends !== null && ends <= now) return plain({ status: "trial-ended", paused: true, trial: trial(true) }); /* plant:shown-trial-ended */
-  /* A paid licence the service said has ended (keepWho's signinEnded): said as a root-signed licence past its paid date is, "paid-ended". */
+  /* A paid licence the service said has ended (keepWho's signinEnded). */
   if (st && st.signinEnded === true) return plain({ status: "paid-ended", paused: true }); /* plant:shown-paid-ended */
-  return plain({ status: "none", unusable: lic && lic.status === "none" && lic.unusable ? { reason: lic.unusable.reason,
-    file: lic.unusable.file ? path.basename(lic.unusable.file) : null } : null, /* plant:lr-file-name */
+  return plain({ status: "none",
     unseated: ["refused", "update", "expired", "key"].indexOf(why) >= 0 ? why : null }); /* plant:shown-unseated */
 }
 /** The administrator's view as the page is handed it, or null for anyone else: the provider and the card, no token or seal. */
@@ -6743,7 +6664,7 @@ async function licenceAct(way, act, sealed, provider, apart) {
   if (way === "signin" && a.admin === true && a.card) { /* plant:admin-act */
     const keep = typeof sealed === "function" ? sealed() : sealed;
     const next = Object.assign({}, readServiceState());
-    for (const k of SIGNED_IN_STATE.concat(["keySealed", "keyUnread", "licenceRef"])) delete next[k];
+    for (const k of SIGNED_IN_STATE.concat(["licenceRef"])) delete next[k];
     Object.assign(next, { by: "admin", lead: open.public, checked: now, tried: now, provider: String(provider || ""), adminCard: a.card });
     if (keep && keep.refreshSealed) next.refreshSealed = keep.refreshSealed;
     keepState(C.accountKept(next, keep && keep.account)); /* plant:st-account-kept-admin */
@@ -6757,10 +6678,7 @@ async function licenceAct(way, act, sealed, provider, apart) {
   const seatless = way === "signin" && C.keepWho({}, a).signinSeatless === true; /* plant:signin-seatless-taken */
   if (!ended && !seatless && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
   const next = Object.assign({}, readServiceState(), { by: way, lead: open.public, checked: now, tried: now });
-  /* A purchase key sealed by an activation before sign-in is forgotten at a sign-in (the test architect's note 7 on S6); a
-     sign-in's refresh token is kept only sealed and only for a sign-in (board 980). */
-  delete next.keySealed;
-  delete next.keyUnread;
+  /* A sign-in's refresh token is kept only sealed and only for a sign-in (board 980). */
   delete next.refreshSealed;
   delete next.signinAsk;
   delete next.signinTrialFull;
@@ -7057,7 +6975,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
 /* SIGN OUT (Settings, Account): this computer forgets who signed in. Forgotten: how it was activated (`by`), the provider, the
    sealed refresh token, the sign-in's code, whether this person owns the licence, the organisation the token named, whether the
    licence service asked for its own access token, and any ask to sign in again. Set aside for the person (SIGNING OUT, ONE
-   ACT, below): the signing key, the teams and what Studio made here for them; kept: the licence file, every catalog and its drafts. The lead seat frees itself at the service once it goes unseen. An administrator's sign-in
+   ACT, below): the signing key, the teams and what Studio made here for them; kept: every catalog and its drafts. The lead seat frees itself at the service once it goes unseen. An administrator's sign-in
    (decision 49) is forgotten the same way, with the licence's card.
    This computer is ended at the licence service (keys/end, signedOutThere), which closes the doors of the person's teams with their last
    computer; from a sign-in made before a computer had a key of its own, the signing key is, unless another of the person's computers still holds
@@ -9841,8 +9759,10 @@ answer("studio:licence-check", async () => guard(async () => {
    the person chose is in ai-service.json beside Studio's settings, with no key in it; the key is sealed by the operating
    system with the address it was given for (src/customer-ai.mjs, keySealed), and the page is told only whether one is
    kept. The one request any of this makes is aiAskNow's ask, through src/wire.cjs's AI door; the connection test in
-   Settings asks it a fixed sentence and no catalog text. "Remove my data" takes both files with it (RESET_KEEP_NAMES does
-   not name them). */
+   Settings asks it a fixed sentence and no catalog text. "Remove my data" takes these files with it (RESET_KEEP_NAMES does
+   not name them).
+   ON A MANAGED COMPUTER the organisation's service is asked or none: what the person saved, their key included, is neither used nor
+   changed, and only a key the organisation's settings do not give is taken, into ai-key-managed.json. */
 const customerAi = lazy("customer-ai.mjs");
 const { aiPolicyText, aiPolicyLook, aiPolicyUnread } = require(path.join(ROOT, "src", "ai-policy.cjs"));
 /* A MANAGED INSTALLATION (decision 49, held for a ruling): the six values of the same key that say who may sign in here and
@@ -9918,22 +9838,44 @@ function aiServiceRead() {
    beside Studio's settings, sealed by the operating system, and not beside the licence's purchase key in
    licence-service.json. To change it, change these two functions. */
 function aiKeyAt() { return path.join(app.getPath("userData"), "ai-key.json"); }
-function aiKeyRead() { try { return JSON.parse(fs.readFileSync(aiKeyAt(), "utf8")); } catch { return null; } }
-function aiKeyWrite(doc) {
-  if (!doc) { try { fs.unlinkSync(aiKeyAt()); } catch { /* none kept */ } return; }
-  fs.mkdirSync(path.dirname(aiKeyAt()), { recursive: true });
-  writeWhole(aiKeyAt(), JSON.stringify(doc, null, 1) + "\n");
+/* The key entered on a managed computer has a file apart, the only one read there: a key the person kept may be their own account's. */
+function aiKeyOrgAt() { return path.join(app.getPath("userData"), "ai-key-managed.json"); }
+function aiKeyRead(at = aiKeyAt()) { try { return JSON.parse(fs.readFileSync(at, "utf8")); } catch { return null; } }
+function aiKeyWrite(doc, at = aiKeyAt()) {
+  if (!doc) { try { fs.unlinkSync(at); } catch { /* none kept */ } return; }
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  writeWhole(at, JSON.stringify(doc, null, 1) + "\n");
 }
-/* What is in force now: the policy read again on each ask, so a change an administrator pushes is taken without a restart. */
+/* A managed computer's page may say only that no service is there, so each value that cannot be used is named in the log, once and
+   without what it holds. */
+const aiUnusable = new Set();
+function aiLogUnusable(said) {
+  said.map((w) => w.said.vars.NAME).filter((n) => !aiUnusable.has(n)).forEach((n) => {
+    aiUnusable.add(n);
+    process.stderr.write("studio  the organisation's setting " + n + " cannot be used\n");
+  });
+}
+/* A key entered while managed is for one address, and no page offers to forget it once that moves: a reading that names another
+   address, or none, takes it. The person's own file is never this one's to take. */
+function aiOrgKeySweep(C, named) {
+  const doc = aiKeyRead(aiKeyOrgAt()), was = doc && C.keyAddress(vault, doc);
+  if (doc && (!named.provider || !named.endpoint || (was !== null && was !== named.endpoint))) aiKeyWrite(null, aiKeyOrgAt()); /* plant:ai-managed-key-gone */
+}
+/* What is in force now: the policy read again on each ask, so a change an administrator pushes is taken without a restart. Managed is
+   taken from that reading as well as from the held one, so no later ask goes to the person's own service. */
 async function aiNow() {
   const C = await customerAi();
   const text = aiPolicyText();
   if (policyTaken(text)) policyArrived();
   const unread = text === null ? { message: POLICY_UNREAD, said: { frame: POLICY_UNREAD, vars: {} } } : null;
   const policy = C.aiPolicyFrom(text);
-  const person = aiServiceRead();
-  const cfg = C.aiConfig({ provider: person.provider, endpoint: person.endpoint, model: person.model }, policy.got);
-  return { C, unread, policy, person, cfg, key: C.keyFor(policy.got, vault, aiKeyRead(), cfg) };
+  const org = managedHere() || managedPolicy.managedPolicyFrom(text || "").managed === true; /* plant:ai-managed */
+  if (org) aiLogUnusable(policy.said);
+  if (!unread) aiOrgKeySweep(C, C.aiConfig({}, policy.got, true)); /* never on a reading that failed */
+  const person = org ? {} : aiServiceRead();
+  const cfg = C.aiConfig({ provider: person.provider, endpoint: person.endpoint, model: person.model }, policy.got, org);
+  const key = org && !cfg.offered ? "" : C.keyFor(policy.got, vault, aiKeyRead(org ? aiKeyOrgAt() : aiKeyAt()), cfg);
+  return { C, unread, policy, person, cfg, key };
 }
 /** WHAT A JOB WOULD SEND AND WHERE (src/customer-ai.mjs, aiSends), for the line the lead reads before it goes: `job` one of
  *  JOBS, `texts` the strings it will send. Sends nothing and holds no key. */
@@ -9945,31 +9887,54 @@ async function aiSendsNow(job, texts) {
  *  `job` and what is in force, or null with `refusal` ({message, said}) saying what is missing. Called only from a channel
  *  the page opens on the lead's act, never on a timer or at start (tests/no-model.mjs 14). Every job but the connection test
  *  names what it would send (`shown`, aiShownOf) and the stamp of what the lead was shown: where the two differ there is no ask
- *  and no refusal. Judged here, on the service, the address and the model the request itself is made with. */
-async function aiAskNow(job, shown, stamp) {
+ *  and no refusal. Judged here, on the service, the address and the model the request itself is made with, which `went.cfg` takes. */
+async function aiAskNow(job, shown, stamp, went) {
   const { C, unread, cfg, key } = await aiNow();
   const no = unread || C.aiReady(cfg);
   if (no) return { ask: null, refusal: no };
   if (job !== "test" && (!shown || aiShownStamp(cfg, shown) !== stamp)) return { ask: null, refusal: null }; /* plant:ai-line-changed */
+  if (went) Object.assign(went, { cfg, key });
   return { ask: C.aiAsk({ provider: cfg.provider, endpoint: cfg.endpoint, model: cfg.model, key, keyAway: cfg.keyAway }, wire.customerAiRequest, job), refusal: null };
 }
+/** An ask's answer as the person hears it: on a managed computer the organisation's own key is not theirs to check. */
+const aiHeard = (C, cfg, a) => (cfg.org && cfg.managed.key ? C.orgKeyAnswer(a) : a);
 /* What the page may know: never the key, only whether one is kept. */
 async function aiShown() {
   const { C, unread, policy, cfg, key } = await aiNow();
   return { provider: cfg.provider, endpoint: cfg.given, address: cfg.endpoint, model: cfg.model, hasKey: !!key,
     managed: cfg.managed, keyNoService: !!cfg.keyNoService, sealable: vault.available(), ready: !unread && !C.aiReady(cfg), said: unread ? [unread] : policy.said,
-    providers: Object.keys(C.PROVIDERS).map((id) => ({ id, endpoint: C.PROVIDERS[id].endpoint })) };
+    providers: Object.keys(C.PROVIDERS).map((id) => ({ id, endpoint: C.PROVIDERS[id].endpoint })),
+    ...(cfg.org ? { org: true, offered: cfg.offered && !unread, unread: !!unread } : {}), ...(unread ? { ownKey: !!aiKeyRead() } : {}) };
 }
 answer("studio:ai-settings", async () => guard(async () => aiShown()));
+/* A managed computer saves no service, address or model, whatever the page sends: only the key the person was given, where the
+   settings give none, for the address they name; Forget takes that key, where it is for that address, and never the person's own. */
+function aiOrgKey(C, R, cfg, unread, want, key, drop) {
+  /* With the settings unread, whether this computer is managed is not known: the person may still take their own key away. */
+  if (unread && drop && !key) { aiKeyWrite(null); return; } /* plant:ai-unread-forget */
+  if (want.provider !== cfg.provider || want.endpoint !== cfg.given || want.model !== cfg.model || (cfg.managed.key && (key || drop))) throw R.refuse(C.SAID.managed); /* plant:ai-managed-save */
+  if (!key && !drop) return;
+  if (unread) throw R.refuse(unread.said.frame);
+  if (!cfg.offered) throw R.refuse(C.SAID.noneOrg);
+  try {
+    if (drop) { if (C.keyOpened(vault, aiKeyRead(aiKeyOrgAt()), cfg.endpoint)) aiKeyWrite(null, aiKeyOrgAt()); }
+    else {
+      const sealed = C.keySealed(vault, cfg.endpoint, key);
+      if (!sealed) throw R.refuse(noKeyring() ? C.SAID.unsealed : C.SAID.unsealedWindows);
+      aiKeyWrite(sealed, aiKeyOrgAt());
+    }
+  } catch (e) { throw e && e.code ? R.settingFault(e) : e; }
+}
 /* `provider`, `endpoint` and `model` are the fields as the page holds them, `key` a new key or "" to keep the one kept, and
    `forget` true to forget it. A field the policy set is refused where the page sends another value for it. Where the person
    moves the address and gives no new key, the key kept is sealed again for the new address: the move is theirs. */
 answer("studio:ai-save", async (e, provider, endpoint, model, key, forget) => guard(async () => {
-  const { C, policy, person, cfg } = await aiNow();
+  const { C, unread, policy, person, cfg } = await aiNow();
   const R = await refusal();
   const want = { provider: String(provider == null ? "" : provider).trim().slice(0, 40).toLowerCase(),
     endpoint: String(endpoint == null ? "" : endpoint).trim().slice(0, 2000), model: String(model == null ? "" : model).trim().slice(0, 200) };
   const newKey = String(key == null ? "" : key).trim().slice(0, 4000), drop = forget === true;
+  if (cfg.org) { aiOrgKey(C, R, cfg, unread, want, newKey, drop); return aiShown(); }
   const moved = (f) => cfg.managed[f] && want[f] !== (f === "endpoint" ? cfg.given : cfg[f]);
   if (moved("provider") || moved("endpoint") || moved("model") || (cfg.managed.key && (newKey || drop))) throw R.refuse(C.SAID.managed);
   if (want.provider && !C.PROVIDERS[want.provider]) throw R.refuse(C.SAID.provider, { NAME: want.provider });
@@ -9997,11 +9962,11 @@ answer("studio:ai-save", async (e, provider, endpoint, model, key, forget) => gu
 }));
 /* The connection test: the fixed sentence of src/customer-ai.mjs and nothing of a catalog. Answers {ok, ms}, or the refusal. */
 answer("studio:ai-test", async () => guard(async () => {
-  const got = await aiAskNow("test");
+  const went = {}, got = await aiAskNow("test", null, null, went);
   const R = await refusal(), C = await customerAi();
   if (!got.ask) throw R.refuse(got.refusal.said.frame, got.refusal.said.vars);
   const at = Date.now();
-  const a = await got.ask({ prompt: C.TEST_PROMPT, body: C.TEST_TEXT });
+  const a = aiHeard(C, went.cfg, await got.ask({ prompt: C.TEST_PROMPT, body: C.TEST_TEXT }));
   if (!a.ok) throw R.refuse(a.said.frame, a.said.vars);
   return { ok: true, ms: Date.now() - at };
 }));
@@ -10072,7 +10037,7 @@ function aiDraftFields(job, text, p) {
 function aiWhy(C, said) {
   const k = Object.keys(C.SAID).find((x) => C.SAID[x] === (said && said.frame)) || "";
   if (k === "unreached" && !AI_UNSENT.test(String((said && said.vars && said.vars.WHY) || ""))) return "dropped";
-  return ({ unreached: "unreached", key: "key", busy: "busy", late: "late", failed: "failed", empty: "unusable", cut: "unusable", big: "unusable" })[k] || "unset";
+  return ({ unreached: "unreached", key: "key", keyOrg: "key", busy: "busy", late: "late", failed: "failed", empty: "unusable", cut: "unusable", big: "unusable" })[k] || "unset";
 }
 /* NOT REACHED IS SAID ONLY WHERE THE REQUEST NEVER LEFT (finding 4 of the 992 review; the copywriter's truth 1). The
    network's word reaches the refusal as Chromium's net::ERR_ name (src/customer-ai.mjs thrownSaid). These are the names it
@@ -10116,7 +10081,7 @@ answer("studio:ai-job-line", async (e, dir, job, card, lang, text, shelf) => gua
     return { line: null, refused: got.refused, chars, max: AI_IMPORT_MAX };
   }
   const l = got.line;
-  return { line: { host: l.host, service: l.service, model: got.now.cfg.model, managed: l.managed, chars: got.parts.chars,
+  return { line: { host: l.host, service: l.service, model: got.now.cfg.model, managed: l.managed, chars: got.parts.chars, ...(got.now.cfg.org ? { org: true } : {}),
     parts: got.parts.parts || 1, examples: got.parts.examples.length, category: got.parts.category || "", file: got.parts.file || "", refusal: l.refusal,
     message: got.shown.body, instruction: got.shown.prompt, stamp: got.stamp }, refused: null };
 }));
@@ -10132,16 +10097,16 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
     return { draft: null, failed: { why: got.refused || "unusable", said: null, sent: false, refused: got.refused, chars: (got.parts && got.parts.chars) || 0, max: AI_IMPORT_MAX } };
   }
   const C = await customerAi();
-  const made = await aiAskNow(j, got.shown, st0);
-  if (!made.ask) return { draft: null, proposal: null, failed: made.refusal ? { why: "unset", said: made.refusal.said, sent: false, host: got.line.host }
+  const went = { stamp: st0 }, made = await aiAskNow(j, got.shown, st0, went);
+  if (!made.ask) return { draft: null, proposal: null, failed: made.refusal ? { why: "unset", said: made.refusal.said, sent: false, host: got.line.host, ...(got.now.cfg.org ? { org: true } : {}) }
     : { why: "changed", said: null, sent: false, host: got.line.host } };
-  if (j === "import") return aiImportSend(home, got, made.ask, C, run);
-  const a = await made.ask(got.shown);
+  if (j === "import") return aiImportSend(home, got, made.ask, C, run, went);
+  const a = aiHeard(C, went.cfg, await made.ask(got.shown));
   if (!a.ok) return { draft: null, failed: aiFailed(C, a.said, got.line.host) };
   const fields = aiDraftFields(j, a.text, got.parts);
   if (!fields) return { draft: null, failed: { why: "unusable", said: null, sent: true, host: got.line.host } };
-  const now = await aiNow();
-  const kept = await thread.call("modelDraftKeep", home, Object.assign({ job: j, service: now.cfg.provider, model: now.cfg.model,
+  /* The service and model the request went to, whatever the settings have become since. */
+  const kept = await thread.call("modelDraftKeep", home, Object.assign({ job: j, service: went.cfg.provider, model: went.cfg.model,
     host: got.line.host, fields }, j === "language" ? { card: got.parts.card, lang: got.parts.to } : {}));
   return { draft: kept.draft, failed: null };
 }));
@@ -10165,19 +10130,28 @@ const AI_IMPORT_PIECE = 20000;
    its own, so a Cancel neither reaches a run begun after it nor is undone by the run it was pressed for. */
 const aiImportRuns = new Map();
 function aiImportRun(home) { const run = { cancelled: false }; aiImportRuns.set(home, run); return run; }
-async function aiImportSend(home, got, ask, C, run) {
+async function aiImportSend(home, got, ask, C, run, went) {
   if (got.parts && got.parts.chars > AI_IMPORT_MAX) {
     return { draft: null, proposal: null, failed: { why: "ceiling", said: null, sent: false, chars: got.parts.chars, max: AI_IMPORT_MAX, host: got.line.host } };
   }
   const I = await importTextLib();
   const total = (got.parts && got.parts.parts) || I.importPieceCount(got.parts.text, AI_IMPORT_PIECE);
-  let asked = 0, unshown = false;
+  let asked = 0, unshown = false, moved = false, left = false;
+  /* A stop with nothing imported, where some of the text had gone. */
+  const none = () => ({ draft: null, proposal: null, failed: { why: "none", said: null, sent: true, host: got.line.host } });
   /* Each part is a stretch of the text shown, with the instruction shown, or it does not go. */
-  const counted = (q) => {
+  const counted = async (q) => {
     unshown = q.prompt !== got.shown.prompt || got.shown.body.indexOf(q.body) < 0; /* plant:ai-part-shown */
     if (unshown) throw new Error("a part that was not shown");
+    /* The settings are read anew for each part: on a managed computer none goes to a service, or with a key, the Send's was not. */
+    const now = await aiNow();
+    moved = now.cfg.org === true && (aiShownStamp(now.cfg, got.shown) !== went.stamp || now.key !== went.key); /* plant:ai-part-moved */
+    if (moved || run.cancelled) return { stopped: true };
     asked++;
-    return ask(q);
+    const heard = aiHeard(C, went.cfg, await ask(q));
+    /* A connection never opened took no text with it. */
+    if (heard.ok || !["unset", "unreached"].includes(aiWhy(C, heard.said))) left = true;
+    return heard;
   };
   let r = null;
   try {
@@ -10190,21 +10164,20 @@ async function aiImportSend(home, got, ask, C, run) {
       onPiece: (p) => { aiImportProgress(p.n, total); },
     });
   }
-  catch (err) { return { draft: null, proposal: null, failed: { why: asked ? "unusable" : unshown ? "changed" : "unset", said: (err && err.said) || null, sent: asked > 0, host: got.line.host } }; }
+  catch (err) { if (left && (moved || run.cancelled)) return none(); return { draft: null, proposal: null, failed: { why: asked ? "unusable" : unshown ? "changed" : "unset", said: (err && err.said) || null, sent: asked > 0, host: got.line.host } }; }
   if (!r || !r.catalog) {
-    if (r && r.cancelled) {
-      return { draft: null, proposal: null, cancelled: true, sentParts: asked, totalParts: total, failed: { why: "cancelled", sent: asked, total } };
-    }
+    if (left && (moved || run.cancelled)) return none();
+    if (moved) return { draft: null, proposal: null, failed: { why: "changed", said: null, sent: false, host: got.line.host } };
+    if (r && r.cancelled) return { draft: null, proposal: null, cancelled: true, importedParts: 0, totalParts: total, failed: null };
     const theirs = !!(r && r.said) && Object.keys(C.SAID).some((k) => C.SAID[k] === r.said.frame);
     return { draft: null, proposal: null, failed: theirs ? aiFailed(C, r.said, got.line.host)
       : { why: "unusable", said: (r && r.said) || null, sent: true, host: got.line.host } };
   }
-  const now = await aiNow();
-  r.report.model = { service: now.cfg.provider, model: now.cfg.model, host: got.line.host };
+  r.report.model = { service: went.cfg.provider, model: went.cfg.model, host: got.line.host };
   const kept = await thread.call("modelImportKeep", home, r.catalog, r.report);
   const byLang = (r.report && r.report.counts && r.report.counts.byLang) || (r.report && r.report.byLang) || null;
   return { draft: null, proposal: { file: kept.file, name: kept.name, cards: (r.report.counts && r.report.counts.cards) | 0, byLang },
-    cancelled: !!r.cancelled, sentParts: asked, totalParts: total, failed: null };
+    cancelled: !!r.cancelled, importedParts: r.came, totalParts: total, failed: null, ...(moved ? { moved: true } : {}) };
 }
 /* The drafts waiting in a project, for the card's marks, the queue's rows and Publishing's line. Reads; sends nothing. */
 answer("studio:ai-drafts", async (e, dir) => guard(async () => thread.call("modelDrafts", projectDir(dir))));
@@ -10327,9 +10300,8 @@ async function licenceStep(force) {
     return ok ? { plan, got: { admin: "kept" } } : { plan, reason: after.answer && after.answer.reason ? after.answer.reason : "unreached" };
   }
   let a = await C.quietCheck(wire.licenceRequest, open, now); /* plant:s6-check */
-  /* A signed-in Studio's proof (decision 15 item 1): "due" renews quietly, "signin" renews or asks the lead in the cover; one
-     activated before sign-in is asked to sign in. The licence file is left where it is either way (src/licence-client.mjs
-     afterCheck). */
+  /* A signed-in Studio's proof (decision 15 item 1): "due" renews quietly, "signin" renews or asks the lead in the cover
+     (src/licence-client.mjs afterCheck). */
   const was = readServiceState();
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now);
   if (!sameSignIn(was, readServiceState())) return { plan };
@@ -10885,8 +10857,7 @@ answer("studio:publish-plan", async (e, dir) => guard(async () => {
   /* The team keys go with it only so a sealed file in the folder is read for whether it was signed (signedBefore); the plan
      hands back nothing of them. */
   const plan = await thread.call("publishPlan", projectDir(dir),
-    withHere({ licenceFile: await licenceFileNow(), seen: await seenFor(), seat: await seatFor(), leadKey: await keyFileNow(), shown: readServiceState().licenceShown,
-      teamKeys: (await teamsNow()).teamKeys }));
+    withHere({ leadKey: await keyFileNow(), teamKeys: (await teamsNow()).teamKeys }));
   return plan && typeof plan === "object" && !plan.damaged && !plan.studioFault ? Object.assign({}, plan, { signing: await signingPlan(dir) }) : plan;
 }));
 /* WHETHER WHAT THE VAULT OPENED OPENS THE KEY, tried rather than assumed (the test architect's read of studio-sign): bytes that are
@@ -11011,7 +10982,7 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
       coverFolder: typeof asked.coverFolder === "string" ? asked.coverFolder : undefined,
       /* The team's newest revision the cover named (publishPlan's `newer`), 0 for none: one that came in with the catch-up above is "changed" too. */
       coverNewer: Number.isSafeInteger(asked.coverNewer) ? asked.coverNewer : undefined,
-      licenceFile: await licenceFileNow(), seen: await seenFor(), seat: await seatFor(), userData: app.getPath("userData"),
+      userData: app.getPath("userData"),
       leadKey: key, ...(await teamsNow()), ...(opens ? { key, passphrase: secret } : {}),
     });
     return out;
@@ -11124,7 +11095,6 @@ answer("studio:stats-span", async (e, dir, span) => guard(async () => {
    own published folder, opened with the lead's box, which this process holds and the page does not. */
 answer("studio:stats", async (e, dir) => guard(async () => {
   await signInWaits("Statistics wait for sign-in."); /* plant:f5-stats */
-  await notPaused();
   const project = reviewDir(dir);
   const facts = await thread.call("statsFor", project, withHere({
     key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(project),
@@ -11776,15 +11746,6 @@ async function waitingChecks() {
   }
 }
 
-/* Whether proposals are paused, read from the licence file. */
-async function licencePausedRead() {
-  try {
-    const L = await licenceLib(), file = await licenceFileNow();
-    const lic = await L.licenceState(L.readLicenceFile(file), { file });
-    return !!lic.paused;
-  } catch { return false; }
-}
-
 /* The signed-in account's full name, "" where none is kept or an address stands in its place. */
 function accountFullName() {
   const st = readServiceState() || {};
@@ -11836,7 +11797,6 @@ async function runWaitingCheck() {
       }));
     },
     desksFor: async (dir) => desksNow(projectDir(dir)),
-    licencePaused: await licencePausedRead(),
     readStore: () => readStore(),
     store: readStore() || {},
     writeStore: (next) => {

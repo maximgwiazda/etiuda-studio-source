@@ -43,7 +43,6 @@
  *
  * WHAT IT CANNOT SEE: whether the result pleases the eye, which is the owner's desk. Node only, no Electron window.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

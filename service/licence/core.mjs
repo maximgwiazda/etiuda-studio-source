@@ -113,10 +113,8 @@
  * every route `unavailable` and signs nothing. So does one without HASH_KEY (below).
  *
  * A TRIAL GETS A GRANT AND A TRIAL'S LICENCE (decisions: "trials are signed licences too", 2026-09-24 02:03 and
- * 2026-10-06 21:26). Studio reads a full licence by its updates date and never by today, so a trial is never one: it is
- * signed in its own kind, "etiuda-studio-trial-license", with `ends`, the trial's end in ms, inside the signature, and
- * Studio's src/licence.mjs honours it as a licence until that end by the clock, then pauses publishing, statistics and
- * proposals as the record says for after the trial. A reader older than that one reads the kind as no licence. The
+ * 2026-10-06 21:26). A trial is signed in its own kind, "etiuda-studio-trial-license", with `ends`, the trial's end in ms,
+ * inside the signature; Studio judges it (src/licence.mjs), keeps what it says for its cover, and works on its seat certificate. The
  * sign-in and every quiet check of a trial hand it over, re-signed with the day's `issued` and the end unchanged.
  *
  * THE VERSION NOTES (board 991; each program reads a small signed version note (form B) from
@@ -234,8 +232,7 @@
  *     proves: from PROOF_ASK_DAYS it answers proof "due", and from PROOF_DAYS, or for a freed seat, it answers "signin" and
  *     takes, moves and grants nothing; the grant fetch refuses such a key and its desks alike. A refreshed token carries no nonce, so signin/renew binds it by four conditions
  *     together: signed by the key already bound through that person, the token's person the seat's, iat within
- *     RENEW_IAT_MS, and first use; a freed seat is not renewed. A lead's catalogs never depend on it: Studio's licence file
- *     stays where it is.
+ *     RENEW_IAT_MS, and first use; a freed seat is not renewed. A lead's catalogs stay on their computer throughout.
  *   - A PERSON HAS A CODE (persons): 16 Crockford symbols, random, made at their first sign-in, lead or desk, and kept for
  *     good; a lead seat's code is its person's. The check and the sign-ins answer it as `me`, with `owner`, and a lead's
  *     answers carry `ref`, its licence's public reference (a keyed hash of its id), which a seat certificate names; the
@@ -3029,8 +3026,8 @@ function makeService(o) {
       oid: j.oid ? await keyedHash(cfg.hmac, KEYED.oid, j.oid.toLowerCase()) : null };
   }
   /* What a key holds now: a licence it is bound to by sign-in, or nothing (and whether its person's later keys released it).
-     A key a purchase key or address bound, or one holding a trial by code, holds "signin": only signing in keeps a seat now,
-     and its licence file stays as it is. Read only: the quiet check marks the key seen itself, once it is not refused. */
+     A key a purchase key or address bound, or one holding a trial by code, holds "signin": only signing in keeps a seat now.
+     Read only: the quiet check marks the key seen itself, once it is not refused. */
   async function holdingOf(db, lead) {
     const bound = await db.prepare("SELECT licence, person FROM bindings WHERE lead = ?1").bind(lead).first();
     if (bound) {

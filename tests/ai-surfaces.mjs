@@ -49,6 +49,10 @@
  *   as56 an import's part that is no stretch of the text shown is not sent
  *   as55 the line shows the whole message and the whole instruction, before Send
  *
+ * A MANAGED COMPUTER (as60 to as80): the organisation's AI service or none. The person's own settings are never read or deleted, no save
+ * of a service, address or model is taken, the page shows text in place of fields and one line where none is offered, and the sentences
+ * are the designer's.
+ *
  * Node only, no window, no network, nothing starts Studio. Exit 0 when every check holds, 1 otherwise.
  */
 import fs from "node:fs";
@@ -815,7 +819,7 @@ const JOB1 = [
   ["Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji."],
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
   /* the Polish was "… są w kolejce do przeglądu." before Review became „Do przejrzenia” in Studio's Polish */
-  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia."],
+  ["Parts imported before Cancel: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.", "Części zaimportowane przed anulowaniem: {N} z\u00a0{TOTAL}. Odpowiedzi z\u00a0nich czekają w\u00a0części Do przejrzenia; z\u00a0reszty tekstu nic nie zaimportowano."],
   ["This text is too long for one import: it has {CHARS}, and the limit is {MAX}. Nothing was sent. A shorter part can be imported, or the whole text pasted on the Import page, which splits it without sending it.", "Ten tekst jest za długi na jeden import: ma\u00a0{CHARS}, a limit to {MAX}. Nic nie zostało wysłane. Można wczytać krótszą część albo wkleić całość na stronie importu, która podzieli tekst bez wysyłania."],
 ];
 await block(async () => {
@@ -937,19 +941,28 @@ await block(async () => {
   const was = inboxNames();
   const r = await press(sh, dir, "import", "", "", T61300, "");
   const asks = askedCount;
+  let answered = null;
+  const out = new Promise((done) => { answered = done; });
   const { door, paste, ACTS } = importPage(SET, {
-    aiJobSend: async () => r
+    aiJobSend: () => out
   });
   paste(T61300);
   const b = btn("import", "", "");
   await ACTS["ai-ask"](b);
-  await ACTS["ai-send"](b);
+  const sending = ACTS["ai-send"](b);
   await ACTS["ai-cancel"](b);
+  const meanwhile = door();
+  answered(r);
+  await sending;
   const cancelledText = textOf(door()).replace(/\u00a0/g, " ").replace(/ ([,.)])/g, "$1");
+  const waited = /data-act="ai-cancel"[^>]* disabled/.test(meanwhile) && !/before Cancel/.test(textOf(meanwhile));
   const wrote = inboxNames().filter((x) => was.indexOf(x) < 0);
-  check(asks === 2 && r.proposal && wrote.some((x) => x.endsWith(".ec"))
-    && /2 of 4 parts were sent before Cancel; the rest were not\. Their replies are in the review queue\./.test(cancelledText),
-  "as43 Cancel after piece 2 of 4 makes no third ask, its line says 2 of 4, and the two answered pieces' proposals are in the queue");
+  const CANCELLED = ["Parts imported before Cancel: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.",
+    "Części zaimportowane przed anulowaniem: {N} z\u00a0{TOTAL}. Odpowiedzi z\u00a0nich czekają w\u00a0części Do przejrzenia; z\u00a0reszty tekstu nic nie zaimportowano."];
+  check(asks === 2 && r.proposal && wrote.some((x) => x.endsWith(".ec")) && waited && rowsOff([CANCELLED]).length === 0
+    && cancelledText.indexOf(CANCELLED[0].replace("{N}", "2").replace("{TOTAL}", "4")) >= 0,
+  "as43 Cancel after piece 2 of 4 makes no third ask; once the piece out has come back its line says 2 of 4 and both are in the queue: "
+    + JSON.stringify([asks, waited, cancelledText.slice(0, 90)]));
 });
 
 /* Cancel pressed while Send is still reading the line and the service, before the first piece is asked: nothing is asked. */
@@ -1548,6 +1561,412 @@ else {
     check(!!src && left.length >= 8, "as54p plant:ai-line-stands made void turns as54 red: " + left.length + " ways");
   });
 }
+
+/* ==== A MANAGED COMPUTER: THE ORGANISATION'S AI SERVICE OR NONE ======================================================= */
+const POLICY_HEAD = "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda";
+const policyText = (o) => ["", POLICY_HEAD].concat(Object.entries(o).map(([k, v]) => "    " + k + "    " + (typeof v === "number" ? "REG_DWORD    0x" + v : "REG_SZ    " + v))).join("\r\n");
+const ORG_URL = "https://org.example.test/v1/", MINE_URL = "https://mine.example.test/v1/";
+const NAMED = { Managed: 1, AiProvider: "openai", AiEndpoint: ORG_URL, AiModel: "org-m" };
+const MINE = ["compatible", MINE_URL, "my-m", "my-key-9"];
+const fileText = (s, n) => { try { return fs.readFileSync(path.join(s.userData, n), "utf8"); } catch { return null; } };
+const ownFiles = (s) => fileText(s, "ai-service.json") + "\n" + fileText(s, "ai-key.json");
+const frameOf = (r) => (r && r.said ? r.said.frame : r && r.error ? r.error : "taken");
+const C = await import(pathToFileURL(path.join(ROOT, "src", "customer-ai.mjs")).href);
+/** A shell where the person saved their own service before the organisation's settings arrived. */
+async function managedShell(rows) {
+  let pol = "";
+  const s = shellSection(() => pol);
+  s.answer(() => chat("ok"));
+  await call(s, "studio:ai-save", ...MINE, false);
+  const mine = ownFiles(s);
+  const set = (r) => { pol = r === null ? null : r === "" ? "" : policyText(r); };
+  set(rows);
+  return { s, set, mine, kept: () => ownFiles(s) === mine && mine.indexOf("my-m") >= 0 };
+}
+const reached = (s) => s.sent.map((q) => q.to + " " + (q.headers.authorization || "no key") + " " + JSON.parse(q.body).model);
+await block(async () => {
+  const { s, set, kept } = await managedShell(Object.assign({ AiKey: "org-key-1" }, NAMED));
+  const seen = await call(s, "studio:ai-settings");
+  const test = await call(s, "studio:ai-test");
+  const tries = [["compatible", MINE_URL, "my-m", "", false], ["openai", MINE_URL, "org-m", "", false], ["openai", ORG_URL, "my-m", "", false],
+    ["", "", "", "", false], ["openai", ORG_URL, "org-m", "typed-key", false], ["openai", ORG_URL, "org-m", "", true]];
+  const refused = [];
+  for (const t of tries) refused.push(frameOf(await call(s, "studio:ai-save", ...t)));
+  const held = kept() && fileText(s, "ai-key-managed.json") === null;
+  s.answer(() => ({ status: 401, bytes: Buffer.from("{}") }));
+  const no = await call(s, "studio:ai-test");
+  set("");
+  const back = await call(s, "studio:ai-settings");
+  check(seen.org === true && seen.offered === true && seen.provider === "openai" && seen.address === ORG_URL && seen.model === "org-m" && !test.error
+    && reached(s)[0] === ORG_URL + "chat/completions Bearer org-key-1 org-m" && refused.every((f) => f === C.SAID.managed) && held
+    && frameOf(no) === C.SAID.keyOrg && back.org === undefined && back.provider === "compatible" && back.endpoint === MINE_URL && back.hasKey === true,
+  "as60 managed, a service named: the organisation's is asked with its key; a save of any other service, address, model or key is refused"
+    + " and the person's two files stay as they were, to count again when Managed goes: " + JSON.stringify([reached(s)[0], refused.filter((f) => f !== C.SAID.managed), held, frameOf(no), back.provider]));
+});
+await block(async () => {
+  const cases = [["nothing named", { Managed: 1 }], ["address and model but no service", { Managed: 1, AiEndpoint: ORG_URL, AiModel: "org-m" }],
+    ["an unknown service", Object.assign({}, NAMED, { AiProvider: "someone-else" })], ["an address Studio cannot use", Object.assign({}, NAMED, { AiEndpoint: "http://org.example.test/v1/" })],
+    ["a service with no address of its own and none given", { Managed: 1, AiProvider: "compatible", AiModel: "org-m" }],
+    ["a key Studio cannot use", Object.assign({}, NAMED, { AiKey: 1 })]];
+  const got = [];
+  for (const [name, rows] of cases) {
+    const { s, kept } = await managedShell(rows);
+    const seen = await call(s, "studio:ai-settings"), test = await call(s, "studio:ai-test");
+    const key = await call(s, "studio:ai-save", seen.provider, seen.endpoint, seen.model, "typed-key", false);
+    if (!(seen.offered === false && seen.hasKey === false && frameOf(test) === C.SAID.noneOrg && frameOf(key) === C.SAID.noneOrg && s.sent.length === 0 && kept())) {
+      got.push(name + ": " + JSON.stringify([seen.offered, seen.hasKey, frameOf(test), frameOf(key), s.sent.length, kept()]));
+    }
+  }
+  const half = await managedShell({ Managed: 1, AiProvider: "openai", AiEndpoint: ORG_URL });
+  const t = await call(half.s, "studio:ai-test");
+  const seen = await call(half.s, "studio:ai-settings");
+  check(got.length === 0 && frameOf(t) === C.SAID.modelOrg && seen.model === "" && seen.offered === true && half.s.sent.length === 0,
+  "as61 managed, nothing usable named: no service is offered, nothing is asked and no key is taken, and nothing is filled from the"
+    + " person's, a model left out included: " + JSON.stringify([got, frameOf(t), seen.model]));
+});
+await block(async () => {
+  const { s, set, mine, kept } = await managedShell(NAMED);
+  const before = await call(s, "studio:ai-settings");
+  await call(s, "studio:ai-test");
+  const took = await call(s, "studio:ai-save", "openai", ORG_URL, "org-m", "given-key", false);
+  await call(s, "studio:ai-test");
+  const apart = kept() && fileText(s, "ai-key-managed.json") !== null && fileText(s, "ai-key-managed.json").indexOf("given-key") < 0;
+  set(Object.assign({}, NAMED, { AiEndpoint: "https://org-two.example.test/v1/" }));
+  const moved = await call(s, "studio:ai-settings");
+  await call(s, "studio:ai-test");
+  await call(s, "studio:ai-save", "openai", "https://org-two.example.test/v1/", "org-m", "given-two", false);
+  await call(s, "studio:ai-save", "openai", "https://org-two.example.test/v1/", "org-m", "", true);
+  const gone = fileText(s, "ai-key-managed.json") === null && kept();
+  check(before.hasKey === false && took.error === null && took.hasKey === true && apart && moved.hasKey === false && gone
+    && reached(s).join("|") === ORG_URL + "chat/completions no key org-m|" + ORG_URL + "chat/completions Bearer given-key org-m|https://org-two.example.test/v1/chat/completions no key org-m",
+  "as62 managed, a service and no key: the person's key for another address is neither sent nor lost; the key they enter is kept apart,"
+    + " goes to that address alone, and Forget takes it: " + JSON.stringify([reached(s), apart, gone, !!mine]));
+});
+await block(async () => {
+  /* a card of its own: an earlier check has written the other's Polish */
+  const asked = (await Studio.addCard(dir, returns, "Missing label", "The label is on its way.")).card.id;
+  const shown = await managedShell("");
+  const l = await call(shown.s, "studio:ai-job-line", dir, "language", asked, "pl", "", "");
+  shown.set(Object.assign({ AiKey: "org-key-1" }, NAMED));
+  const late = await call(shown.s, "studio:ai-job-send", dir, "language", asked, "pl", "", "", l.line.stamp);
+  const flight = await managedShell("");
+  flight.s.answer(() => { flight.set(Object.assign({ AiKey: "org-key-1" }, NAMED)); return chat('{"title": "Zwrot", "body": "Zwracamy w pięć dni."}'); });
+  const r = await press(flight.s, dir, "language", asked, "pl", "", "");
+  const next = await call(flight.s, "studio:ai-job-line", dir, "language", asked, "pl", "", "");
+  if (r.draft) await call(flight.s, "studio:ai-draft-discard", dir, r.draft.id);
+  check(!!l.line && late.failed && late.failed.why === "changed" && shown.s.sent.length === 0 && flight.s.sent.length === 1
+    && flight.s.sent[0].to === MINE_URL + "chat/completions" && !!r.draft && r.draft.service === "compatible" && r.draft.model === "my-m" && next.line.host === "org.example.test",
+  "as63 Managed arriving between the line and Send sends nothing; arriving while a request is out, the request finishes and its draft names"
+    + " the service it went to, and the next line names the organisation's: " + JSON.stringify([late.failed, shown.s.sent.length, r.draft && [r.draft.service, r.draft.model], next.line && next.line.host]));
+});
+await block(async () => {
+  const s = shellSection(() => null);
+  fs.writeFileSync(path.join(s.userData, "ai-service.json"), JSON.stringify({ provider: MINE[0], endpoint: MINE[1], model: MINE[2] }));
+  const seen = await call(s, "studio:ai-settings"), test = await call(s, "studio:ai-test");
+  const key = await call(s, "studio:ai-save", "", "", "", "typed-key", false);
+  check(seen.org === true && seen.unread === true && seen.offered === false && seen.provider === "" && seen.said.length === 1
+    && frameOf(test) === seen.said[0].said.frame && frameOf(key) === seen.said[0].said.frame && s.sent.length === 0 && fileText(s, "ai-key-managed.json") === null,
+  "as64 while the organisation's settings are unread, no service is offered, nothing is asked and no key is taken, in the unread sentence: "
+    + JSON.stringify([seen.provider, seen.offered, frameOf(test), frameOf(key)]));
+});
+
+await block(async () => {
+  /* the organisation names the very address the person's key was saved for */
+  const { s, set, mine, kept } = await managedShell({ Managed: 1, AiProvider: "compatible", AiEndpoint: MINE_URL, AiModel: "org-m" });
+  const before = await call(s, "studio:ai-settings");
+  await call(s, "studio:ai-test");
+  await call(s, "studio:ai-save", "compatible", MINE_URL, "org-m", "", true);
+  const left = kept();
+  await call(s, "studio:ai-save", "compatible", MINE_URL, "org-m", "given-key", false);
+  await call(s, "studio:ai-test");
+  await call(s, "studio:ai-save", "compatible", MINE_URL, "org-m", "", true);
+  const after = await call(s, "studio:ai-settings");
+  set("");
+  await call(s, "studio:ai-test");
+  check(before.hasKey === false && left && after.hasKey === false && kept() && fileText(s, "ai-key-managed.json") === null
+    && reached(s).join("|") === MINE_URL + "chat/completions no key org-m|" + MINE_URL + "chat/completions Bearer given-key org-m|" + MINE_URL + "chat/completions Bearer my-key-9 my-m",
+  "as70 managed, at the very address the person's key was saved for, that key is neither sent nor removed: only the one entered while managed"
+    + " counts, and theirs counts again when Managed goes: " + JSON.stringify([before.hasKey, left, after.hasKey, reached(s), !!mine]));
+});
+await block(async () => {
+  const rows = { Managed: 1, AiProvider: "secret-service", AiEndpoint: "http://secret-host.example.test/", AiModel: "org-m", AiKey: 1 };
+  const logged = async (given) => {
+    const s = shellSection(() => policyText(given)), lines = [], write = process.stderr.write;
+    process.stderr.write = (t) => { lines.push(String(t)); return true; };
+    try { await call(s, "studio:ai-settings"); await call(s, "studio:ai-settings"); } finally { process.stderr.write = write; }
+    return lines.join("");
+  };
+  const managed = await logged(rows), own = await logged(Object.assign({}, rows, { Managed: "0" }));
+  const named = ["AiProvider", "AiEndpoint", "AiKey"].map((n) => managed.split(n).length - 1);
+  check(named.join() === "1,1,1" && !/secret|example\.test|0x1|org-m/.test(managed) && own === "",
+  "as71 on a managed computer each setting that cannot be used is named in the log, once and without what it holds: " + JSON.stringify([named, managed, own]));
+});
+
+const ORG_SET = Object.assign({}, SET, { provider: "openai", endpoint: ORG_URL, address: ORG_URL, model: "org-m", org: true, offered: true, unread: false,
+  managed: { provider: true, endpoint: true, model: true, key: true } });
+const NO_ORG = Object.assign({}, ORG_SET, { provider: "", endpoint: "", address: "", model: "", hasKey: false, offered: false,
+  managed: { provider: false, endpoint: false, model: false, key: false } });
+const DESIGNER = [
+  ["The organisation's IT department chose this AI service, and only it can change it.", "Tę usługę AI wybrał dział IT organizacji i\u00a0tylko on może ją zmienić."],
+  ["Enter the key you were given for this service.", "Należy wpisać klucz otrzymany do tej usługi."],
+  ["No AI service is available here. The organisation's IT department can set one.", "Usługa AI nie jest tu dostępna. Może ją ustawić dział IT organizacji."],
+  ["No model is named for the AI service, so nothing was sent. The organisation's IT department can name one.", "Dla usługi AI nie wskazano modelu, więc nic nie zostało wysłane. Może go wskazać dział IT organizacji."],
+  ["The AI service did not accept the key it was given, status {STATUS}. The organisation's IT department can check it.", "Usługa AI nie przyjęła podanego klucza, kod {STATUS}. Może go sprawdzić dział IT organizacji."],
+];
+const CHOSE = DESIGNER[0][0], ENTER = DESIGNER[1][0], NONE_HERE = DESIGNER[2][0];
+const sectionOf = (P) => P.page.__get("SX_SECTIONS").find((x) => x.id === "ai");
+await block(async () => {
+  const pg = settingsPage(ORG_SET), h = pg.html(), t = textOf(h);
+  const given = settingsPage(Object.assign({}, ORG_SET, { hasKey: false, managed: { provider: true, endpoint: true, model: true, key: false } })).html();
+  const kept = settingsPage(Object.assign({}, ORG_SET, { managed: { provider: true, endpoint: true, model: true, key: false } })).html();
+  const noModel = textOf(settingsPage(Object.assign({}, ORG_SET, { model: "" })).html());
+  const stored = tableSaid("Stored on this computer, encrypted").en;
+  check(t.indexOf(CHOSE) >= 0 && t.indexOf(CHOSE) < t.indexOf("OpenAI") && t.indexOf(ORG_URL) > 0 && t.indexOf("org-m") > 0 && !/<select|<input|data-ai-f=/.test(h)
+    && !/Set by the organisation(?! in Group Policy)|Etiuda administrator/.test(t) && /data-act="ai-test"/.test(h) && !!sectionOf(pg.P).lede()
+    && /data-ai-f="key"/.test(given) && !/data-ai-f="(endpoint|model)"|<select/.test(given) && textOf(given).includes(ENTER + " " + stored)
+    && /data-ai-f="key"/.test(kept) && !textOf(kept).includes(ENTER) && /data-act="ai-forget"/.test(kept) && noModel.includes(DESIGNER[3][0]),
+  "as65 managed, a service named: the line above the service, address and model as plain text, no selector or field but the key's, and that"
+    + " only where the settings give none; a model left out is said: " + t.slice(0, 160));
+});
+await block(async () => {
+  const alone = (ai) => { const pg = settingsPage(ai); return [textOf(pg.html()), sectionOf(pg.P).lede(), /<button|<input|<select/.test(pg.html()), pg.rows().length]; };
+  const KEYLESS = tableSaid("The organisation has set an AI service key without naming the service").en;
+  const UNREAD = "The organisation's settings could not be read just now. Etiuda Studio will try again.";
+  const got = [alone(NO_ORG), alone(Object.assign({}, NO_ORG, { keyNoService: true, managed: { provider: false, endpoint: false, model: false, key: true } })),
+    alone(Object.assign({}, NO_ORG, { unread: true, said: [{ message: UNREAD, said: { frame: UNREAD, vars: {} } }] }))];
+  check(JSON.stringify(got) === JSON.stringify([[NONE_HERE, "", false, 1], [KEYLESS, "", false, 1], [UNREAD, "", false, 1]]),
+  "as66 managed, none offered: one line alone, with no opening sentence, button or field, for none named, a key with no service and settings unread: " + JSON.stringify(got));
+});
+await block(async () => {
+  const step = (ai) => { const pg = settingsPage(ai); return pg.P.page.__get("TOUR").find((x) => x.id === "ai").comes(0); };
+  const none = cardPage(Object.assign({}, ORG_SET, { address: "", offered: false })), named = cardPage(ORG_SET);
+  const unread = cardPage(Object.assign({}, NO_ORG, { unread: true }), { aiSettings: async () => SET, licence: async () => ({}) });
+  await unread.P.page.__get("licenceChanged")();
+  check(!/ai-ask|ai-job/.test(none.editor()) && /data-act="ai-ask"/.test(named.editor()) && !step(NO_ORG) && !step(Object.assign({}, ORG_SET, { offered: false }))
+    && step(ORG_SET) && step(SET) && unread.S.ai.provider === "openai" && !unread.S.ai.org,
+  "as67 none offered draws no job button and leaves the tour's AI step out; a service offered has both; settings read late are taken up");
+});
+await block(async () => {
+  const failed = async (ai, after) => {
+    const api = after ? { aiJobLine: async () => ({ error: null, line: { host: "", model: "", org: true, refusal: { said: { frame: NONE_HERE, vars: {} } } } }) } : {};
+    const c = cardPage(ai, api);
+    await c.ACTS["ai-ask"](btn("language", "c1", "pl"));
+    if (!after) await c.ACTS["ai-send"](btn("language", "c1", "pl"));
+    const h = c.editor();
+    return [/data-act="ai-settings"/.test(h), /Etiuda administrator/.test(textOf(h)), textOf(h).includes(NONE_HERE)];
+  };
+  const own = await failed(Object.assign({}, ORG_SET, { managed: { provider: true, endpoint: true, model: true, key: false } }));
+  const org = await failed(ORG_SET);
+  const gone = await failed(SET, true);
+  check(JSON.stringify([own, org, gone]) === JSON.stringify([[true, false, false], [false, true, false], [false, false, true]]),
+  "as68 a refused key offers Settings only where the person has the key's field there; a service gone since the page read it is said,"
+    + " with no way offered to a choice: " + JSON.stringify([own, org, gone]));
+});
+await block(async () => {
+  const off = rowsOff(DESIGNER.slice(0, 3)).concat(DESIGNER.slice(3).filter(([en, pl]) => !(TABLE.has(en) && box.STUDIO_T.T(en, { STATUS: "{STATUS}" }) === pl)).map((r) => r[0]));
+  check(off.length === 0, "as69 the designer's five sentences stand in English and Polish" + (off.length ? "; OFF: " + JSON.stringify(off) : ""));
+});
+
+await block(async () => {
+  /* an import in four parts; the settings arrive while its first part is out */
+  const run = async (rows) => {
+    const { s, set } = await managedShell("");
+    s.answer((b) => { set(rows); return answerPieceCards(b); });
+    const r = await press(s, dir, "import", "", "", T61300, "");
+    const asked = r.proposal ? JSON.parse(fs.readFileSync(r.proposal.file.replace(/\.ec$/, ".lint.json"), "utf8")).asked : {};
+    if (r.proposal) await call(s, "studio:ai-draft-discard", dir, "import:" + r.proposal.name);
+    return [r.moved === true && r.cancelled === true, r.importedParts, r.totalParts, !!r.proposal && r.proposal.cards > 0, s.sent.length,
+      s.sent.every((q) => q.to.indexOf(MINE_URL) === 0), asked.calls, asked.unanswered];
+  };
+  const other = await run(Object.assign({ AiKey: "org-key-1" }, NAMED));
+  const sameService = await run({ Managed: 1, AiProvider: "compatible", AiEndpoint: MINE_URL, AiModel: "my-m" });
+  const pg = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, moved: true, cancelled: true, importedParts: 1, totalParts: 4,
+    proposal: { file: "D/inbox/model-import.ec", name: "model-import.ec", cards: 3 }, failed: null }) });
+  pg.paste("Some replies");
+  await pg.ACTS["ai-ask"](btn("import", "", ""));
+  await pg.ACTS["ai-send"](btn("import", "", ""));
+  const said = textOf(pg.P.page.__get("aiJobHtml")("import", { card: "", lang: "" }));
+  const MOVED = ["The AI service changed during the import. Parts imported before that: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.",
+    "Usługa AI zmieniła się podczas importu. Części zaimportowane wcześniej: {N} z\u00a0{TOTAL}. Odpowiedzi z\u00a0nich czekają w\u00a0części Do przejrzenia; z\u00a0reszty tekstu nic nie zaimportowano."];
+  const want = JSON.stringify([true, 1, 4, true, 1, true, 1, 0]);
+  check(JSON.stringify(other) === want && JSON.stringify(sameService) === want && rowsOff([MOVED]).length === 0
+    && said.indexOf("Parts imported before that: 1 of 4.") >= 0,
+  "as72 an import under way when Managed arrives sends no further part, to another service or with the person's key to the same one;"
+    + " what came in stays, and the page says why: " + JSON.stringify([other, sameService, said.slice(0, 80)]));
+});
+await block(async () => {
+  const stale = () => settingsPage(SET, { aiSettings: async () => ORG_SET,
+    aiSave: async () => ({ error: "no", said: { frame: C.SAID.managed, vars: {} } }) });
+  const t = stale();
+  await t.P.page.__get("ACTS")["ai-test"]();
+  const tested = textOf(t.html()).replace(/ ([,.])/g, "$1");
+  const v = stale();
+  await v.P.page.__get("aiSave")({ model: "typed" }, "");
+  check(tested.indexOf("Connected: org.example.test answered, model org-m.") >= 0 && !/published\.example\.test/.test(tested)
+    && v.S.ai.org === true && !/data-ai-f="model"/.test(v.html()),
+  "as73 after Test and after a refused save an open page shows the service as it stands now: " + JSON.stringify([tested.slice(-90), v.S.ai.org]));
+});
+await block(async () => {
+  const s = shellSection(() => null);
+  const put = (n) => fs.writeFileSync(path.join(s.userData, n), JSON.stringify({ kind: "kept", n }));
+  ["ai-service.json", "ai-key.json", "ai-key-managed.json"].forEach(put);
+  const before = [fileText(s, "ai-service.json"), fileText(s, "ai-key-managed.json")];
+  const seen = await call(s, "studio:ai-settings");
+  const typed = await call(s, "studio:ai-save", "", "", "", "typed-key", false);
+  const kept = fileText(s, "ai-key.json") !== null;
+  const forgot = await call(s, "studio:ai-save", "", "", "", "", true);
+  const UNREAD = seen.said[0].said.frame;
+  const saved = [];
+  const pg = settingsPage(Object.assign({}, NO_ORG, { unread: true, ownKey: true, said: seen.said }),
+    { aiSave: async (...a) => { saved.push(a); return Object.assign({}, NO_ORG, { unread: true, ownKey: false, said: seen.said }); } });
+  const button = /data-act="ai-forget"[^>]*>Forget the key</.test(pg.html());
+  pg.P.page.__set("sayOnly", () => {});
+  await pg.P.page.__get("ACTS")["ai-forget"]();
+  check(seen.ownKey === true && frameOf(typed) === UNREAD && kept && !forgot.error && forgot.ownKey === false && fileText(s, "ai-key.json") === null
+    && fileText(s, "ai-service.json") === before[0] && fileText(s, "ai-key-managed.json") === before[1] && s.sent.length === 0
+    && button && saved.length === 1 && saved[0][4] === true && !/data-act="ai-forget"/.test(pg.html()),
+  "as74 while the settings cannot be read the person's own key is forgotten at their press, and nothing else changes: "
+    + JSON.stringify([seen.ownKey, forgot.error, forgot.ownKey, fileText(s, "ai-key.json"), button, saved.length]));
+});
+await block(async () => {
+  const drafts = [{ id: "d-1", job: "language", card: "c1", lang: "pl", service: "compatible", model: "m-7",
+    fields: { title: { pl: "Zwrot" }, body: { pl: "Zwracamy w pięć dni." } } },
+  { id: "d-2", job: "situation", service: "compatible", model: "m-7", fields: { title: { en: "A" }, body: { en: "B" }, shelf: "returns", requests: [] } }];
+  const got = [];
+  for (const ai of [NONE_SET, NO_ORG]) {
+    const c = cardPage(ai, { aiDrafts: async () => ({ error: null, drafts }) });
+    await c.P.page.__get("aiPeek")("D");
+    const h = c.editor();
+    const plan = { dir: "D", next: 2, lint: { errors: 0, warnings: 0, rows: [] }, langs: ["en", "pl"], signing: { opens: true } };
+    c.S.aiShow = "d-2";
+    const cover = !!c.P.page.__get("ncDrafted")();
+    c.S.aiShow = null;
+    c.S.section = "proposals"; c.S.rv = { list: [], inbox: "" };
+    c.P.page.__get("paintProposalList")();
+    const queue = c.P.node("#main").innerHTML;
+    got.push([/Written by the model, not yet accepted/.test(h) && /data-act="ai-accept"/.test(h) && /data-act="ai-discard"/.test(h), /data-act="ai-ask"/.test(h),
+      /Drafts waiting to be accepted, not in this revision: 2/.test(textOf(publishWindow(c.P.page, plan).sec("checks"))), cover, /data-draft="d-1"/.test(queue)]);
+  }
+  check(JSON.stringify(got) === JSON.stringify([[true, false, true, true, true], [true, false, true, true, true]]),
+  "as75 drafts already waiting are shown, accepted and discarded with no service chosen and with none offered; only the asking goes: " + JSON.stringify(got));
+});
+await block(async () => {
+  const entered = async (then) => {
+    const { s, set, kept } = await managedShell(NAMED);
+    await call(s, "studio:ai-save", "openai", ORG_URL, "org-m", "given-key", false);
+    set(then);
+    await call(s, "studio:ai-settings");
+    return [fileText(s, "ai-key-managed.json") !== null, kept()];
+  };
+  const got = [await entered(null), await entered(Object.assign({}, NAMED, { AiModel: "" })),
+    await entered(Object.assign({}, NAMED, { AiEndpoint: "https://org-two.example.test/v1/" })), await entered({ Managed: 1 })];
+  check(JSON.stringify(got) === JSON.stringify([[true, true], [true, true], [false, true], [false, true]]),
+  "as76 a key entered while managed goes when a reading names another address or none, never on a failed reading, and the person's own"
+    + " stays: " + JSON.stringify(got));
+});
+
+await block(async () => {
+  /* Cancel while part AT is out, that part's answer unreadable where BAD */
+  const run = async (at, bad) => {
+    const { s } = await managedShell("");
+    let n = 0;
+    s.answer((b) => { if (++n !== at) return answerPieceCards(b); call(s, "studio:ai-job-cancel", dir, "import"); return bad ? chat("no cards") : answerPieceCards(b); });
+    const r = await press(s, dir, "import", "", "", T61300, "");
+    if (r.proposal) await call(s, "studio:ai-draft-discard", dir, "import:" + r.proposal.name);
+    return [r.cancelled === true, r.importedParts, !!r.proposal && r.proposal.cards > 0, s.sent.length, (r.failed && r.failed.why) || ""];
+  };
+  const failedPart = await run(2, true), lastPart = await run(4, false), nothingBack = await run(1, true);
+  /* Cancel lands while the settings are being read again for the next part */
+  let armed = false;
+  const late = shellSection(() => { if (armed) { armed = false; call(late, "studio:ai-job-cancel", dir, "import"); } return ""; });
+  late.answer(() => chat("ok"));
+  await call(late, "studio:ai-save", ...MINE, false);
+  late.answer((b) => { armed = late.sent.length === 1; return answerPieceCards(b); });
+  const r = await press(late, dir, "import", "", "", T61300, "");
+  if (r.proposal) await call(late, "studio:ai-draft-discard", dir, "import:" + r.proposal.name);
+  const reread = [r.cancelled === true, r.importedParts, late.sent.length];
+  /* the page: nothing sent says nothing; all sent after all is told in the status line and stays where it is */
+  const page = async (back) => {
+    let done = null;
+    const out = new Promise((d) => { done = d; });
+    const pg = importPage(SET, { aiJobSend: () => out });
+    pg.paste("Some replies");
+    await pg.ACTS["ai-ask"](btn("import", "", ""));
+    const sending = pg.ACTS["ai-send"](btn("import", "", ""));
+    await pg.ACTS["ai-cancel"](btn("import", "", ""));
+    done(Object.assign({ error: null, draft: null, failed: null, totalParts: 1 }, back));
+    await sending;
+    return [pg.P.page.__get("S").section, pg.said.length, textOf(pg.P.page.__get("aiJobHtml")("import", { card: "", lang: "" })).indexOf("before Cancel") >= 0];
+  };
+  const none = await page({ cancelled: true, importedParts: 0 });
+  const whole = await page({ importedParts: 1, proposal: { file: "D/inbox/model-import.ec", name: "model-import.ec", cards: 3 } });
+  const got = [failedPart, lastPart, nothingBack, reread, none.slice(1), whole];
+  const want = [[true, 1, true, 2, ""], [false, 4, true, 4, ""], [false, undefined, false, 1, "none"], [true, 1, 1], [0, false], ["import", 1, false]];
+  check(JSON.stringify(got) === JSON.stringify(want),
+  "as77 the Cancel line counts the parts that came back and speaks of replies only where some did; nothing goes after Cancel: " + JSON.stringify(got));
+});
+await block(async () => {
+  /* an answer set aside to be read again, the run stopped before the re-read */
+  const I = await import(pathToFileURL(path.join(ROOT, "src", "import-text.mjs")).href);
+  const card = (text) => ({ title: { en: "Kept" }, category: "returns", categoryLabel: { en: "Returns" }, intents: ["Asks for a refund"], bodies: [{ lang: "en", spans: [{ text }] }] });
+  const run = async (answers) => {
+    const bodies = [];
+    const r = await I.importText({ text: T61300, chunkChars: 20000, ask: async (q) => {
+      bodies.push(q.body);
+      const a = answers[bodies.length - 1];
+      return a ? { ok: true, text: JSON.stringify({ cards: a(bodies) }) } : { stopped: true };
+    } });
+    /* the last reply the proposal reaches: a set-aside card may be joined into a held one */
+    return [r.came, Math.max(-1, ...[...JSON.stringify(r.catalog || "").matchAll(/order (\d+)\./g)].map((m) => +m[1]))];
+  };
+  /* one card from the start of the piece: the piece is asked again, longer */
+  const grown = await run([() => [card(replies61k[0].split("\n")[1])]]);
+  /* the second piece's first card runs past the first piece's end: the first piece's cut is taken again */
+  const dropped = await run([(b) => b[0].split("\n\n").filter(Boolean).map((x) => card(x.split("\n")[1])),
+    (b) => [card(b[1].slice(0, b[0].length - b[0].indexOf(b[1].slice(0, 300)) + 600))]]);
+  check(grown[0] === 1 && grown[1] === 0 && dropped[0] === 2 && dropped[1] === 20,
+  "as78 an answer set aside to be read again is kept, and counted, when the run stops first: " + JSON.stringify([grown, dropped]));
+});
+
+await block(async () => {
+  const invented = JSON.stringify({ cards: [{ title: { en: "Made up" }, category: "returns", categoryLabel: { en: "Returns" }, intents: ["Asks for a refund"],
+    bodies: [{ lang: "en", spans: [{ text: "Words the file does not hold." }] }] }] });
+  /* Cancel while part AT is out; ANSWER says what each part gets */
+  const run = async (at, answer) => {
+    const { s } = await managedShell("");
+    let n = 0;
+    s.answer((b) => { if (++n === at) call(s, "studio:ai-job-cancel", dir, "import"); return answer(n, b); });
+    const r = await press(s, dir, "import", "", "", T61300, "");
+    if (r.proposal) await call(s, "studio:ai-draft-discard", dir, "import:" + r.proposal.name);
+    return [r.importedParts === undefined ? null : r.importedParts, (r.failed && r.failed.why) || ""];
+  };
+  /* a part whose every card is refused is not imported, alone or beside one that is */
+  const refusedOnly = await run(1, () => chat(invented));
+  const refusedSecond = await run(2, (n, b) => (n === 2 ? chat(invented) : answerPieceCards(b)));
+  const unreached = await run(1, () => { throw new Error("net::ERR_CONNECTION_REFUSED"); });
+  const pg = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null, failed: { why: "none", said: null, sent: true, host: "gateway.example.test" } }) });
+  pg.paste("Some replies");
+  await pg.ACTS["ai-ask"](btn("import", "", ""));
+  await pg.ACTS["ai-send"](btn("import", "", ""));
+  const said = textOf(pg.P.page.__get("aiJobHtml")("import", { card: "", lang: "" }));
+  const NONE = ["Nothing was imported. Part of the text had already been sent to the AI service, but its answer could not be used.",
+    "Nic nie zaimportowano. Część tekstu wysłano już do usługi AI, ale jej odpowiedzi nie dało się wykorzystać."];
+  const got = [refusedOnly, refusedSecond, unreached];
+  check(JSON.stringify(got) === JSON.stringify([[null, "none"], [1, ""], [0, ""]]) && rowsOff([NONE]).length === 0 && said.indexOf(NONE[0]) >= 0,
+  "as79 only a part with a card that passed counts as imported; a stop with none says so where text had left, and not where none had: "
+    + JSON.stringify([got, said.slice(0, 60)]));
+});
+await block(async () => {
+  /* re-reads overlap, so there are more of them than parts: a run stopped short of the text never says every part */
+  const I = await import(pathToFileURL(path.join(ROOT, "src", "import-text.mjs")).href);
+  const total = I.importPieceCount(T61300, 5000);
+  let n = 0;
+  const r = await I.importText({ text: T61300, chunkChars: 5000, ask: async (q) => (++n > total ? { stopped: true }
+    : { ok: true, text: JSON.stringify({ cards: q.body.split("\n\n").filter(Boolean).map((x) => ({ title: { en: x.split("\n")[0] }, category: "returns",
+      categoryLabel: { en: "Returns" }, intents: ["Asks for a refund"], bodies: [{ lang: "en", spans: [{ text: x.split("\n")[1] }] }] })) }) }) });
+  check(total > 1 && r.cancelled === true && r.came === total - 1,
+  "as80 a run stopped short of the text counts fewer parts than the whole: " + JSON.stringify([r.came, total, r.cancelled]));
+});
 
 dropScratch(SCRATCH, "tests/ai-surfaces.mjs");
 process.stdout.write("ai-surfaces: " + asserted + " assertion(s), " + failed + " failure(s)\n");

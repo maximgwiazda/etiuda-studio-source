@@ -17,7 +17,6 @@
  * window opens and again after everything below has run, because "immutable" is a property of
  * the folder rather than of the code that means well.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

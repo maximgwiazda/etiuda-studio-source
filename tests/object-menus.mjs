@@ -65,7 +65,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import "./licensed-env.mjs"; /* N14: cf2, cf3 and cf5 publish through the node modules, which need a licence */
 import { plantHolder, plantText } from "./plant-copy.mjs";
 import { publishAt } from "./plain-publish.mjs";
 import { fileURLToPath } from "node:url";

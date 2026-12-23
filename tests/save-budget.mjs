@@ -29,7 +29,6 @@
  * strict read taken out (esv-journal-read) reddens sb4c, the lock's mkdir not waited out (esv-lock-eperm) sb7, the read asked once only (esv-read-busy) sb8, and the stamp written
  * with no compare (esv-project-was) sb9, the stamp's busy and stuck taken as fatal (esv-stamp-busy) sb10. ETIUDA_PLANTS=off skips them and counts each.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";

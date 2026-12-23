@@ -9,7 +9,6 @@
  * The bad days are made rather than described: a write killed half way, a draft damaged from
  * outside, a share on a drive letter that is not there, a read-only file, a second launch.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

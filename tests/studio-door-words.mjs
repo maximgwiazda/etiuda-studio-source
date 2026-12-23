@@ -166,18 +166,18 @@ function readLangTable(langSource) {
 async function runSuite(source, langSource, ck) {
   const leg = async (id, fn) => { try { await fn(); } catch (e) { ck(false, id + " threw: " + String(e && e.stack || e).split("\n").slice(0, 2).join(" / ")); } };
 
-  const LIC_NONE = { licence: { status: "none", trial: null, unusable: null }, works: false, grant: null, by: null, signIn: OFFERED, provider: null };
-  const LIC_WORKS = { licence: { status: "active", org: "North Quay", seats: 2, devicesEach: 3, updatesUntil: "2027-11-01", trial: null, unusable: null },
+  const LIC_NONE = { licence: { status: "none", trial: null }, works: false, grant: null, by: null, signIn: OFFERED, provider: null };
+  const LIC_WORKS = { licence: { status: "active", org: "North Quay", seats: 2, devicesEach: 3, updatesUntil: "2027-11-01", trial: null },
     works: true, grant: { until: "2027-11-01", paid: true }, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W" };
-  const LIC_TRIAL_ON = { licence: { status: "trial", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: false, signed: true }, unusable: null },
+  const LIC_TRIAL_ON = { licence: { status: "trial", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: false, signed: true } },
     works: true, grant: { until: STUDIO_END_ISO, paid: false }, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W", now: NOW };
-  const LIC_TRIAL_ENDED_6A = { licence: { status: "trial-ended", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: true, signed: true }, unusable: null },
+  const LIC_TRIAL_ENDED_6A = { licence: { status: "trial-ended", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: true, signed: true } },
     works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W" };
-  const LIC_ADMIN = { licence: { status: "active", trial: null, unusable: null }, works: false, grant: null, by: "admin", provider: "microsoft", signIn: OFFERED,
+  const LIC_ADMIN = { licence: { status: "active", trial: null }, works: false, grant: null, by: "admin", provider: "microsoft", signIn: OFFERED,
     admin: { provider: "microsoft", org: "North Quay", seats: { lead: { held: 1, of: 2 }, desk: { held: 2, of: 10 } }, waiting: { desk: 0 }, paidUntil: "2027-11-30", updatesUntil: "2027-11-30" } };
-  const LIC_STOPPED_OTHER = { licence: { status: "none", trial: null, unusable: { reason: "revoked" } },
+  const LIC_STOPPED_OTHER = { licence: { status: "none", trial: null },
     works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W" };
-  const LIC_NO_PROVIDER = { licence: { status: "none", trial: null, unusable: null }, works: false, grant: null, by: null, signIn: [] };
+  const LIC_NO_PROVIDER = { licence: { status: "none", trial: null }, works: false, grant: null, by: null, signIn: [] };
 
   await leg("dw1", async () => {
     const p = pageFor(LIC_NONE);
@@ -367,10 +367,9 @@ async function runSuite(source, langSource, ck) {
      well as of one without" (the page asked exportCards per catalog; src/studio.mjs saveDrafts writes the draft and its cards for every
      catalog, tests/object-menus.mjs dsv1). */
   await leg("dw13", async () => {
-    const LIC_TRIAL_ENDED_BARE = { licence: { status: "trial-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
-    const LIC_PAID_ENDED = { licence: { status: "paid-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
-    const STATES = [LIC_NONE, LIC_TRIAL_ENDED_6A, LIC_TRIAL_ENDED_BARE, LIC_ADMIN, LIC_STOPPED_OTHER, LIC_PAID_ENDED,
-      Object.assign({}, LIC_STOPPED_OTHER, { licence: { status: "none", trial: null, unusable: null } })];
+    const LIC_TRIAL_ENDED_BARE = { licence: { status: "trial-ended", trial: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
+    const LIC_PAID_ENDED = { licence: { status: "paid-ended", trial: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
+    const STATES = [LIC_NONE, LIC_TRIAL_ENDED_6A, LIC_TRIAL_ENDED_BARE, LIC_ADMIN, LIC_STOPPED_OTHER, LIC_PAID_ENDED];
     const WANT = {
       none: { en: "This account holds no licence on this computer, so no catalog opens yet.", pl: "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy." },
       bare: said("The trial has ended."),
@@ -394,7 +393,7 @@ async function runSuite(source, langSource, ck) {
       const seat = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(q.get("settingsPageHtml")()) || [""])[0]);
       parts[lang] = {
         noProject: !/project|projekt/i.test(all),
-        none: lede(STATES[6]) === WANT.none[lang],
+        none: lede(LIC_STOPPED_OTHER) === WANT.none[lang],
         bare: lede(LIC_TRIAL_ENDED_BARE) === WANT.bare[lang],
         seat: seat.indexOf(WANT.seat[lang]) >= 0,
         via: plain(pageFor(LIC_TRIAL_ENDED_6A, { lang, source }).main()).indexOf(WANT.via[lang]) >= 0,
@@ -408,70 +407,6 @@ async function runSuite(source, langSource, ck) {
      list) is exported at the newest edition of its archive, and the archive's timeline runs oldest first. */
   /* RETIRED 2026-12-01 with the one-folder way out: "dw12 way out exports the newest edition of the archive where the list names none, not
      the oldest" (the edition is no longer what the way out saves; the draft is). */
-
-  /* THE REFUSED LICENCE FILE (class B, 2026-11-22; since S-1b a stopped Studio stood at the door without the file, the reason or the way on).
-     One check id per reason the licence file's verification gives (src/licence.mjs verifyLicence): the door and Account's seat row name the
-     file, say the reason in plain words and say what to do. The words are the copywriter's; old sentences in the commit that moved them. */
-  const LIC_FILE = "etiuda-studio-license.js";
-  const REFUSED = {
-    unreadable: { why: "it cannot be read as a licence", next: "A", pl: { why: "nie da się go odczytać jako licencji" } },
-    signature: { why: "its signature does not match its contents", next: "A", pl: { why: "podpis nie zgadza się z treścią" } },
-    revoked: { why: "the key that signed it has since been withdrawn by Etiuda", next: "A", pl: { why: "klucz, którym go podpisano, został od tego czasu wycofany przez Etiudę" } },
-    delegation: { why: "the key that signed it was not allowed to sign on the day it was issued", next: "A", pl: { why: "klucz, którym go podpisano, nie mógł podpisywać w dniu jego wystawienia" } },
-    delegator: { why: "Etiuda never vouched for the key that signed it", next: "A", pl: { why: "Etiuda nigdy nie poświadczyła klucza, którym go podpisano" } },
-    format: { why: "it is a licence of a format this version does not read", next: "B", pl: { why: "to licencja w formacie, którego ta wersja nie czyta" } },
-    nokey: { why: "this copy of Studio cannot check a licence yet", next: "C", pl: { why: "ta kopia programu nie może jeszcze sprawdzać licencji" } },
-  };
-  const NEXT = {
-    A: said("Signing in again requests a new licence."),
-    B: said("Studio requests a licence this version can read"),
-    C: said("This needs a newer version of Studio."),
-  };
-  const FIRST = { en: "The licence file {FILE} was refused: {WHY}.", pl: "Plik licencji {FILE} został odrzucony: {WHY}." };
-  const refusedLic = (reason, file) => ({ licence: { status: "none", trial: null, unusable: file === null ? { reason } : { reason, file: LIC_FILE } },
-    works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W" });
-  for (const reason of Object.keys(REFUSED)) {
-    await leg("dw11-" + reason, async () => {
-      const parts = {};
-      for (const lang of ["en", "pl"]) {
-        const why = lang === "en" ? REFUSED[reason].why : REFUSED[reason].pl.why;
-        const want = FIRST[lang].split("{FILE}").join(LIC_FILE).split("{WHY}").join(why) + " " + NEXT[REFUSED[reason].next][lang];
-        const p = pageFor(refusedLic(reason), { lang, source });
-        const lede = plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(p.main()) || [])[1] || "");
-        const q = pageFor(refusedLic(reason), { lang, source });
-        q.P.S.screen = "settings"; q.P.S.sx = { sec: "account", q: "" };
-        const html = q.get("settingsPageHtml") ? q.get("settingsPageHtml")() : "";
-        const row = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(html) || [""])[0]);
-        parts[lang] = { door: lede === want, seat: row.indexOf(want) >= 0, path: lede.indexOf("\\") < 0 && lede.indexOf("/") < 0 };
-      }
-      ck(["en", "pl"].every((l) => Object.values(parts[l]).every(Boolean)),
-        "dw11-" + reason + " a licence file refused as '" + reason + "' is named, its reason said and the way on said, on the door and Account's seat row, EN and PL: " + JSON.stringify(parts));
-    });
-  }
-  /* What the test architect's window leg (publish-screen 5d, e82ff02b) reads off the door, held here without a window: the heading, the file
-     by its base name, "signature does not match" (or its Polish twin), no project offered, and nothing written. */
-  await leg("dw11-door", async () => {
-    const parts = {};
-    for (const lang of ["en", "pl"]) {
-      const p = pageFor(refusedLic("signature"), { lang, source,
-        api: { projects: async () => ({ root: "C:/studio", projects: [{ dir: "C:/studio/alpha", name: "Alpha", fileName: "alpha.ec", lastEdition: "" }] }) } });
-      const mainHtml = p.main(), at = mainHtml.indexOf("data-signin-door"), door = at < 0 ? "" : plain(mainHtml.slice(at));
-      /* Moved: the heading stays (was: "No licence is active for this Studio." / "Żadna licencja nie jest aktywna dla tego Studia."). */
-      const heading = WORDS.s1.head[lang];
-      const twin = lang === "en" ? "signature does not match" : "podpis nie zgadza się";
-      const writes = p.calls.filter((c) => !/^(licence|licenceSeats|signing|seatNames|projects|archive)$/.test(c[0]));
-      parts[lang] = { heading: door.indexOf(heading) >= 0, file: door.indexOf(LIC_FILE) >= 0, twin: door.indexOf(twin) >= 0,
-        opens: (p.main().match(/data-act="open"/g) || []).length === 0, writes: writes.length === 0 };
-    }
-    ck(["en", "pl"].every((l) => Object.values(parts[l]).every(Boolean)),
-      "dw11-door the refused-licence door has its heading, names the file by base name, says the signature does not match, offers no project and writes nothing, EN and PL: " + JSON.stringify(parts));
-  });
-  await leg("dw11-nofile", async () => {
-    const p = pageFor(refusedLic("signature", null), { source });
-    const lede = plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(p.main()) || [])[1] || "");
-    ck(lede === "The licence file was refused: its signature does not match its contents. " + NEXT.A.en,
-      "dw11-nofile a shell that sends no file name still says the refusal and the way on: " + JSON.stringify(lede));
-  });
 }
 
 const PLANTS = [
@@ -490,18 +425,6 @@ const PLANTS = [
   /* RETIRED 2026-12-01 with the lines they stood on (the one-folder way out): plant:s3-door-newest (dw12) put the archive's oldest edition
      for the newest, on the edition's lookup (its mark read plant:s3-door-newest there); plant:s3-door-cards (dw4, dw10) took the sheets'
      dialog away, on its line (its mark read plant:s3-door-cards there). */
-  { mark: "lr-why", reds: ["dw11-nokey"],
-    from: 'const why = r === "nokey" ? T("this copy of Studio cannot check a licence yet") /* plant:lr-why */',
-    to: 'const why = r === "nokey" ? T("it cannot be read as a licence") /* plant:lr-why */' },
-  { mark: "lr-file", reds: ["dw11-unreadable", "dw11-signature", "dw11-revoked", "dw11-delegation", "dw11-delegator", "dw11-format", "dw11-nokey"],
-    from: 'const first = file ? T("The licence file {FILE} was refused: {WHY}.", { FILE: file, WHY: why }) /* plant:lr-file */',
-    to: 'const first = file ? T("The licence file was refused: {WHY}.", { WHY: why }) /* plant:lr-file */' },
-  { mark: "lr-next-nokey", reds: ["dw11-nokey"],
-    from: 'const next = r === "nokey" ? T("This needs a newer version of Studio.',
-    to: 'const next = false ? T("This needs a newer version of Studio.' },
-  { mark: "lr-next-format", reds: ["dw11-format"],
-    from: '      : r === "format" ? T("Studio requests a licence this version can read',
-    to: '      : false ? T("Studio requests a licence this version can read' },
 ];
 
 /* A plant's file and its planted text, its line found exactly once in the script ui/index.html loads that holds it, or it throws

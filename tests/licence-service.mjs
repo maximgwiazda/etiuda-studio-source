@@ -1683,12 +1683,10 @@ async function legs(K, ck) {
     const b = r.body, ends = T0 + 14 * DAY;
     /* The ruling as the record holds it: trials are signed licences too. */
     const tl = b && b.licence;
-    const tst = tl ? await L.licenceState(tl, { trustedKey: ROOTK.pub, now: T0 + HOUR }) : null;
     ck(b && b.ok && b.trial.ends === ends && !!tl && tl.kind === L.TRIAL_KIND && tl.format === L.TRIAL_FORMAT && tl.ends === ends
-      && tl.via && tl.via.key.pub === SERVICEK.pub && tl.sig.keyId === SERVICEK.id && await licenceHolds(tl)
-      && tst.status === "trial" && tst.canPublish === true && !("evaluation" in tst) && !("watermark" in tst) && tst.paused === false,
-      "s11a a trial is fourteen days and gets a trial's licence stating that end, signed under the delegated key, which Studio honours"
-      + " as a licence, no mark: " + JSON.stringify(b && [b.trial, tl && tl.kind, tl && tl.ends, tst && tst.status]));
+      && tl.via && tl.via.key.pub === SERVICEK.pub && tl.sig.keyId === SERVICEK.id && await licenceHolds(tl),
+      "s11a a trial is fourteen days and gets a trial's licence stating that end, signed under the delegated key, which Studio takes"
+      + " as a licence: " + JSON.stringify(b && [b.trial, tl && tl.kind, tl && tl.ends]));
     ck(b && grantHolds(b.grant, lead, w.clock.now) && b.grant.paid === false && b.grant.until === ends,
       "s11b its grant holds at the relay, unpaid, and ends with the trial");
     w.clock.now = ends - HOUR;
@@ -1700,18 +1698,12 @@ async function legs(K, ck) {
     w.clock.now = ends + 1;
     const after = await check_(w, lead), fetch = await fetchGrant(w, lead, lead);
     ck(after.status === 200 && after.body.grant === null && fetch.status === 403, "s11d after the trial, no grant by check or fetch");
-    /* After the end the licence a check hands still states it, and Studio reads it ended: by the clock, and, for one a check
-       handed the day after the end, by the licence's own issued day where the clock is set back to the trial's first hour
-       (src/licence.mjs, the trial's clock). */
+    /* After the end the licence a check hands still states it; how Studio says it is tests/licence-studio.mjs ls15. */
     const al = after.body.licence;
-    const late = al ? await L.licenceState(al, { trustedKey: ROOTK.pub, now: ends + 1 }) : null;
     w.clock.now = ends + DAY;
     const nextDay = (await check_(w, lead)).body.licence;
-    const back = nextDay ? await L.licenceState(nextDay, { trustedKey: ROOTK.pub, now: T0 + HOUR }) : null;
-    ck(!!al && al.ends === ends && late.status === "trial-ended" && late.canPublish === false && late.paused === true
-      && nextDay.ends === ends && back.status === "trial-ended" && back.paused === true,
-      "s11f after the trial the check's licence still states the end, and Studio reads it ended, with the clock set back as well: "
-      + JSON.stringify([late && late.status, back && back.status]));
+    ck(!!al && al.ends === ends && await licenceHolds(al) && !!nextDay && nextDay.ends === ends && await licenceHolds(nextDay),
+      "s11f after the trial the check's licence still states the end, that day and the next: " + JSON.stringify([al && al.ends, nextDay && nextDay.ends, ends]));
   });
 
   await leg("s12", async () => {
@@ -2353,7 +2345,7 @@ async function legs(K, ck) {
     const lic = await attach(w, { tenant: TENANT_A, leadSeats: 0, seats: 5, order: "INV-38" });
     const oid = "00000000-0000-0000-66f3-3332eca7ea81", tok = msToken(w, { tid: TENANT_A, oid, sub: "AAAAAAAAAAAAAAAAAAAAAIkzqFVrSaSaFHy782bbtaQ" });
     const r = await signin(w, lead, MS, tok);
-    const st = r.body && r.body.licence ? await L.licenceState(r.body.licence, { trustedKey: ROOTK.pub }) : {};
+    const st = r.body && r.body.licence || {};
     ck(r.status === 200 && r.body.ok === true && await licenceHolds(r.body.licence) && st.org === "Acme Tools" && st.seats === 5
       && Object.keys(r.body).sort().join() === "certificates,grant,licence,me,ok,owner,paidDay,ref,updatesDay" && CODE_RE.test(r.body.me) && r.body.owner === false
       && Object.keys(r.body.certificates).join() === "studio" && r.body.certificates.studio.desk === lead.pub
@@ -6899,7 +6891,6 @@ async function legs(K, ck) {
       d.sig.value = crypto.sign(null, W.RULES.licenceBytes(d), SERVICEK.privateKey).toString("hex");
       return d;
     };
-    const readerOf = async (doc, now) => { const s = await L.licenceState(doc, { trustedKey: ROOTK.pub, now }); return s; };
     const ENDS = T0 + 10 * DAY, UPDATES = "2031-05-05";
     const w = world(K), p = await paidLead(w, { paidUntil: ENDS, sub: "s122-lead" });
     const row0 = w.db.raw.prepare("SELECT paid_until, updates_until FROM licences WHERE id = ?").get(p.id);
@@ -6921,16 +6912,10 @@ async function legs(K, ck) {
       + " file's fields are today's and paidUntil: " + JSON.stringify([sl && sl.updatesUntil, cl && cl.updatesUntil, cl && Object.keys(cl).join()]));
     /* Every file already issued carries no paidUntil: the same file without it, signed again as the service signed it. */
     const without = cl ? resigned(cl, d => { delete d.paidUntil; }) : null, noUpdates = cl ? resigned(cl, d => { delete d.updatesUntil; }) : null;
-    const beforePair = [await readerOf(cl, ENDS - DAY), await readerOf(without, ENDS - DAY)];
-    const afterPair = [await readerOf(cl, ENDS + 400 * DAY), await readerOf(without, ENDS + 400 * DAY)];
     const ctrl = noUpdates ? (await L.verifyLicence(noUpdates, { trustedKey: ROOTK.pub })).reason : "none";
-    ck(!!without && await licenceHolds(without)
-      && JSON.stringify(beforePair[0]) === JSON.stringify(beforePair[1]) && beforePair[0].status === "active"
-      && afterPair[0].status === "paid-ended" && afterPair[0].canPublish === false && afterPair[0].paused === true
-      && afterPair[1].status === "active" && afterPair[1].canPublish === true && ctrl === "unreadable",
-      "s122c Studio's reader takes a file with paidUntil as one without it before the paid end, and as paid-ended, paused and unable"
-      + " to publish after it while an older file without paidUntil stays active; CONTROL: the same file without updatesUntil is refused"
-      + " unreadable: " + JSON.stringify([[beforePair.map(s => s.status), afterPair.map(s => s.status)], ctrl]));
+    ck(!!without && await licenceHolds(without) && ctrl === "unreadable",
+      "s122c Studio takes an answer's licence with paidUntil and one without it alike; CONTROL: the same licence without updatesUntil is refused"
+      + " unreadable: " + ctrl);
     /* The check, a millisecond inside the paid end (the days of grace are inside paid_until: pay.mjs GRACE_DAYS), and at it. */
     w.clock.now = ENDS - 1;
     const inside = await check_(w, p.lead);
@@ -13251,7 +13236,7 @@ async function legs(K, ck) {
     const g3 = (await check_(w, ko, { t: tn() })).body.grant;
     const dir = path.join(SCRATCH, "pm8e-" + crypto.randomBytes(4).toString("hex"));
     fs.mkdirSync(dir, { recursive: true });
-    const ctx = () => ({ lead: ko.pub, licenceFile: path.join(dir, "etiuda-studio-licence.json"), grantFile: path.join(dir, "relay-grant.json"),
+    const ctx = () => ({ lead: ko.pub, dir, grantFile: path.join(dir, "relay-grant.json"),
       trustedKey: ROOTK.pub, roots: [ROOTK.pub], now: w.clock.now });
     const held = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, "relay-grant.json"), "utf8")); } catch { return null; } };
     const t1 = await Client.take({ ok: true, grant: g1 }, ctx());

@@ -27,7 +27,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { useRunKey, startsAtSignIn, studioOn } from "./login-run-stub.mjs";
 import OffWindows from "./off-windows.cjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, seatState } from "./seated.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 let labApp = null;
@@ -247,7 +247,7 @@ function pageOver(root, opts = {}) {
     const no = async () => ({ error: NOT_SAVED, said: { frame: NOT_SAVED, vars: {} } });
     for (const name of ["uiLang", "theme", "setLoginItem", "setClosePolicy", "setNotifications", "setTrayBubble", "setNotifyProposals",
       "setNotifyRequests", "size", "shortcuts", "pickRoot", "aiSave"]) api[name] = no;
-    api.aiSettings = async () => ({ error: null });
+    api.aiSettings = async () => JSON.parse(JSON.stringify(Object.assign({ error: null }, opts.aiStored)));
   }
 
   const home = loadPage({ api, uiLang: opts.uiLang || "en" });
@@ -352,6 +352,7 @@ async function heldStores() {
       () => M.writeLanded(f2, M.readLanded(f2)));
 
     put(at("ai-key.json"), { v: 1, sealed: "kept" });
+    seatState(at("licence-service.json"), { by: "signin", provider: "microsoft" }); /* a Studio that works again, for the save */
     let ai = null;
     await kept("hs11 the AI service", at("ai-service.json"), { format: 1, kind: "etiuda-studio-ai", provider: "", endpoint: "https://ai.quillmoor.example.invalid/v1", model: "m" },
       async () => { ai = await lab.ask("studio:ai-save", "", "", "", "", false); });
@@ -890,7 +891,7 @@ async function main(argv) {
 
   /* ---- 8. A REFUSED SAVE PUTS EVERY SWITCH AND CHOICE BACK, AND IS SAID UNDER ITS OWN ROW ---- */
   {
-    const { P, home, press } = pageOver(root, { refuseAll: true, failPrefs: true });
+    const stand = { refuseAll: true, failPrefs: true }, { P, home, press } = pageOver(root, stand);
     const at = P.S;
     await press("settings");
     Object.assign(at, { root: "C:/kept", size: 100, theme: "system", uiLang: "en", quitOnClose: false,
@@ -898,6 +899,8 @@ async function main(argv) {
     Object.assign(at.host, { platform: "win32", sizeSteps: [100, 125], loginItem: { openAtLogin: false } });
     at.ai = { provider: "openai", endpoint: "", address: "", model: "kept", hasKey: true, managed: {}, said: [],
       providers: [{ id: "openai", endpoint: "https://api.openai.com/v1" }, { id: "anthropic", endpoint: "https://api.anthropic.com" }] };
+    /* A refused save asks for the AI settings again: the computer answers what it has stored. */
+    stand.aiStored = JSON.parse(JSON.stringify(at.ai));
     const rowOf = (key) => P.sxPageHtml().split('<div class="sx-row"').find((h) => h.startsWith(' data-row="' + key + '"')) || "";
     const saidAt = (key) => /data-refused[^>]*>Not saved\.[^<]*could not be written/.test(rowOf(key));
     const act = async (name, attrs, value) => {

@@ -13,7 +13,6 @@
  * Invented catalogs, keys and teams only. A plant child is this file again, with one guarding
  * line removed by a loader that never writes the checkout.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

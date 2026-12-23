@@ -22,7 +22,6 @@
  * and again after it shuts, because the pack is only evidence while the thing it describes is
  * immutable, and "reads only" is a property of the folder rather than of code that means well.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

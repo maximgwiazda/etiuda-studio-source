@@ -148,6 +148,8 @@
   const editorComes = (i) => i <= at("replies") || !!editor();
   const changeComes = (i) => !real() && (i <= at("save") ? editorComes(i) : run.saved);
   const settingsNav = (i, sel) => i <= at("settings") || (S.screen === "settings" && !!first(sel));
+  /* A managed computer that offers no AI service has one line in that section and nothing to do there. */
+  const noAi = () => !!(S.ai && S.ai.org && !S.ai.offered);
 
   const STEPS = [
     { id: "welcome", title: "Welcome to Etiuda Studio", body: "Studio is where one person keeps the replies a whole team sends. This tour works on a practice catalog, so nothing here reaches a team.", ask: "next", ring: () => first(".brand"),
@@ -323,8 +325,8 @@
       click: () => { run.settingsMine = !settingsOpen(); },
       landed: () => S.screen === "settings" },
     { id: "ai", title: "The organisation's own AI model", body: "Optional. It can split an import, draft a missing language, or draft a reply from a description. Studio shows what would be sent and where, and waits for <b>Send</b>. Click <b>AI service</b>.", ask: "click", pad: 4, prefer: "right",
-      on: () => S.screen === "settings" && !!first('.sx-nav a[data-act="sx-sec"][data-v="ai"]'),
-      comes: (i) => settingsNav(i, '.sx-nav a[data-act="sx-sec"][data-v="ai"]'),
+      on: () => !noAi() && S.screen === "settings" && !!first('.sx-nav a[data-act="sx-sec"][data-v="ai"]'),
+      comes: (i) => !noAi() && settingsNav(i, '.sx-nav a[data-act="sx-sec"][data-v="ai"]'),
       ring: () => first('.sx-nav a[data-act="sx-sec"][data-v="ai"]') },
     { id: "maintenance", title: "Maintenance", body: "Studio's own health: catalogs, the signing key, the connection to Etiuda's servers. The place to look when something is wrong.", ask: "next", pad: 4, prefer: "right",
       on: () => S.screen === "settings" && !!first('.sx-nav-link[data-v="maintenance"]'),

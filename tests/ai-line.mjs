@@ -19,7 +19,6 @@
  *
  * AI_LINE_SHOTS=<folder> keeps pictures of the line, light and dark, with a short and a long text. AI_LINE_ONLY=<claim> stops after it.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

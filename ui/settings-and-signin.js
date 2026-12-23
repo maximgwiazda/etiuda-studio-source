@@ -11,7 +11,7 @@ let doorButtonsWere = false;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).settings = function (core) {
   const {
-    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
+    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, aiLoad, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
     doorDown, edUnsavedAll, errOf, errText, esc, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, paintUndo, proxyAskHang,
     saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
@@ -72,7 +72,7 @@ let doorButtonsWere = false;
       groups: () => [{ rows: [sxPolicyRow(), sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's name, folder and languages are in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
-      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
+      lede: () => (S.ai && S.ai.org && !S.ai.offered ? "" : T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below.")),
       rows: () => sxAiRows() },
     { id: "data", glyph: "backup", name: () => T("Data and defaults"),
       lede: () => T("Default settings, and what Studio keeps on this computer."), rows: () => [sxResetRow()] },
@@ -245,6 +245,8 @@ let doorButtonsWere = false;
     if (!r || r.error) return;
     const door = S.home === "door"; /* plant:so-back-signal */
     S.lic = r; /* plant:licence-reread */
+    /* The AI service as it stood while the organisation's settings were unread is read again. */
+    if (S.ai && S.ai.unread) await aiLoad().catch(() => null);
     switchAsk();
     if (signedOut()) { paint(); return; } /* plant:so-signal-door */
     if (door) { await doorDown(); paint(); return; }
@@ -272,14 +274,58 @@ let doorButtonsWere = false;
    * organisation set in Group Policy shows its value, cannot be changed, and says who can. The key is typed into a
    * password field, sent once to studio:ai-save and never shown back: the answer carries hasKey alone. A field is saved
    * when it is left (its change), as every other Settings row takes effect at once. The services' names are the vendors'
-   * own and are not translated, as the two interface languages' names are not. */
+   * own and are not translated, as the two interface languages' names are not.
+   * ON A MANAGED COMPUTER there is nothing to choose: the organisation's service as text, or one line alone, in the designer's
+   * words. The one field is the key, where the organisation's settings give none. */
   const AI_NAMES = { openai: "OpenAI", anthropic: "Anthropic", google: "Google Gemini", azure: "Azure OpenAI" };
   const aiName = (id) => AI_NAMES[id] || (id === "compatible" ? T("Another OpenAI-compatible service") : id);
   const aiManagedMark = (on) => (on ? '<span class="chip">' + esc(T("Set by the organisation")) + "</span>" : "");
+  const aiValue = (v, mono) => '<span class="sx-ai-val' + (mono ? " mono" : "") + '">' + esc(v) + "</span>";
+  const aiForget = () => '<button class="btn sm" data-act="ai-forget" title="' + esc(T("Removes the AI service's key from this computer."))
+    + '">' + esc(T("Forget the key")) + "</button>";
+  const aiKeyField = (a, m) => '<input class="field" type="password" data-ai-f="key" spellcheck="false" autocomplete="off" aria-label="' + esc(T("Key")) + '" value=""'
+    + (a.hasKey ? ' placeholder="' + esc(T("Key saved. A new one replaces it.")) + '"' : "") + (m.key ? " disabled" : "") + ">"
+    + aiManagedMark(m.key)
+    + (a.hasKey && !m.key ? aiForget() : "");
+  const aiWhere = (host) => (host ? '<div class="sx-line" data-ai-where>' + monoSaid(T("What a job sends goes to {HOST} and nowhere else.", monoVars({ HOST: host })), { HOST: host }) + "</div>" : "");
+  const aiSaidLines = (a) => (a.said || []).map((w) => '<div class="sx-line alert">' + esc(saidText(w.said || w.message)) + "</div>").join("");
+  /** The connection test's row, with what stands under it. */
+  function sxAiTestRow(a, lines) {
+    const t = S.aiTest, host = aiHost(a.address);
+    const status = !t ? "" : t.state === "testing" ? '<div class="sx-line" data-ai-test>' + esc(T("Testing…")) + "</div>"
+      : t.state === "ok" ? '<div class="sx-line" data-ai-test>' + monoSaid(T("Connected: {HOST} answered, model {MODEL}.",
+          monoVars({ HOST: host, MODEL: a.model })), { HOST: host, MODEL: a.model }) + "</div>"
+      : '<div class="sx-line alert" data-ai-test>' + esc(saidText(t.said)) + "</div>";
+    return sxRow("ai-test", "refresh", "", "",
+      '<button class="btn sm" data-act="ai-test" title="' + esc(T("Asks the model for a one-word answer. No catalog text is sent.")) + '"'
+        + (t && t.state === "testing" ? " disabled" : "") + ">" + esc(T("Test the connection")) + "</button>",
+      status + lines);
+  }
+  function sxAiOrgRows(a, m) {
+    if (!a.offered) {
+      const line = a.unread ? saidText(((a.said || [])[0] || {}).said)
+        : m.key && !a.provider ? T("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.")
+        : T("No AI service is available here. The organisation's IT department can set one.");
+      /* With the settings unread the person may still take their own key away. */
+      return [sxRow("ai-service", "external-link", "", line, a.unread && a.ownKey ? aiForget() : "")];
+    }
+    return [
+      sxRow("ai-org", "info", "", T("The organisation's IT department chose this AI service, and only it can change it."), ""),
+      sxRow("ai-service", "external-link", T("Service"), "", aiValue(aiName(a.provider))),
+      sxRow("ai-address", "places", T("Address"), "", aiValue(a.address, true)),
+      sxRow("ai-model", "intent", T("Model"), "", aiValue(a.model, true), a.model || S.aiTest ? ""
+        : '<div class="sx-line alert">' + esc(T("No model is named for the AI service, so nothing was sent. The organisation's IT department can name one.")) + "</div>"),
+      m.key ? sxRow("ai-key", "key", T("Key"), T("Set by the organisation in Group Policy, where every user of this computer can read it."), "")
+        : sxRow("ai-key", "key", T("Key"), (a.hasKey ? "" : T("Enter the key you were given for this service.") + " ")
+          + T("Stored on this computer, encrypted for this Windows account, and never logged."), aiKeyField(a, m)),
+      sxAiTestRow(a, aiWhere(aiHost(a.address)) + aiSaidLines(a)),
+    ];
+  }
   function sxAiRows() {
     if (!API || !API.aiSettings) return [];
     const a = S.ai || { provider: "", endpoint: "", address: "", model: "", hasKey: false, managed: {}, providers: [], said: [] };
     const m = a.managed || {};
+    if (a.org) return sxAiOrgRows(a, m);
     const noOrgService = !!(a.keyNoService || (m.key && !m.provider && !m.endpoint));
     const ids = (a.providers || []).map((p) => p.id);
     const opts = [["", T("None")]].concat(ids.map((id) => [id, aiName(id)]));
@@ -311,25 +357,14 @@ let doorButtonsWere = false;
        cannot remove, nor where none is kept. Reset defaults and Clear local memory leave the service and its key, and say so. */
     rows.push(sxRow("ai-key", "key", T("Key"), m.key ? T("Set by the organisation in Group Policy, where every user of this computer can read it.")
       : T("Stored on this computer, encrypted for this Windows account, and never logged."),
-      '<input class="field" type="password" data-ai-f="key" spellcheck="false" autocomplete="off" aria-label="' + esc(T("Key")) + '" value=""'
-        + (a.hasKey ? ' placeholder="' + esc(T("Key saved. A new one replaces it.")) + '"' : "") + (m.key ? " disabled" : "") + ">"
-        + aiManagedMark(m.key)
-        + (a.hasKey && !m.key ? '<button class="btn sm" data-act="ai-forget" title="' + esc(T("Removes the AI service's key from this computer."))
-          + '">' + esc(T("Forget the key")) + "</button>" : "")));
-    const t = S.aiTest, host = aiHost(a.address);
-    const status = !t ? "" : t.state === "testing" ? '<div class="sx-line" data-ai-test>' + esc(T("Testing…")) + "</div>"
-      : t.state === "ok" ? '<div class="sx-line" data-ai-test>' + monoSaid(T("Connected: {HOST} answered, model {MODEL}.",
-          monoVars({ HOST: host, MODEL: a.model })), { HOST: host, MODEL: a.model }) + "</div>"
-      : '<div class="sx-line alert" data-ai-test>' + esc(saidText(t.said)) + "</div>";
+      aiKeyField(a, m)));
+    const host = aiHost(a.address);
     const lines = (noOrgService ? '<div class="sx-line alert" data-ai-where>' + esc(T("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.")) + "</div>"
-      : host ? '<div class="sx-line" data-ai-where>' + monoSaid(T("What a job sends goes to {HOST} and nowhere else.", monoVars({ HOST: host })), { HOST: host }) + "</div>" : "")
+      : aiWhere(host))
       + (S.aiKeyDropped ? '<div class="sx-line alert" data-ai-dropped>' + esc(T("The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field.")) + "</div>" : "")
       + (m.provider || m.endpoint || m.model || m.key ? '<div class="sx-line" data-ai-managed>' + esc(T("The organisation's Etiuda administrator can change this.")) + "</div>" : "")
-      + (a.said || []).map((w) => '<div class="sx-line alert">' + esc(saidText(w.said || w.message)) + "</div>").join("");
-    rows.push(sxRow("ai-test", "refresh", "", "",
-      '<button class="btn sm" data-act="ai-test" title="' + esc(T("Asks the model for a one-word answer. No catalog text is sent.")) + '"'
-        + (t && t.state === "testing" ? " disabled" : "") + ">" + esc(T("Test the connection")) + "</button>",
-      status + lines));
+      + aiSaidLines(a);
+    rows.push(sxAiTestRow(a, lines));
     return rows;
   }
 
@@ -403,7 +438,7 @@ let doorButtonsWere = false;
     if (!sec) return err;
     /* NOTHING STANDS ABOVE A SECTION'S TITLE: the way back to every section is the side list's All settings, there at every width. */
     return "<h2>" + esc(sec.name()) /* plant:sx-crumb-gone */
-      + '</h2><p class="lede">' + esc(sec.lede()) + "</p>"
+      + "</h2>" + (sec.lede() ? '<p class="lede">' + esc(sec.lede()) + "</p>" : "")
       + err + sxGroupsHtml(sec)
       + (sec.note ? '<div class="sx-note">' + (typeof sec.noteHtml === "function" ? sec.noteHtml() : esc(sec.note())) + "</div>" : "");
   }
@@ -665,8 +700,7 @@ let doorButtonsWere = false;
 
   /* ---- the licence (board 936, S6) ---------------------------------------------------------------------------------------
    * A COVER OF ITS OWN, reached from Settings' foot beside the About, since Settings is at its height limit (the tour row's
-   * note). It says what this Studio holds, as the shell reads it: the licence publishing acts on (the publish window's own
-   * line), the relay grant held for this key and the day it ends, which the lead sees nowhere else (the lead's-month review),
+   * note). It says what this Studio holds, as the shell reads it: the licence (licenceSaid), the relay grant held for this key and the day it ends, which the lead sees nowhere else (the lead's-month review),
    * and when the quiet check last answered. Where nobody is signed in and a provider is offered, the way to a seat is the
    * door's Sign in; with none offered there is no way in from here. The words are the engineer's draft in both languages, for
    * the copywriter (ui/lang.js). */
@@ -680,7 +714,7 @@ let doorButtonsWere = false;
     const relay = !g ? '<span class="miss">' + esc(T("None for this Studio")) + "</span>"
       : g.paid ? esc(T("Until {DATE}", { DATE: day(g.until) }))
       : esc(T("Until {DATE}, for the trial", { DATE: day(g.until) }));
-    const licLine = l.status === "none" ? "" : licenceSaid(Object.assign({ file: null }, l)).v;
+    const licLine = licenceSaid(l);
     return "<h2>" + esc(T("Licence")) + "</h2>"
       + '<div class="body">'
       + row(T("Licence"), esc(licLine))
@@ -816,10 +850,10 @@ let doorButtonsWere = false;
     const isSignedIn = offered.length > 0 && by === "signin" && !!(n && SIGN_IN_NAMES[n.provider]);
     const isAdmin = offered.length > 0 && by === "admin" && !!(n && n.admin && SIGN_IN_NAMES[n.provider]);
     const works = n && typeof n.works === "boolean" ? n.works
-      : (isSignedIn && (!l || status === "trial" || status === "active" || status === "held"));
+      : (isSignedIn && (!l || status === "trial" || status === "active"));
     /* A co-administrator signed in with no seat (the service's seatless answer, src/licence-client.mjs keepWho): the door and Account say so, and offer no Buy. */
     const adminsHeld = n && Array.isArray(n.administers) ? n.administers.length : 0;
-    const seatless = isSignedIn && !works && status === "none" && !(l && l.unusable) && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */
+    const seatless = isSignedIn && !works && status === "none" && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */
     const trials = n && n.trials && typeof n.trials === "object" ? n.trials : null;
     const tr = l && l.trial && typeof l.trial === "object" ? l.trial : null;
     const toDay = (v) => (typeof v === "number" && Number.isFinite(v) ? new Date(v).toISOString().slice(0, 10) : typeof v === "string" ? v : "");
@@ -844,7 +878,7 @@ let doorButtonsWere = false;
       else state = "stopped-other";
     }
     if (out) state = "first";
-    return { state, out, status, by, seatless, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null,
+    return { state, out, status, by, seatless, studioEnd, deskEnd, day, until,
       unseated: l && typeof l.unseated === "string" ? l.unseated : "" };
   }
   /** Whether nobody is signed in to a Studio that needs it, once the licence has been read: the door then stands alone (ui/app.js
@@ -937,9 +971,6 @@ let doorButtonsWere = false;
     S.signing.link = link;
     paint();
   }
-  /* THE REFUSED LICENCE FILE: where Studio stops because the licence file it holds was refused, the door and Account's
-     seat row name the file (its name, as the shell sends it), say why in plain words and say what to do. Words: the copywriter's.
-     A literal T() in every arm. */
   /* THIS STUDIO'S OWN SEAT, HELD BUT NOT TAKEN: the shell's reason (licenceShown's `unseated`) as the door's and the Seat row's sentence,
      so a live trial or licence whose certificate this Studio does not take is never told it holds no licence. The copywriter's
      words. A literal T() in every arm; "" for any other reason. */
@@ -949,22 +980,6 @@ let doorButtonsWere = false;
       : why === "expired" ? T("This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.")
       : why === "key" ? T("Catalogs open again after a fresh sign-in on this computer.")
       : "";
-  }
-  function licenceRefusedWords(u) {
-    const r = u && u.reason, file = u && typeof u.file === "string" ? u.file : "";
-    const why = r === "nokey" ? T("this copy of Studio cannot check a licence yet") /* plant:lr-why */
-      : r === "signature" ? T("its signature does not match its contents")
-      : r === "format" ? T("it is a licence of a format this version does not read")
-      : r === "revoked" ? T("the key that signed it has since been withdrawn by Etiuda")
-      : r === "delegation" ? T("the key that signed it was not allowed to sign on the day it was issued")
-      : r === "delegator" ? T("Etiuda never vouched for the key that signed it")
-      : T("it cannot be read as a licence");
-    const first = file ? T("The licence file {FILE} was refused: {WHY}.", { FILE: file, WHY: why }) /* plant:lr-file */
-      : T("The licence file was refused: {WHY}.", { WHY: why });
-    const next = r === "nokey" ? T("This needs a newer version of Studio. If none is available, write to contact@etiuda.dev.")
-      : r === "format" ? T("Studio requests a licence this version can read each time it opens. If none arrives, write to contact@etiuda.dev.")
-      : T("Signing in again requests a new licence. If it is refused too, write to contact@etiuda.dev with this message."); /* plant:lr-next */
-    return first + " " + next;
   }
   /* THE DOOR: stands in place of Overview whenever Studio does not work (first opening, trial ended, administrator with no seat,
      or stopped for another reason); its tabs, chrome row and rail hidden (index.html). Drawn as the product designer's sign-in screens
@@ -1068,11 +1083,9 @@ let doorButtonsWere = false;
     } else if (ds.state === "stopped-other") {
       /* placeholder */
       line = ds.seatless ? T("This account manages the licence but has no seat on it.")
-        : ds.unusable ? licenceRefusedWords(ds.unusable)
         : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-door */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
-        /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
-           paid date): the copywriter's line, which names no status. */
+        /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer): the copywriter's line, which names no status. */
         : T("The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens."); /* plant:door-paid-ended */
     } else {
       line = managedOn() ? T("Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.") /* plant:door-managed-line */
@@ -1229,9 +1242,7 @@ let doorButtonsWere = false;
     /* A Sign out whose key the service has not ended yet (shell/main.js keyEndOwedStep): said until it has. placeholder: the copywriter's */
     const keyLeft = n.keyEndOwed === true ? '<p class="si-cap" data-signout-key>' /* plant:acct-key-owed */
       + esc(T("Signed out on this computer. Until Studio next connects, the licence service still counts it as signed in.")) + "</p>" : "";
-    const why = n.signinMoved === true ? T("Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.")
-      : T("Sign in to use Etiuda Studio.");
-    return top((fact ? ident(fact[0], fact[1], true, shown) : managed ? ident(T("Not signed in"), managedSaid(), false, false, tag) : ident(T("Not signed in"), why, false))
+    return top((fact ? ident(fact[0], fact[1], true, shown) : managed ? ident(T("Not signed in"), managedSaid(), false, false, tag) : ident(T("Not signed in"), T("Sign in to use Etiuda Studio."), false))
       + keyLeft + buyRefusedHtml(f) + "<div>" + (shown ? previewLine() : "") + signInButtons(true) + signInCaption() + "</div>", true);
   }
   /** A moment as an account row says it: the date and the minute, "21 Dec, 14:02". */
@@ -1384,7 +1395,6 @@ let doorButtonsWere = false;
     } else if (ds.state === "stopped-other") {
       /* placeholder */
       seatLine = ds.seatless ? T("This account manages the licence but has no seat on it.")
-        : ds.unusable ? licenceRefusedWords(ds.unusable)
         : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-seat-row */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         : T("The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.");
@@ -2152,8 +2162,8 @@ let doorButtonsWere = false;
       if (S.screen !== "projects" && ACTS["to-projects"]) await ACTS["to-projects"]();
       paint();
     },
-    /* Sign out: the shell signs out at once and sets what Studio made here for the person aside for them (shell/main.js); the licence file
-       and every catalog stay. */
+    /* Sign out: the shell signs out at once and sets what Studio made here for the person aside for them (shell/main.js); every
+       catalog stays. */
     "acct-signout": async () => {
       if (S.signing || S.soBusy || !API || !API.licenceSignOut) return;
       if (!edsClear(null, "signout", "signout")) return; /* plant:so-editors-ask */

@@ -12,14 +12,12 @@
  * pnp2 a catalog with a place of its own, handed another folder, publishes to its own and leaves the other empty
  * and, in a scratch copy, plant:pnp-ignore (the old line, which let the named folder win) turns pnp1 and pnp2 red
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { licensedOpts } from "./licensed.mjs";
 import { dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
@@ -36,7 +34,6 @@ let exitCode = 0;
 
 try {
   const S = await import("../src/studio.mjs");
-  const lic = await licensedOpts();
   const root = path.join(LAB, "projects");
   fs.mkdirSync(root, { recursive: true });
   const made = async (name) => {
@@ -59,7 +56,7 @@ try {
     const dir = await made("No Team"), plain = path.join(LAB, "plain-share");
     fs.mkdirSync(plain, { recursive: true });
     let said = "";
-    try { await S.publishProject(dir, Object.assign({ folder: plain, notes: "one", now }, lic)); } catch (e) { said = String(e && e.message || e); }
+    try { await S.publishProject(dir, { folder: plain, notes: "one", now }); } catch (e) { said = String(e && e.message || e); }
     check(!!noTeam && said === noTeam && ecIn(plain).length === 0 && fs.readdirSync(plain).length === 0,
       "pnp1 a catalog on no team, handed a plain folder to publish to, refuses and writes nothing there: said " + JSON.stringify(said) + " for " + JSON.stringify(noTeam)
       + ", the folder holds " + JSON.stringify(fs.readdirSync(plain)));
@@ -71,7 +68,7 @@ try {
     fs.mkdirSync(own, { recursive: true }); fs.mkdirSync(other, { recursive: true });
     S.setPublishFolder(dir, own);
     let out = null, said = "";
-    try { out = await S.publishProject(dir, Object.assign({ folder: other, notes: "one", now }, lic)); } catch (e) { said = String(e && e.message || e); }
+    try { out = await S.publishProject(dir, { folder: other, notes: "one", now }); } catch (e) { said = String(e && e.message || e); }
     check(!!out && out.refused === null && path.resolve(out.folder) === path.resolve(own) && ecIn(own).length === 1 && ecIn(other).length === 0,
       "pnp2 a catalog with a place of its own, handed another folder, publishes to its own and leaves the other empty: published to "
       + (out ? JSON.stringify(out.folder) : "nothing (" + said + ")") + ", its own holds " + JSON.stringify(ecIn(own)) + ", the other " + JSON.stringify(ecIn(other)));

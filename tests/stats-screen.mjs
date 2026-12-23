@@ -30,7 +30,6 @@
  * since board 891, and its legs with it; tests/stats-live-studio.mjs 891si holds that it stays gone.
  */
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

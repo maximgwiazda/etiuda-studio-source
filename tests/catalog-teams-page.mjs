@@ -33,8 +33,6 @@
  *         Statistics alone, each change with Reject and no Accept by press or key, a flag with Leave as it is alone, and who writes it said once
  * CATALOG_TEAMS_SHOTS=<folder> writes the states, and adds no check.
  */
-import "./licensed-env.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -71,10 +69,10 @@ for (const [en, pl] of [["Opening", "Powitanie"], ["Orders", "Zamówienia"], ["P
   const shelf = (await Studio.addTag(dir, "shelf", { en, pl })).tag.id;
   for (let i = 1; i <= 4; i++) { const c = await Studio.addCard(dir, shelf, en + " " + i, "Thank you for writing."); first = first || c.card.id; }
 }
-await publishAt(Studio, dir, share, { now: "2026-12-14T09:00:00.000Z", ...(await licensedOpts()) });
+await publishAt(Studio, dir, share, { now: "2026-12-14T09:00:00.000Z" });
 await Studio.saveCard(dir, first, { title: { en: "Opening, again", pl: "Powitanie" } });
 const wire = (v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v)));
-const opened = wire(await Studio.openProject(dir)), planned = wire(await Studio.publishPlan(dir, await licensedOpts()));
+const opened = wire(await Studio.openProject(dir)), planned = wire(await Studio.publishPlan(dir));
 const REV = planned.rev, NEXT = planned.next, CAT = planned.id;
 const EXTRA = ["Aurora", "Beacon", "Birch", "Canal", "Cedar", "Copper", "Delta", "Ember", "Fjord", "Garnet", "Heron", "Indigo", "Juniper", "Kestrel", "Lantern", "Maple", "Nimbus", "Orchard", "Pebble", "Quarry", "Rowan", "Saffron"];
 const id = (i) => "t-" + (i + 1).toString(16).padStart(16, "0");

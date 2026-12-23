@@ -57,7 +57,6 @@
  *
  * WHAT IT CANNOT SEE: the shell's own sign-out and the signal it sends (tests/lead-store.mjs le12).
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -113,9 +112,9 @@ const c1 = (await S.addCard(dir, shelf, "Berth ready", "Your berth is ready.")).
 const c2 = (await S.addCard(dir, shelf, "Opening hours", "Open at eight.")).card.id;
 const OFFER = ["microsoft", "google"];
 const IN = { error: null, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex", works: true, signIn: OFFER,
-  licence: { status: "active", org: "Harbour Lights", seats: 2, trial: null, unusable: null } };
-const OUT = { error: null, by: null, provider: null, works: false, signIn: OFFER, licence: { status: "none", trial: null, unusable: null } };
-const STOPPED = Object.assign({}, IN, { works: false, licence: { status: "trial-ended", trial: { until: "2026-11-01" }, unusable: null } });
+  licence: { status: "active", org: "Harbour Lights", seats: 2, trial: null } };
+const OUT = { error: null, by: null, provider: null, works: false, signIn: OFFER, licence: { status: "none", trial: null } };
+const STOPPED = Object.assign({}, IN, { works: false, licence: { status: "trial-ended", trial: { until: "2026-11-01" } } });
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(J(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
 /* what a leg sets: the licence read, what a sign-out answers, the language, a disk that refuses a card, an answer held back */

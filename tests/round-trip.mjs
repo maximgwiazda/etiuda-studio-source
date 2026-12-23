@@ -37,7 +37,6 @@
  * ecCounts is a SECOND arm over the published file, and the two arms have to agree with the
  * desk's row for the gate to be green.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";

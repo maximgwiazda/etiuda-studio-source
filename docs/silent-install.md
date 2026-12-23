@@ -80,6 +80,11 @@ Studio reads its AI service from string values under `HKEY_LOCAL_MACHINE\SOFTWAR
 (`openai`, `anthropic`, `google`, `azure` or `compatible`), `AiEndpoint`, `AiModel` and `AiKey`. A value set there
 stands over the person's own setting, which shows it and cannot change it.
 
+Where `Managed` is on in the same key, Studio offers the service these values name, or none. A person's own service, address
+and model are not used, and are not deleted: when `Managed` is taken away, the person's own choice counts again after Studio's next start. `AiProvider` and `AiModel` are needed, and
+`AiEndpoint` for `azure` and `compatible`. Without `AiKey` the person enters the key they were given, used at that address
+alone, and removed once the values name another address, or none. A key they had saved before, even for the very same address, is not used there, and is not deleted.
+
 A key set by machine policy is readable by every user of that machine, so prefer a gateway address that needs no key,
 or a key limited to this use.
 

@@ -3,10 +3,9 @@
  *     import { quietCheck, take, planFor, grantHeld, signInFlow, afterCheck, keepWho, seatList, CHECK_MS, RETRY_MS }
  *              from "./licence-client.mjs";
  *
- * THE CRITERION: signing in (SIGN-IN, below) is the only way a lead gets or keeps a paid seat; a lead signed in gets a licence
- * file and a relay grant with no command line; the quiet check keeps both current on a schedule, keeps the revoked keys' list
- * and never rolls it back; and the relay is then offered and works. A Studio activated before by a purchase key, an address's
- * code or a trial by code keeps its licence file and is asked to sign in (afterCheck), and nobody is stranded.
+ * THE CRITERION: signing in (SIGN-IN, below) is the only way a lead gets or keeps a seat; a lead signed in gets this Studio's
+ * seat certificate and a relay grant with no command line; the quiet check keeps both current on a schedule, keeps the revoked keys'
+ * list and never rolls it back; and the relay is then offered and works.
  *
  * WHAT IS SENT. Each request is built from service/licence/requests.mjs, the very file the service's Worker reads, so the
  * bytes a signature covers cannot drift between the two (its shared vector, request-vector.json, holds one of each), and is
@@ -18,11 +17,8 @@
  * WHAT IS KEPT IS JUDGED FIRST, never taken on the service's word: the revoked keys' list only where the root signed it and
  * it is later than the one kept (src/licence.mjs laterRevocations); the licence only where verifyLicence accepts it under
  * the root with that list applied; the grant only where the pinned relay's own grantWhy holds it for this lead now, the key
- * its delegation names is not on that list (the test architect's E1 on S6), and it ends later than the one kept. A licence
- * the root signed by hand (one with no `via`) that holds is never written over by the service's (E2), and the file of a
- * licence refunded, or past its paid end (the service's PAID_ENDED), is moved aside to `.ended`, never
- * deleted and never written over (asideFor), and only a file the service issued; one the root signed by hand is never
- * touched. An answer longer than ANSWER_MAX is not read.
+ * its delegation names is not on that list (the test architect's E1 on S6), and it ends later than the one kept. The licence is
+ * written to no file: what it says is kept for the cover alone (keepWho). An answer longer than ANSWER_MAX is not read.
  *
  * THE SCHEDULE (planFor): a Studio that was never activated is never checked, so nothing is sent without the lead's own
  * act. Once activated, the quiet check runs when CHECK_MS has passed since the last that was answered, and a failed try
@@ -34,7 +30,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as Q from "../service/licence/requests.mjs";
-import { verifyLicence, readLicenceFile, keptRevocations, diskRevocations, laterRevocations, revokedFileFor, revokedCopyFor, LICENCE_KIND, TRIAL_KIND } from "./licence.mjs";
+import { verifyLicence, keptRevocations, diskRevocations, laterRevocations, revokedFileFor, revokedCopyFor, LICENCE_KIND, TRIAL_KIND } from "./licence.mjs";
 import { relayRules } from "./engine.mjs";
 import { orgOf } from "./desk-seat.mjs";
 import { writeWhole } from "./whole-write.cjs";
@@ -46,7 +42,6 @@ const HOUR = 3600000;
 const CHECK_MS = HOUR;
 const RETRY_MS = HOUR;
 const CHECK_EARLY_MS = 5 * 60000;
-const ENDED = ".ended";
 /* The service's `ended` for a paid licence past its paid end, beside a refund's "refunded": service/licence/core.mjs PAID_ENDED. */
 const PAID_ENDED = "expired";
 /* The longest answer read: a licence and a grant with their delegations, and the revoked keys' list, are a few KiB. */
@@ -123,14 +118,6 @@ async function call(ask, route, body, max) {
   return no;
 }
 
-/* Where an ended licence's file is moved: `.ended` beside it, or where an earlier one lies there already (a paid time that ended, was
-   paid again and ended again), `.ended-2`, `-3` and on, so nothing set aside is ever written over. */
-function asideFor(file) {
-  let at = file + ENDED;
-  for (let n = 2; fs.existsSync(at); n++) at = file + ENDED + "-" + n; /* plant:client-aside-kept */
-  return at;
-}
-
 /** The quiet check, signed by the lead's key; it registers no proof keys, so what is registered stays as it was. */
 async function quietCheck(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
@@ -144,7 +131,7 @@ function grantHeld(grantFile, lead, now, roots) {
 }
 
 /**
- * What an answer of the service gives this Studio, judged and kept: `ctx` {lead, licenceFile, grantFile, trustedKey, roots,
+ * What an answer of the service gives this Studio, judged and kept: `ctx` {lead, dir, grantFile, trustedKey, roots,
  * now}. Answers {licence, grant, revoked}, each "kept" or why not ("none" where the answer had none).
  */
 async function take(a, ctx) {
@@ -152,33 +139,25 @@ async function take(a, ctx) {
   if (!a || typeof a !== "object") return out; /* plant:client-take-refusal */
   /* The revoked keys first, so a licence from a key the root has just revoked is refused in this same answer; and from a
      refusal too, the list being the root's signed one and judged as such. */
-  const rf = revokedFileFor(ctx.licenceFile);
+  const rf = revokedFileFor(ctx.dir);
   if (a.revoked !== undefined) {
-    const v = laterRevocations(keptRevocations(ctx.licenceFile, ctx.trustedKey), a.revoked, ctx.trustedKey);
-    /* The same list as the one this computer has seen, where the files beside the licence lost it, is written back (review xi, A3). */
-    const disk = v.why === "same" ? diskRevocations(ctx.licenceFile, ctx.trustedKey) : null;
+    const v = laterRevocations(keptRevocations(ctx.dir, ctx.trustedKey), a.revoked, ctx.trustedKey);
+    /* The same list as the one this computer has seen, where the files there lost it, is written back (review xi, A3). */
+    const disk = v.why === "same" ? diskRevocations(ctx.dir, ctx.trustedKey) : null;
     const heal = v.why === "same" && (!disk || disk.serial < a.revoked.serial);
-    if (v.take || heal) { writeJson(rf, a.revoked); writeJson(revokedCopyFor(ctx.licenceFile), a.revoked); } /* plant:client-revoked */
+    if (v.take || heal) { writeJson(rf, a.revoked); writeJson(revokedCopyFor(ctx.dir), a.revoked); } /* plant:client-revoked */
     out.revoked = v.take || heal ? "kept" : v.why;
   }
   if (a.ok !== true) return out;
-  const kept = keptRevocations(ctx.licenceFile, ctx.trustedKey);
+  const kept = keptRevocations(ctx.dir, ctx.trustedKey);
   const revoked = kept ? kept.keys : [];
   if (a.licence) {
     const v = await verifyLicence(a.licence, { trustedKey: ctx.trustedKey, revoked }); /* plant:client-licence */
-    const held = readLicenceFile(ctx.licenceFile);
-    const heldValid = !!held && !held.malformed && held.kind === LICENCE_KIND
-      && (await verifyLicence(held, { trustedKey: ctx.trustedKey, revoked })).valid;
-    const byHand = heldValid && held.via === undefined; /* plant:client-by-hand */
-    /* A trial's licence never takes the place of a full licence this Studio holds and accepts. */
-    const overFull = heldValid && a.licence.kind === TRIAL_KIND; /* plant:client-trial-over-full */
-    /* JUDGED, NEVER WRITTEN (the licence file goes as an everyday entitlement): "kept" is the answer's licence
-       taken as the service's word for the cover (keepWho's licenceShown); no file is written, and one already there is left as it is. */
-    out.licence = !v.valid ? "refused:" + v.reason : byHand ? "held-by-hand" : overFull ? "held-licence" : "kept"; /* plant:client-licence-write */
+    /* JUDGED, NEVER WRITTEN: "kept" is the answer's licence taken as the service's word for the cover (keepWho's licenceShown). */
+    out.licence = !v.valid ? "refused:" + v.reason : "kept"; /* plant:client-licence-write */
   } else if (a.ended === "refunded" || a.ended === PAID_ENDED) { /* plant:client-paid-end */
-    /* A paid end is taken as a refund is: the Studio's certificate goes (keepWho), and since the licence file is no entitlement any more a
-       file the service once issued is left where it is, unread (the lead engineer's pass: nothing set aside, nothing deleted). */
-    out.licence = "ended"; /* plant:client-aside-kept */
+    /* A paid end is taken as a refund is: the Studio's certificate goes (keepWho). */
+    out.licence = "ended";
   }
   if (a.grant) {
     const C = relayRules().core, now = Math.floor(ctx.now);
@@ -256,7 +235,7 @@ function planFor(state, lead, now, held) {
  * PROVED AGAIN EVERY THIRTY DAYS (decision 15 item 1): from day 25 the quiet check answers proof "due" and
  * Studio renews; a failure then changes nothing and is tried at the next check. From day 30, or once the owner freed the
  * seat, the check answers "signin": Studio renews, and where it cannot, forgets the seal and the cover asks the lead to sign
- * in (afterCheck). The licence file is never moved for it, so the lead's own catalogs stay open throughout.
+ * in (afterCheck).
  *
  * WHAT IS ASKED at the first sign-in: Microsoft `openid profile email offline_access`, so the service keeps the directory's object
  * id beside the seat and reads the email claim (with xms_edov) to vouch an address; Google `openid email profile`, whose email and
@@ -1205,7 +1184,7 @@ function leftKept(list) {
  * renewSignIn's, `provider` the one signed in with, `st` the state kept (licence-service.json), `open` the lead's opened key.
  * Answers {answer, state}: the answer to take (the renewal's where one was made, else `a`) and the state to keep. A proof
  * "due" renews, and a failure changes nothing but a rotated seal; "signin" renews, and where the provider or the service will
- * not, the seal is forgotten and the cover asks the lead to sign in ("signin-ask"). The licence file is not this function's.
+ * not, the seal is forgotten and the cover asks the lead to sign in ("signin-ask").
  */
 /** What an ok answer `a` says of its licence, for the cover: {org, seats, updatesUntil, paidUntil, paidDay?} of a licence, {trialEnds} of a trial; else null.
  *  `paidUntil` is its end, days of grace and all, and `paidDay` the day it is paid to; `updatesUntil` is the day without them where the answer says it. */
@@ -1240,7 +1219,7 @@ async function afterCheck(io, provider, a, st, open, clock) {
    licence stands, takes it back. */
 async function afterCheckOf(io, provider, a, st, open, clock) {
   const s = Object.assign({}, st && typeof st === "object" ? st : {});
-  if (s.by !== "signin") return afterCheckBefore(a, s);
+  if (s.by !== "signin") return { answer: a, state: s };
   if (a && a.ok === true && a.licence) delete s.signinOut; /* plant:so-stands-again */
   /* A key with no binding left, which the service names released and no person with it. One with a person (`me`) is bound still and its
      licence has no free seat, and a co-administrator with no seat never had a binding: neither has ended. */
@@ -1320,18 +1299,6 @@ function renewsUnseated(a, st, seated) {
    step; each heals by itself, so the renewal is asked again at the next check. The provider's refusal of the token, the service's token,
    signin, no-licence and full, and anything else, forget the seal and ask the lead, as before. */
 const RENEW_KEEPS = new Set(["unreached", "slow-down", "unavailable", "fault", "stale"]); /* plant:renew-keeps */
-
-/* A STUDIO ACTIVATED BEFORE SIGN-IN by a purchase key, an address's code or a trial by code: the service keeps a seat by sign-in
-   alone, so its "signin" is said as "signin-moved", which asks the lead to sign in; the licence file stays where it is, and the
-   sealed purchase key, which nothing reads now, goes. Any other answer is left as it came. */
-const BEFORE_SIGNIN = new Set(["key", "email", "trial"]);
-function afterCheckBefore(a, s) {
-  const next = Object.assign({}, s);
-  if (!BEFORE_SIGNIN.has(s.by) || !a || a.ok === true || a.reason !== "signin") return { answer: a, state: next }; /* plant:s4-before-moved */
-  delete next.keySealed; /* plant:s4-before-sealed */
-  delete next.keyUnread;
-  return { answer: Object.assign({ ok: false, reason: "signin-moved" }, a.revoked !== undefined ? { revoked: a.revoked } : {}), state: next };
-}
 
 /* ---- THE LICENCE'S SEATS (one kind of seat) ----------------------------------------------------------------------------------
  * A key seated with the role lists the seats (seat/list), each by the person's pseudonym on the licence, never a code (board 1017);
@@ -2204,7 +2171,7 @@ async function keysEndOthers(ask, open, now, desks) {
 const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, open, clock, undefined, false,
   (ask, o, id, idToken, now, seed) => keyEnd(ask, o, key, now, { provider: id, idToken, seed }));
 
-export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
+export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, PAID_ENDED,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamLeader, makeLead, stopLead,
   invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,

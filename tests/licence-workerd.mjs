@@ -291,9 +291,9 @@ async function main() {
     check(keyHits >= 1, "lw2 the provider's keys were fetched from inside workerd over TLS: " + keyHits + " fetch(es)");
     /* A lead no licence admits starts a trial of their own (core.mjs signin), so the answer is a trial licence: running under the
        run's root, and nothing under another root, which is the check's own control. */
-    const stateUnder = async key => { try { return (await L.licenceState(s.body.licence, { trustedKey: key })).status; } catch (e) { return "threw"; } };
+    const stateUnder = async key => { try { return (await L.verifyLicence(s.body.licence, { trustedKey: key })).valid ? s.body.licence.kind : "refused"; } catch (e) { return "threw"; } };
     const mine = s.body && s.body.licence ? await stateUnder(root.pub) : "none", other = s.body && s.body.licence ? await stateUnder(ed().pub) : "none";
-    check(mine === "trial" && other !== "trial", "lw3 the licence it answers is a running trial under the run's own root, and not under another: "
+    check(mine === L.TRIAL_KIND && other === "refused", "lw3 the licence it answers is a running trial under the run's own root, and not under another: "
       + mine + " / " + other);
     const w = await signin(stranger.privateKey);
     check(w.status === 403 && w.body && w.body.reason === "token",

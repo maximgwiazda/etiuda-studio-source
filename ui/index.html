@@ -3262,6 +3262,10 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .sc-binds{display:flex;align-items:center;gap:6px}
 .sc-bind{min-width:64px;justify-content:center}
 .sc-fixed{min-width:64px;padding:0 10px;text-align:center;color:var(--dim)}
+/* A value shown as text takes what its name leaves, and a long address wraps inside it. */
+.sx-row:has(>.c>.sx-ai-val){grid-template-columns:28px auto minmax(0,1fr)}
+.sx-ai-val{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:right;color:var(--ink)}
+.sx-ai-val.mono{font-size:12.5px}
 .sc-bind.sc-empty{color:var(--dim);border-style:dashed}
 .sc-bind.listening{border-color:var(--mark);color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,transparent);font-weight:600}
 .sx-none{color:var(--dim);margin:18px 2px}

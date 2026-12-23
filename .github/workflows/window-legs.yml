@@ -7,8 +7,8 @@
 # word, and this file does the same for Studio. A red leg here is read like a red leg on the desk.
 #
 # Dispatch only, and on the public source repository alone, at a commit tools/publish-tree.mjs put there.
-# Nothing secret is handed to the runner: the legs make their own throwaway licences and keys (tests/licensed.mjs,
-# tests/seated.mjs), and the engine comes from its public remote by the pin. No catalog, no name list, no credential is kept.
+# Nothing secret is handed to the runner: the legs make their own throwaway seats and keys (tests/seated.mjs),
+# and the engine comes from its public remote by the pin. No catalog, no name list, no credential is kept.
 # windows_date is the runner's local date, which is UTC (date -u +%F); empty refuses every leg, as on the desk.
 
 name: window-legs

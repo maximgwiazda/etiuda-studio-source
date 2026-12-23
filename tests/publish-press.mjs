@@ -9,8 +9,6 @@
  * across a closing; a draft that moved is not published unseen; a revision sent while the window is away is said once; an unsaved
  * editor is said to be left out. Markup, state and files only: focus and layout are tests/publish-keys.mjs's.
  */
-import "./licensed-env.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +20,7 @@ import { dayWords } from "./date-words.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 73;
+const EXPECTED = 72;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -152,13 +150,13 @@ async function main(argv) {
     }
 
     /* ---- 2. THE WINDOW, painted ---------------------------------------------------------------------------------- */
-    const calls = [], licence = await licensedOpts(), SAID = {};
+    const calls = [], SAID = {};
     const ON = { team: TEAM, relay: true, rev: 1, owed: false };
     /* What the shell answers: the real verbs, the catalog put on a team, and `more` laid over the plan. */
     const mk = (o) => {
       const x = o || {};
       return Object.assign({
-        publishPlan: (d) => wire(S.publishPlan(d, licence)).then((p) => (p.error ? p : Object.assign(p, { teams: [Object.assign({}, ON, { rev: p.rev })], others: [] }, typeof x.plan === "function" ? x.plan(p) : x.plan))),
+        publishPlan: (d) => wire(S.publishPlan(d)).then((p) => (p.error ? p : Object.assign(p, { teams: [Object.assign({}, ON, { rev: p.rev })], others: [] }, typeof x.plan === "function" ? x.plan(p) : x.plan))),
         desks: () => Promise.resolve(x.desks || null),
         teams: () => Promise.resolve({ error: null, teams: x.teams || teams() }),
         publish: (d, a) => { calls.push(a); return x.publish ? Promise.resolve(x.publish(d, a)) : wire(S.publishProject(d, a)); },
@@ -220,7 +218,7 @@ async function main(argv) {
       fs.writeFileSync(reportAt, JSON.stringify(Object.assign(r, { sealed: sealed ? [sealed] : [], sig: keyId ? { alg: "ed25519", keyId } : null })));
       const pr = JSON.parse(fs.readFileSync(projectAtLater, "utf8"));
       fs.writeFileSync(projectAtLater, JSON.stringify(Object.assign(pr, { teams: [{ team: "t-0123456789abcdef", folder: pr.folder }] })));
-      return wire(S.publishPlan(later, licence));
+      return wire(S.publishPlan(later));
     };
     const THIS = { team: "t-0123456789abcdef", epoch: 1 }, K1 = "k-1111111111111111", K2 = "k-2222222222222222";
     const asFile = await aim(null, K1), toOther = await aim({ team: "t-ffffffffffffffff", epoch: 1 }, K1);
@@ -250,11 +248,11 @@ async function main(argv) {
     const awayPlan = async (sealed, keyId) => {
       fs.writeFileSync(path.join(awayAt, "report.json"), JSON.stringify(Object.assign(awayReport, { sealed: [sealed], sig: keyId ? { alg: "ed25519", keyId } : null })));
       fs.writeFileSync(path.join(away, "project.json"), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(away, "project.json"), "utf8")), { teams: [{ team: THIS.team, folder: relayAt }] })));
-      return wire(S.publishPlan(away, licence));
+      return wire(S.publishPlan(away));
     };
     const kept = await awayPlan(THIS, K1), keptOther = await awayPlan({ team: "t-ffffffffffffffff", epoch: 1 }, K1);
     fs.rmSync(awayAt, { recursive: true, force: true });
-    const none = await wire(S.publishPlan(away, licence));
+    const none = await wire(S.publishPlan(away));
 
       const others = [kept, keptOther, none].map((p) => how(signedBy(p, { opens: true, keyId: K1 })));
       check(others.join() === "later,first,first",
@@ -271,7 +269,7 @@ async function main(argv) {
     const owedProject = path.join(owedDir, "project.json");
     const owedWith = async (owed) => {
       fs.writeFileSync(owedProject, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(owedProject, "utf8")), { teams: [Object.assign({ team: THIS.team, folder: relayAt }, owed ? { owed: [owedEd] } : {})] })));
-      return wire(S.publishPlan(owedDir, licence));
+      return wire(S.publishPlan(owedDir));
     };
     const oweing = await owedWith(true), sent2 = await owedWith(false);
 
@@ -322,10 +320,6 @@ async function main(argv) {
       check(sig.sig === true,
         "pr2s after signed editions a computer that cannot sign publishes nothing and says so; working signing says nothing of it; before any signed edition the revision goes out and is said to go unsigned: " + JSON.stringify(sig));
       calls.length = 0;
-      const lic = await win({ plan: { licence: { status: "none", canPublish: false } } });
-      await lic.P.ACTS["do-publish"]();
-      check(calls.length === 0 && lic.w.sec === "checks" && /Publishing needs a licence/.test(said(lic.sec("checks"))) && /data-act="pb-licence"/.test(lic.sec("checks")),
-        "pr2l with no licence to publish nothing goes out, and the Checks say so with the way to it");
       const newer = await win({ plan: { newer: { rev: 3, from: 1, opens: true, unsent: null } } });
       check(/The team already has rev 3 from another computer Publishing this draft removes what changed there\. To keep it, restore it from the Archive first\./.test(said(newer.sec("checks"))) && newer.says()[2] === "1 worth a look"
             && /data-act="do-publish"/.test(newer.foot()), "pr2n another computer's newer revision is said in the Checks, and is no stop: " + JSON.stringify(newer.says()));
@@ -354,7 +348,7 @@ async function main(argv) {
       const record = path.join(alone, "project.json"), was = JSON.parse(fs.readFileSync(record, "utf8"));
       delete was.published;
       fs.writeFileSync(record, JSON.stringify(Object.assign(was, { folder: null })));
-      const api = { publishPlan: (d) => wire(S.publishPlan(d, licence)), open: (d) => wire(S.openProject(d)) };
+      const api = { publishPlan: (d) => wire(S.publishPlan(d)), open: (d) => wire(S.openProject(d)) };
       const at = async () => win({ opened: await api.open(alone), api });
       const go = (v) => (/<button[^>]*id="pbGo"[^>]* disabled/.test(v.foot()) ? "grey" : "on");
       const idle = await at(), idleSaid = said(idle.sec("changes"));
@@ -365,7 +359,7 @@ async function main(argv) {
         + JSON.stringify([go(idle), idleSaid, go(edited)]));
     }
     {
-      const v = await win({ plan: { newer: { rev: 3, from: 1, opens: true, unsent: null }, licence: { status: "none", canPublish: false } }, teams: teams([["k-1", "Ola", 1], ["k-2", "Jan"], ["k-3", "Ewa"]]) }, "pl");
+      const v = await win({ plan: { newer: { rev: 3, from: 1, opens: true, unsent: null } }, teams: teams([["k-1", "Ola", 1], ["k-2", "Jan"], ["k-3", "Ewa"]]) }, "pl");
       v.P.__get("pbForget")(dir);
       const t = said(v.html());
       const english = ["Publish", "Changes", "Note", "Checks", "Team", "Since", "rev", "reply", "replies", "computer", "people", "person", "Undo", "Close", "Minimise", "Without", "Worth", "Stops", "Languages", "File", "restore"]

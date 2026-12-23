@@ -16,7 +16,6 @@
  * of Studio's to build one.
  */
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

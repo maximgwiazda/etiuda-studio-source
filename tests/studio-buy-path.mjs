@@ -185,15 +185,15 @@ const plain = (h) => String(h || "").replace(/<svg[\s\S]*?<\/svg>/g, " ").replac
 const OFFERED = ["microsoft", "google"];
 const BASE_HOST = { version: "0.1.0", tour: { offered: true }, langs: [], signing: { keyId: "", problem: null }, signIn: OFFERED, signinDoor: false };
 const STUDIO_END_ISO = "2026-11-20";
-const LIC_TRIAL_ENDED = { licence: { status: "trial-ended", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: true, signed: true }, unusable: null },
+const LIC_TRIAL_ENDED = { licence: { status: "trial-ended", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: true, signed: true } },
   works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
-const LIC_TRIAL_ON = { licence: { status: "trial", trial: { until: "2026-12-01", ends: Date.parse("2026-12-01T00:00:00Z"), over: false, signed: true }, unusable: null },
+const LIC_TRIAL_ON = { licence: { status: "trial", trial: { until: "2026-12-01", ends: Date.parse("2026-12-01T00:00:00Z"), over: false, signed: true } },
   works: true, grant: { until: "2026-12-01", paid: false }, by: "signin", provider: "microsoft", signIn: OFFERED, trials: { studio: "2026-12-01", day: 4 } };
 /* Signed in as nobody, sign-in offered: the first door. */
-const LIC_OUT = { licence: { status: "none", trial: null, unusable: null }, works: false, grant: null, by: null, provider: null, signIn: OFFERED };
+const LIC_OUT = { licence: { status: "none", trial: null }, works: false, grant: null, by: null, provider: null, signIn: OFFERED };
 /* A paid licence that ended, as the shell's licenceShown hands it for a sign-in or check answered "expired" (finding 3). */
-const LIC_PAID_ENDED = { licence: { status: "paid-ended", paused: true, trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
-const LIC_PAID = { licence: { status: "active", org: "North Quay", seats: 2, devicesEach: 3, updatesUntil: "2027-11-01", trial: null, unusable: null },
+const LIC_PAID_ENDED = { licence: { status: "paid-ended", paused: true, trial: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
+const LIC_PAID = { licence: { status: "active", org: "North Quay", seats: 2, devicesEach: 3, updatesUntil: "2027-11-01", trial: null },
   works: true, grant: { until: "2027-11-01", paid: true }, by: "signin", provider: "microsoft", signIn: OFFERED };
 
 function pageFor(lic, buy, o = {}) {
@@ -617,7 +617,7 @@ async function runSuite(o, ck) {
     const odd = C.keepWho({ by: "signin" }, ans({ paidDay: "soon", updatesDay: 7 })).licenceShown;
     const fn = (head) => { const at = o.main.indexOf("\n" + head); return at < 0 ? "" : o.main.slice(at + 1, o.main.indexOf("\n}\n", at) + 2); };
     const shown = new Function("path", "dayOf", fn("function licenceShown(") + "\nreturn licenceShown;")(path, (ms) => new Date(ms).toISOString().slice(0, 10));
-    const view = (st, more) => shown({ status: "none" }, Object.assign({}, st, more), true, now, "");
+    const view = (st, more) => shown(Object.assign({}, st, more), true, now, "");
     const adminOf = (licence) => [{ licence, name: "North Quay", role: "coadmin", held: 1, of: 2 }];
     const v1 = view(st1), v0 = view(st0);
     parts.kept = v1.paidDay === ran && v1.paidUntil === END && v1.updatesUntil === "2027-06-30" && v1.administered === false

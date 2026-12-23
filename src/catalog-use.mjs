@@ -22,8 +22,6 @@ const DESK_ID = /^k-[0-9a-f]{16}$/;
 const TEAM_ID = /^t-[0-9a-f]{16}$/;
 const ASK_KIND = "etiuda-catalog-ask";
 const ASK_PREFIX = "etiuda-catalog-ask\n";
-const PAUSE_KIND = "etiuda-team-pause";
-const PAUSE_NAME = "etiuda-team-pause.json";
 const WITHDRAWN_KIND = "etiuda-catalog-ask-withdrawn";
 const IN_USE_KIND = "etiuda-in-use";
 const ANSWER_KIND = "etiuda-catalog-answer";
@@ -554,55 +552,6 @@ function withdrawAsk(folder, deskId, lead) {
   catch (e) { return !!(e && e.code === "ENOENT"); }
 }
 
-/* The last pause time this process wrote for a team folder. The file is the record across a restart; this remembers
-   a time the file no longer shows, so a later write stays strictly above it. */
-const pauseWrote = new Map();
-function pauseMemoKey(folder, teamId) {
-  return path.resolve(String(folder || "")) + "\n" + String(teamId || "");
-}
-function pauseGenuine(doc, teamId, lead) {
-  if (!doc || doc.format !== 1 || doc.kind !== PAUSE_KIND || String(doc.team || "") !== String(teamId || "")) return false;
-  if (typeof doc.paused !== "boolean" || !Number.isInteger(doc.t) || doc.t < 0) return false;
-  return leadVerified(doc, lead, askSignedBytes);
-}
-
-/** Whether a waiting desk may be admitted. A paused licence admits nobody. */
-function admitOpen(paused) {
-  return paused !== true;
-}
-
-/** The licence, written beside the team file for the desks that are waiting. `paused` is the licence's own flag.
- *  `lead` is the opened signing key ({ keyId, public, privateKey }). `now` is the clock, in milliseconds, which a
- *  test may inject. The same flag is not written again. A file this lead did not sign for this team is not an earlier
- *  time. The file is never removed: a licence that is not paused, and no file yet, writes nothing. */
-function noteTeamPause(folder, teamId, lead, paused, now) {
-  const want = paused === true;
-  if (!TEAM_ID.test(String(teamId || "")) || !lead || !lead.privateKey) return { wrote: false, t: 0 };
-  const at = path.join(path.resolve(String(folder || "")), PAUSE_NAME);
-  let existing = null;
-  try { existing = parseJson(fs.readFileSync(at, "utf8")); } catch { existing = null; }
-  const genuine = pauseGenuine(existing, teamId, lead);
-  const memo = pauseMemoKey(folder, teamId);
-  let last = pauseWrote.get(memo) || 0;
-  if (genuine && existing.t > last) last = existing.t;
-  if (genuine && existing.paused === want) {
-    pauseWrote.set(memo, last);
-    return { wrote: false, t: existing.t };
-  }
-  if (!genuine && !want) return { wrote: false, t: 0 };
-  const clock = Number.isInteger(now) && now >= 0 ? now : Date.now();
-  const t = clock > last ? clock : last + 1;
-  const doc = {
-    format: 1, kind: PAUSE_KIND, team: String(teamId), paused: want, t,
-    sig: { alg: "Ed25519", keyId: String(lead.keyId || "") },
-  };
-  doc.sig.value = crypto.sign(null, askSignedBytes(doc), lead.privateKey).toString("hex"); /* plant:f9-pause-sign */
-  fs.mkdirSync(path.dirname(at), { recursive: true });
-  writeWhole(at, JSON.stringify(doc) + "\n");
-  pauseWrote.set(memo, t);
-  return { wrote: true, t };
-}
-
 /* A box answer's envelope, its six fields taken by name in the order openAnswerLead reads them (as statsEnvelopeByName does
    for stats.estat), or null where the file is not one. */
 const BOX_ENVELOPE = ["format", "kind", "team", "keyId", "enc", "ct"];
@@ -1060,4 +1009,4 @@ function routeWatch(detail, admit, land) {
 }
 
 export { listUses, notTaken, forPage, attachUses, buildAsk, askShape, REFUSAL_COPY_GONE, signedChain, boxCopiesOf, boxCopyWaits, writeAsk, withdrawAsk, openAnswer, answersDue, boxAnswerWaits, noteUnopened, watchFolder, dropUnarmed,
-  routeWatch, askSignedBytes, noteTeamPause, admitOpen, classify, editionsOf };
+  routeWatch, askSignedBytes, classify, editionsOf };

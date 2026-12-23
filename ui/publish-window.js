@@ -4,9 +4,9 @@
    the window, stacks it and gives it its keys; this file draws it, reads its plan and presses. One a catalog, and always of the draft as
    it stands: after a publish it says that nothing is new, and the team loads the revision. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).publishing = function (core) {
-  const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, aiSet, cardById, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,
+  const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, cardById, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,
     ctWent, ctWhy, ctxStub, edCatalog, edDay, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere, errOf, errText, esc, faultCopyBtn,
-    faultSeen, findingLine, firstText, flush, flushFacts, flushTag, focusFinding, fullNameOf, handHeld, hhmm, knownName, langCode, langName, langSaid, langs, licenceSaid, listMissed, listedTook,
+    faultSeen, findingLine, firstText, flush, flushFacts, flushTag, focusFinding, fullNameOf, handHeld, hhmm, knownName, langCode, langName, langSaid, langs, listMissed, listedTook,
     loadProjects, namedIn, newerOut, newerShutSaid, notelessSaid, onDir, phraseHtml, onRelay, onScreen, openDir, paint, paintDiscs, paintEds, plBound, prInitials, prLater, prNothing, prOwedSaid, prRows, prStateOf,
     prSavedSaid, prTally, prUndoWords, publishQuiet, saidText, samePath, saveState, shown, signInBeside, statusEvent, teamName, teamTargetDir, tell, titleShown, typingSoon, undoRestoreHtml, unsentSaid,
     unsentTold, vnOpen } = core;
@@ -100,7 +100,7 @@
   function whole(r) {
     const p = S.open.project || {}, have = p.rev | 0;
     return Object.assign({ name: S.open.name || "", fileName: "", rev: have, next: have + 1, published: p.published || "", langs: [], awaiting: [], teams: p.teams || [], others: p.others || [],
-      strip: { first: !have, groups: [] }, signing: {}, licence: null, newer: null }, r, { lint: Object.assign({ rows: [] }, r.lint) });
+      strip: { first: !have, groups: [] }, signing: {}, newer: null }, r, { lint: Object.assign({ rows: [] }, r.lint) });
   }
   async function desksOf(dir) { try { const d = await API.desks(dir); return d && !d.error ? d : null; } catch { return null; } }
   /** The plan read again, with the list of changes and the teams; false where it could not be, or a later reading overtook it. A plan
@@ -152,7 +152,6 @@
     const out = [], sg = p.signing || {};
     if (p.damaged) out.push("damaged");
     if (p.studioFault) out.push("fault");
-    if (p.licence && p.licence.canPublish === false) out.push("licence");
     if (!sg.opens && p.signedBefore === true) out.push("sign"); /* plant:s1-cover */
     if (errsOf(p).some((r) => PR_NOTELESS.test(String(r.why || "")))) out.push("old");
     return out;
@@ -237,7 +236,6 @@
     const archive = btn("dmg-archive", T("Archive"));
     if (on("damaged")) stop("warning", T("The catalog's file is damaged"), esc(T("Restore a revision from the Archive, or open the file again.")), archive + btn("dmg-reopen", T("Open again")));
     if (on("fault")) stop("warning", T("Studio made a mistake in this draft"), esc(T("Nothing was changed. Copy the details to report it, or restore a revision from the Archive.")), faultCopyBtn("btn sm", false) + archive);
-    if (on("licence")) { const s = licenceSaid(p.licence); stop("licence", T("Publishing needs a licence"), s ? [esc(s.v || ""), s.where].filter(Boolean).join(" ") : "", btn("pb-licence", T("Licence"))); }
     if (on("sign")) stop("key", T("This computer cannot sign the revision"), esc(T("Earlier revisions were signed, so an unsigned one is not published.") + " " + T("Sign in again to restore signing") + "."));
     const newer = !p.newer ? "" : list('<li class="pb-row warn">' + I("warning") + '<div class="pb-m"><b>' + esc(T("The team already has rev {REV} from another computer", { REV: p.newer.rev })) + '</b><span class="pb-s">'
       + esc((p.newer.unsent ? unsentSaid({ rev: p.newer.unsent, next: p.next, theirs: p.newer.rev, opens: p.newer.opens })
@@ -248,7 +246,7 @@
     const none = !sg.opens && !sg.keyId && !sg.unreadable, restore = none && /^[0-9a-f]{16}$/.test(String(sg.restore || ""));
     /* a language whose replies are counted is not said a second time without its number */
     const waits = (p.awaiting || []).filter((a, i, l) => a.cards != null || !l.some((b) => b.lang === a.lang && b.cards != null));
-    const drafted = aiSet() ? aiDrafts().length : 0, one = (said, side) => row("one", esc(said), "", side == null ? "" : '<span class="pb-t' + (side.mono ? " mono" : "") + '">' + esc(side.said) + "</span>");
+    const drafted = aiDrafts().length, one = (said, side) => row("one", esc(said), "", side == null ? "" : '<span class="pb-t' + (side.mono ? " mono" : "") + '">' + esc(side.said) + "</span>");
     const also = deadOf(p) ? "" : [one(T("Languages"), { said: (p.langs || []).map((c, i) => (i ? langSaid : langName)(c)).join(", ") })]
       .concat(waits.map((a) => one(a.cards == null ? T("Awaiting its {LANG} text.", { LANG: langName(a.lang) }) : W.waits(langSaid(a.lang), a.cards | 0))),
         (p.noGreeting || []).map((c) => row("one", esc(W.noGreeting(langSaid(c))), "", btn("pb-open", T("Open"), ' data-sec="variables" data-id="GREET" data-l="' + esc(c) + '"'))),
@@ -326,7 +324,7 @@
 
   /* ---- the kind, for the editors' host (ui/app.js ED_KIND) ---- */
   /** All the window is drawn from, as one mark: the host draws it again where this changes and at no other time. */
-  const pbMark = () => { const w = pbWin(), run = w && runOf(w.dir); return !w ? null : [w.n, edHeldIn(w.dir).length, run.busy, run.went, S.teamAddBusy, aiSet() ? aiDrafts().length : 0, chooseTeams().length,
+  const pbMark = () => { const w = pbWin(), run = w && runOf(w.dir); return !w ? null : [w.n, edHeldIn(w.dir).length, run.busy, run.went, S.teamAddBusy, aiDrafts().length, chooseTeams().length,
     (S.teams || []).map((t) => t.id + ":" + (t.teammates || []).map((m) => (m.admitted ? "a" : "") + ((m.catalog || {}).rev || "")).join()).join("|")].join("~"); };
   function pbSays(w) {
     const p = w.plan, run = runOf(w.dir), st = stopsOf(p), errs = errsOf(p).length, look = lookOf(p).length + (p.newer ? 1 : 0), n = countOf(p), k = noteHere(), ts = loadOf(run, p);
@@ -630,7 +628,6 @@
       const w = pbWin();
       if (w && await read(w)) show(w, deadOf(w.plan) ? "checks" : w.sec);
     },
-    "pb-licence": () => ACTS.licence(),
     "pb-page": () => ACTS["to-team"](),
     "pr-team-pick": async (el) => {
       const w = pbWin(), team = el.getAttribute("data-team") || "";

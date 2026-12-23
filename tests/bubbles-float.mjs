@@ -43,7 +43,6 @@
  *
  * WHAT IT CANNOT SEE: how the bubble looks over the fields, which is the window legs' and the owner's eye. Node only, no Electron window.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

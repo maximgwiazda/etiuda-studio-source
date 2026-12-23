@@ -24,7 +24,6 @@
  *
  * AP_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

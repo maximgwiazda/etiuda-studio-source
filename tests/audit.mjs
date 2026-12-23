@@ -32,7 +32,6 @@
  * already holds the review stamp to a real clock read either side of the decision, so this gate
  * asserts that the stamp reaches the pack rather than re-deriving where it came from.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

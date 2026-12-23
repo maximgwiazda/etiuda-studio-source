@@ -55,7 +55,6 @@
  *
  * Exit 0 when every check holds, 1 when any fails; with no Chrome to drive, the window legs are counted skipped.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

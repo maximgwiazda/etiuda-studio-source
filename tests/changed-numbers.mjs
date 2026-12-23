@@ -6,7 +6,6 @@
  * lintProject()/dismissChangedNumber() lifecycle (with zero auto-edits and zero publish refusal), the words the page says a
  * finding in and its Dismiss act in page-stand-in.mjs, and inline scratch-copy plant proofs (skipped when ETIUDA_PLANTS=off).
  */
-import { licensedOpts } from "./licensed.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -159,7 +158,7 @@ async function runStudioAndUiChecks(ck = check) {
     "cn8 saveCard surfaces the 2 other live cards holding 14 and never auto-edits them: " + JSON.stringify(rowsAfterA));
 
   const lintRows = (await S.lintProject(dir)).rows.filter(r => r.kind === "changed-number");
-  const pub = await S.publishProject(dir, await licensedOpts());
+  const pub = await S.publishProject(dir);
   ck(lintRows.length === 2 && pub && pub.refused === null && !!pub.ec,
     "cn9 lintProject shows changed-number rows and publishProject does not refuse publish");
 

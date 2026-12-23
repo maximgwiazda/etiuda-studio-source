@@ -51,7 +51,6 @@
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";

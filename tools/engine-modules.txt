@@ -30,6 +30,8 @@ tests/shell-code.cjs
 tests/no-crash-dialog.js
 tests/reg-stand-preload.cjs
 tests/reg-stand.cjs
+# How the desk reads its policy where reg.exe is blocked; its shell and the stand-in above both require it. Never shipped.
+shell/policy-read.cjs
 
 # The shell's main process, where the desk states the rules about files on disk: the counts its
 # Library row shows (ecCounts, ecBlocks), a desk's own file, the team key's wrap, the sealed

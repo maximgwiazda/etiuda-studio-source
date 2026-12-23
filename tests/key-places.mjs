@@ -8,7 +8,6 @@
  * line, with no key named.
  * Checks kp1 to kp6, EXPECTED below.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

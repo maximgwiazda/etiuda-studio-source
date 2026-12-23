@@ -2,7 +2,6 @@
  * A card never published can only be deleted; a published card can only be retired.
  * Node tests/card-retire-or-delete.mjs [--keep].
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

@@ -75,6 +75,10 @@ export const SAID = Object.freeze({
   unsealed: "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.",
   policy: "Group Policy names an AI service setting Studio cannot use, so it is ignored: {NAME}",
   keyAway: "The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.",
+  /* The three said on a managed computer alone, where the person has no setting to go to. */
+  noneOrg: "No AI service is available here. The organisation's IT department can set one.",
+  modelOrg: "No model is named for the AI service, so nothing was sent. The organisation's IT department can name one.",
+  keyOrg: "The AI service did not accept the key it was given, status {STATUS}. The organisation's IT department can check it.",
   keyNoService: "Not sent: the organisation set a key without naming its service.",
 });
 
@@ -119,9 +123,11 @@ function policyWins(policyValue, personValue) {
  *  `keyNoService` is true where the policy set a key and named neither a provider nor an address: the key works at one service
  *  only, so nothing is sent until IT names the service or address. `keyAway` is true where the policy set a key and a provider
  *  and the address in force is neither the policy's own nor, with none set, the service's published one: the organisation's key
- *  never goes to an address the person typed, and aiReady then refuses. */
-export function aiConfig(person, policy) {
-  const me = person && typeof person === "object" ? person : {}, org = policy && typeof policy === "object" ? policy : {};
+ *  never goes to an address the person typed, and aiReady then refuses.
+ *  On a `managed` computer `person` is not read at all, so nothing the policy leaves out or holds wrongly is filled from it, and the
+ *  answer also carries `org` true and `offered`, false where the organisation's settings name no service that can be asked. */
+export function aiConfig(person, policy, managed) {
+  const me = !managed && person && typeof person === "object" ? person : {}, org = policy && typeof policy === "object" ? policy : {};
   const provider = policyWins(org.provider, me.provider), model = policyWins(org.model, me.model);
   /* The person's address belongs to the service the person chose: where the policy chose another service and named no
      address, the person's address is not carried over to it. */
@@ -136,7 +142,8 @@ export function aiConfig(person, policy) {
     provider: config.provider, endpoint: at, given: config.endpoint, model: config.model,
     managed: { provider: provider.managed, endpoint: endpoint.managed, model: model.managed, key: !!org.key },
     keyAway: !!org.key && !keyNoService && !keyHome,
-    keyNoService,
+    keyNoService: keyNoService || (!!managed && !!org.key && !provider.managed),
+    ...(managed ? { org: true, offered: provider.managed && at !== "" && !org.keyRefused } : {}), /* plant:ai-managed-offered */
   };
 }
 
@@ -159,6 +166,14 @@ export function keyOpened(vault, doc, endpoint) {
     return inner && inner.for === String(endpoint) && typeof inner.key === "string" ? inner.key : "";
   } catch { return ""; }
 }
+/** The address `doc`'s key was sealed for, or null where it cannot be opened on this account. */
+export function keyAddress(vault, doc) {
+  if (!vault || !doc || doc.kind !== KEY_KIND || typeof doc.sealed !== "string") return null;
+  try {
+    const inner = JSON.parse(String(vault.open(Buffer.from(doc.sealed, "base64"))));
+    return inner && typeof inner.for === "string" ? inner.for : null;
+  } catch { return null; }
+}
 /** The key in force for `config` (aiConfig's answer): the policy's where it set one (default (1)) and the address in force
  *  is its home (config.keyAway false), "" where it is not, else the person's own kept for this address. */
 export function keyFor(policy, vault, doc, config) {
@@ -172,7 +187,8 @@ export function keyFor(policy, vault, doc, config) {
    its own that it cannot use is said and ignored alone. Values are REG_SZ (or REG_EXPAND_SZ, taken as written). */
 const POLICY_NAMES = { aiprovider: "provider", aiendpoint: "endpoint", aimodel: "model", aikey: "key" };
 const POLICY_SHOWN = { provider: "AiProvider", endpoint: "AiEndpoint", model: "AiModel", key: "AiKey" };
-/** {got: {provider?, endpoint?, model?, key?}, said: [refusalOf]} from reg query's text. */
+/** {got: {provider?, endpoint?, model?, key?}, said: [refusalOf]} from reg query's text. An address or a key that is written and
+ *  cannot be used is marked (endpointRefused, keyRefused), never taken as left out. */
 export function aiPolicyFrom(text) {
   const got = {}, bad = [];
   let own = false;
@@ -187,6 +203,7 @@ export function aiPolicyFrom(text) {
     if (m[2] !== "REG_SZ" && m[2] !== "REG_EXPAND_SZ") {
       bad.push(field);
       if (field === "endpoint") got.endpointRefused = POLICY_SHOWN.endpoint;
+      if (field === "key") got.keyRefused = POLICY_SHOWN.key;
       continue;
     }
     if (!value) continue;
@@ -194,6 +211,7 @@ export function aiPolicyFrom(text) {
     if (/[\u0000-\u001f\u007f]/.test(value) || value.indexOf(String.fromCharCode(0xfffd)) >= 0) {
       bad.push(field);
       if (field === "endpoint") got.endpointRefused = POLICY_SHOWN.endpoint;
+      if (field === "key") got.keyRefused = POLICY_SHOWN.key;
       continue;
     }
     got[field] = value;
@@ -210,10 +228,11 @@ export function aiPolicyFrom(text) {
 /** Null where a request can be made for `config`, else the refusal ({message, said}) saying what is missing. */
 export function aiReady(config) {
   if (config && config.keyNoService) return said("keyNoService");
-  if (!config || !config.provider) return said("none");
+  if (config && config.org && config.offered === false) return said("noneOrg");
+  if (!config || !config.provider) return said(config && config.org ? "noneOrg" : "none");
   if (!PROVIDERS[config.provider]) return said("provider", { NAME: String(config.provider) });
   if (!endpointFor(config)) return said("endpoint", { URL: String(config.endpoint || config.given || "") });
-  if (!String(config.model || "").trim()) return said("model");
+  if (!String(config.model || "").trim()) return said(config.org ? "modelOrg" : "model");
   if (config.keyAway) return said("keyAway");
   return null;
 }
@@ -339,6 +358,13 @@ export function aiAsk(config, door, job) {
     catch (err) { const r = thrownSaid(err); return { ok: false, refusal: r.message, said: r.said }; }
     return replyFrom(cfg.provider, res.status, res.bytes);
   };
+}
+
+/** An ask's `answer` as it is said where a managed computer's settings gave the key: the person cannot check that one. */
+export function orgKeyAnswer(answer) {
+  if (!answer || answer.ok || !answer.said || answer.said.frame !== SAID.key) return answer;
+  const r = said("keyOrg", answer.said.vars);
+  return { ok: false, refusal: r.message, said: r.said };
 }
 
 /* THE CONNECTION TEST in Settings asks this and nothing else: no catalog text goes with it. */

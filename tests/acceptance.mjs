@@ -23,7 +23,6 @@
  * would be stronger still and costs a copy of the whole tree, since src/*.mjs resolve the
  * pinned engine relative to themselves; this mutates the one input the stamp travels in.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

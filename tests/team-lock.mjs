@@ -369,6 +369,7 @@ async function doorSeat(ud, teamId) {
   const now = Date.now(), day = 24 * 3600000;
   const via = L.createTestDelegation({ key: { id: DOOR_SERVICE.id, pub: DOOR_SERVICE.pub }, may: ["licence", "relay-grant"],
     from: now - 60 * day, until: now + 300 * day }, ROOTK.privateKey, "etiuda-root-test");
+  /* The shell's loader seats it (tests/seated.mjs). */
   fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: DOOR_REF }));
   fs.writeFileSync(path.join(ud, "team-people.json"), JSON.stringify({ [teamId]: { [DOOR_PERSON]: { code: "NEKA0123456789AB", at: now - day } } }));
   return (desk, deskKey) => {

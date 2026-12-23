@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
 import * as Use from "../src/catalog-use.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { dayWords } from "./date-words.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,7 +37,7 @@ const OTHER_TITLE = "North quay notes";
 const OTHER_BODY = "A note kept on the north quay desk, about its own tide board.";
 const OWN_BODY = "The north quay tide table was revised at noon.";
 
-const IDS = ["890sa", "890sb", "890sc", "890sd", "890se", "890sf", "890sg", "890sh", "890si", "890sj", "890sk", "890sl", "890sm", "890sn", "890so", "890sp", "890sq", "945f9a", "945f9b", "945f9c", "945f9d", "lb1a", "lb1b", "962s0a", "962s0b", "962b0a", "962b0d", "962b0e", "962b0f", "962s5w", "962c3a", "962c3b", "962c3c", "962c3d", "962c3e", "962c3f", "962c3g", "962c3h", "962s6e", "1014a", "1014b", "1014c", "1014d", "tp1"];
+const IDS = ["890sa", "890sb", "890sc", "890sd", "890se", "890sf", "890sg", "890sh", "890si", "890sj", "890sk", "890sl", "890sm", "890sn", "890so", "890sp", "890sq", "945f9c", "945f9d", "lb1a", "lb1b", "962s0a", "962s0b", "962b0a", "962b0d", "962b0e", "962b0f", "962s5w", "962c3a", "962c3b", "962c3c", "962c3d", "962c3e", "962c3f", "962c3g", "962c3h", "962s6e", "1014a", "1014b", "1014c", "1014d", "tp1"];
 
 function lineOf(src, marker) {
   const at = src.indexOf(marker);
@@ -657,15 +656,7 @@ async function checkSp() {
   return true;
 }
 
-/* BOARD 945 AN ASK. The pause file beside the team file, the Desks banner, a withdrawn ask that
-   stays withdrawn, and an in-use file read by its counter. */
-const PAUSE_EN = "Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.";
-const PAUSE_PL = "Członkowie zespołu czekają na dołączenie, ale to Studio nie może ich wpuścić, dopóki jego licencja jest wstrzymana. Zalogowanie się kontem z licencją, z menu, w Ustawieniach, w części Konto, kończy wstrzymanie, a oni dołączą sami.";
-const PAUSE_NAME = "etiuda-team-pause.json";
-function pauseFile(folder) { return path.join(folder, PAUSE_NAME); }
-function readPause(folder) {
-  return JSON.parse(fs.readFileSync(pauseFile(folder), "utf8"));
-}
+/* A withdrawn ask that stays withdrawn, and an in-use file read by its counter. */
 function engineBytes(doc) { return engineAsk().askSignedBytes(doc); }
 function sigHolds(doc, lead) {
   try {
@@ -675,69 +666,6 @@ function sigHolds(doc, lead) {
     });
     return crypto.verify(null, engineBytes(doc), key, Buffer.from(String(doc.sig && doc.sig.value || ""), "hex"));
   } catch { return false; }
-}
-function askReq(desk) {
-  return { id: desk.id, name: desk.name, asked: "2026-04-02T08:15:00.000Z", state: "asks", kind: "desk", door: "folder" };
-}
-async function checkF9a() {
-  if (typeof Use.noteTeamPause !== "function") return no("945f9a", "noteTeamPause is not there");
-  if (typeof Use.admitOpen !== "function") return no("945f9a", "admitOpen is not there");
-  if (Use.admitOpen(true) !== false || Use.admitOpen(false) !== true || Use.admitOpen(undefined) !== true)
-    return no("945f9a", "admitOpen " + [Use.admitOpen(true), Use.admitOpen(false), Use.admitOpen(undefined)].join(" "));
-  const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  /* Written where the watched team's files are, its mirror; Studio keeps no other copy. */
-  if (!shell.includes("Use.noteTeamPause(work, t.team, opened, paused)")
-    || !shell.includes("const work = t.folder;")) return no("945f9a", "the watch does not write the pause file");
-  if (!shell.includes("admitOpen(paused)")) return no("945f9a", "the watch still admits while paused");
-  const dir = path.join(SCRATCH, "945f9a");
-  fs.mkdirSync(dir, { recursive: true });
-  const team = teamOf(), lead = leadPair();
-  const quiet = Use.noteTeamPause(dir, team.id, lead, false, 1000);
-  if (!quiet || quiet.wrote !== false || fs.existsSync(pauseFile(dir))) return no("945f9a", "a licence that is not paused wrote " + JSON.stringify(quiet));
-  const on = Use.noteTeamPause(dir, team.id, lead, true, 2000);
-  const doc = readPause(dir);
-  if (!on || on.wrote !== true || on.t !== 2000 || doc.paused !== true || doc.t !== 2000 || doc.team !== team.id
-    || doc.format !== 1 || doc.kind !== "etiuda-team-pause" || doc.sig.keyId !== lead.keyId || !sigHolds(doc, lead))
-    return no("945f9a", "paused " + JSON.stringify({ on, kind: doc.kind, team: doc.team, t: doc.t, paused: doc.paused, sig: !!(doc.sig && doc.sig.value) }));
-  const again = Use.noteTeamPause(dir, team.id, lead, true, 2500);
-  if (!again || again.wrote !== false || again.t !== 2000 || readPause(dir).t !== 2000) return no("945f9a", "rewrote a pause that had not changed");
-  const off = Use.noteTeamPause(dir, team.id, lead, false, 1500);
-  const resumed = readPause(dir);
-  if (!off || off.wrote !== true || resumed.paused !== false || resumed.t !== 2001 || !fs.existsSync(pauseFile(dir)) || !sigHolds(resumed, lead))
-    return no("945f9a", "resume " + JSON.stringify({ off, paused: resumed.paused, t: resumed.t }));
-  const stay = Use.noteTeamPause(dir, team.id, lead, false, 4000);
-  if (!stay || stay.wrote !== false || readPause(dir).t !== 2001) return no("945f9a", "resume wrote again");
-  const other = leadPair();
-  const forged = { format: 1, kind: "etiuda-team-pause", team: team.id, paused: false, t: 9000000000000, sig: { alg: "Ed25519", keyId: other.keyId } };
-  forged.sig.value = crypto.sign(null, Use.askSignedBytes(forged), other.privateKey).toString("hex");
-  fs.writeFileSync(pauseFile(dir), JSON.stringify(forged) + "\n");
-  const overForged = Use.noteTeamPause(dir, team.id, lead, true, 3000);
-  const ours = readPause(dir);
-  if (!overForged || overForged.t !== 3000 || ours.t !== 3000 || ours.team !== team.id || !sigHolds(ours, lead) || sigHolds(ours, other))
-    return no("945f9a", "forged t was kept " + JSON.stringify({ overForged, t: ours.t, team: ours.team }));
-  const elsewhere = "t-" + "ab".repeat(8);
-  Use.noteTeamPause(dir, elsewhere, lead, true, 8000);
-  const back = Use.noteTeamPause(dir, team.id, lead, true, 3000);
-  const named = readPause(dir);
-  if (!back || named.team !== team.id || named.t !== 3001 || named.paused !== true) return no("945f9a", "other team " + JSON.stringify({ back, team: named.team, t: named.t }));
-  return true;
-}
-async function checkF9b() {
-  const w = world("945f9b");
-  const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  const page = uiCode(ROOT, { except: [UI_TABLE] });
-  if (!shell.includes("admitPaused: paused")) return no("945f9b", "the desks screen is not told when the licence is paused");
-  if (!page.includes(PAUSE_EN)) return no("945f9b", "the banner sentence is not on the Desks screen");
-  const waiting = { admitPaused: true, requests: [askReq(w.desk)] };
-  const en = await paint([], [w.desk], w.team, w.share, "en", waiting);
-  const pl = await paint([], [w.desk], w.team, w.share, "pl", waiting);
-  const none = await paint([], [w.desk], w.team, w.share, "en", { admitPaused: true, requests: [] });
-  const live = await paint([], [w.desk], w.team, w.share, "en", { admitPaused: false, requests: [askReq(w.desk)] });
-  if (!en.members.includes(PAUSE_EN) || !pl.members.includes(PAUSE_PL)) return no("945f9b", "said " + JSON.stringify({ en: en.members.includes(PAUSE_EN), pl: pl.members.includes(PAUSE_PL), text: en.members.slice(0, 240) }));
-  if (none.members.includes(PAUSE_EN) || live.members.includes(PAUSE_EN)) return no("945f9b", "banner without waiting asks, or while the licence is not paused");
-  /* RETIRED, P2: the last clause of 945f9b, "Admit is not held while the licence is paused", read the desk-admit verb, which went with the code door;
-     the banner and its two languages above are what the leg still holds. */
-  return true;
 }
 function signedUse(desk, cat, more) {
   const doc = {
@@ -1595,7 +1523,7 @@ const CHECKS = {
   "890sa": checkSa, "890sb": checkSb, "890sc": checkSc, "890sd": checkSd, "890se": checkSe,
   "890sf": checkSf, "890sg": checkSg, "890sh": checkSh, "890si": checkSi, "890sj": checkSj,
   "890sk": checkSk, "890sl": checkSl, "890sm": checkSm, "890sn": checkSn, "890so": checkSo, "890sp": checkSp, "890sq": checkSq,
-  "945f9a": checkF9a, "945f9b": checkF9b, "945f9c": checkF9c, "945f9d": checkF9d,
+  "945f9c": checkF9c, "945f9d": checkF9d,
   "lb1a": checkLb1a, "lb1b": checkLb1b, "962s0a": check962a, "962s0b": check962b, "962b0a": check962b0a, "962b0d": check962b0d, "962b0e": check962b0e, "962b0f": check962b0f, "962s5w": check962s5w, "962c3a": check962c3a, "962c3b": check962c3b, "962c3c": check962c3c, "962c3d": check962c3d, "962c3e": check962c3e, "962c3f": check962c3f, "962c3g": check962c3g, "962c3h": check962c3h, "962s6e": check962s6e, "1014a": check1014a, "1014b": check1014b, "1014c": check1014c, "1014d": check1014d, "tp1": checkTp1,
 };
 
@@ -1654,8 +1582,6 @@ const PLANTS = [
   ["890sp", "src/catalog-use.mjs", "const lapsed = !ask.waiting && ", "const lapsed = false && "],
   ["890sp", "src/catalog-use.mjs", "&& !done[ask.lapsedId];", ";"],
   ["890sm", "src/team-watch.mjs", 'id + ":use=" + statOf(path.join(desks, id, "in-use.ec"))', 'id + ":use=" + "same"'],
-  ["945f9a", "src/catalog-use.mjs", 'doc.sig.value = crypto.sign(null, askSignedBytes(doc), lead.privateKey).toString("hex"); /* plant:f9-pause-sign */', 'doc.sig.value = "";'],
-  ["945f9b", "ui/app.js", "d.admitPaused && asks.length ?", "false && d.admitPaused && asks.length ?"],
   ["945f9c", "src/catalog-use.mjs", 'doc.sig.value = crypto.sign(null, askSignedBytes(doc), lead.privateKey).toString("hex"); /* plant:f9-withdraw-sign */', 'doc.sig.value = "";'],
   ["945f9d", "src/catalog-use.mjs", "if (inner.cleared === true) return null; /* plant:f9-use-cleared */", "if (false && inner.cleared === true) return null;"],
   ["tp1", "src/catalog-use.mjs", "const library = libraryOfUse(inner, member.id, opts.ledger); /* plant:tp-lib-read */", "const library = null;"],

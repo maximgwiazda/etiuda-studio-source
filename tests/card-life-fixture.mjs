@@ -1,7 +1,6 @@
 /* The project the card-life legs share: four cards in two languages published fourteen times, alpha retired at 6 and
  * restored at 11, bravo retitled at 4 and its body changed at 9, charlie retired at 13, delta changed in every edition,
  * one day per edition on a fixed clock. */
-import "./licensed-env.mjs";
 import path from "node:path";
 import * as S from "../src/studio.mjs";
 import { publishFull, editionsIn } from "../src/publish.mjs";

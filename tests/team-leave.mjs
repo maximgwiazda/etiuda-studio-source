@@ -32,8 +32,6 @@
  */
 import { quietSync } from "./reg-stand-on.mjs";
 import "./scrypt-once.mjs";
-import { licensedOpts } from "./licensed.mjs";
-const LIC = await licensedOpts();
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -166,7 +164,7 @@ async function world(tag, o) {
     const sy = await relayTeamAt(C, { key: keyPath, passphrase: PASS, teamId: teamY, teamKeys, rt: rtY });
     Store.chooseSealed(tf, teamY, true, share2, sy.written);
   } else Store.forgetTeam(tf, teamY);
-  const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, userData: ud, ...(await licensedOpts()) };
+  const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, userData: ud };
   await publishAt(Studio, A, share, Object.assign({ notes: "A one.", now: "2026-11-09T07:00:00.000Z", teamKeys }, signed));
   if (!opts.noY) await publishAt(Studio, C, share2, Object.assign({ notes: "C one.", now: "2026-11-09T07:02:00.000Z", teamKeys }, signed));
   await publishAt(Studio, B, own, Object.assign({ notes: "B one.", now: "2026-11-09T07:05:00.000Z", teamKeys: {} }, signed));
@@ -397,7 +395,7 @@ await leg("962s6a a leave stopped after each step (2, 3, 4, 5), then pressed aga
 const CLEAR = "{FOLDER} is the place of a sealed team, and this catalog is not one of its catalogs";
 await leg("962s6d a publish with no sealing is refused into a sealed team's place, nothing written, in five ways; a Plain team's folder and a folder with no team still take it", async () => {
   const out = {};
-  const signedFor = (w) => ({ leadKey: w.keyPath, key: w.keyPath, passphrase: PASS, teamKeys: w.teamKeys, userData: w.ud, now: "2026-11-09T08:00:00.000Z", ...LIC });
+  const signedFor = (w) => ({ leadKey: w.keyPath, key: w.keyPath, passphrase: PASS, teamKeys: w.teamKeys, userData: w.ud, now: "2026-11-09T08:00:00.000Z" });
   const refusedInto = async (w, folder, extra) => {
     const was = snap({ f: folder, b: w.B });
     const r = await refusedBy(publishAt(Studio, w.B, folder, Object.assign({ notes: "B two." }, signedFor(w), extra || {})), CLEAR);
@@ -586,7 +584,7 @@ await leg("lgt1 a project naming a relay team this Studio holds no keys for list
     const mirror = Store.relayMirror(w.tf, s.rt);
     const kept = lookAt(w, s);
     out.publishRefused = (await refusedBy(Studio.publishProject(s.dir, Object.assign({ notes: "No team.", userData: w.ud, teamKeys: w.teamKeys },
-      { leadKey: w.keyPath, key: w.keyPath, passphrase: PASS, ...(await licensedOpts()) })), "has published sealed for team")) === true
+      { leadKey: w.keyPath, key: w.keyPath, passphrase: PASS })), "has published sealed for team")) === true
       && lookAt(w, s) === kept && !fs.existsSync(mirror) && !fs.existsSync(s.old);
     const facts = await Studio.teamFacts(s.dir, { key: w.keyPath, userData: w.ud });
     out.offered = facts.letGo === true && facts.mark === s.team && facts.file === "none" && !facts.team;

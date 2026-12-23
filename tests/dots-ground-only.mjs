@@ -92,7 +92,7 @@ async function fixtures() {
   return { dir, catalogs, opened, list, opens, big };
 }
 
-const SIGN_HELD = { licence: { status: "none", trial: null, unusable: null }, grant: null, by: null, checked: null, keyChanged: false, hasKey: true,
+const SIGN_HELD = { licence: { status: "none", trial: null }, grant: null, by: null, checked: null, keyChanged: false, hasKey: true,
   signing: { keyId: "", problem: null }, signIn: ["microsoft", "google"], provider: null, signinAsk: false, signinCode: null, signinOwner: false };
 
 async function boot(browser, fx, o) {
@@ -110,7 +110,7 @@ async function boot(browser, fx, o) {
         { id: "cora", name: "Cora", admitted: false }] }] }),
       open: async () => fx.opened, proposals: async () => fx.list,
       proposalOpen: async (dir, file) => fx.opens[String(file).split(/[\\/]/).pop()] || { error: "not found" },
-      licence: async () => Object.assign({ error: null }, door ? held : { licence: { status: "none", trial: null, unusable: null }, signIn: [] }),
+      licence: async () => Object.assign({ error: null }, door ? held : { licence: { status: "none", trial: null }, signIn: [] }),
       onMaximized: () => {}, onTrayGo: () => {}, onOpenDir: () => {}, onTask: () => {}, onTeamMoved: () => {}, onRelayLapse: () => {}, onRelaySyncNote: () => {},
     };
     window.STUDIO = new Proxy(base, { get(t, k) {

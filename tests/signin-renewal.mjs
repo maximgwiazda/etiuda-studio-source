@@ -30,8 +30,7 @@
  *        one moved to another desk and one checked against another licence
  *   sr6  the provider refusing while the proof is only due changes nothing: the check's answer stands, the seal is kept
  *   sr7  the provider still refusing at day 30: the check answers "signin", the seat stops counting (a colleague refused for the
- *        one lead seat a minute before takes it now), the seal is forgotten and the cover's state asks the lead to sign in,
- *        while the lead's licence file stays where it was, byte for byte, and still reads active
+ *        one lead seat a minute before takes it now), the seal is forgotten and the cover's state asks the lead to sign in
  *   sr8  the shell's own check runs afterCheck before it takes anything (the renewal logic is the client's, driven above)
  *   sr9  the root's revoked keys' list a check carries is kept through a renewed proof "due" and through a "signin" the provider
  *        will not renew
@@ -225,7 +224,7 @@ const unsealed = (s) => (s ? vault.open(Buffer.from(String(s), "base64")) : "");
 const MS = Object.assign({}, C.SIGN_IN_PROVIDERS.find((p) => p.id === "microsoft"), { clientId: MS_CLIENT });
 clearScratch(SCRATCH);
 fs.mkdirSync(SCRATCH, { recursive: true });
-const ctx = () => ({ lead: LEAD.public, now: clock.now, licenceFile: path.join(SCRATCH, "licence.json"), grantFile: path.join(SCRATCH, "grant.json"),
+const ctx = () => ({ lead: LEAD.public, now: clock.now, dir: SCRATCH, grantFile: path.join(SCRATCH, "grant.json"),
   trustedKey: ROOTK.public, roots: [ROOTK.public] });
 const io = { tokenAsk, ask, seal: (t) => C.sealRefresh(vault, t), unseal: (s) => vault.open(Buffer.from(String(s), "base64")) };
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
@@ -244,7 +243,6 @@ const seatsListed = async () => {
 
 /* ---- the scenario ------------------------------------------------------------------------------------------------- */
 
-let licenceBytes = "";
 await leg("sr1", "a lead signs in through Studio's client: the paid licence kept, its code, ownership and public reference named and kept, the refresh token sealed, the seat proved now", async () => {
   const loopIo = Object.assign({}, io, {
     rand: crypto.randomBytes,
@@ -267,11 +265,9 @@ await leg("sr1", "a lead signs in through Studio's client: the paid licence kept
   const got = await C.take(a, ctx());
   st = Object.assign({ by: "signin", lead: LEAD.public, checked: clock.now, tried: clock.now, provider: "microsoft", refreshSealed: r.refreshSealed },
     typeof C.keepWho === "function" ? C.keepWho({}, a) : {});
-  licenceBytes = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
   const seat = leadSeat();
   return { ok: a.ok === true && got.licence === "kept" && CODE_RE.test(String(a.me)) && a.owner === true && st.signinCode === a.me && st.signinOwner === true && /^[0-9a-f]{32}$/.test(String(a.ref)) && st.licenceRef === a.ref
-    /* No licence file is written since the licence file goes as an everyday entitlement; it was written here. */
-    && unsealed(r.refreshSealed) === "rt-1" && !!seat && seat.proved_at === clock.now && licenceBytes.length === 0,
+    && unsealed(r.refreshSealed) === "rt-1" && !!seat && seat.proved_at === clock.now,
   said: [a.ok ? "ok" : a.reason, "licence:" + got.licence, "me:" + a.me, "owner:" + a.owner, "seal:" + unsealed(r.refreshSealed), "proved:" + (seat && seat.proved_at === clock.now)].join(" ") };
 });
 
@@ -356,9 +352,8 @@ await leg("sr6", "the provider refusing while the proof is only due changes noth
   return { ok, said: [a.ok ? "ok" : a.reason, "proof:" + a.proof, after.answer === a ? "check-taken" : "OTHER", JSON.stringify(after.state) === JSON.stringify(kept) ? "unchanged" : "CHANGED"].join(" ") };
 });
 
-await leg("sr7", "at day 30 the check answers \"signin\", the seat stops counting (a colleague refused a minute before takes it now), the seal is forgotten and the cover asks the lead, the licence file where it was and active", async () => {
+await leg("sr7", "at day 30 the check answers \"signin\", the seat stops counting (a colleague refused a minute before takes it now), the seal is forgotten and the cover asks the lead", async () => {
   const proved = leadSeat().proved_at;
-  licenceBytes = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
   clock.now = proved + 30 * DAY - MIN;
   /* One seat per person: the licence is made full a minute before, the seats it counts then being all it has, so the colleague is refused. */
   const was = db.raw.prepare("SELECT seats FROM licences WHERE id = ?").get(LICENCE_ID).seats;
@@ -377,15 +372,12 @@ await leg("sr7", "at day 30 the check answers \"signin\", the seat stops countin
   clock.now += MIN;
   const colleagueAfter = await colleagueSignsIn();
   db.raw.prepare("UPDATE licences SET seats = ? WHERE id = ?").run(was, LICENCE_ID);
-  const file = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
-  const kept = await L.licenceState(L.readLicenceFile(ctx().licenceFile), { file: ctx().licenceFile, trustedKey: ROOTK.public, now: new Date(clock.now).toISOString() });
   return { ok: full >= 1 && before === full && a.ok === false && a.reason === "signin" && after.answer.reason === "signin-ask" && after.state.signinAsk === true
-    /* No licence file is there to stay, since the licence file goes as an everyday entitlement; it was the file where it was, and active. */
-    && after.state.refreshSealed === undefined && after.state.by === "signin" && counted === 0 && ownerList === "none" && file === licenceBytes && file === ""
-    && kept.status === "none" && colleagueBefore.reason === "signin-full" && colleagueAfter.ok === true,
+    && after.state.refreshSealed === undefined && after.state.by === "signin" && counted === 0 && ownerList === "none"
+    && colleagueBefore.reason === "signin-full" && colleagueAfter.ok === true,
   said: ["counted-before:" + before + "/" + full, "check:" + (a.ok ? "ok" : a.reason), "after:" + after.answer.reason, "ask:" + after.state.signinAsk,
-    "seal:" + (after.state.refreshSealed === undefined ? "forgotten" : "KEPT"), "counted:" + counted, "owner-list:" + ownerList, "licence-file:" + (file === licenceBytes ? "unchanged" : "CHANGED"),
-    "licence:" + kept.status, "colleague-before:" + (colleagueBefore.ok ? "SEATED" : colleagueBefore.reason), "colleague-after:" + (colleagueAfter.ok ? "seated" : colleagueAfter.reason)].join(" ") };
+    "seal:" + (after.state.refreshSealed === undefined ? "forgotten" : "KEPT"), "counted:" + counted, "owner-list:" + ownerList,
+    "colleague-before:" + (colleagueBefore.ok ? "SEATED" : colleagueBefore.reason), "colleague-after:" + (colleagueAfter.ok ? "seated" : colleagueAfter.reason)].join(" ") };
 });
 
 await leg("sr8", "the shell's own check runs the client's afterCheck before it takes anything", async () => {
@@ -399,7 +391,7 @@ await leg("sr8", "the shell's own check runs the client's afterCheck before it t
 });
 
 await leg("sr9", "the root's revoked keys' list a check answers is kept through a renewal and through a lapse: a proof \"due\" renewed, and a \"signin\" the provider will not renew", async () => {
-  const revFile = L.revokedFileFor(ctx().licenceFile);
+  const revFile = L.revokedFileFor(ctx().dir);
   const newPub = () => keyOf(crypto.generateKeyPairSync("ed25519").privateKey).public;
   const listOf = (serial, keys) => L.createTestRevocations({ keys, serial }, ROOTK.privateKey, "etiuda-root-test");
   const keptSerial = () => { const r = L.readRevocations(revFile, ROOTK.public); return r ? r.serial : 0; };
@@ -1053,8 +1045,8 @@ await leg("sr16f", "a computer key file another program holds is not a computer 
 /* The page learns it at once: an Account page open when the shell's signal comes reads the licence again and asks for the sign-in, with
    no visit elsewhere; the shell sends the signal, the preload hears it and boot hands it the handler. */
 await leg("sr16b", "the page learns at once: Account open on a Studio signed in, the shell's licence signal makes the page read the licence again and Account asks for the sign-in, with no visit elsewhere; the shell sends it, the preload hears it and boot hands it the handler", async () => {
-  const held = { licence: { status: "active", trial: null, unusable: null }, grant: { until: "2027-12-20", paid: true }, by: "signin", checked: "2027-06-01",
-    checkedAt: clock.now, unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: false,
+  const held = { licence: { status: "active", trial: null }, grant: { until: "2027-12-20", paid: true }, by: "signin", checked: "2027-06-01",
+    checkedAt: clock.now, unanswered: false, keyChanged: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: false,
     signinCode: "7K3M9QX2RT8VW4ZA", signinOwner: true, signinKeeps: true, hasKey: true, signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
   let reads = 0;
   const P = loadPage({ api: { licence: () => { reads++; return Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))); },
@@ -1083,8 +1075,8 @@ await leg("sr16b", "the page learns at once: Account open on a Studio signed in,
 
 await leg("sr16d", "the account button carries the dot where a renewal asks for the sign-in, named Sign in again in English and Polish with no tooltip of its own, painted on the licence signal with Account closed", async () => {
   const seen = async (uiLang) => {
-    const held = { licence: { status: "active", trial: null, unusable: null }, grant: { until: "2027-12-20", paid: true }, by: "signin", checked: "2027-06-01",
-      checkedAt: clock.now, unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: false,
+    const held = { licence: { status: "active", trial: null }, grant: { until: "2027-12-20", paid: true }, by: "signin", checked: "2027-06-01",
+      checkedAt: clock.now, unanswered: false, keyChanged: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: false,
       signinCode: "7K3M9QX2RT8VW4ZA", signinOwner: true, signinKeeps: true, hasKey: true, signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
     const P = loadPage({ uiLang, api: { licence: () => Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))),
       signing: () => Promise.resolve({ error: null, signing: held.signing }), licenceSeats: () => Promise.resolve({ error: null, seats: [], counts: {} }),
@@ -1139,8 +1131,8 @@ await leg("sr17", "a colleague seated through Studio on a trial whose owner paid
   const after = await C.afterCheck(io, MS, a, mate.st, mate.key, () => clock.now);
   const st = after.state || {};
   /* Account, as the page draws it from what the shell hands it for that state. */
-  const held = { licence: { status: "active", trial: null, unusable: null }, grant: null, by: "signin", checked: "2027-06-01", checkedAt: clock.now,
-    unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: st.signinAsk === true,
+  const held = { licence: { status: "active", trial: null }, grant: null, by: "signin", checked: "2027-06-01", checkedAt: clock.now,
+    unanswered: false, keyChanged: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: st.signinAsk === true,
     signinTrialFull: st.signinTrialFull === true, signinCode: mate.st.signinCode, signinOwner: false, signinKeeps: true, hasKey: true,
     signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
   const P = loadPage({ api: { licence: () => Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))),
@@ -1166,8 +1158,8 @@ await leg("sr18", "a sign-in ended from elsewhere is kept as ended, told once, w
   clock.now = T0 + 250 * DAY;
   const person = "0123456789abcdef0123456789abcdef", Travel = module.createRequire(import.meta.url)("../src/catalog-travel.cjs");
   const markOf = (s) => new Function("readServiceState", "CatalogTravel", mainFn("catalogMark") + "\nreturn catalogMark();")(() => s, Travel);
-  const overOf = (s, lic) => new Function(mainFn("studioWorks") + "\n" + mainFn("signInOver") + "\nreturn signInOver;")()(s, lic);
-  const said = {}, none = { status: "none" };
+  const overOf = (s) => new Function(mainFn("signInOver") + "\nreturn signInOver;")()(s);
+  const said = {};
   const lead = async (sub, tid) => {
     const { key, st: st0 } = await trialLead(sub, tid);
     clock.now += DAY;
@@ -1176,7 +1168,7 @@ await leg("sr18", "a sign-in ended from elsewhere is kept as ended, told once, w
     clock.now += 10 * MIN;
     return box;
   };
-  const read = (box, was) => ({ out: box.st.signinOut || "", over: overOf(box.st, none), told: box.signals, by: box.st.by, code: box.st.signinCode === was.signinCode,
+  const read = (box, was) => ({ out: box.st.signinOut || "", over: overOf(box.st), told: box.signals, by: box.st.by, code: box.st.signinCode === was.signinCode,
     seated: seatedOn(box.st, box.key), mark: !!markOf(was) && markOf(box.st) === markOf(was) });
   const stands = (x, why) => x.out === why && x.over === why && x.told === 1 && x.by === "signin" && x.code && x.seated && x.mark;
   /* a: signed out everywhere, met by the daily check; asked again later, told no second time */
@@ -1233,13 +1225,11 @@ await leg("sr18", "a sign-in ended from elsewhere is kept as ended, told once, w
   clock.now += 2 * 60 * MIN;
   await checkShell(c)(true);
   said.back = [c.st.signinOut === undefined, c.signals];
-  /* f: a licence the root signed by hand works with nobody signed in, so an ended sign-in shows no door there */
-  said.root = overOf(a.st, { status: "active", root: true });
   said.passing = passing;
-  const handed = /\n\s*signinOut: signInOver\(st, lic\),/.test(mainFn("licenceNow"));
+  const handed = /\n\s*signinOut: signInOver\(st\),/.test(mainFn("licenceNow"));
   const forgets = handed && /delete next\.signinOut;/.test(mainFn("licenceAct")) && /"signinOut"/.test(mainLine("const SIGNED_IN_STATE"));
   return { ok: stands(said.everywhere, "ended") && stands(said.key, "ended") && stands(said.removed, "removed") && stands(said.role, "role")
-    && Object.values(passing).every((x) => x === "") && said.removedDue === true && said.back[0] === true && said.back[1] === 1 && said.root === "" && forgets,
+    && Object.values(passing).every((x) => x === "") && said.removedDue === true && said.back[0] === true && said.back[1] === 1 && forgets,
   said: JSON.stringify(Object.assign({ forgets }, said)) };
 });
 

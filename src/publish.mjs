@@ -42,7 +42,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { fileURLToPath } from "node:url";
 import * as Engine from "./engine.mjs";
 import { importCsv, awaitingOver } from "./import.mjs";
 import { heldMarkerSaid } from "./plain-marker.mjs";
@@ -78,29 +77,6 @@ import { createRequire } from "node:module";
 /* Required, not imported, as src/studio.mjs takes it: a CommonJS file the shell does not load at start, reached only by
    an ES import, is linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
 const { redoOnStale } = createRequire(import.meta.url)("./stale-redo.cjs");
-import { licenceState, readLicenceFile, defaultLicenceFile, packagedAt, TRIAL_PAUSED, clockFor } from "./licence.mjs";
-import { checkOwnSeat } from "./desk-seat.mjs";
-/* An installed Studio takes its licence file from the caller or its own folder, never the environment. */
-const INSTALLED = packagedAt(path.dirname(fileURLToPath(import.meta.url)));
-/** The licence file a publish acts on: the caller's, else a development tree's variable, else the one in o.userData. */
-const licenceFileFor = (o) => o.licenceFile
-  || (INSTALLED ? "" : process.env.STUDIO_LICENSE_FILE || process.env.STUDIO_LICENCE_FILE || "")
-  || (o.userData ? defaultLicenceFile(o.userData) : null);
-
-/**
- * WHETHER THIS STUDIO'S OWN SEAT CERTIFICATE HOLDS (review xi: Studio's gate rests on the sign-in's seat
- * certificate alone): `o.seat`, the certificate the shell holds, for the public half of `o.leadKey`, on the clock licenceState reads by
- * (the shell's `o.seen` floor). The shell has already let the act through on it; this thread judges it again for itself.
- */
-export function seatHolds(o, licFile) {
-  if (!o.seat || typeof o.seat !== "object" || !o.leadKey) return false;
-  let pub = "";
-  try { const read = readKeyFile(o.leadKey); pub = read ? String(read.public || "") : ""; } catch { return false; }
-  const seen = o.seen && typeof o.seen === "object" ? o.seen : undefined;
-  return checkOwnSeat(o.seat, { key: pub, now: clockFor({ now: o.now, seen }, o.seat.issued), trustedKey: o.trustedKey,
-    file: licFile, seen }).ok === true; /* plant:publish-seat */
-}
-
 const PROJECT_FILE = "project.json";
 const DRAFT_FILE = "draft.json";
 /** A name that is one plain segment of its folder: not empty, not . or .., no separator of either kind and no drive colon. */
@@ -1141,8 +1117,6 @@ async function catalogAsItStands(dir) {
  *   o.archive   a folder to archive into. Defaults to <project>/archive, and in the CSV shape
  *               to <folder>/.studio, which the desk's own listing cannot see: it lists *.ec in
  *               the folder itself and does not recurse (shell/main.js ecFilesIn).
- *   o.licenceFile the licence to act on; else STUDIO_LICENCE_FILE, else the one in o.userData.
- *   o.trustedKey, o.released  a development tree's alone (src/licence.mjs, contextFor).
  *   o.teamKeys  the team keys this Studio holds, {team id: {epoch: 32 bytes}}: the one for the epoch of a team at
  *               the folder that seals this catalog is what the share's copy is sealed with (sealingFor).
  *   o.pendingKeys epochs kept ahead of the team file, {team id: [epoch]} or one list: a key kept for a removal
@@ -1201,28 +1175,6 @@ async function publishFull(o) {
     ? await publishedName(home, archiveHome, project, draft, places.map((p) => p.folder), opts.fileName, opts.teamKeys)
     : String(draft.id) + ".ec";
   for (const p of places) p.ecAt = path.join(p.folder, ecName);
-
-  /* ---- the licence: a trial or paid period past its end, and no licence at all, are what it refuses ---
-     A valid licence publishes, whatever day its build was released. A missing or unusable file is no licence
-     (board 745). The state is always computed here from the file, never handed in whole, so no
-     caller can publish past a pause by describing a licence it does not have. A licence's clock is
-     the newest time the shell has seen, handed in as `seen` with the licence it verified for a held
-     read (src/licence.mjs, review xi, A1 and A4), and never an archive folder's name (B6). */
-  const licFile = licenceFileFor(opts);
-  const lic = await licenceState(readLicenceFile(licFile),
-    { file: licFile, trustedKey: opts.trustedKey, released: opts.released, now: opts.now,
-      seen: opts.seen && typeof opts.seen === "object" ? opts.seen : undefined });
-  /* THE LICENCE FILE GOES AS AN EVERYDAY ENTITLEMENT (as carried out): this Studio's own seat
-     certificate publishes, and so does a licence the root signed by hand, the one narrow path; a licence the service issued is read as none. */
-  const byHand = lic.root === true;
-  if (!seatHolds(opts, licFile) && !(byHand && lic.canPublish)) { /* plant:publish-entitled */
-    if (byHand && lic.status === "trial-ended") throw refuse(TRIAL_PAUSED);
-    if (byHand && lic.status === "paid-ended") throw new Error("the paid period ended on " + lic.paidUntil + ", so nothing was published");
-    /* Reached by no screen: the shell stops a Studio that holds no licence at the door, before any act (shell/main.js worksNow). */
-    if (lic.status === "none" || !byHand) throw new Error("this Studio holds no licence it can use, so nothing was published");
-    throw new Error("a licence state of " + lic.status
-      + " refused publishing, and only a trial or paid period past its end, or no licence may");
-  }
 
   /* ---- bump, stamp, hash --------------------------------------------------------------- */
 
@@ -1735,7 +1687,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, pressesIn, othersOwe, revHeld, finishPublish, sendOwed, takeIn, otherStands, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, pressesIn, othersOwe, revHeld, finishPublish, sendOwed, takeIn, otherStands, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,

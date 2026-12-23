@@ -5321,10 +5321,10 @@
   const aiKey = (job, card, lang) => job + "|" + (card || "") + "|" + (lang || "");
   /** The drafts waiting in the open project, as studio:ai-drafts last answered. */
   const aiDrafts = () => (S.aiDrafts && S.open && S.aiDrafts.dir === S.open.dir ? S.aiDrafts.drafts || [] : []);
-  const aiDraftFor = (c, l) => (aiSet() && c ? aiDrafts().find((d) => d.job === "language" && d.card === c.id && d.lang === l) : null);
+  const aiDraftFor = (c, l) => (c ? aiDrafts().find((d) => d.job === "language" && d.card === c.id && d.lang === l) : null);
   /** The drafts of the project at `dir` read again, and the screen showing them repainted where they changed. */
   async function aiPeek(dir) {
-    if (!API || !API.aiDrafts || !dir || !aiSet()) return;
+    if (!API || !API.aiDrafts || !dir) return;
     const r = await API.aiDrafts(dir);
     if (!r || r.error) return;
     const was = JSON.stringify(aiDrafts());
@@ -5422,11 +5422,15 @@
   const aiManaged = () => { const m = (S.ai && S.ai.managed) || {}; return !!(m.provider || m.endpoint || m.model || m.key); };
   /** A failure in the button's place: one sentence of what happened and what state things are in, then one action; the
    *  refusal's own sentence in the title. Where the organisation set the service, who can change it stands in for Settings. */
+  /* `f.org` is the shell's word that this computer is managed, where the page read the settings before they said so. */
   function aiFailHtml(f, b) {
     const host = f.host || aiHost(S.ai && S.ai.address), mono = { HOST: host }, mv = monoVars(mono);
     const again = '<button class="btn sm" data-act="ai-ask"' + b + ">" + esc(T("Try again")) + "</button>";
-    const fix = aiManaged() ? '<span class="n">' + esc(T("The organisation's Etiuda administrator can change this.")) + "</span>"
-      : '<button class="btn sm" data-act="ai-settings">' + esc(T("Open Settings")) + "</button>";
+    const open = '<button class="btn sm" data-act="ai-settings">' + esc(T("Open Settings")) + "</button>";
+    const admin = '<span class="n">' + esc(T("The organisation's Etiuda administrator can change this.")) + "</span>";
+    /* On a managed computer Settings holds one thing a person can change, the key where the organisation gives none. */
+    const org = !!(f.org || (S.ai && S.ai.org)), theirs = !!(S.ai && S.ai.managed && S.ai.managed.key);
+    const fix = org ? (f.why !== "key" ? "" : theirs ? admin : open) : aiManaged() ? admin : open;
     const lines = {
       unreached: [T("Could not reach {HOST}, so nothing was drafted.", mv), again],
       key: [T("{HOST} did not accept the key, so nothing was drafted.", mv), fix],
@@ -5436,7 +5440,9 @@
       dropped: [T("The connection to {HOST} broke before an answer came, so nothing was drafted.", mv), again],
       unusable: [T("The answer could not be used. Nothing was added."), again],
       changed: [T("What would be sent changed after the line was shown, so nothing was sent. Ask for a new line before sending."), again],
-      cancelled: [T("{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", { N: String(f.sent || 0), TOTAL: String(f.total || 0) }), ""],
+      cancelled: [T("Parts imported before Cancel: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.", { N: String(f.sent || 0), TOTAL: String(f.total || 0) }), ""],
+      moved: [T("The AI service changed during the import. Parts imported before that: {N} of {TOTAL}. Their replies are in Review; nothing was imported from the rest of the text.", { N: String(f.sent || 0), TOTAL: String(f.total || 0) }), ""],
+      none: [T("Nothing was imported. Part of the text had already been sent to the AI service, but its answer could not be used."), ""],
       ceiling: [T("This text is too long for one import: it has {CHARS}, and the limit is {MAX}. Nothing was sent. A shorter part can be imported, or the whole text pasted on the Import page, which splits it without sending it.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
     };
     const own = f.said ? saidText(f.said) : String(f.code || "");
@@ -5452,7 +5458,7 @@
     if (S.aiJob[key] && S.aiJob[key].state === "line" && !aiStands(job, data.card || "", S.aiJob[key])) delete S.aiJob[key];
     const st = S.aiJob[key] || { state: "idle" };
     const b = ' data-job="' + esc(job) + '" data-card="' + esc(data.card || "") + '" data-lang="' + esc(data.lang || "") + '"';
-    const cancel = '<button class="btn sm" data-act="ai-cancel"' + b + ">" + esc(T("Cancel")) + "</button>";
+    const cancel = '<button class="btn sm" data-act="ai-cancel"' + b + (st.stopping ? " disabled" : "") + ">" + esc(T("Cancel")) + "</button>";
     /* An import's place is the Import step's whole row (surfaces.md 1a): idle, the row with the model's button beside Split
        into cards; after a failure, the sentence and the row again, so Split into cards still works. */
     const imported = job === "import";
@@ -11087,12 +11093,13 @@
     return h;
   }
   const monoVars = (mono) => Object.keys(mono).reduce((o, k, i) => { o[k] = String.fromCharCode(0xe000 + i); return o; }, {});
-  const aiSet = () => !!(S.ai && S.ai.provider);
+  const aiSet = () => !!(S.ai && S.ai.provider && S.ai.offered !== false);
   /** What studio:ai-settings answers now, kept in S.ai; nothing where the shell has no such channel. */
   async function aiLoad() {
     if (!API || !API.aiSettings) return null;
     const r = await API.aiSettings();
-    if (r && !r.error) { S.ai = r; aiLinesCheck(); }
+    /* A test answered before the computer was managed is of the person's own service. */
+    if (r && !r.error) { if (r.org && !(S.ai && S.ai.org)) S.aiTest = null; S.ai = r; aiLinesCheck(); }
     return S.ai;
   }
   /** The person's fields as the page holds them, sent whole to studio:ai-save with `key` new or "". */
@@ -11103,6 +11110,7 @@
     /* A key kept for the address before is forgotten when the address moves (the key fix of a9a3c5bc): the answer says so, and
        the card says it until the next save (the copywriter's line, one for both apps). */
     if (ok) { S.ai = r; S.err = null; S.aiKeyDropped = !!r.keyDropped; aiLinesCheck(); }
+    else await aiLoad().catch(() => null); /* the refusal may be that the service changed under an open page */
     /* A refusal stands under the row whose field was changed, which shows the stored value again. */
     const field = forget || key ? "key" : Object.keys(change || {})[0];
     sxSaved({ provider: "ai-service", endpoint: "ai-address", model: "ai-model", key: "ai-key" }[field], r);
@@ -11954,7 +11962,7 @@
       + "</tr>").join("")
       /* A MODEL'S DRAFTS WAIT HERE TOO, as rows like any proposal, tagged (board 992, stage 4); Open shows each where it
          was asked for, the card's language or the New card cover. */
-      + (aiSet() ? aiDrafts().map(aiDraftRow).join("") : "");
+      + aiDrafts().map(aiDraftRow).join("");
     const queueLede = T("A file an agent exported, dropped into this folder. Nothing is decided until you"
       + " decide it.");
     /* EMPTY, THE LEDE AND THE FOLDER MOVE INSIDE (board 976, item 8). With rows waiting they
@@ -13332,42 +13340,20 @@
 
   /* ---- the publish window ---------------------------------------------------------------------- */
 
-  /* THE LICENCE PUBLISHING WILL ACT ON, and the file it is read from, which is named nowhere
-     else. A file that cannot be used is no licence and the note says which and why (board
-     745); a Studio with none shows the door, so the line for it is the door's words (S-3). A file the system
-     would not open is HELD_SAID, and it is not a pause. Literal T() calls in every arm of a ternary,
-     never T() over a chosen frame (polish 5a). */
+  /** The licence this Studio holds, in one line for the Licence cover; "" for none, whose words are the door's. Literal T() calls in every
+   *  arm of a ternary, never T() over a chosen frame (polish 5a). */
   function licenceSaid(l) {
     const tr = l.trial;
-    /* A licence held by sign-in whose organisation, seats and updates nobody has said (review xi: the cover never reads a licence file the
-       service issued) is said in its own line, a placeholder, never as "null". */
-    const v = l.status === "active" && l.org == null
+    /* A licence whose organisation, seats and updates the service has not said yet is said in its own line, never as "null". */
+    return l.status === "active" && l.org == null
           ? T("A licence is held through this account's sign-in; its organisation and seats show once the service has answered.") /* placeholder: the copywriter's */
       : l.status === "active" ? T("{ORG}, seats: {N}, devices per seat: {D},"
           + " updates until {DATE}", { ORG: l.org, N: l.seats, D: l.devicesEach,
           DATE: window.STUDIO_T.D(l.updatesUntil) || l.updatesUntil })
-      /* A TRIAL IS A SIGNED LICENCE (src/licence.mjs TRIAL_KIND): a licence until its end, then the door's sentence, which the
-         shell refuses in too (src/licence.mjs TRIAL_PAUSED). */
       : l.status === "trial" && tr ? T("Trial licence until {DATE}", { DATE: window.STUDIO_T.D(tr.until) || tr.until })
       : l.status === "trial-ended" ? T("The trial has ended. Catalogs open again once a licence is bought.")
-      : l.status === "held" ? T("The licence file could not be read just now, perhaps because another program has it open."
-          + " Publishing goes on as normal, and Studio tries again at its next look.")
-      : l.status === "paid-ended" ? (l.paidUntil ? T("The licence ended on {DATE}", { DATE: l.paidUntil }) : T("The licence has ended"))
-      : l.status === "none" ? T("No licence")
+      : l.status === "paid-ended" ? T("The licence has ended")
       : "";
-    const u = l.unusable;
-    const why = !u ? ""
-      : u.reason === "nokey" ? T("this copy of Studio cannot check a licence yet")
-      : u.reason === "signature" ? T("its signature does not match its contents")
-      : u.reason === "format" ? T("it is a licence of a format this version does not read")
-      : u.reason === "revoked" ? T("the key that signed it was withdrawn by Etiuda")
-      : T("it cannot be read as a licence");
-    /* Under the title: the file, named only where one was found and could not be used, then where to go. */
-    const where = [u && l.file ? T("{FILE} was not used: {WHY}", { FILE: prLeaf(l.file), WHY: why }) : "",
-      l.status === "none" ? T("Sign in with an account that holds a licence, from the Menu, under Settings, then Account.")
-      : l.status === "paid-ended" ? T("A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.") : ""]
-      .filter(Boolean).map((s) => "<span>" + esc(s) + "</span>").join(" ");
-    return { v, where };
   }
 
   /* ---- what the publish window (ui/publish-window.js) shares with the rest of the page --------------------------- */
@@ -13375,7 +13361,6 @@
    *  here under the key that signed it. Where it is unsigned, signed with another key, or follows a catalog sent only as a file or to another
    *  team, each computer asks, as it does for a first one. */
   const prLater = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.toTeamBefore && p.lastKeyId && sg.opens && sg.keyId && sg.keyId === p.lastKeyId); };
-  const prLeaf = (f) => { const parts = String(f || "").split(/[\\/]+/).filter(Boolean); return parts.length ? parts[parts.length - 1] : ""; };
   const prInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase() || "?";
   /* THE EMPTY DISCS (board 976, item 8). Not in the icon set: the team is two people, the
      inbox is a tray. The kind is the caller's, not the heading's text, so Polish "Zespół"
@@ -13815,7 +13800,7 @@
      the draft leaving any other way; Accept and Cancel are the lead's own act of leaving, and drop it with the window. */
   /** The situation's draft in the new card's window now, or null while it is the form. */
   function ncDrafted() {
-    return aiSet() && S.aiShow ? aiDrafts().find((d) => d.id === S.aiShow && d.job === "situation") || null : null;
+    return S.aiShow ? aiDrafts().find((d) => d.id === S.aiShow && d.job === "situation") || null : null;
   }
 
   /* A COVER ASKED ABOUT A PROJECT BELONGS TO THE TAB IT WAS OPENED IN (tag, language, card): another project landing, or
@@ -15035,7 +15020,7 @@
     files.forEach((p) => out.push({ kind: p.foreign || p.imported ? "import" : "team", key: "file:" + p.file, file: p.file,
       name: p.name, desk: p.desk || null, team: p.team || null, n: p.pending | 0, rows: stkRows(p.file) }));
     if (authorOn()) return out; /* what Studio finds and a model drafts are the author's to answer */
-    const drafts = aiSet() ? aiDrafts() : [];
+    const drafts = aiDrafts();
     drafts.forEach((d) => out.push({ kind: "model", key: "draft:" + d.id, draft: d, n: 1 })); /* plant:door-model */
     const checks = ((S.open.lint && S.open.lint.rows) || []).filter((r) => doorCheck(r) && !findingGone(r));
     checks.forEach((r) => out.push({ kind: "check", key: doorKey(r), row: r, n: 1 })); /* plant:door-check */
@@ -15071,7 +15056,7 @@
     const dir = S.open && S.open.dir;
     const on = !!(S.rv && S.rv.flagsCounted);
     const flagByFile = on ? new Map(((S.rv && S.rv.list) || []).map((p) => [p.file, p.flags | 0])) : null;
-    const known = { team: !!S.rv, import: !!S.rv, model: !aiSet() || !!(S.aiDrafts && S.aiDrafts.dir === dir),
+    const known = { team: !!S.rv, import: !!S.rv, model: !(API && API.aiDrafts) || !!(S.aiDrafts && S.aiDrafts.dir === dir),
       check: true, join: !!S.desks, flag: on };
     const by = {};
     Object.keys(known).forEach((k) => { if (known[k]) by[k] = 0; });
@@ -17992,7 +17977,7 @@
     else putScroll(was && was.scroll);
     rvPeek();
     if (authorOn()) { keepTabs(); arriveHide(); inboxWatch(); return; }
-    aiPeek(r.dir);   /* a model's drafts waiting beside the catalog (board 992), read where a service is set */
+    aiPeek(r.dir);   /* a model's drafts waiting beside the catalog (board 992), whatever service is set now */
     deskPeek();
     keepTabs();
     arriveHide(); inboxWatch();
@@ -19713,7 +19698,7 @@
     },
     /* Forget the key: the kept key goes, the service, address and model stay; nothing is sent. */
     "ai-forget": async () => {
-      if (!API || !API.aiSave || !S.ai || !S.ai.hasKey || (S.ai.managed && S.ai.managed.key)) return;
+      if (!API || !API.aiSave || !S.ai || !(S.ai.hasKey || S.ai.ownKey) || (S.ai.managed && S.ai.managed.key)) return;
       if (await aiSave({}, "", true)) sayOnly(T("Key forgotten"));
     },
     /* THE DRAFTING JOBS (board 992, stage 4). Each press carries what its job is for (aiJobHtml), and an answer that lands for
@@ -19736,7 +19721,7 @@
       if (im ? imHere() !== im : (!S.open || S.open.dir !== dir)) return;
       S.aiJob[key] = !r || r.error ? { state: "failed", failed: { why: "unset", said: errOf(r) } }
         : !r.line ? { state: "failed", failed: { why: r.refused || "unusable", said: null, chars: r.chars || words.length, max: r.max || AI_IMPORT_MAX } }
-        : r.line.refusal ? { state: "failed", failed: { why: "unset", said: r.line.refusal.said, host: r.line.host } }
+        : r.line.refusal ? { state: "failed", failed: { why: "unset", said: r.line.refusal.said, host: r.line.host, org: r.line.org } }
         : { state: "line", line: r.line, words, shelf, made };
       aiJobPaint(job, card, lang);
     },
@@ -19753,7 +19738,7 @@
       if (cat) ceStage(ceNew(), "newCardCat", cat.value);
       if (!aiStands(job, card, st) || (im && box && box.value !== im.text)) { delete S.aiJob[key]; aiJobPaint(job, card, lang); return; }
       const totalParts = (st.line && st.line.parts) || 1;
-      const going = { state: "drafting", line: st.line, words: st.words, shelf: st.shelf, part: 1, total: totalParts, answered: 0 };
+      const going = { state: "drafting", line: st.line, words: st.words, shelf: st.shelf, part: 1, total: totalParts };
       S.aiJob[key] = going;
       aiJobPaint(job, card, lang);
       const r = await API.aiJobSend(dir, job, card, lang, st.words, st.shelf, st.line && st.line.stamp);
@@ -19763,13 +19748,18 @@
         if (job !== "import" && r && r.proposal && API.aiDraftDiscard) await API.aiDraftDiscard(dir, "import:" + r.proposal.name);
         return;
       }
+      /* Cancel pressed before anything was sent: nothing to say. */
+      if (job === "import" && r && !r.error && r.cancelled && !r.proposal && !r.failed) { delete S.aiJob[key]; aiJobPaint(job, card, lang); return; }
       if (job === "import" && r && !r.error && r.proposal) {
         if (r.cancelled) {
-          S.aiJob[key] = { state: "failed", failed: { why: "cancelled", sent: r.sentParts, total: r.totalParts } };
+          /* Stopped by Cancel, or by the service changing under it. */
+          S.aiJob[key] = { state: "failed", failed: { why: r.moved ? "moved" : "cancelled", sent: r.importedParts, total: r.totalParts } };
           aiJobPaint(job, card, lang);
           return;
         }
         delete S.aiJob[key];
+        /* Cancel pressed with the whole text already out: what it found is told, and the page stays where it is. */
+        if (going.stopping) { sayOnly(aiFoundWords(r.proposal.cards, r.proposal.byLang)); aiJobPaint(job, card, lang); return; }
         await aiImportLanded(im, dir, r.proposal);
         return;
       }
@@ -19793,14 +19783,10 @@
       const im = job === "import" ? imHere() : null;
       const dir = im ? im.key : (S.open ? S.open.dir : "");
       if (job === "import" && st && st.state === "drafting") {
-        const sent = st.answered || (st.part ? st.part - 1 : 0);
-        const total = st.total || (st.line && st.line.parts) || 1;
-        S.aiJob[key] = { state: "failed", failed: { why: "cancelled", sent, total } };
+        /* The part already out is still being answered: the line comes with the Send's return, once what it counts is kept. */
+        st.stopping = true;
         if (API && API.aiJobCancel) API.aiJobCancel(dir, job);
         aiJobPaint(job, card, lang);
-        return;
-      }
-      if (job === "import" && st && st.state === "failed" && st.failed && st.failed.why === "cancelled") {
         return;
       }
       delete S.aiJob[key];
@@ -19857,6 +19843,8 @@
       S.aiTest = { state: "testing" };
       sxPagePaint();
       const r = await API.aiTest();
+      /* What answered is named from the service as it stands now, not as the page read it before. */
+      await aiLoad().catch(() => null);
       S.aiTest = r && !r.error ? { state: "ok", ms: r.ms } : { state: "fail", said: errOf(r) };
       if (S.screen === "settings" && !S.cover) sxPagePaint();
     },
@@ -20111,9 +20099,9 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const at = document.activeElement && document.activeElement.closest ? document.activeElement.closest(".ai-job") : null;
-    const cancel = at ? at.querySelector('[data-act="ai-cancel"]') : null;
+    const cancel = at ? at.querySelector('[data-act="ai-cancel"]:not([disabled])') : null;
     if (cancel) { e.preventDefault(); e.stopPropagation(); run(cancel); return; }
-    const working = Object.keys(S.aiJob).find((k) => S.aiJob[k] && S.aiJob[k].state === "drafting"
+    const working = Object.keys(S.aiJob).find((k) => S.aiJob[k] && S.aiJob[k].state === "drafting" && !S.aiJob[k].stopping
       && document.querySelector('[data-ai-job="' + CSS.escape(k) + '"]'));
     if (!working) return;
     e.preventDefault(); e.stopPropagation();
@@ -20918,7 +20906,6 @@
     if (API.onAiImportProgress) API.onAiImportProgress((prog) => {
       const k = aiKey("import", "", "");
       if (S.aiJob[k] && S.aiJob[k].state === "drafting") {
-        S.aiJob[k].answered = prog.n;
         S.aiJob[k].part = Math.min(prog.n + 1, prog.total);
         S.aiJob[k].total = prog.total;
         aiJobPaint("import", "", "");

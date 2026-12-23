@@ -2,7 +2,6 @@
  * The page's own code runs on tests/page-stand-in.mjs against the real verbs and a real project, as tests/bulk-page.mjs
  * does: every leg reads markup, state and files, never layout, focus or motion. How the ideas look and move is the vendor's eye
  * on the preview. */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

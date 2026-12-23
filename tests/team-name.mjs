@@ -446,7 +446,7 @@ async function toastTitle(lang, leadName, stored) {
   class Note { constructor(o) { this.opts = o; shown.push(this); } on() { return this; } show() {} }
   await W.checkWaiting({ electron: { app: { setAppUserModelId() {} }, Notification: Note }, projects: [{ dir: "/catalogs/lantern", name: "Lantern" }],
     listProposals: async () => ({ proposals: [] }), desksFor: async () => ({ team: Object.assign({ id: TID, roster: [] }, stored ? { name: stored } : {}), requests: [{ id: "desk-req-1", name: "Ola", state: "asks" }] }),
-    licencePaused: false, store: { told: [] }, writeStore: () => {}, windowState: { isVisible: true, isMinimized: false, isFocused: false },
+    store: { told: [] }, writeStore: () => {}, windowState: { isVisible: true, isMinimized: false, isFocused: false },
     lang, leadName, genitive: (n) => Engine.polishRules().plGenitive(n) });
   return shown.length ? String(shown[0].opts.title) : "";
 }

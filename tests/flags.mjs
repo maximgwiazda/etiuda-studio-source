@@ -5,7 +5,6 @@
  * Node only, no Electron window. Runs on scratch projects and reads the pinned engine's vector file directly.
  */
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

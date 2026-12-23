@@ -30,10 +30,8 @@
  * revision by design and would rightly differ; tests/publish.mjs settles determinism the same
  * way and for the same reason.
  */
-/* The command line's half publishes through the node modules, and a publish with no licence refuses since S-2, so the process
- * carries the paid licence a lead holds (tests/licensed-env.mjs). The windows are seated by the door and take no STUDIO_ variable
- * from this process (tests/shell-door.mjs studioEnv). Neither licence is written into what 3c compares. */
-import "./licensed-env.mjs";
+/* The windows are seated by the door and take no STUDIO_ variable from this process (tests/shell-door.mjs studioEnv). The seat is
+ * not written into what 3c compares. */
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -45,7 +43,6 @@ import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE,
          RELEASE_IN_ARCHIVE, NOTES_IN_ARCHIVE, REPORT_IN_ARCHIVE } from "../src/publish.mjs";
-import { createTestLicence, localDay, LICENCE_KIND } from "../src/licence.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -390,99 +387,6 @@ async function main(argv) {
   check(doc.rev === 1 && doc.date === edA[0] && doc.hash === F.contentHash(bare),
     "3e carrying rev 1, the edition it was archived under, and its own content hash");
 
-
-  /* ---- 5. a newer build, and a licence whose updates ended, stop no publish ---------------
-     A licence whose updates ended on 2025-06-01, signed with a key made here and trusted through
-     the variable the licence tests use, against a build STUDIO_RELEASED says was released on
-     2026-09-23. The window says nothing of a licence that lets it publish. Nothing is pressed, because a press
-     would publish. */
-  const pair = crypto.generateKeyPairSync("ed25519");
-  const pubHex = pair.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
-  const licAt = path.join(SCRATCH, "lapsed-licence.js");
-  /* A format-2 licence, the persons by name, which Studio still reads as three seats. */
-  const lapsed = await createTestLicence({ format: 2, kind: LICENCE_KIND,
-    org: "Zubynt Ondrave", persons: ["Brumor Ustave", "Greleth Plasib", "Ondrork Zubess"],
-    issued: "2024-06-01", updatesUntil: "2025-06-01" }, pair.privateKey, "vendor-root-test");
-  fs.writeFileSync(licAt, "window.E_LICENSE = " + JSON.stringify(lapsed) + ";" + String.fromCharCode(10), "utf8");
-  const edsBefore = fs.readdirSync(path.join(a.dir, ARCHIVE)).length;
-  /* The Plain publish of section 1 left the mark off the record, so it is put back for the publish window to open. */
-  onTeam(a.dir);
-  const coverRead = async (page, press) => {
-    await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
-    const who = "tests/publish-screen.mjs 5";
-    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who });
-    await pressWhen(page, '[data-act="open"]', { who, attr: ["data-dir", a.dir] });
-    await sleep(900);
-    /* THE READ WAITS FOR ITS OWN FACT (board 801): the window opens when the publish plan comes
-       back, and the refusal when the publish answer does, so each read waits for that paint, not
-       for a time. A window or a refusal that never comes is read anyway and 5a to 5d fail on it. */
-    await pressWhen(page, '[data-act="publish"]', { who });
-    await settleOn(page, "!!document.querySelector('" + PW + "')");
-    if (press) {
-      await sleep(1100);
-      await pressWhen(page, '[data-act="do-publish"]', { who });
-      await settleOn(page, "((document.querySelector('" + PW + " [data-err]') || {}).textContent || '') !== ''");
-    }
-    return page.evaluate((q) => { const d = document.querySelector(q), flat = (e) => (e ? e.textContent : "").split(String.fromCharCode(160)).join(" ");
-      return { said: flat(d.querySelector("[data-err]")), checks: flat(d.querySelector('[data-page="checks"]')), nav: flat(d.querySelector('.edp-s[data-sec="checks"]')),
-        go: !!d.querySelector('[data-act="do-publish"]:not([disabled])'), gate: !!d.querySelector('[data-act="pb-licence"]') }; }, PW);
-  };
-  const coverOf = async (env, who, press) => {
-    const win = await openStudio("tests/publish-screen.mjs " + who, { words: true,
-      projects, userDataDir: path.join(SCRATCH, "ud-" + who), env });
-    try { return await coverRead(win.page, press); } finally { await win.shut(); }
-  };
-
-  const lock = await coverOf({ STUDIO_VENDOR_KEY: pubHex, STUDIO_LICENCE_FILE: licAt,
-    STUDIO_RELEASED: "2026-09-23" }, "lock", false);
-  /* This profile is a fresh one with no signing key, so Checks says that it cannot sign; that is no word of the licence's. */
-  const lets = (w) => !w.said && w.go && !w.gate && !/licence|valuation/i.test(w.checks);
-  check(lets(lock) && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
-    "5a a build released after the licence's updates is read as any other: the window offers Publish and says nothing of the licence,"
-    + " no evaluation mark, and nothing is written because nothing was pressed: " + JSON.stringify(lock));
-  /* A file is named only where one was found and could not be used; nokey below holds that case. */
-  check(lock.checks.indexOf(licAt) < 0 && lock.checks.indexOf(path.basename(licAt)) < 0,
-    "5b and the window names no file for a licence it used: " + JSON.stringify(lock.checks));
-
-  /* THE SAME LICENCE UNDER A BUILD RELEASED INSIDE ITS UPDATES, which is the use that does not expire. No press, because a
-     publish here would move the archive 5a counted. */
-  const within = await coverOf({ STUDIO_VENDOR_KEY: pubHex, STUDIO_LICENCE_FILE: licAt,
-    STUDIO_RELEASED: "2025-05-30" }, "within", false);
-  check(lets(within), "5c CONTROL: the same licence under a build of 2025-05-30 lets it publish as well, more than a year after its"
-    + " updates ended: " + JSON.stringify(within));
-
-  /* AN UNUSABLE LICENCE IS NO LICENCE. The vendor root key is embedded now (board 742), so a genuine licence signed by a
-     throwaway key and checked with no key handed in is the root's refusal: its signature is not the root's. The window is
-     signed in (the door's seat) with that file as its licence and no STUDIO_VENDOR_KEY, the seat's own root taken out too.
-     SINCE S-1b A STUDIO WITH NO LICENCE IT CAN USE STANDS AT THE DOOR (shell/main.js worksNow): no project opens, so the
-     publish window is not reached, and what is read is the door's own
-     sentence and that no Open is offered. The file's name and the reason must be on the screen Studio stops at, with what to
-     do: a paying person whose licence file is refused and told nothing is stranded (class B, the test architect with the lead
-     engineer, 2026-11-22; S-1b dropped them unasked). So 5d asks the door for the file's name and the refusal's reason, as it
-     asked at the publish before S-1b, and is red until the product puts them back; the next step's words are the
-     copywriter's and are not bound here. The door stands
-     only where a way to sign in is offered, and this tree ships no client id, so the window asks the sign-in preview
-     (ETIUDA_SIGNIN_PREVIEW=1), which offers both providers by name and signs nobody in (shell/main.js signInOffer). */
-  const doorOf = async (env, who) => {
-    const win = await openStudio("tests/publish-screen.mjs " + who, { words: true,
-      projects, userDataDir: path.join(SCRATCH, "ud-" + who), env });
-    try {
-      await settleOn(win.page, '!!document.querySelector("#main [data-signin-door]")', { bound: 30000 });
-      return JSON.parse(await win.page.evaluate(`JSON.stringify({
-        door: ((document.querySelector("#main [data-signin-door]") || {}).textContent || ""),
-        opens: document.querySelectorAll('[data-act="open"]').length,
-        cover: (window.STUDIO_READY || {}).cover || "" })`));
-    } finally { await win.shut(); }
-  };
-  const nokey = await doorOf({ STUDIO_LICENCE_FILE: licAt, STUDIO_VENDOR_KEY: null, ETIUDA_SIGNIN_PREVIEW: "1" }, "nokey");
-  /* The door's heading since the sign-in screens' redesign, the moment said in its line (was: "No licence is active for this Studio."). */
-  check(nokey.door.indexOf("Sign in to Etiuda Studio") >= 0
-        && nokey.door.indexOf(path.basename(licAt)) >= 0 && /signature does not match/.test(nokey.door)
-        && nokey.opens === 0 && !nokey.cover && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
-    "5d a genuine licence signed by a key that is not the root's reads as no licence: signed in, the window stands at the"
-    + " door naming the licence file and saying its signature does not match, offers no project to open and writes nothing"
-    + " (was, since S-1b: the door said only that the licence file could not be used): "
-    + JSON.stringify([nokey.door.slice(0, 240), nokey.opens]));
 
   /* ---- 6. the folder in the window (bug hunt 3, item 14)------------------------------------
      A folder changed on the Publish cover and then cancelled was forgotten by the project's Settings, and a change the disk

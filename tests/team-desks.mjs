@@ -36,7 +36,6 @@
  *    alone, as it was. Its plants run in a scratch copy (tests/plant-copy.mjs), each child running fd9 alone (TEAM_DESKS_ONLY).
  */
 import { quietSync } from "./reg-stand-on.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -52,7 +51,7 @@ import * as Ring from "../src/ring.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants, markHolder, pageLine } from "./plant-copy.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, keyByShell } from "./seated.mjs";
 import { publishAt, onTeamRecord } from "./plain-publish.mjs";
 import { uiSources } from "./ui-code.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
@@ -634,7 +633,7 @@ async function loadShellForMove(ud, mockRelay, projects) {
       }
       return defaultRelay(method, url);
     };
-    got.mod = exportsMain;
+    got.mod = keyByShell(exportsMain, ud);
     got.sync = async (askTaken) => {
       if (exportsMain && typeof exportsMain.relaySync === "function") {
         return exportsMain.relaySync(askTaken);
@@ -875,7 +874,7 @@ async function heldAll(which) {
   makeNewer(b.ud, which);
   await heldWorld(b, HELD_B, out);
   if (out.length) process.stdout.write("       " + out.join("\n       ") + NL);
-  return out.length === 0 && !fs.existsSync(path.join(b.ud, Sign.KEY_FILE));
+  return out.length === 0;
 }
 async function u2gCheck() {
   const b = await worldNoKey("u2g");
@@ -1029,7 +1028,7 @@ async function main(argv) {
   const shelf = ((await S.addTag(dir, "shelf", { en: "General" })).tag).id;
   const card = (await S.addCard(dir, shelf, "Card a", "The a answer, in full.")).card.id;
   S.setPublishFolder(dir, SHARE);
-  await publishAt(S, dir, SHARE, { now: "2026-10-01T09:00:00.000Z", ...(await licensedOpts()) });
+  await publishAt(S, dir, SHARE, { now: "2026-10-01T09:00:00.000Z" });
   const catId = readJson(path.join(dir, "draft.json")).id;
   const keyAt = path.join(SCRATCH, "lead-key.json"), otherAt = path.join(SCRATCH, "other-key.json");
   const lead = await makeKeyFile({ passphrase: PASS }), other = await makeKeyFile({ passphrase: PASS });
@@ -1063,7 +1062,7 @@ async function main(argv) {
   await leg("td2b and the next publish, handed the key kept for the team, writes the share's copy sealed and marks the project",
     async () => {
       const r = await publishFull({ project: dir, folder: SHARE, leadKey: keyAt, teamKeys: { [NEW]: { 1: NK } },
-        now: "2026-10-02T09:00:00.000Z", ...(await licensedOpts()) });
+        now: "2026-10-02T09:00:00.000Z" });
       return r.sealed.length === 1 && r.sealed[0].team === NEW && readJson(r.ec).kind === "etiuda-sealed"
         && teamOf(readJson(path.join(dir, "project.json"))) === NEW;
     });
@@ -1102,7 +1101,7 @@ async function main(argv) {
       const r = await S.setTeamSealed(dir, false, { key: keyAt, passphrase: PASS });
       const held = await T.heldTeam(SHARE, { key: keyAt }), mark = readJson(path.join(dir, "project.json")).teams[0].plain;
       const p = await publishFull({ project: dir, folder: SHARE, leadKey: keyAt, teamKeys: { [NEW]: { 1: NK } },
-        unsealed: [NEW], now: "2026-10-03T09:00:00.000Z", ...(await licensedOpts()) });
+        unsealed: [NEW], now: "2026-10-03T09:00:00.000Z" });
       written = r.written;
       return !!held.team && held.team.sealed === false && held.team.id === NEW && mark === true
         && !(p.sealed || []).length && readJson(p.ec).id === catId;
@@ -1172,7 +1171,7 @@ async function main(argv) {
     if (drop) fs.rmSync(path.join(share, "etiuda-team.json"));
     let r = null;
     const said = await throwsOn(async () => { r = await publishFull({ project: d, folder: share, leadKey: keyAt,
-      teamKeys: { [tid]: { 1: crypto.randomBytes(32) } }, now: "2026-10-04T08:00:00.000Z", ...(await licensedOpts()) }); });
+      teamKeys: { [tid]: { 1: crypto.randomBytes(32) } }, now: "2026-10-04T08:00:00.000Z" }); });
     if (said) process.stdout.write("       refused: " + JSON.stringify(said.slice(0, 140)) + "\n");
     return { tid, mark, said, r, ecs: fs.readdirSync(share).filter(f => f.endsWith(".ec")) };
   };
@@ -1190,7 +1189,7 @@ async function main(argv) {
   });
 
   /* ---- 3. The lead's plain copy ------------------------------------------------------------------------------------ */
-  await publishFull({ project: dir, folder: SHARE, leadKey: keyAt, teamKeys: { [NEW]: { 1: NK } }, now: "2026-10-04T09:00:00.000Z", ...(await licensedOpts()) });
+  await publishFull({ project: dir, folder: SHARE, leadKey: keyAt, teamKeys: { [NEW]: { 1: NK } }, now: "2026-10-04T09:00:00.000Z" });
   const lastEd = editionsIn(dir).slice(-1)[0], archivedAt = path.join(dir, ARCHIVE, lastEd, CATALOG_IN_ARCHIVE);
   await leg("td3A THE CONTROL: the lead exports the newest edition out of the folder as a plain copy, byte for byte the"
     + " archive's, though the share's copy is sealed", async () => {

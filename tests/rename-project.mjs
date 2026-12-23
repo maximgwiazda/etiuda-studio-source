@@ -22,7 +22,6 @@
  * EDITION; so the row's Last publish is read off the screen and held against the day the archive's own
  * folder is named by, said as Studio says a date.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

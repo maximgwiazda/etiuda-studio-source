@@ -51,7 +51,7 @@ const OTHER = { error: "The folder could not be read.", said: { frame: "The fold
 const DIR = "C:/studio/harbour", ID = "c-harbour-lamps";
 const OFFERED = ["microsoft", "google"];
 const HOST = { version: "0.1.0", tour: { offered: true }, langs: [], signing: { keyId: "", problem: null }, signIn: OFFERED, signinDoor: true };
-const lic = (works, over) => Object.assign({ licence: { status: "none", trial: null, unusable: null }, works, grant: null, by: "signin",
+const lic = (works, over) => Object.assign({ licence: { status: "none", trial: null }, works, grant: null, by: "signin",
   provider: "microsoft", signIn: OFFERED, accountName: "Ada Lantern" }, over || {});
 const plain = (h) => String(h || "").replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"')
   .replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -154,7 +154,7 @@ const LEGS = {
     const seen = [];
     for (const lang of ["en", "pl"]) {
       for (const why of ["update", "refused", "expired", "key", ""]) {
-        const held = lic(false, { licence: { status: "none", trial: null, unusable: null, unseated: why || null } });
+        const held = lic(false, { licence: { status: "none", trial: null, unseated: why || null } });
         const p = pageOver({ held, now: held, lang }, src.page);
         p.P.paint();
         const doorText = plain(p.main());
@@ -173,9 +173,9 @@ const LEGS = {
     const shown = new Function("path", "dayOf", fn("function licenceShown(") + "\nreturn licenceShown;")(path, (ms) => new Date(ms).toISOString().slice(0, 10));
     const now = Date.UTC(2026, 11, 9), st = { by: "signin", licenceShown: { trialEnds: now + 10 * 86400000 } };
     const whys = [{ ok: true }, { ok: false, why: "must" }, { ok: false, why: "expired" }, { ok: false, why: "sig" }, { ok: false, why: "shape" }].map(whyOf);
-    const none = ["refused", "update", "expired", "key", "none", ""].map((w) => shown({ status: "none" }, { by: "signin" }, false, now, w).unseated);
-    const seated = shown({ status: "none" }, st, true, now, "refused");
-    const passed = /const seatWhy = await seatWhyNow\(\);\n\s*return \{\n\s*licence: licenceShown\(lic, st, seatWhy === "", now, seatWhy\),/.test(src.main);
+    const none = ["refused", "update", "expired", "key", "none", ""].map((w) => shown({ by: "signin" }, false, now, w).unseated);
+    const seated = shown(st, true, now, "refused");
+    const passed = /const seatWhy = await seatWhyNow\(\);\n\s*return \{\n\s*licence: licenceShown\(st, seatWhy === "", now, seatWhy\),/.test(src.main);
     return JSON.stringify(whys) === JSON.stringify(["", "update", "expired", "refused", "refused"])
       && JSON.stringify(none) === JSON.stringify(["refused", "update", "expired", "key", null, null])
       && seated.status === "trial" && seated.unseated === null && passed
@@ -185,7 +185,7 @@ const LEGS = {
     const seen = [], words = { en: "Sign in again", pl: TABLE.get("Sign in again") };
     for (const lang of ["en", "pl"]) {
       for (const why of ["key", "refused", ""]) {
-        const held = lic(false, { licence: { status: "none", trial: null, unusable: null, unseated: why || null } });
+        const held = lic(false, { licence: { status: "none", trial: null, unseated: why || null } });
         const p = pageOver({ held, now: held, lang }, src.page);
         p.P.paint();
         const has = /<button class="btn sm solid" data-act="lic-signin" data-v="microsoft">([^<]*)<\/button>/.exec(p.main());
@@ -217,7 +217,7 @@ const PLANTS = [
   { leg: "sd7", ui: "unseated-seat-row", line: "        : false ? \"\"" },
   { leg: "sd8", shell: "seat-why-of", line: "  return \"refused\";" },
   { leg: "sd8", shell: "shown-unseated", line: "    unseated: null });" },
-  { leg: "sd8", shell: "seat-why-shown", line: "    licence: licenceShown(lic, st, seatWhy === \"\", now)," },
+  { leg: "sd8", shell: "seat-why-shown", line: "    licence: licenceShown(st, seatWhy === \"\", now)," },
 ];
 function shellLine(mark, line) {
   const tag = "/* plant:" + mark + " */", lines = MAIN.split("\n"), hits = lines.map((l, i) => (l.indexOf(tag) >= 0 ? i : -1)).filter((i) => i >= 0);

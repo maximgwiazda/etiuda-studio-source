@@ -6,7 +6,6 @@
  * openProject() / saveCard() / publishPlan() / publishProject() integration, the page's words for the finding (lintLine) and
  * the publish window, and inline scratch-copy plant proofs (skipped with a NOT RUN line when ETIUDA_PLANTS=off).
  */
-import "./licensed-env.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

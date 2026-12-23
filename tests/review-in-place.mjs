@@ -32,7 +32,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import "./licensed-env.mjs";
 import * as S from "../src/studio.mjs";
 import { publishFull } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";

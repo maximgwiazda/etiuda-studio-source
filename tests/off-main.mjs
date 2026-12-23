@@ -21,7 +21,6 @@
  * THE FIXTURE IS THE GENERATOR'S: a seeded pile imported and published, and sixty desk files
  * made here, each changing three card bodies of the published edition.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";

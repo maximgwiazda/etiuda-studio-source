@@ -94,7 +94,7 @@ async function loadShell(name, o) {
     ipcMain: { handle: (ch, fn) => { got.handlers[ch] = fn; }, on() {} },
   };
   const thread = { call: (verb, ...a) => (opts.thread ? opts.thread(verb, ...a) : Promise.resolve({ verb })) };
-  /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not): opts.works false leaves it bare. */
+  /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not): opts.works false leaves it bare, for a leg that makes its own first key. */
   const env = Object.assign({ STUDIO_TEST_OFFSCREEN: "", XDG_CURRENT_DESKTOP: "GNOME" }, await seatEnv(ud, opts.works === undefined ? true : opts.works, opts.env), opts.env || {});
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; if (env[k] === null) delete process.env[k]; else process.env[k] = env[k]; }
@@ -224,7 +224,7 @@ LEGS.kk5 = async (tree, ctx, id) => {
   const { fs, path } = ctx;
   const realThread = (verb, ...a) => tree.St[verb](...a);
   const ud = path.join(ctx.SCRATCH, id + "-ud"), at = ctx.keyAt(ud), vault = ctx.vaultStand();
-  const s = await ctx.loadShell(path.basename(ud), { safeStorage: vault, thread: realThread, main: tree.main });
+  const s = await ctx.loadShell(path.basename(ud), { safeStorage: vault, thread: realThread, main: tree.main, works: false });
   let made = null, signed = false, here = null;
   try {
     made = await s.mod.makeKey();
@@ -253,7 +253,7 @@ LEGS.kk5b = async (tree, ctx, id) => {
   const { fs, path } = ctx;
   const realThread = (verb, ...a) => tree.St[verb](...a);
   const name = id + "-ud", ud = path.join(ctx.SCRATCH, name), at = ctx.keyAt(ud), vault = ctx.vaultStand();
-  const opts = { safeStorage: vault, thread: realThread, main: tree.main };
+  const opts = { safeStorage: vault, thread: realThread, main: tree.main, works: false };
   const first = await ctx.loadShell(name, opts);
   let made = null, signed = false;
   try { made = await first.mod.makeKey(); signed = !!(await first.mod.keySecret()); }
@@ -322,7 +322,7 @@ LEGS.kk7 = async (tree, ctx, id) => {
   const { fs, path } = ctx;
   const realThread = (verb, ...a) => tree.St[verb](...a);
   const ud = path.join(ctx.SCRATCH, id + "-ud"), at = ctx.keyAt(ud);
-  const s = await ctx.loadShell(path.basename(ud), { thread: realThread, main: tree.main });
+  const s = await ctx.loadShell(path.basename(ud), { thread: realThread, main: tree.main, works: false });
   const opened = [], realOpen = fs.openSync;
   fs.openSync = function (p, flags, mode) { opened.push({ p: String(p), mode }); return realOpen.apply(this, arguments); };
   let made = null, saved = null;

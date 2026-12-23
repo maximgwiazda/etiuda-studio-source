@@ -50,7 +50,6 @@
  * Node only, headless Chrome via puppeteer-core, no Electron window.
  */
 import "./scrypt-once.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

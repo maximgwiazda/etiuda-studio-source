@@ -36,9 +36,6 @@
  * the mechanism: that every string goes through the table, that the counted nouns inflect by the
  * engine's rule, and that nothing English survives on a Polish screen.
  */
-/* Every publish here finds the licence a paying lead holds (tests/licensed-env.mjs): since S-1b a Studio with none publishes nothing,
-   which is what this leg met as "this Studio holds no licence it can use". */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";

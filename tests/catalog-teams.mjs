@@ -32,7 +32,6 @@
  * ct16  a team added that already has another computer's revision keeps it, and its row says so from the start
  */
 import "./reg-stand-on.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -97,7 +96,7 @@ async function world(tag, n) {
 const here = (w, more) => Object.assign({ userData: w.ud, teamKeys: w.teamKeys, leadKey: w.key }, more || {});
 const place = (w, t) => ({ key: w.key, passphrase: PASS, teamId: t.id, folder: t.mirror, work: t.mirror, relay: { rt: t.rt, url: Relay.RELAY_URL }, teamKeys: w.teamKeys, userData: w.ud, root: w.projects });
 const add = async (w, t) => Studio.chooseTeam(w.dir, place(w, t));
-const press = async (w, more) => Studio.publishProject(w.dir, here(w, Object.assign({ key: w.key, passphrase: PASS, ...(await licensedOpts()) }, more || {})));
+const press = async (w, more) => Studio.publishProject(w.dir, here(w, Object.assign({ key: w.key, passphrase: PASS }, more || {})));
 const settled = (w, t) => Studio.owedSent(w.dir, t.id, here(w));
 /* A team whose place already holds what it is owed, and waits for the server alone, is left out. */
 const again = async (w) => (await Studio.sendOwedTo(w.dir, here(w))).filter((x) => !x.there);
@@ -127,7 +126,7 @@ await leg("ct1", async () => {
 await leg("ct2", async () => {
   const w = await world("ct2", 2), [a, b] = w.teams;
   await add(w, a); await add(w, b);
-  const plan = await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) }));
+  const plan = await Studio.publishPlan(w.dir, here(w));
   const r = await press(w, { coverFolder: plan.place });
   check(!r.refused && r.rev === plan.next && revAt(w, a) === 1 && revAt(w, b) === 1 && archived(w) === 1 && r.teams.map((t) => t.written).join() === "true,true",
     "ct2 one press gives both teams one number, from one archived revision", [r.refused, r.rev, plan.next, revAt(w, a), revAt(w, b), archived(w)]);
@@ -139,7 +138,7 @@ await leg("ct2", async () => {
     "ct2 a revision heard as arrived late clears no newer one: that one is still owed", row(w, a));
   const third = await world("ct2c", 2);
   await add(third, third.teams[0]);
-  const old = await Studio.publishPlan(third.dir, here(third, { ...(await licensedOpts()) }));
+  const old = await Studio.publishPlan(third.dir, here(third));
   await add(third, third.teams[1]);
   const late = await press(third, { coverFolder: old.place });
   check(late.refused === "changed" && archived(third) === 0, "ct2 a team added while the window was open: nothing goes out before it is shown", late);
@@ -164,7 +163,7 @@ await leg("ct3", async () => {
   const got = await again(w), more = await again(w);
   check(got.length === 1 && got[0].written && revAt(w, b) === 2 && archived(w) === 2 && more.length === 0 && settled(w, b) && row(w, b).sent.rev === 2 && !row(w, b).why,
     "ct3 after a restart it gets the same revision, once, with nothing published again", [got, more, revAt(w, b), row(w, b)]);
-  const quiet = await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) }));
+  const quiet = await Studio.publishPlan(w.dir, here(w));
   check(quiet.unchanged === true && quiet.owed === false && quiet.next === 3, "ct3 and then nothing is left to send", [quiet.unchanged, quiet.owed, quiet.next]);
 });
 
@@ -179,13 +178,13 @@ await leg("ct4", async () => {
     const before = archived(w), rev = projectOf(w.dir).rev;
     let cut = "";
     try {
-      await Pub.publishFull(here(w, { project: w.dir, places: w.teams.map((t) => ({ team: t.id, folder: t.mirror })), key: w.key, passphrase: PASS, stopAfter, ...(await licensedOpts()) }));
+      await Pub.publishFull(here(w, { project: w.dir, places: w.teams.map((t) => ({ team: t.id, folder: t.mirror })), key: w.key, passphrase: PASS, stopAfter }));
     } catch (e) { cut = String(e.message); }
     const mid = { a: revAt(w, a), b: revAt(w, b), rev: projectOf(w.dir).rev, archive: archived(w) };
     /* The restart, and the next look. */
     const o = await Studio.openProject(w.dir, here(w));
     const got = await again(w);
-    const end = { a: revAt(w, a), b: revAt(w, b), rev: projectOf(w.dir).rev, archive: archived(w), left: projectOf(w.dir).publishing, next: (await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) }))).next };
+    const end = { a: revAt(w, a), b: revAt(w, b), rev: projectOf(w.dir).rev, archive: archived(w), left: projectOf(w.dir).publishing, next: (await Studio.publishPlan(w.dir, here(w))).next };
     for (const t of w.teams) settled(w, t);
     went.push({ at, cut: /stopped after/.test(cut), mid, got, end, ok: mid.b === rev && mid.rev === rev + 1 && mid.archive === before + 1
       && end.a === rev + 1 && end.b === rev + 1 && end.rev === rev + 1 && end.archive === before + 1 && end.left === undefined && end.next === rev + 2 && !!o });
@@ -517,7 +516,7 @@ const oldLocks = (dir) => { for (const e of fs.readdirSync(dir, { recursive: tru
 
 await leg("ct19", async () => {
   /* A press names the revision it made, for the window to know its own after a stop: sent, still on its way, or, beaten to its number, not at all. */
-  const w = await world("ct19", 1), [a] = w.teams, of = async () => (await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) }))).presses;
+  const w = await world("ct19", 1), [a] = w.teams, of = async () => (await Studio.publishPlan(w.dir, here(w))).presses;
   await add(w, a);
   await press(w, { press: "p-1" });
   const going = await of();
@@ -550,7 +549,7 @@ await leg("ct18", async () => {
       oldLocks(w.ud);
       await Studio.openProject(w.dir, here(w));
       await again(w);
-      const p = projectOf(w.dir), plan = await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) })), at = w.teams.map((t) => revAt(w, t));
+      const p = projectOf(w.dir), plan = await Studio.publishPlan(w.dir, here(w)), at = w.teams.map((t) => revAt(w, t));
       const rings = w.teams.every((t) => { try { return JSON.parse(fs.readFileSync(path.join(t.mirror, "etiuda-ring.json"), "utf8")).keys.some((k) => k.catalog === w.id); } catch { return false; } });
       const seen = { n, at, rev: p.rev | 0, archive: archived(w), total: (await Studio.changedSince(w.dir)).total, listed: (await Studio.changesSince(w.dir)).list.filter((e) => e.n > 0).length, day: !!p.published, left: p.publishing, owed: On.owedOf(On.othersOf(p)[0]).length, says: plan.rev, rings: rings || from === at[0] };
       const old = at.every((r) => r === from) && seen.rev === from && seen.archive === from && seen.total === total && seen.listed && !seen.owed && seen.says === from;
@@ -571,11 +570,11 @@ await leg("ct20", async () => {
     await add(w, a);
     w.card = (await Studio.addCard(w.dir, w.shelf, "Edited", "Before.")).card.id;
     await Studio.saveCard(w.dir, w.card, { body: { en: "Published." } });
-    await Pub.publishFull(here(w, { project: w.dir, places: [{ team: a.id, folder: a.mirror }], key: w.key, passphrase: PASS, marksAfter: true, ...(await licensedOpts()) }));
+    await Pub.publishFull(here(w, { project: w.dir, places: [{ team: a.id, folder: a.mirror }], key: w.key, passphrase: PASS, marksAfter: true }));
     settled(w, a);
     return w;
   };
-  const plan = async (w) => Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) })), own = async (w) => (await Studio.changesSince(w.dir)).list.filter((e) => e.n > 0);
+  const plan = async (w) => Studio.publishPlan(w.dir, here(w)), own = async (w) => (await Studio.changesSince(w.dir)).list.filter((e) => e.n > 0);
   const w = await cut("ct20a"), stood = projectOf(w.dir).publishing;
   await Studio.openProject(w.dir, here(w));
   const opened = { left: projectOf(w.dir).publishing, day: !!projectOf(w.dir).published, listed: (await own(w)).length };

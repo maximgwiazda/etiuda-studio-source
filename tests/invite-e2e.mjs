@@ -104,8 +104,7 @@ const { makePair, osFile, readKeyFile, unlockKey, openLeadBox, OS_WRAP } = await
 const { withChannel, writeTeam, heldTeam } = await import("../src/team.mjs");
 const { relayWorld, keyPair, boxPair, agreeWith, deskProgram, settle, until, labDir, put, read, hex, wait, placeGrant, GRANT_ROOT_PUB, grantKit } =
   await import("./relay-lab.mjs");
-const { seatEnv } = await import("./seated.mjs");
-const { licensedOpts } = await import("./licensed.mjs");
+const { seatEnv, seatState } = await import("./seated.mjs");
 const { copyPlants } = await import("./plant-copy.mjs");
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -360,7 +359,7 @@ async function leadWorld(lab) {
   const written = (await writeTeam(mirror, withChannel(sealed, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: pass })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
   const pub = await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault),
-    key: keyAt, passphrase: pass, ...(await licensedOpts()) });
+    key: keyAt, passphrase: pass });
   const catalogId = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).id;
   /* Signed in, as the shell's own sign-in leaves a Studio (its browser and loopback are tests/sign-in.mjs's): the sign-in sent through
      Studio's own client to the service's signin route, licence-service.json written as licenceAct writes it (licence-studio signedIn). */
@@ -368,8 +367,8 @@ async function leadWorld(lab) {
   const token = idToken("microsoft", { tid: TENANT, sub: "quill-lead", oid: crypto.randomUUID(), nonce: await RQ.signinNonce(open.public, seed) },
     { name: "Quill Lead", preferred_username: "quill.lead@quillmoor.example.invalid" });
   const signed = await Client.signIn(svc.ask, open, "microsoft", token, Date.now(), seed);
-  fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(Object.assign({ by: "signin", lead: open.public, provider: "microsoft", checked: 0, tried: 0 },
-    Client.keepWho({}, signed))));
+  seatState(path.join(ud, "licence-service.json"), Object.assign({ by: "signin", lead: open.public, provider: "microsoft", checked: 0, tried: 0 },
+    Client.keepWho({}, signed)));
   const box = (() => { try { return openLeadBox(readKeyFile(keyAt), unlockKey(readKeyFile(keyAt), pass)).public; } catch { return ""; } })();
   const admitted = [];
   const thread = async (verb, ...a) => {

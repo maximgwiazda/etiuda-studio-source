@@ -19,7 +19,6 @@
  *       the order changed goes and carries the new order, and leaves nothing waiting; undone from the list of changes, the order
  *       comes back and nothing waits
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

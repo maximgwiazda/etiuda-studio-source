@@ -29,7 +29,6 @@
  *
  * Node only, no window. What the words look like is checked by eye.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import os from "node:os";

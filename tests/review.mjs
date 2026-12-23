@@ -25,7 +25,6 @@
  * is what node 9 delivers and a decisions file that parses differently from the flags is
  * exactly the sort of fault a module-level test would miss.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

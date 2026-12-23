@@ -46,7 +46,6 @@
  * PROVED BY MAKING IT FAIL, in a scratch copy (tests/plant-copy.mjs), the plants at the foot. ETIUDA_PLANTS=off skips them.
  * Every word in the fixtures is invented. Node only, no window, no network. Exit 0 when every check holds, 1 when any fails.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

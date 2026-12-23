@@ -17,25 +17,20 @@
  * No network, no window, no real key. What Studio keeps is asked of src/licence.mjs and the pinned relay's grantWhy, both
  * called, never restated.
  *
- *   ls1   signed in, from a Studio with no signing key: the key is made, Check now writes the licence file where publishing reads
- *         it and Studio accepts it, relay-grant.json beside the key holds for that key at the relay, paid, and the cover's
+ *   ls1   signed in, from a Studio with no signing key: the key is made, Studio works on its seat certificate, relay-grant.json beside the key holds for that key at the relay, paid, and the cover's
  *         answer names the grant's end
  *   ls2   the relay is offered and works: before, Start a team on the Etiuda relay is refused for want of a grant and
  *         nothing is sent; after, the press passes the grant and the shell's first call to the relay carries that grant
- *   ls4   a first sign-in no licence admits starts the trial: a grant ending with the trial, unpaid, and a trial's licence file
- *         stating that end, which the state publishing acts on honours as a licence, no mark ("trials are signed licences
- *         too")
+ *   ls4   a first sign-in no licence admits starts the trial: a grant ending with the trial, unpaid, and the cover says that end
  *   ls5   the quiet check on its schedule: renews the grant, keeps the revoked keys' list, refuses an older one and one the
- *         root did not sign, never rolls back, and a list naming the service's key leaves its licences refused as revoked
- *         by the licence state publishing acts on
+ *         root did not sign, never rolls back, and a list naming the service's key leaves this Studio's seat certificate refused
  *   ls6   the service's refusals of a check are each said in their own sentence, English and Polish
  *   ls7   a key made again: signed in, the cover says the key changed and the schedule sends nothing, since only the person,
  *         signing in again, brings the seat to it; a Studio activated by its purchase key before sign-in, the key kept, sends
  *         nothing either and is asked to sign in
- *   ls20  a Studio activated before sign-in, by a purchase key, an address's code or a trial by code, whose check is answered
- *         "signin": told plainly that its licence is now kept by signing in, in English and Polish, at Check now and on the
- *         cover; its licence file and grant stay byte for byte and keep working, statistics still read; its kept purchase key
- *         is forgotten; and the revoked keys' list the answer carries is kept
+ *   ls20  a Studio activated before sign-in, by a purchase key, an address's code or a trial by code, meets the ordinary door: the check's
+ *         refusal is said in the service's own words, the licence file such a Studio was given then is not read, moved or said, and the
+ *         revoked keys' list the answer carries is kept
  *   ls14  Moved from the key's backup copy to the person's store: a lead
  *         who signs in first on a new computer, so the sign-in made the key (leadReady), is told to the store as holding a key that
  *         signed nothing, which the store's key takes the place of (src/lead-store.cjs planOf "adopt"; the taking itself is
@@ -52,9 +47,8 @@
  *         hour after a try that was not answered
  *   ls10c a person signed out on the service at any moment meets the next check within the hour, the hourly look late or not
  *   ls11  what an answer gives is judged first (answers of the signin route, taken by take): a grant for another key, a licence the root did not stand behind, a
- *         licence from a revoked key and a grant whose delegate key that same answer revoked (E1) are not kept; a licence the
- *         root signed by hand is never written over by the service's (E2); an answer over 256 KiB is not read (note 4); a
- *         trial's licence never takes the place of a full licence held
+ *         licence from a revoked key and a grant whose delegate key that same answer revoked (E1) are not kept; an answer over 256 KiB is
+ *         not read (note 4)
  *   ls12  plants: each guarding line, changed in a copy of the tree, turns its leg red; the real files are unchanged
  *   ls15  after a sign-in trial's end, ended at the service and brought by Check now: Studio does not work, so reading statistics, taking
  *         proposals, a proposal's marks and a card's save are each refused as a stop, nothing reaching the thread; during the trial
@@ -68,14 +62,16 @@
  *   ls18  watchOnce memos the team file's rev and lead, over a relay team whose mirror holds a genuine team file: a look where only
  *         a desk's file changed does not absorb again, and a look after the team file's rev or lead changed absorbs again (board 945
  *         The count is the absorb the memo decides: keySecret's unlock while absorbLeadFolder awaits it,
- *         told apart from the relay's own signing and the watch's pause-note unlock by its stack; that unlock is the control that a
+ *         told apart from the relay's own signing and the watch's unlock for the desks' sign-ins by its stack; that unlock is the control that a
  *         look saw the desk's file
  *   ls19  the memo of ls18 is set last and only where the recovery copy opened: a copy that did not open (ls19a), and a throw in
  *         writeLanded after the book was absorbed (ls19b), are each read again at the next look where only a desk's file changed,
  *         over the same relay team (board 945). The count is ls18's
- *   ls21  the paid end: signed in on a paid licence, its file stating its paid end; past it, Check now sets the file aside as
- *         .ended, byte for byte, Studio reads no licence as after a refund and the sign-in stays; paid again, the next Check now brings it
- *         back with a paid grant; ended again, .ended-2, the first kept; a refund still moves the file to .ended as before
+ *   ls21  the paid end: signed in on a paid licence; past its end, Check now takes the certificate away, Studio says the licence ended and the
+ *         sign-in stays; paid again, signing in brings it back with a paid grant; a refund takes it away as well
+ *   ls25  a licence file an earlier build left, an ended trial's, beside a Studio that holds a paid seat: the licence page, statistics, proposals, the
+ *         door of a team and a publish answer as they do with no such file, and it stays byte for byte and unread; beside a Studio that
+ *         holds no seat, a valid one opens none of them
  *   ls13  by ruling: Studio calls the production address unless told otherwise. With
  *         ETIUDA_LICENCE_ORIGIN unset it calls https://etiuda.dev/licence/v1/; set to staging's https://etiuda.dev/licence-
  *         staging/v1/ it calls staging; set to anything not an https address on etiuda.dev of that shape it is ignored; and an
@@ -94,15 +90,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { standInD1 } from "./d1-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
-import { keyConfirmed } from "./seated.mjs";
+import { SEAT_PASS, keyByShell, keyConfirmed, seatEnv, seatState } from "./seated.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "licence-studio-legs");
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
-const EXPECTED = 123; /* ls22a, ls23a and ls24a, and their plants switch-owned, admin-shown-holds and said-coadmin */
-const EXPECTED_WAS = 117; /* ls18, ls19a and ls19b over a relay team (was 113 while they stood retired); + the plant f8-absorb-after-land on ls19b */
+const EXPECTED = 117;
 const ONLY = process.env.LICENCE_STUDIO_ONLY || "";
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
@@ -299,7 +294,7 @@ async function loadShell(ud, svc, o) {
   const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1",
-    XDG_CURRENT_DESKTOP: "GNOME", STUDIO_VENDOR_KEY: ROOTK.pub, STUDIO_RELAY_ROOT: ROOTK.pub, STUDIO_PROJECTS: path.join(ud, "projects") }, opts.env || {});
+    XDG_CURRENT_DESKTOP: "GNOME", STUDIO_KEY_PASSPHRASE: "", STUDIO_VENDOR_KEY: ROOTK.pub, STUDIO_RELAY_ROOT: ROOTK.pub, STUDIO_PROJECTS: path.join(ud, "projects") }, opts.env || {});
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
   dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
@@ -334,7 +329,9 @@ async function loadShell(ud, svc, o) {
   };
   try {
     dropCache();
-    got.mod = nodeRequire(main);
+    got.mod = keyByShell(nodeRequire(main), ud);
+    const make = got.mod.makeKey;
+    got.mod.makeKey = async (...a) => { got.madeKey = true; return make(...a); };
     /* No socket: the relay's would be the runtime's own, and a leg reaches no network. */
     nodeRequire(path.join(ROOT, "src", "wire.cjs")).relayConnect = () => null;
     for (let i = 0; i < 1250 && got.timers.length < 2; i++) await wait(20);
@@ -345,7 +342,8 @@ async function loadShell(ud, svc, o) {
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
   got.ask = (ch, ...a) => { keyConfirmed(got.mod, ch); return got.handlers[ch](got.event, ...a); };
   got.keyFile = () => path.join(ud, Sign.KEY_FILE);
-  got.licenceFile = () => L.defaultLicenceFile(ud);
+  /* Where a build that kept a licence file kept it. */
+  got.leftFile = () => path.join(ud, "etiuda-studio-license.js");
   got.grantFile = () => Rl.grantFileOf(got.keyFile());
   got.state = () => { try { return JSON.parse(fs.readFileSync(path.join(ud, "licence-service.json"), "utf8")); } catch { return {}; } };
   got.setState = (s) => fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(s));
@@ -397,19 +395,19 @@ async function loadShell(ud, svc, o) {
 
 const grantFor = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 const holds = (g, lead) => !!g && RELAY.grantWhy(g, lead, Date.now(), [ROOTK.pub]) === null;
-/* A STUDIO THE GATE LETS WORK: signed in, under a trial the root signed, five days to run (the sign-in's own steps are signedIn's). */
+/* A STUDIO THE GATE LETS WORK: signed in and seated, its certificate made under this file's own root (tests/seated.mjs). Answers what its shell's
+   environment needs; a shell loaded already takes it from here. */
 async function seatWorld(ud) {
-  const doc = await L.createTestTrialLicence({ issued: L.localDay(), ends: Date.now() + 5 * 86400000 }, ROOTK.privateKey, "etiuda-root");
-  fs.mkdirSync(ud, { recursive: true });
-  fs.writeFileSync(L.defaultLicenceFile(ud), JSON.stringify(doc));
-  fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+  const env = await seatEnv(ud, true, { STUDIO_VENDOR_KEY: ROOTK.pub }, ROOTK.privateKey);
+  if (process.env.STUDIO_VENDOR_KEY === ROOTK.pub) Object.assign(process.env, env);
+  return env;
 }
 async function world(name, o) {
   const ud = path.join(SCRATCH, name);
   fs.mkdirSync(ud, { recursive: true });
-  if (o && o.seat) await seatWorld(ud);
+  const seat = o && o.seat ? await seatWorld(ud) : {};
   const svc = service();
-  const sh = await loadShell(ud, svc, o);
+  const sh = await loadShell(ud, svc, Object.assign({}, o, { env: Object.assign({}, seat, o && o.env) }));
   sh.seated = !!(o && o.seat);
   return { ud, svc, sh };
 }
@@ -424,7 +422,7 @@ async function signedIn(sh, svc, o) {
      it as a sign-in does (leadReady, reached through a customer owner's act: moved for board 1017 from Free seat, which now names a seat by the seat
      list's pseudonym, to a naming from the licence's people, and with one seat to the owner's switch), for Make a signing key is project
      work and closed to it. */
-  if (!sh.lead() && sh.seated) await sh.mod.makeKey();
+  if (sh.seated && !sh.madeKey) await sh.mod.makeKey();
   else if (!sh.lead()) {
     const was = sh.state();
     sh.setState(Object.assign({}, was, { by: "signin", signinOwner: true }));
@@ -449,12 +447,11 @@ LEGS.ls1 = async () => {
     svc.licence({ org: "Kappa Tools", seats: 2 });
     check(!sh.lead(), "ls1a CONTROL: the Studio starts with no signing key");
     const r = await signedIn(sh, svc);
-    const lead = sh.lead(), lic = L.readLicenceFile(sh.licenceFile());
+    const lead = sh.lead(), lic = fs.existsSync(sh.leftFile());
     check(r && !r.error && !!lead && sh.state().lead === lead && r.signing && r.signing.keyId,
       "ls1b signed in, Check now answers ok under the signing key made here: " + JSON.stringify(r && (r.error || r.checked)));
     check(!lic && r && r.licence && r.licence.status === "active" && r.licence.org === "Kappa Tools" && r.licence.seats === 2 && r.works === true,
-      "ls1c no licence file is written, and the cover reads the licence active from the service's answer, the Studio working on its certificate"
-      + " (the licence file goes as an everyday entitlement: was the file written where publishing reads it): " + JSON.stringify(r && r.licence));
+      "ls1c no licence file is written, and the cover reads the licence active from the service's answer, the Studio working on its certificate: " + JSON.stringify(r && r.licence));
     const g = grantFor(sh.grantFile());
     check(holds(g, lead) && g.paid === true && path.dirname(sh.grantFile()) === path.dirname(sh.keyFile()),
       "ls1d relay-grant.json beside the key holds for this key at the relay, paid");
@@ -501,21 +498,19 @@ LEGS.ls4 = async () => {
     check(r && !r.error && holds(g, sh.lead()) && g.paid === false && Math.abs(g.until - (t0 + 14 * DAY)) < 60000
       && r.grant && r.grant.paid === false && r.by === "signin",
       "ls4a a first sign-in no licence admits starts the trial, whose grant ends with it, unpaid: " + JSON.stringify(r && (r.error || r.grant)));
-    /* "trials are signed licences too": the file publishing reads. */
-    const lic = L.readLicenceFile(sh.licenceFile());
-    check(!lic && r.licence && r.licence.status === "trial" && r.licence.trial && r.licence.trial.ends === g.until && r.works === true,
+    check(!fs.existsSync(sh.leftFile()) && r.licence && r.licence.status === "trial" && r.licence.trial && r.licence.trial.ends === g.until && r.works === true,
       "ls4b and no trial's licence file is written; the cover says the trial and its end from the service's answer, the Studio working on its"
-      + " certificate (the licence file goes as an everyday entitlement: was a trial's licence file written where publishing reads it): " + JSON.stringify([lic && lic.kind, r && r.licence]));
+      + " certificate: " + JSON.stringify(r && r.licence));
   } finally { sh.done(); }
 };
 
 LEGS.ls5 = async () => {
-  const { svc, sh } = await world("ls5");
+  const { ud, svc, sh } = await world("ls5");
   try {
     svc.licence();
     await signedIn(sh, svc);
     const g0 = grantFor(sh.grantFile());
-    const revokedAt = L.revokedFileFor(sh.licenceFile());
+    const revokedAt = L.revokedFileFor(ud);
     svc.env.REVOKED = JSON.stringify(listOf([OTHER.pub], 2));
     const st0 = sh.state();
     sh.setState(Object.assign({}, st0, { checked: Date.now() - 13 * HOUR, tried: Date.now() - 13 * HOUR }));
@@ -537,8 +532,7 @@ LEGS.ls5 = async () => {
     const r = await sh.ask("studio:licence-check");
     const kept3 = L.readRevocations(revokedAt, ROOTK.pub);
     check(kept3 && kept3.serial === 3 && r && !r.error && r.works === false && r.licence && r.licence.status === "none",
-      "ls5c a list naming the service's own key is kept, and the Studio's certificate that key signed is refused, so it does not work"
-      + " (the licence file goes as an everyday entitlement: was its licence file refused as revoked): " + JSON.stringify([kept3 && kept3.serial, r && (r.error || [r.works, r.licence && r.licence.status])]));
+      "ls5c a list naming the service's own key is kept, and the Studio's certificate that key signed is refused, so it does not work: " + JSON.stringify([kept3 && kept3.serial, r && (r.error || [r.works, r.licence && r.licence.status])]));
     /* Both copies of a list this Studio held, then unreadable: the next look asks for the list, half an hour after the last answered
        check rather than the hour; with the list readable the same look sends nothing. */
     const halfHour = () => { const s0 = sh.state(); sh.setState(Object.assign({}, s0, { checked: Date.now() - HOUR / 2, tried: Date.now() - HOUR / 2 })); return sh.state().checked; };
@@ -546,10 +540,10 @@ LEGS.ls5 = async () => {
     await sh.tick({ writes: true });
     const quiet = sh.state().checked === quietAt;
     fs.writeFileSync(revokedAt, "{");
-    fs.rmSync(L.revokedCopyFor(sh.licenceFile()), { force: true });
+    fs.rmSync(L.revokedCopyFor(ud), { force: true });
     const lostAt = halfHour();
     await sh.tick({ writes: true });
-    const back = L.keptRevocations(sh.licenceFile(), ROOTK.pub);
+    const back = L.keptRevocations(ud, ROOTK.pub);
     check(quiet && !!back && back.serial === 3 && sh.state().checked > lostAt,
       "ls5d with both copies of the held list unreadable, the next look checks half an hour on and takes the list back; with it readable that look sends nothing: "
       + JSON.stringify({ quiet, back: back && back.serial, checkedMoved: sh.state().checked > lostAt }));
@@ -618,66 +612,109 @@ LEGS.ls7 = async () => {
     const sent2 = sh.calls.length;
     await sh.tick();
     const n2 = await sh.ask("studio:licence");
-    check(sh.calls.length === sent2 && n2.keyChanged === true && n2.signinMoved === true,
+    check(sh.calls.length === sent2 && n2.keyChanged === true && n2.works === false && n2.licence.status === "none",
       "ls7c a Studio activated by its purchase key, its key made again: nothing is sent, the kept purchase key brings nothing, and"
-      + " the cover asks the lead to sign in: " + (sh.calls.length - sent2) + " call(s), " + JSON.stringify([n2.keyChanged, n2.signinMoved]));
+      + " the Studio meets the ordinary door: " + (sh.calls.length - sent2) + " call(s), " + JSON.stringify([n2.keyChanged, n2.works, n2.licence.status]));
   } finally { sh.done(); }
 };
 
-/* A STUDIO ACTIVATED BEFORE SIGN-IN (board 980, stage 4): the service keeps a seat by sign-in alone, and answers such a Studio's
-   check "signin", as it answers a lapsed sign-in seat's. Nobody is stranded: told plainly, its licence file working on. The licence
-   file and the grant are the service's own, brought by a sign-in first; the record is then rewritten as an activation before sign-in
-   left it, and the service answers its check accordingly, with the root's revoked keys' list. */
-const MOVED = "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.";
-const MOVED_PL = "Licencje są teraz utrzymywane przez logowanie. Plik licencji tego Studia zostaje na swoim miejscu, ale już się nie liczy: do publikowania potrzeba zalogowania tego Studia, a logowanie przynosi licencję, którą ma to konto.";
+/* A STUDIO ACTIVATED BEFORE SIGN-IN: the service keeps a seat by sign-in alone and answers such a Studio's check "signin". It meets the ordinary
+   door; the licence file it was given then, the service's own, is left there, and nothing is read from it or said of it. */
 LEGS.ls20 = async () => {
   const seen = {};
   for (const by of ["key", "email", "trial"]) {
     const reached = [];
     const thread = (verb) => { reached.push(verb); return Promise.resolve({ ok: true }); };
-    const { svc, sh } = await world("ls20-" + by, { thread });
+    const { ud, svc, sh } = await world("ls20-" + by, { thread });
     try {
       svc.licence();
       await signedIn(sh, svc);
       const lead = sh.lead(), due = Date.now() - 13 * HOUR;
-      const sealed = Buffer.from(SHELL_VAULT.encryptString("7K3M-Q9TV-2XRB-HN4W-8PZD-6YCF-1GJS-5EAA")).toString("base64");
-      sh.setState(Object.assign({ by, lead, checked: due, tried: due }, by === "key" ? { keySealed: sealed } : {}));
-      /* The licence file such a Studio was given then (the service's, as an older Studio wrote it), since this one writes none. */
-      fs.writeFileSync(sh.licenceFile(), JSON.stringify(await L.createTestLicence({ org: "Kappa Tools", seats: 2, issued: L.localDay(),
-        updatesUntil: "2027-11-02", via: DELEGATION }, SERVICEK.privateKey, SERVICEK.id)));
-      const licBytes = fs.readFileSync(sh.licenceFile()), grantBytes = fs.readFileSync(sh.grantFile());
+      sh.setState({ by, lead, checked: due, tried: due });
+      fs.writeFileSync(sh.leftFile(), leftText(await L.createTestLicence({ org: "Kappa Tools", seats: 2, updatesUntil: "2099-11-02", via: DELEGATION },
+        SERVICEK.privateKey, SERVICEK.id)));
+      const licBytes = fs.readFileSync(sh.leftFile()), grantBytes = fs.readFileSync(sh.grantFile());
       const prevFetch = svc.fetch;
       svc.fetch = async (url, init) => (/\/check$/.test(String(url))
         ? new Response(JSON.stringify({ ok: false, reason: "signin", revoked: listOf([OTHER.pub], 5) }), { status: 403, headers: { "content-type": "application/json" } })
         : prevFetch(url, init));
-      const res = await sh.ask("studio:licence-check");
-      const n = await sh.ask("studio:licence");
-      const st = sh.state(), kept = L.readRevocations(L.revokedFileFor(sh.licenceFile()), ROOTK.pub);
-      const lic = await L.licenceState(L.readLicenceFile(sh.licenceFile()), { file: sh.licenceFile(), trustedKey: ROOTK.pub });
-      sh.setState(Object.assign({}, sh.state(), { checked: due, tried: due }));
-      await sh.tick({ writes: true });
-      const quiet = sh.said.filter((l) => /the licence check was not answered: signin-moved/.test(l)).length;
-      const stats = await sh.ask("studio:stats", sh.catalog);
+      const res = await sh.ask("studio:licence-check"), n = await sh.ask("studio:licence");
+      const st = sh.state(), kept = L.readRevocations(L.revokedFileFor(ud), ROOTK.pub), stats = await sh.ask("studio:stats", sh.catalog);
       seen[by] = {
-        said: !!res && res.error === MOVED && plT(res.error) === MOVED_PL && !!res.said && res.said.why === "signin-moved",
-        kept: Buffer.compare(fs.readFileSync(sh.licenceFile()), licBytes) === 0 && Buffer.compare(fs.readFileSync(sh.grantFile()), grantBytes) === 0
-          && lic.status === "active" && st.by === by && st.lead === lead && !("keySealed" in st),
+        said: !!res && !!res.error && plT(res.error) !== res.error && !/licence file/i.test(res.error),
+        kept: Buffer.compare(fs.readFileSync(sh.leftFile()), licBytes) === 0 && Buffer.compare(fs.readFileSync(sh.grantFile()), grantBytes) === 0
+          && st.by === by && st.lead === lead,
         revoked: !!kept && kept.serial === 5,
-        cover: !!n && n.signinMoved === true && n.licence && n.licence.status === "none" && n.works === false && n.by === by,
-        works: quiet >= 1 && !!stats && !!stats.error && !!stats.said && stats.said.why === "stopped" && !reached.includes("statsFor"),
+        door: !!n && !!n.licence && n.licence.status === "none" && n.works === false && n.by === by && !("signinMoved" in n),
+        stopped: !!stats && !!stats.said && stats.said.why === "stopped" && !reached.includes("statsFor"),
+        words: res && res.error,
       };
     } finally { sh.done(); }
   }
   const part = (k) => ["key", "email", "trial"].every((by) => seen[by] && seen[by][k] === true);
   const line = (k) => JSON.stringify(Object.fromEntries(Object.entries(seen).map(([by, v]) => [by, v[k]])));
-  check(part("said"), "ls20a a Studio activated before sign-in, its check answered \"signin\", is told plainly at Check now that its licence is"
-    + " now kept by signing in, in English and Polish: " + line("said"));
-  check(part("kept"), "ls20b its licence file and grant stay byte for byte and the licence reads active, its record keeps how it was activated,"
-    + " and a kept purchase key is forgotten: " + line("kept"));
+  check(part("said"), "ls20a a Studio activated before sign-in, its check answered \"signin\", is told so at Check now, in English and Polish,"
+    + " with no word of a licence file: " + line("said") + " " + line("words"));
+  check(part("kept"), "ls20b the licence file it was given then and its grant stay byte for byte, and its record keeps how it was activated: " + line("kept"));
   check(part("revoked"), "ls20c the root's revoked keys' list the answer carries is kept: " + line("revoked"));
-  check(part("cover"), "ls20d the cover asks the lead to sign in, the licence still active: " + line("cover"));
-  check(part("works"), "ls20e the schedule's look says the same quietly, and statistics are refused as a stop, nothing reaching the thread, for a Studio activated"
-    + " before sign-in does not work until it is signed in (was: and statistics are still read): " + line("works"));
+  check(part("door"), "ls20d it meets the ordinary door, no licence held and nothing working: " + line("door"));
+  check(part("stopped"), "ls20e statistics are refused as a stop, nothing reaching the thread: " + line("stopped"));
+};
+
+/* A licence file's bytes, as a build that kept one wrote it. */
+const leftText = (doc) => "window.E_LICENSE = " + JSON.stringify(doc, null, 1) + ";" + NL;
+/* A LICENCE FILE LEFT BESIDE STUDIO'S DATA, through a sign-in and the shell's own answers. Every file is signed by the root this Studio trusts, so
+   only that nothing reads it keeps it from counting. A Studio with a paid seat first, asked with no file and with an ended trial's; then one
+   that holds no seat, with a valid licence's. The times and the grant's end are the service's, so each asking is compared without them. */
+LEGS.ls25 = async () => {
+  const reached = [];
+  const thread = (verb) => { reached.push(verb); return Promise.resolve(verb === "publishProject" ? { rev: 1, teams: [] } : { ok: true }); };
+  const asks = async (sh) => {
+    reached.length = 0;
+    const out = {
+      licence: await sh.ask("studio:licence"), check: await sh.ask("studio:licence-check"),
+      stats: await sh.ask("studio:stats", sh.catalog), proposals: await sh.ask("studio:proposals", sh.catalog),
+      decide: await sh.ask("studio:proposal-decide", sh.catalog, path.join(sh.catalog, "inbox", "p.json"), {}, "Ola", null),
+      desks: await sh.ask("studio:desks", sh.catalog), plan: await sh.ask("studio:publish-plan", sh.catalog),
+      publish: await sh.ask("studio:publish", sh.catalog, { notes: "n" }),
+    };
+    /* setGiven is the sign-in's own, on its way as the first asking starts. */
+    return { out, verbs: reached.filter((v) => v !== "setGiven"), text: JSON.stringify(out).replace(/\b1\d{12}\b/g, "T") };
+  };
+  /* Whatever the shell does with the file's name is counted, the file kept from none of it. */
+  const watched = async (at, run) => {
+    const names = ["readFileSync", "openSync", "statSync", "existsSync", "renameSync", "unlinkSync"], was = {}, touched = [];
+    for (const n of names) { was[n] = fs[n]; fs[n] = function (p, ...rest) { if (typeof p === "string" && path.basename(p) === path.basename(at)) touched.push(n); return was[n].call(this, p, ...rest); }; }
+    try { return { got: await run(), touched }; } finally { for (const n of names) fs[n] = was[n]; }
+  };
+  const ACTS = ["stats", "proposals", "decide", "desks", "plan", "publish"], VERBS = ["statsFor", "listProposals", "decideProposal", "publishPlan", "publishProject"];
+  const stopped = (x) => !!x && !!x.said && x.said.why === "stopped";
+  const paid = await world("ls25-paid", { thread });
+  try {
+    paid.svc.licence({ org: "Harbour Ltd", seats: 3 });
+    await signedIn(paid.sh, paid.svc);
+    const bare = await asks(paid.sh);
+    const left = leftText(await L.createTestTrialLicence({ issued: "2026-01-01", ends: Date.parse("2026-01-15T00:00:00Z") }, ROOTK.privateKey, "etiuda-root"));
+    fs.writeFileSync(paid.sh.leftFile(), left);
+    const { got: beside, touched } = await watched(paid.sh.leftFile(), () => asks(paid.sh));
+    const l = beside.out.licence;
+    check(ACTS.every((k) => beside.out[k] && !stopped(beside.out[k])) && VERBS.every((v) => beside.verbs.includes(v)) && l.works === true && l.licence.status === "active"
+        && beside.text === bare.text && beside.verbs.join() === bare.verbs.join(),
+      "ls25a beside a paid seat, an ended trial's licence file an earlier build left changes nothing: the licence page, Check now, statistics, proposals, the"
+      + " desks, the plan and the publish answer as with no such file: " + JSON.stringify({ same: beside.text === bare.text, verbs: beside.verbs }));
+    check(!touched.length && fs.readFileSync(paid.sh.leftFile(), "utf8") === left && beside.text.indexOf("etiuda-studio-license") < 0,
+      "ls25b and the file is not read, moved or named, and stays byte for byte: " + JSON.stringify(touched));
+  } finally { paid.sh.done(); }
+  const none = await world("ls25-none", { thread });
+  try {
+    const left = leftText(await L.createTestLicence({ org: "Harbour Ltd", seats: 3, issued: "2026-09-01", updatesUntil: "2099-09-01" }, ROOTK.privateKey, "etiuda-root"));
+    fs.writeFileSync(none.sh.leftFile(), left);
+    const { got: r, touched } = await watched(none.sh.leftFile(), () => asks(none.sh));
+    check(ACTS.every((k) => stopped(r.out[k])) && !r.verbs.length && r.out.licence.works === false && r.out.licence.licence.status === "none"
+        && !touched.length && fs.readFileSync(none.sh.leftFile(), "utf8") === left,
+      "ls25c with no seat, a valid licence file an earlier build left opens nothing: each of the same acts is refused as a stop, nothing reaches the"
+      + " thread, and the file is unread and as it was: " + JSON.stringify([r.verbs, r.out.licence.licence, touched]));
+  } finally { none.sh.done(); }
 };
 
 /* Moved: the team key made on the old computer reaches a new one through the
@@ -802,11 +839,10 @@ LEGS.ls15 = async () => {
       "ls15a during the trial, statistics and proposals are read and taken: " + JSON.stringify(Object.values(during).map((x) => x && x.error).filter(Boolean)));
     svc.db.raw.prepare("UPDATE licences SET trial_ends = ? WHERE trial_ends IS NOT NULL").run(Date.now() - 1000);
     const n = await sh.ask("studio:licence-check");
-    const lic = L.readLicenceFile(sh.licenceFile());
     check(n && !n.error && n.licence && n.licence.status === "trial-ended" && n.licence.paused === true && n.licence.trial && n.licence.trial.ends < Date.now()
-      && n.works === false && !lic,
+      && n.works === false,
       "ls15b the trial ended at the service, Check now takes the certificate away, and the cover reads the trial ended, paused, from the service's"
-      + " answer, so the door says so and offers the drafts as files (studio-door-words dw4) (the licence file goes as an everyday entitlement: was its licence file stating that end): "
+      + " answer, so the door says so and offers the drafts as files (studio-door-words dw4): "
       + JSON.stringify(n && (n.error || n.licence)));
     /* What the sign-in's own look at the teams asked of the thread while the trial still ran is not of the time after its end. */
     reached.splice(0);
@@ -878,7 +914,7 @@ LEGS.ls16 = async () => {
 };
 
 /* The signing key's secret is hex. An epoch key finding 4 keeps is 32 bytes sealed as base64. ls18 and ls19 count signing-key
-   unlocks only, and of those only the absorb's (absorbRig, below): the watch unlocks once for the pause note when a focus saw a
+   unlocks only, and of those only the absorb's (absorbRig, below): the watch unlocks once for the desks' sign-ins when a focus saw a
    change, and the relay's own signing unlocks the same key many times. The epoch key is read to see it is already kept, handed to
    the running syncer, used when a changed folder is landed, and loaded when a new lead restarts the syncer. */
 function countsAsSigningUnlock(plain) {
@@ -916,6 +952,7 @@ LEGS.ls17 = async () => {
   const pair = await Sign.makePair();
   const keyDoc = Sign.osFile(pair, vault.encryptString(pair.der));
   fs.writeFileSync(sh.keyFile(), JSON.stringify(keyDoc, null, 1) + "\n");
+  seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
 
   const shellMod = () => nodeRequire(path.join(ROOT, "shell", "main.js"));
   /* A focus starts a look; the count is taken once no look is still running. */
@@ -949,8 +986,8 @@ LEGS.ls17 = async () => {
 /* THE ABSORB MEMO OVER A RELAY TEAM (ls18, ls19). The watch reads the mirror of each relay team, and absorbLeadFolder memoises
    the team file's rev and lead per folder: a look where only a desk's file changed returns before keySecret("open") and
    absorbLeadBook. What the memo decides is that call, so the count is it: an unlock of the signing key made by keySecret while
-   absorbLeadFolder awaits it, told apart by the call's own stack. The relay's own signing and the watch's unlock for the pause
-   note open the same key and are not this count; the watch's unlock is counted beside it, as the control that a look saw the
+   absorbLeadFolder awaits it, told apart by the call's own stack. The relay's own signing and the watch's unlock for the
+   desks' sign-ins open the same key and are not this count; the watch's unlock is counted beside it, as the control that a look saw the
    desk's file at all. A renamed keySecret or absorbLeadFolder counts nothing and turns the legs red, never green. */
 const stackHas = (...names) => {
   const was = Error.stackTraceLimit;
@@ -974,7 +1011,7 @@ async function absorbRig(name, o) {
       if (countsAsSigningUnlock(plain)) {
         n.signing++;
         if (stackHas("keySecret", "absorbLeadFolder")) n.absorbs++;
-        else if (stackHas("keySecret", "watchUnlock")) n.watch++;
+        else if (stackHas("keySecret", "watchOnce")) n.watch++;
       }
       return plain;
     },
@@ -982,6 +1019,7 @@ async function absorbRig(name, o) {
   const { ud, sh } = await world(name, { safeStorage: vault, seat: true });
   const pair = await Sign.makePair();
   fs.writeFileSync(sh.keyFile(), JSON.stringify(Sign.osFile(pair, vault.encryptString(pair.der)), null, 1) + "\n");
+  seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
   const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32), rt = Rl.relayId();
   const teamsFile = Store.teamsFile(ud), ring = { format: 1, kind: "etiuda-ring", keys: [] };
   fs.writeFileSync(teamsFile, JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: {
@@ -1041,6 +1079,7 @@ async function absorbRig(name, o) {
   const leadMoves = async () => {
     const pair2 = await Sign.makePair();
     fs.writeFileSync(sh.keyFile(), JSON.stringify(Sign.osFile(pair2, vault.encryptString(pair2.der)), null, 1) + "\n");
+    seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
     await Team.writeTeam(mirror, teamOf(pair2, 2), { key: sh.keyFile(), passphrase: pair2.der });
   };
   const revOf = async () => { const h = await Team.heldTeam(mirror, { key: sh.keyFile() }); return h && h.team ? Number(h.team.rev) : null; };
@@ -1107,8 +1146,7 @@ LEGS.ls19 = async () => {
 const ROUTE_FIELDS = { "check": ["lead", "sig", "t"] };
 /* THE PAID END (by ruling, a paid licence that ends stops Studio as it
    stops the desk): past a paid licence's end the service answers a check ended "expired", and Studio takes it as it takes a refund, its own
-   certificate taken away so it stops. Since the licence file goes as an everyday entitlement, nothing is written or
-   set aside: these checks said the file was set aside as .ended, and .ended-2 on a second end. */
+   certificate taken away so it stops. */
 LEGS.ls21 = async () => {
   const { svc, sh } = await world("ls21");
   try {
@@ -1116,41 +1154,31 @@ LEGS.ls21 = async () => {
     const setPaid = (ms) => svc.db.raw.prepare("UPDATE licences SET paid_until = ? WHERE id = ?").run(ms, id);
     setPaid(Date.now() + 1500);
     const r0 = await signedIn(sh, svc);
-    const file = sh.licenceFile(), aside = file + Client.ENDED;
-    check(r0 && !r0.error && r0.licence && r0.licence.status === "active" && r0.works === true && !fs.existsSync(file),
-      "ls21a signed in before the paid end, the cover reads the licence active and the Studio works, no file written (was: Check now writes"
-      + " the licence, its file stating its paid end): " + JSON.stringify(r0 && (r0.error || [r0.licence.status, r0.works])));
+    check(r0 && !r0.error && r0.licence && r0.licence.status === "active" && r0.works === true,
+      "ls21a signed in before the paid end, the cover reads the licence active and the Studio works: " + JSON.stringify(r0 && (r0.error || [r0.licence.status, r0.works])));
     await wait(1600);
     const r1 = await sh.ask("studio:licence-check");
     const st1 = sh.state();
-    /* Moved: old "...the Studio stops, reading no licence, nothing set aside" (status "none"); new: it
-       reads the licence as ended (status "paid-ended", the service's PAID_ENDED kept as signinEnded), so the door says so with Buy. */
-    check(!fs.existsSync(file) && !fs.existsSync(aside) && r1 && !r1.error && r1.licence && r1.licence.status === "paid-ended" && r1.works === false
+    /* The licence reads as ended (status "paid-ended", the service's PAID_ENDED kept as signinEnded), so the door says so with Buy. */
+    check(r1 && !r1.error && r1.licence && r1.licence.status === "paid-ended" && r1.works === false
       && !(st1.seatCerts && st1.seatCerts.studio) && st1.by === "signin" && st1.lead === sh.lead() && typeof st1.signinCode === "string" && st1.signinEnded === true,
-      "ls21b past the paid end, Check now takes the certificate away and the Studio stops, reading the licence as ended (paid-ended), nothing set aside; the sign-in,"
-      + " its key and its seat's code stay (was: the file set aside as .ended; then: reading no licence): " + JSON.stringify([fs.existsSync(aside), r1 && (r1.error || [r1.licence.status, r1.works]), st1.by]));
+      "ls21b past the paid end, Check now takes the certificate away and the Studio stops, reading the licence as ended (paid-ended); the sign-in,"
+      + " its key and its seat's code stay: " + JSON.stringify([r1 && (r1.error || [r1.licence.status, r1.works]), st1.by]));
     setPaid(Date.now() + 365 * DAY);
     await sh.ask("studio:licence-check");
     const r2 = await signedIn(sh, svc), g2 = grantFor(sh.grantFile());
-    check(r2 && !r2.error && r2.licence && r2.licence.status === "active" && r2.works === true && holds(g2, sh.lead()) && g2.paid === true && !fs.existsSync(aside),
-      "ls21c paid again, signing in brings the certificate and the licence back, active, with a paid grant, nothing set aside (was: the next"
-      + " Check now brought the file back): " + JSON.stringify(r2 && (r2.error || [r2.licence.status, r2.works])));
-    setPaid(Date.now() - 1000);
-    await sh.ask("studio:licence-check");
-    check(!fs.existsSync(file) && !fs.existsSync(aside) && !fs.existsSync(aside + "-2"),
-      "ls21d ended a second time, nothing is set aside, there being no file (was: the file went to .ended-2 beside the first): "
-      + JSON.stringify([fs.existsSync(aside), fs.existsSync(aside + "-2")]));
+    check(r2 && !r2.error && r2.licence && r2.licence.status === "active" && r2.works === true && holds(g2, sh.lead()) && g2.paid === true,
+      "ls21c paid again, signing in brings the certificate and the licence back, active, with a paid grant: " + JSON.stringify(r2 && (r2.error || [r2.licence.status, r2.works])));
   } finally { sh.done(); }
   const { svc: s2, sh: h2 } = await world("ls21-refund");
   try {
     const { id } = s2.licence();
     await signedIn(h2, s2);
-    const file = h2.licenceFile();
     s2.db.raw.prepare("UPDATE licences SET refunded = 1 WHERE id = ?").run(id);
     const r = await h2.ask("studio:licence-check");
-    check(!fs.existsSync(file) && !fs.existsSync(file + Client.ENDED) && r && !r.error && r.licence && r.licence.status === "none" && r.works === false,
-      "ls21e a refund at Check now takes the certificate away and the Studio stops, reading no licence, nothing moved (was: the licence file"
-      + " moved to .ended): " + JSON.stringify([fs.existsSync(file + Client.ENDED), r && (r.error || [r.licence.status, r.works])]));
+    check(r && !r.error && r.licence && r.licence.status === "none" && r.works === false,
+      "ls21e a refund at Check now takes the certificate away and the Studio stops, reading no licence: "
+      + JSON.stringify([r && (r.error || [r.licence.status, r.works])]));
   } finally { h2.done(); }
 };
 
@@ -1160,10 +1188,10 @@ const LIC_A = "a".repeat(32), LIC_B = "b".repeat(32);
 async function twoLicences(name, said) {
   const ud = path.join(SCRATCH, name);
   fs.mkdirSync(ud, { recursive: true });
-  await seatWorld(ud);
+  const env = await seatWorld(ud);
   const [status, body] = said || [200, { ok: true, orgDesks: true, coadmin: "c".repeat(32), seats: [] }];
   const yes = { fetch: async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }) };
-  const sh = await loadShell(ud, yes);
+  const sh = await loadShell(ud, yes, { env });
   await sh.mod.makeKey();
   sh.setState(Object.assign({}, sh.state(), { by: "signin", provider: "microsoft", lead: sh.lead(), signinOwner: true, orgDesks: false, licenceRef: LIC_A,
     signinAdministers: [{ licence: LIC_A, name: "A", role: "owner", held: 1, of: 2 }, { licence: LIC_B, name: "B", role: "coadmin", held: 1, of: 2 }] }));
@@ -1305,7 +1333,7 @@ LEGS.ls10c = () => {
 LEGS.ls11 = async () => {
   const dir = path.join(SCRATCH, "ls11");
   fs.mkdirSync(dir, { recursive: true });
-  const lead = newKey(), ctx = { lead: lead.pub, now: Date.now(), licenceFile: path.join(dir, L.LICENCE_FILE),
+  const lead = newKey(), ctx = { lead: lead.pub, now: Date.now(), dir,
     grantFile: path.join(dir, "relay-grant.json"), trustedKey: ROOTK.pub, roots: [ROOTK.pub] };
   const svc = service();
   svc.licence({ owner: "ls11-first", leads: ["ls11-second"] });
@@ -1320,42 +1348,24 @@ LEGS.ls11 = async () => {
   const strayLicence = await L.createTestLicence({ org: "Stray" }, OTHER.privateKey, "stray");
   const r1 = await Client.take(Object.assign({}, a, { grant: forgedGrant, licence: strayLicence }), ctx);
   check(a.ok === true && r1.grant.indexOf("refused:") === 0 && r1.licence === "refused:signature"
-    && !fs.existsSync(ctx.grantFile) && !fs.existsSync(ctx.licenceFile),
+    && !fs.existsSync(ctx.grantFile),
     "ls11a a grant naming another key and a licence the root did not stand behind are refused, and nothing is written: " + JSON.stringify(r1));
   const r2 = await Client.take(Object.assign({}, a, { revoked: listOf([SERVICEK.pub], 4) }), ctx);
-  check(r2.revoked === "kept" && r2.licence === "refused:revoked" && !fs.existsSync(ctx.licenceFile),
+  check(r2.revoked === "kept" && r2.licence === "refused:revoked",
     "ls11b a list naming the service's key, arriving with its licence, refuses that licence in the same answer: " + JSON.stringify(r2));
   check(r2.grant === "refused:revoked" && !fs.existsSync(ctx.grantFile),
     "ls11c and the grant that key signed, in the same answer, is refused and not written (E1): " + JSON.stringify(r2.grant));
-  /* E2: a licence the root signed by hand, held, is never written over by the service's. */
-  const dir2 = path.join(SCRATCH, "ls11-hand");
+  /* A licence is judged and written nowhere, a trial's as any other. */
+  const dir2 = path.join(SCRATCH, "ls11-kept"), lead2 = newKey(), open2 = { privateKey: lead2.privateKey, public: lead2.pub };
   fs.mkdirSync(dir2, { recursive: true });
-  const ctx2 = Object.assign({}, ctx, { licenceFile: path.join(dir2, L.LICENCE_FILE), grantFile: path.join(dir2, "relay-grant.json") });
-  const hand = await L.createTestLicence({ org: "By Hand", seats: 5 }, ROOTK.privateKey, "etiuda-root");
-  fs.writeFileSync(ctx2.licenceFile, JSON.stringify(hand));
-  const handBytes = fs.readFileSync(ctx2.licenceFile);
-  const lead2 = newKey(), open2 = { privateKey: lead2.privateKey, public: lead2.pub };
-  const a2 = await signInWith(open2, "ls11-second");
-  const r3 = await Client.take(a2, Object.assign({}, ctx2, { lead: lead2.pub }));
-  const svcOver = path.join(dir2, "svc"), ctx3 = Object.assign({}, ctx2, { lead: lead2.pub, licenceFile: path.join(svcOver, L.LICENCE_FILE) });
-  fs.mkdirSync(svcOver, { recursive: true });
-  fs.writeFileSync(ctx3.licenceFile, JSON.stringify(a2.licence));
-  const svcBefore = fs.readFileSync(ctx3.licenceFile, "utf8");
-  const r4 = await Client.take(Object.assign({}, a2, { licence: Object.assign({}, a2.licence) }), ctx3);
-  check(a2.ok === true && r3.licence === "held-by-hand" && Buffer.compare(fs.readFileSync(ctx2.licenceFile), handBytes) === 0
-    && r3.grant === "kept" && r4.licence === "kept" && fs.readFileSync(ctx3.licenceFile, "utf8") === svcBefore,
-    "ls11d a licence the root signed by hand is never written over by the service's, while the grant is kept, and a service licence is"
-    + " judged and written nowhere, the file there left as it was (the licence file goes as an everyday entitlement: was renewed over a service licence) (E2): " + JSON.stringify([r3.licence, r3.grant, r4.licence]));
-  /* A trial's licence never takes the place of a full licence held and accepted; over a trial's own it is kept. */
+  const ctx2 = Object.assign({}, ctx, { lead: lead2.pub, dir: dir2, grantFile: path.join(dir2, "relay-grant.json") });
+  const a2 = await signInWith(open2, "ls11-second"), r3 = await Client.take(a2, ctx2);
   const trialDoc = await L.createTestTrialLicence({ issued: new Date().toISOString().slice(0, 10), ends: Date.now() + 5 * DAY, via: DELEGATION },
     SERVICEK.privateKey, SERVICEK.id);
-  const r5 = await Client.take({ ok: true, licence: trialDoc }, ctx3);
-  const dir4 = path.join(SCRATCH, "ls11-trial"), ctx4 = Object.assign({}, ctx3, { licenceFile: path.join(dir4, L.LICENCE_FILE) });
-  fs.mkdirSync(dir4, { recursive: true });
-  const r6 = await Client.take({ ok: true, licence: trialDoc }, ctx4);
-  check(r5.licence === "held-licence" && L.readLicenceFile(ctx3.licenceFile).kind === L.LICENCE_KIND
-    && r6.licence === "kept" && !fs.existsSync(ctx4.licenceFile),
-    "ls11f a trial's licence is never written over a full licence held, and where none is it is judged and written nowhere (the licence file goes as an everyday entitlement: was kept there): " + JSON.stringify([r5.licence, r6.licence]));
+  const r4 = await Client.take({ ok: true, licence: trialDoc }, ctx2);
+  check(a2.ok === true && r3.licence === "kept" && r3.grant === "kept" && r4.licence === "kept" && fs.readdirSync(dir2).join() === "relay-grant.json",
+    "ls11d a licence the service answers, a trial's as any other, is judged and written nowhere, and the grant alone is kept: "
+    + JSON.stringify([r3.licence, r3.grant, r4.licence, fs.readdirSync(dir2)]));
   /* Note 4: an answer over 256 KiB is not read. */
   const huge = { ok: true, licence: a2.licence, grant: a2.grant, pad: "x".repeat(300 * 1024) };
   const capped = await Client.quietCheck(async () => ({ status: 200, bytes: Buffer.from(JSON.stringify(huge)) }), open2, Date.now());
@@ -1405,13 +1415,12 @@ LEGS.ls13 = async () => {
 /* STUDIO'S GATE RESTS ON ITS OWN SEAT CERTIFICATE (by ruling, a lead need not work
    offline past the certificate's thirty days).
    A sign-in and its renewal answer a certificate the service signs for this Studio's own key, which Studio keeps; Studio works on it,
-   with no licence file at all; a licence file and a sign-in's state copied to another Studio, under another key, do not make it work,
-   nor does a sign-in's state with a service-issued licence file and no certificate; a licence the root signed by hand works with no
-   sign-in at all, the one narrow path for a customer who cannot sign in; and a licence-service.json another program holds keeps a
-   Studio working on the certificate it already verified. */
+   and on nothing else; a sign-in's state copied to another Studio, under another key, do not make it work,
+   nor does a sign-in's state with no certificate; and a licence-service.json another program holds keeps a Studio working on the certificate
+   it already verified. */
 LEGS.lsx1 = async () => {
   const { ud, svc, sh } = await world("lsx1");
-  let sh2 = null, sh3 = null, sh4 = null, shDone = false;
+  let sh2 = null, sh3 = null, shDone = false;
   try {
     svc.licence({ org: "Kappa Tools", seats: 2 });
     const r = await signedIn(sh, svc);
@@ -1422,7 +1431,7 @@ LEGS.lsx1 = async () => {
       + JSON.stringify(r && (r.error || (cert ? [cert.desk === lead, cert.until - cert.issued] : Object.keys(st.seatCerts || {})))));
     const noFile = await sh.ask("studio:licence");
     check(noFile && !noFile.error && noFile.works === true,
-      "lsx1b with its licence file gone, a Studio holding its own certificate works: " + JSON.stringify(noFile && (noFile.error || noFile.works)));
+      "lsx1b a Studio holding its own certificate, and no licence file, works: " + JSON.stringify(noFile && (noFile.error || noFile.works)));
     const stateAt = path.join(ud, "licence-service.json"), realRead = fs.readFileSync;
     await sh.ask("studio:licence");
     fs.readFileSync = function (p, ...rest) {
@@ -1439,16 +1448,15 @@ LEGS.lsx1 = async () => {
       "lsx1f with licence-service.json held by another program, the Studio keeps working on the certificate it already verified: "
       + JSON.stringify(held && (held.error || held.works)));
     sh.done(); shDone = true;
-    /* A2: the other Studio holds a key of its own (made while a root-signed licence let it work), then takes this Studio's files. */
+    /* A2: the other Studio holds a key of its own (made while a seat let it work), then takes this Studio's files. */
     const w2 = await world("lsx1-copy", { seat: true });
     sh2 = w2.sh;
     await sh2.mod.makeKey();
-    fs.rmSync(sh2.licenceFile(), { force: true }); /* the root's licence that let it make its key: the copy is the first Studio's alone */
     fs.copyFileSync(path.join(ud, "licence-service.json"), path.join(w2.ud, "licence-service.json"));
     const copied = await sh2.ask("studio:licence"), lead2 = sh2.lead();
     sh2.done(); sh2 = null;
     check(!!lead2 && lead2 !== lead && copied && !copied.error && copied.works === false,
-      "lsx1c a licence file and a sign-in's state copied to another Studio, under its own key, do not make it work: "
+      "lsx1c a sign-in's state copied to another Studio, under its own key, does not make it work: "
       + JSON.stringify(copied && (copied.error || [copied.works, copied.licence && copied.licence.status])));
     const w3 = await world("lsx1-nocert");
     sh3 = w3.sh;
@@ -1461,43 +1469,21 @@ LEGS.lsx1 = async () => {
     check(noCert && !noCert.error && noCert.works === false && noCert.licence && noCert.licence.status === "none",
       "lsx1d a sign-in's state, under the same key, with what the service said of its licence and no certificate does not make it work: "
       + JSON.stringify(noCert && (noCert.error || [noCert.works, noCert.licence && noCert.licence.status])));
-    const w4 = await world("lsx1-root", { seat: true });
-    sh4 = w4.sh;
-    fs.rmSync(path.join(w4.ud, "licence-service.json"), { force: true });
-    const byHand = await sh4.ask("studio:licence");
-    check(byHand && !byHand.error && byHand.works === true && byHand.by === null,
-      "lsx1e a licence the root signed by hand works with no sign-in at all: " + JSON.stringify(byHand && (byHand.error || [byHand.works, byHand.by])));
-  } finally { if (!shDone) sh.done(); if (sh2) sh2.done(); if (sh3) sh3.done(); if (sh4) sh4.done(); }
+  } finally { if (!shDone) sh.done(); if (sh2) sh2.done(); if (sh3) sh3.done(); }
 };
 
 /* THE LICENCE FILE GOES AS AN EVERYDAY ENTITLEMENT (by ruling):
-   Studio writes no licence file the service issued, and leaves one already on disk in place, byte for byte and unread, even at a
-   paid end; the cover reads the organisation, seats and updates from the service's answer and the certificate; and a lead whose Check now
+   Studio writes no licence file; the cover reads the organisation, seats and updates from the service's answer and the certificate; and a lead whose Check now
    cannot reach the service works on, on the certificate this computer verified. */
 LEGS.lsx2 = async () => {
-  const { ud, svc, sh } = await world("lsx2");
+  const { svc, sh } = await world("lsx2");
   try {
-    const { id } = svc.licence({ org: "Lambda Works", seats: 3 });
+    svc.licence({ org: "Lambda Works", seats: 3 });
     const r = await signedIn(sh, svc);
-    check(r && !r.error && !fs.existsSync(sh.licenceFile()) && r.works === true && r.licence && r.licence.status === "active"
+    check(r && !r.error && !fs.existsSync(sh.leftFile()) && r.works === true && r.licence && r.licence.status === "active"
         && r.licence.org === "Lambda Works" && r.licence.seats === 3 && typeof r.licence.updatesUntil === "string",
       "lsx2a signed in, no licence file is written, the Studio works, and the cover reads the organisation, seats and updates from the"
-      + " service's answer: " + JSON.stringify(r && (r.error || [fs.existsSync(sh.licenceFile()), r.works, r.licence])));
-    /* A licence the service issued, as an older Studio wrote it there. */
-    const old = "window.E_LICENSE = " + JSON.stringify(await L.createTestLicence({ org: "Lambda Works", seats: 3, issued: L.localDay(),
-      updatesUntil: "2027-11-02", via: DELEGATION }, SERVICEK.privateKey, SERVICEK.id)) + ";" + NL;
-    fs.writeFileSync(sh.licenceFile(), old);
-    svc.db.raw.prepare("UPDATE licences SET paid_until = ? WHERE id = ?").run(Date.now() - 1000, id);
-    const ended = await sh.ask("studio:licence-check");
-    const stays = fs.existsSync(sh.licenceFile()) && fs.readFileSync(sh.licenceFile(), "utf8") === old && !fs.existsSync(sh.licenceFile() + Client.ENDED);
-    /* Moved: the cover read "none" at the paid end; it reads "paid-ended", which the door says as an
-       ended licence with Buy or the portal (tests/studio-buy-path.mjs sbuy15). Old: "...which stops the Studio, its cover the door's stopped
-       state that offers the drafts as files and Check now (studio-door-words dw6)". */
-    check(stays && ended && !ended.error && ended.works === false && ended.by === "signin" && ended.licence && ended.licence.status === "paid-ended",
-      "lsx2b a licence file already on disk is left in place, byte for byte, and set aside never, even at a paid end, which stops the Studio,"
-      + " its cover reading the licence as ended (paid-ended), the door's stopped state that offers the drafts as files and Check now (studio-door-words dw6): "
-      + JSON.stringify(ended && (ended.error || [stays, ended.works, ended.licence && ended.licence.status])));
-    svc.db.raw.prepare("UPDATE licences SET paid_until = ? WHERE id = ?").run(Date.now() + 365 * DAY, id);
+      + " service's answer: " + JSON.stringify(r && (r.error || [fs.existsSync(sh.leftFile()), r.works, r.licence])));
     await signedIn(sh, svc);
     const real = svc.fetch;
     svc.fetch = async () => { throw new Error("offline"); };
@@ -1560,23 +1546,15 @@ LEGS.lsx3 = async () => {
 /* ---- the plants: one guarding line changed in a copy of the tree, one leg run there --------------------------------- */
 
 const PLANTS = [
-  /* client-licence-write (ls1) and client-aside-kept (ls21) no longer guard a write or a rename: since the licence file goes as an everyday
-     entitlement, take writes and moves nothing. The marks stay on the lines that say what take judged; lsx2 holds
-     that nothing is written or set aside. */
   { leg: "ls1", file: "src/licence-client.mjs", mark: "client-grant-write", line: "    ;" },
   { leg: "ls11", file: "src/licence-client.mjs", mark: "client-licence", line: "    const v = { valid: true, reason: null };" },
   { leg: "ls11", file: "src/licence-client.mjs", mark: "client-grant", line: "    const signed = null;" },
   { leg: "ls11", file: "src/licence-client.mjs", mark: "client-grant-revoked", line: "      : null;" },
-  { leg: "ls11", file: "src/licence-client.mjs", mark: "client-by-hand", line: "    const byHand = false;" },
-  { leg: "ls11", file: "src/licence-client.mjs", mark: "client-trial-over-full", line: "    const overFull = false;" },
-  /* trial-paused and eval-paused are no longer proved here: the sentence they guard is reached only through a Studio that works and is paused,
-     and none is (a trial ended or no licence is a Studio that does not work, refused as a stop before notPaused is asked). The marks stay in
-     shell/main.js, which the plant guard keeps; plant-hold refuses their removal. */
   { leg: "ls11", file: "src/licence-client.mjs", mark: "client-cap", line: "  ;" },
   { leg: "ls8", file: "src/licence-client.mjs", mark: "client-check-body", line: "  return call(ask, \"check\", { lead, t, sig: signHex(open, Q.checkBytes({ lead, t })), proofs: [] });" },
   /* g3-handler is no longer proved here: ls2 reaches the grant check only signed in, under a
-     grant that holds, and a Studio nobody signed in to is refused as a stop before it. relay-studio rs926e and rs935d plant the
-     same mark and prove it. */
+     grant that holds, and a Studio nobody signed in to is refused as a stop before it. relay-studio rs935d plants the same mark
+     and proves it. */
   { leg: "ls9", file: "src/licence-client.mjs", mark: "client-never", line: "  if (!lead) return \"none\"; if (!s.by) return \"check\";" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-revoked", line: "    writeJson(rf, a.revoked);" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-due", line: "  return \"none\";" },
@@ -1590,9 +1568,6 @@ const PLANTS = [
   { leg: "ls5", file: "shell/main.js", mark: "s6-check", line: "  let a = { ok: false, reason: \"unreached\" };" },
   /* k10-unspent stood here on ls14; it went with the restore it guarded (B1b). */
   { leg: "ls14", file: "shell/main.js", mark: "k10-mark", line: "" },
-  { leg: "ls20", file: "src/licence-client.mjs", mark: "s4-before-moved", line: "  if (true) return { answer: a, state: next };" },
-  { leg: "ls20", file: "src/licence-client.mjs", mark: "s4-before-sealed", line: "" },
-  { leg: "ls20", file: "shell/main.js", mark: "s4-moved-said", line: "    signinMoved: false," },
   { leg: "ls14", file: "shell/main.js", mark: "k10-spend", line: "" },
   { leg: "ls14", file: "shell/main.js", mark: "k10-relay", line: "  return true;" },
   { leg: "ls14", file: "shell/main.js", mark: "k10-made", line: "" },
@@ -1611,7 +1586,7 @@ const PLANTS = [
   { leg: "lsx1", file: "src/licence-client.mjs", mark: "studio-keep", line: "  const studio = null;" },
   { leg: "lsx3", file: "shell/main.js", mark: "state-read", line: "  catch { throw new Error(\"the state does not parse\"); }" },
   { leg: "lsx3", file: "shell/main.js", mark: "state-seat", line: "  catch (e) { held = !!e && [\"EPERM\", \"EACCES\", \"EBUSY\"].indexOf(e.code) >= 0; if (!held) throw e; st = null; }" },
-  { leg: "lsx1", file: "shell/main.js", mark: "works-seat", line: "  return !!lic && lic.root === true && [\"trial\", \"active\", \"held\"].indexOf(lic.status) >= 0;" },
+  { leg: "lsx1", file: "shell/main.js", mark: "works-seat", line: "  try { works = true; } catch { works = false; }" },
   { leg: "lsx1", file: "shell/main.js", mark: "seat-held", line: "  const cert = held ? null" },
   { leg: "lsx1", file: "shell/main.js", mark: "seat-check", line: "  if (false) return false;" },
   { leg: "ls15", file: "src/licence-client.mjs", mark: "studio-over", line: "  if (false) {" },

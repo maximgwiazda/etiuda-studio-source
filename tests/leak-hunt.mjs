@@ -123,7 +123,7 @@ import { Worker } from "node:worker_threads";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import Module from "node:module";
-import { seatEnvSync } from "./seated.mjs";
+import { withGateOpen } from "./seated.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -231,8 +231,6 @@ async function child() {
   try {
     const S = await import(pathToFileURL(path.join(TREE, "src", "studio.mjs")).href);
     fs.mkdirSync(UD, { recursive: true });
-    /* A Studio that works, as a lead's does: signed in under a trial a throwaway root signed (the gate refuses a publish of one that does not). */
-    Object.assign(process.env, seatEnvSync(UD, {}));
     /* SETUP, before the publish phase: a project over one card, a share beside it. */
     const made = await S.newProject(PROJECTS, "Signed", [{ code: "en", name: "English" }]);
     const shelf = (await S.addTag(made.dir, "shelf", { en: "General" })).tag.id;
@@ -272,7 +270,9 @@ async function child() {
     const watched = watchElectron(electron, L);
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? watched : load.apply(this, arguments); };
-    try { createRequire(SELF)(path.join(TREE, "shell", "main.js")); } finally { Module._load = load; }
+    /* The gate stands open: a Studio whose key does not open, or is missing, holds no seat, and the hunt is over what its publish would do. */
+    const MAIN = path.join(TREE, "shell", "main.js");
+    try { withGateOpen(MAIN, () => createRequire(SELF)(MAIN)); } finally { Module._load = load; }
     for (let i = 0; i < 1250 && !windows.length; i++) await new Promise((r) => setTimeout(r, 20));
     if (!windows.length) { fail("the shell made no window"); process.exitCode = 3; return; }
     const wc = windows[0].webContents;

@@ -51,8 +51,7 @@ import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags, flagDigest, passedEntries,
   writeFlagStore, flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered, removedAt } from "./flags.mjs";
-import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
-import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, pressesIn, othersOwe, sendOwed, takeIn, otherStands } from "./publish.mjs";
+import { draftPrint, nothingNew, owedLast, finishPublish, pressesIn, othersOwe, sendOwed, takeIn, otherStands } from "./publish.mjs";
 import { keepAsks } from "./authored.mjs";
 import { baseHeld as revisionHeld } from "./authored-place.cjs";
 import { authoredHomes } from "./authored-home.mjs";
@@ -6917,28 +6916,6 @@ async function setStatsSpan(dir, span, o) {
  * dialog that predicts differently from the act it introduces is worse than one that predicts
  * nothing.
  */
-/** The licence as the cover says it: the state publishFull will act on and the file it was read
- *  from, which no other screen names. A full licence moves with no calendar day, and a trial's clock
- *  is the one src/licence.mjs reads. */
-async function licenceLine(o) {
-  const opts = o || {};
-  const at = opts.licenceFile ? path.resolve(String(opts.licenceFile)) : null;
-  const read = await licenceState(readLicenceFile(at), { file: at, now: opts.now,
-    trustedKey: opts.trustedKey, released: opts.released, seen: opts.seen && typeof opts.seen === "object" ? opts.seen : undefined });
-  /* A licence the root signed, from its file; else this Studio's own certificate, with what the service said of the licence (`shown`),
-     never a licence file the service issued (the shell's licenceShown says the same on the Licence cover). */
-  const s = opts.shown && typeof opts.shown === "object" ? opts.shown : null, ends = s && Number.isSafeInteger(s.trialEnds) ? s.trialEnds : null;
-  const seated = !read.root && seatHolds(Object.assign({}, opts, { licenceFile: at }), at);
-  const st = read.root ? read
-    : seated && ends !== null ? { status: "trial", canPublish: true, trial: { until: localDay(new Date(ends)), ends, over: false, signed: true } }
-    : seated ? { status: "active", canPublish: true, org: s && s.org, seats: s && s.seats, devicesEach: s && s.seats ? 3 : null, updatesUntil: s && s.updatesUntil }
-    : { status: "none", canPublish: false, unusable: read.status === "none" ? read.unusable : null };
-  return { status: st.status, canPublish: !!st.canPublish, paused: !!st.paused, file: at,
-           org: st.org || null, seats: st.seats || null, devicesEach: st.devicesEach || null,
-           updatesUntil: st.updatesUntil || null, paidUntil: st.paidUntil || null,
-           trial: st.trial || null, unusable: st.unusable || null };
-}
-
 /** The team's newer revision of the catalog `p` (readProject) at `home`, as the publisher finds it (src/publish.mjs newerHeld), taken into the
  *  Archive: {ahead, newer}, `ahead` the publisher's own count. `name` is the file's, the fixed one where none is given. */
 function newerFor(home, p, opts, name) {
@@ -7205,7 +7182,6 @@ async function publishPlan(dir, opts) {
     noGreeting: noGreetingIn(p.draft),
     /* The codes the lead's note can be written in, one box each on the cover. */
     langs: (p.draft.langs || []).map(l => l.code),
-    licence: await licenceLine(opts),
     strip: await stripFor(home, p.draft),
     where: planFolder && !(places[0] && places[0].beside) ? folderCheck(planFolder, home) : null,
     /* Whether an edition already out was signed, so the cover can say an unsigned one will not go (src/publish.mjs signedEarlier,
@@ -7375,13 +7351,8 @@ async function publishNow(home, opts) {
       press: typeof opts.press === "string" ? opts.press : "",
       now: typeof opts.now === "string" ? opts.now : null,
       fileName: typeof opts.fileName === "string" ? opts.fileName : undefined,
-      licenceFile: opts.licenceFile,
-      seen: opts.seen && typeof opts.seen === "object" ? opts.seen : undefined,
-      seat: opts.seat && typeof opts.seat === "object" ? opts.seat : undefined,
       userData: opts.userData,
       teamsFile: opts.teamsFile,
-      trustedKey: opts.trustedKey,
-      released: opts.released,
       leadKey: opts.leadKey,
       teamKeys: opts.teamKeys,
       pendingKeys: opts.pendingKeys,
@@ -8804,7 +8775,7 @@ async function modelDraftAccept(dir, id, edit, o) {
 }
 
 export { listProjects, authoredCatalogs, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
-         keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
+         keptTabs, openTabs, signingKey, defaultKeyFile,
          publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, answeredDecide as decideProposal, revertProposalMarks, undoAnswer,

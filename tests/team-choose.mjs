@@ -35,7 +35,6 @@
  * tcP   plants proved in a scratch copy
  */
 import { quietSync } from "./reg-stand-on.mjs";
-import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -51,7 +50,7 @@ import * as Ring from "../src/ring.mjs";
 import * as Pub from "../src/publish.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, seatState } from "./seated.mjs";
 import { publishAt } from "./plain-publish.mjs";
 import { cacheMark, dropSince } from "./cache-drop.mjs";
 import { ON_RELAY, relayTeamAt } from "./relay-team.mjs";
@@ -131,7 +130,7 @@ async function placeWorld(tag, o) {
   const teamKeys = { [teamId]: { 1: teamKey } };
   const sealed = await relayTeamAt(A, { key: keyPath, passphrase: PASS, teamId, teamKeys });
   Store.chooseSealed(tf, teamId, true, share, sealed.written);
-  const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, ...(await licensedOpts()) };
+  const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS };
   if (!(o && o.quietA)) await publishAt(Studio, A, share, Object.assign({ notes: "A one.", now: "2026-11-08T07:00:00.000Z", teamKeys }, signed));
   await publishAt(Studio, B, own, Object.assign({ notes: "B one.", now: "2026-11-08T07:05:00.000Z", teamKeys: {} }, signed));
   const idOf = (dir) => String(Pub.readProject(dir).draft.id);
@@ -164,7 +163,7 @@ async function relayWorld(tag) {
 // ---- the shell, under a stub electron ---------------------------------------------------------------------------------------------
 /* A lead signed in, the path a customer walks: with a provider offered, a Studio nobody signed in to holds publishing to a team,
    statistics and proposals (night decision 16; sign-in.mjs si77 and licence-studio ls16a hold that state). */
-const signedIn = (ud) => fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
+const signedIn = (ud) => seatState(path.join(ud, "licence-service.json"), { by: "signin", provider: "microsoft" });
 async function loadShell(ud, thread, more) {
   const Module = nodeRequire("node:module");
   const main = path.join(ROOT, "shell", "main.js"), ui = path.join(ROOT, "ui", "index.html");

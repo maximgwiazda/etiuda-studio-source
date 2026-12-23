@@ -16,7 +16,6 @@
  *
  * TRAY_MORE_ONLY=<leg> runs one leg. WHAT IT CANNOT SEE: the real window. Node only, no Electron window.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

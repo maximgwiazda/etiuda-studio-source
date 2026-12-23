@@ -11,7 +11,6 @@
  * read. Markup, state and files only: the motion and the look are not held here.
  */
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

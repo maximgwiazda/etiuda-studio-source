@@ -45,7 +45,6 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { tokensMet } from "../src/placeholders.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { publishAt } from "./plain-publish.mjs";
-import { licensedOpts } from "./licensed.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -650,7 +649,7 @@ async function main(argv) {
       await S.saveVariables(c11.dir, { list: [{ name: "NAME_VOCATIVE", rules: VARS.varAddressRules("titleFirst", "titleSurname") }] });
       const share = path.join(root, "share-published-then-opened");
       fs.mkdirSync(share, { recursive: true });
-      const pub = await wire(publishAt(S, c11.dir, share, Object.assign({ notes: "one" }, await licensedOpts())));
+      const pub = await wire(publishAt(S, c11.dir, share, { notes: "one" }));
       const raw11 = fs.readFileSync(path.join(c11.dir, DRAFT_FILE), "utf8");
       const o11 = await wire(S.openProject(c11.dir));
       const since11 = await wire(S.changedSince(c11.dir));

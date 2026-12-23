@@ -56,8 +56,6 @@ const HELPERS = {
   "tests/install-plan.mjs": "the plan install-plan-selftest drives; it does not install",
   "tests/install-guard.cjs": "the read-only guard the installer legs require, not a gate (its leg is tests/install-guard-selftest.js)",
   "tests/installer.mjs": "machine gate, npm run installer; it builds and installs, so it is not in either chain",
-  "tests/licensed.mjs": "the paid licence a leg that publishes through the node modules puts beside it first (a publish with no licence refuses), not a gate",
-  "tests/licensed-env.mjs": "the import that puts tests/licensed.mjs's licence on a whole process, not a gate",
   "tests/launch-wait.mjs": "the wait the door calls, not a gate",
   "tests/leak-hunt-preload.cjs": "the preload leak-hunt loads, not a gate",
   "tests/login-run-stub.mjs": "the Windows Run key as Electron keeps it, for reset-studio and settings-prefs, not a gate",

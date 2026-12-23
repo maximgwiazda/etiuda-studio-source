@@ -13,7 +13,6 @@
  *        stand; a retired one stays retired; each with its Undo
  *   as7  an archive that cannot be read is said; a summary never travels with the catalog
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";

@@ -12,7 +12,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
   const {
-    $, ACTS, API, I, S, T, dated, edDay, aiLoad, aiSet, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, listedProjects, nameField,
+    $, ACTS, API, I, S, T, dated, edDay, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
     onlyOf, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
   } = core;
@@ -272,10 +272,10 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       if (moved && gen === ovFill && S.screen === "projects" && S.home === "overview" && !S.cover) { if (S.places) S.places.repaint = true; else paintOverview(true); }
     })();
   }
-  /** The Review's number from the parts studio:review-count read: waiting rows, flags, findings, and the model's drafts only where a service is set. */
+  /** The Review's number from the parts studio:review-count read: waiting rows, flags, findings, and the model's drafts waiting. */
   /** The catalogs whose Review is counted: the leader's own, and each somebody else writes on a team led here. */
   const ovCounted = () => listedProjects().concat(S.authored || []);
-  const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (aiSet() ? r.drafts | 0 : 0); /* plant:rv-draft */
+  const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (r.drafts | 0); /* plant:rv-draft */
   /** What the read of this catalog left, for its present folder facts: { key, gen (the visit it landed in), failed, parts }. */
   const ovReviewEntry = (p) => { const e = ovReview.get(p.dir); return e && e.key === ovFactsKey(p) ? e : null; };
   const ovReviewFailed = (p) => { const e = ovReviewEntry(p); return !!e && e.failed === true; };
@@ -315,7 +315,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const next = () => listed().find((x) => !x.unreadable && !tried.has(x.dir) && (ovReviewPending(x) || ovReviewFailed(x))); /* plant:rv-retry */
     if (!next()) return;
     ovPass = (async () => {
-      if (!S.ai && typeof API.aiSettings === "function") await aiLoad().catch(() => null);
       for (;;) {
         if (S.screen !== "projects" || S.home !== "overview") break; /* plant:rv-leave */
         if (at !== ovRevGen) { tried = new Set(); at = ovRevGen; }

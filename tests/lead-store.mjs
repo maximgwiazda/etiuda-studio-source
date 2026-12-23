@@ -203,8 +203,7 @@ const Computer = await import("../src/computer-key.mjs");
 const Studio = await import("../src/studio.mjs");
 const { keyIdFor, makePair, osFile, readKeyFile, unlockKey, signDocument, signatureHolds, openLeadBox, OS_WRAP } = await import("../src/sign.mjs");
 const { withChannel, withDesk, writeTeam, heldTeam, withName } = await import("../src/team.mjs");
-const { seatEnv } = await import("./seated.mjs");
-const { licensedOpts } = await import("./licensed.mjs");
+const { seatEnv, seatState } = await import("./seated.mjs");
 const { copyPlants } = await import("./plant-copy.mjs");
 const { relayTeamAt } = await import("./relay-team.mjs");
 const { onTeamRecord } = await import("./plain-publish.mjs");
@@ -466,9 +465,9 @@ async function signedIn(svc, ud, keyAt, sub, o) {
   const signed = await Client.signIn(svc.ask, open, "microsoft", idToken(sub, await RQ.signinNonce(own ? own.key : open.public, seed)), Date.now(), seed);
   /* `o.stale`: the sign-in in the browser was more than an hour ago. */
   if (own && o && o.stale) svc.db.raw.prepare("UPDATE computers SET fresh_at = ? WHERE key = ?").run(Date.now() - 2 * HOUR, own.key);
-  fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(Object.assign({ by: "signin", lead: open.public, provider: "microsoft",
+  seatState(path.join(ud, "licence-service.json"), Object.assign({ by: "signin", lead: open.public, provider: "microsoft",
     checked: Date.now(), tried: Date.now(), refreshSealed: Buffer.from(SHELL_VAULT.encryptString("refresh-" + sub)).toString("base64") }, Client.keepWho({}, signed),
-    { signinPerson: labPerson(sub) })));
+    { signinPerson: labPerson(sub) }));
   fs.writeFileSync(path.join(ud, "work-owner.json"), JSON.stringify({ person: labPerson(sub) }));
   return signed;
 }
@@ -501,7 +500,7 @@ async function computerA(world, svc, lab, unpublished) {
   team.roster.find((e) => e.desk.id === desk.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, desk.box.pub, teamId, 1, desk.keyId);
   const written = (await writeTeam(mirror, withChannel(team, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: pass })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
-  if (!unpublished) await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass, ...(await licensedOpts()) });
+  if (!unpublished) await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass });
   const signed = await signedIn(svc, ud, keyAt, "quill-lead");
   /* The catalogs folder the shell lists, named in its store as a folder the person chose (the lab's environment is gone once it loads). */
   fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ root: path.join(lab, "a-projects") }));
@@ -1357,7 +1356,7 @@ async function computers() {
     const teamThere = await until(async () => { await B.shell.fire("focus"); try { return !!(await heldTeam(bMirror, { key: B.keyAt })).team; } catch { return false; } }, 20000);
     const bDir = bCat;
     const pubB = await Studio.publishProject(bDir, { notes: "Edition two, from B.", teamsFile: B.teamsFile, leadKey: B.keyAt, teamKeys: K.teamKeysOf(B.teamsFile, B.vault), key: B.keyAt,
-      passphrase: labSecret(B.keyAt), ...(await licensedOpts()) }).catch((e) => ({ error: String(e && e.message) }));
+      passphrase: labSecret(B.keyAt) }).catch((e) => ({ error: String(e && e.message) }));
     /* The desk holds the team key as its wrap gave it (the wrap's own path is tests/relay-studio.mjs's) and a seat certificate on A's
        licence, as a real desk on the team receives from the service: what is judged here is that the leader's edition from B is taken,
        signed by the leader's key and sealed under the team's. */
@@ -1902,7 +1901,7 @@ function workListCheck() {
   const list = /const WORK_NAMES = \[([\s\S]*?)\];\r?\nconst WORK_FIELDS = \[([^\]]*)\]/.exec(mod) || ["", "", ""];
   const names = [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).concat(["STATE_NAME", "OWN_NAME", "MIRROR_DIR", "LEAD_STATE_NAME", "LEAD_MIRROR_DIR"].filter((k) => list[1].indexOf("leadStoreLib." + k) >= 0).map((k) => LS[k]));
   const fields = [...list[2].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  const STAYS = ["Dictionaries", "studio.json", "licence-service.json", "signin-token.json", "ai-service.json", "ai-key.json", "update-note.json", "key-end-owed-", ".reset-pending",
+  const STAYS = ["Dictionaries", "studio.json", "licence-service.json", "signin-token.json", "ai-service.json", "ai-key.json", "ai-key-managed.json", "update-note.json", "key-end-owed-", ".reset-pending",
     consts.WORK_NAME, "tray-trace.txt", "signing-key.json",
     "people-pictures" /* a copy of what the service holds, removed at a sign-out, at another account and at a start with nobody signed in */], ROW_STAYS = ["adminLicence",
     "offersEnding" /* each row names its own account, and only that account ends what it names */];
@@ -2003,7 +2002,7 @@ async function neverStored() {
     const held = await lookUntil(A, async () => ((await A.shell.mod.leadStoreShown()) || {}).held === true, 20);
     const ls2 = A.shell.mod.leadStoreOf(), own = held ? ls2.places().find((p) => p.by === ls2.me().id) : null;
     const relays = own && Array.isArray(own.copy.relays) ? own.copy.relays.map((r) => r.team) : [];
-    const pub = !keyPub(A) ? { error: "no key here" } : await Studio.publishProject(A.dir, { notes: "Edition two.", leadKey: A.keyAt, teamKeys: K.teamKeysOf(A.teamsFile, A.vault), key: A.keyAt, passphrase: labSecret(A.keyAt), ...(await licensedOpts()) })
+    const pub = !keyPub(A) ? { error: "no key here" } : await Studio.publishProject(A.dir, { notes: "Edition two.", leadKey: A.keyAt, teamKeys: K.teamKeysOf(A.teamsFile, A.vault), key: A.keyAt, passphrase: labSecret(A.keyAt) })
       .catch((e) => ({ error: String(e && e.message) }));
     const owed = relayOwed(A.teamsFile, A.lead.public);
     const sent = await until(async () => { await A.shell.fire("focus"); await wait(250); return relayOwed(A.teamsFile, A.lead.public) === 0; }, 30000);
@@ -2185,7 +2184,7 @@ async function heldAndShort() {
     /* le29: an administrator with no seat who led a team here. */
     const S = await computerOf(w.world, w.svc, w.lab, "e", "quill-lead", { leads: true, used: true });
     w.shells.push(S.shell);
-    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify(Object.assign({}, svcState(S), { signinSeatless: true })));
+    seatState(path.join(S.ud, "licence-service.json"), Object.assign({}, svcState(S), { signinSeatless: true }));
     w.svc.busy.add("quill-lead");
     await lookUntil(S, async () => false, 1);
     const sOut = await S.shell.ask("studio:licence-signout");
@@ -2402,7 +2401,7 @@ async function switchAndRepair() {
     fs.rmSync(at("work-owner.json"), { force: true });
     const st = svcState(A);
     delete st.signinPerson;
-    fs.writeFileSync(at("licence-service.json"), JSON.stringify(st));
+    seatState(at("licence-service.json"), st);
     await A.shell.ask("studio:licence-signout");
     await w.again(A, "a");
     const left35 = personLeft(A.ud), stays35 = fs.existsSync(at("kept-work", "unowned", "teams.json")) && fs.existsSync(at("kept-work", "unowned", "signing-key.json"));
@@ -3106,7 +3105,7 @@ async function keysSpared() {
     const said2 = await pressed(A), done2 = await replacedWhole(A), third = keyPub(A);
     await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return !A.shell.mod.formersNow().length; }, 15000);
     const ends = [await leadsAt(A, A.rt), await leadsAt(A, two.rt)].map((l) => l.join() === third), held = await teamHeld(A, A.teamId), pj = projectOf(A.dir) || {};
-    const pub = await Studio.publishProject(A.dir, { notes: "Edition two.", leadKey: A.keyAt, teamKeys: K.teamKeysOf(A.teamsFile, A.vault), key: A.keyAt, passphrase: labSecret(A.keyAt), ...(await licensedOpts()) }).catch((e) => ({ error: String(e && e.message) }));
+    const pub = await Studio.publishProject(A.dir, { notes: "Edition two.", leadKey: A.keyAt, teamKeys: K.teamKeysOf(A.teamsFile, A.vault), key: A.keyAt, passphrase: labSecret(A.keyAt) }).catch((e) => ({ error: String(e && e.message) }));
     const up = await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return (await relayOwed(A.teamsFile, keyPub(A))) === 0; }, 15000);
     const after = ((await A.shell.ask("studio:licence")) || {}).replacing;
     check(!said2.error && done2 && third !== next && third !== was && ends.every(Boolean) && !!held && held.catalogs.length === 1 && (pj.teams || []).map((r) => r.team).join() === A.teamId && held.roster.some((e) => e.desk.id === A.desk.keyId) && !pub.error && up

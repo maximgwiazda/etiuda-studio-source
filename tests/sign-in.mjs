@@ -240,7 +240,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, keyByShell, seatState } from "./seated.mjs";
 import { textHolder, uiCode, uiSources, uiTexts, UI_TABLE } from "./ui-code.mjs";
 import { dropEntry } from "./cache-drop.mjs";
 import { dayWords } from "./date-words.mjs";
@@ -716,12 +716,12 @@ function codeIn(h) {
   return ["7K3M9QX2RT8VW4ZA", "ZZZZ0000YYYY1111", "MNPQRSTV23456789", "7K3MQ9TV2XRBHN4W", "D9FA4KXM7RWC3TPB", "PQRS2345TVWX6789"]
     .some((c) => flat.indexOf(c) >= 0);
 }
-const HELD0 = { licence: { status: "none", trial: null, unusable: null }, grant: null, by: null, checked: null, keyChanged: false, hasKey: true,
+const HELD0 = { licence: { status: "none", trial: null }, grant: null, by: null, checked: null, keyChanged: false, hasKey: true,
   signing: { keyId: "", problem: null }, signIn: OFFERED, provider: null, signinAsk: false, signinCode: null, signinOwner: false };
 /* A Studio that works on a licence the root signed by hand, nobody signed in: the one Studio where the rail's foot, Account's signed-out
    form and the way in beside a paused act are drawn, since one that does not work shows its door alone. */
-const HAND = Object.assign({}, HELD0, { works: true, licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null, unusable: null } });
-const SIGNED = Object.assign({}, HELD0, { licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null, unusable: null }, by: "signin",
+const HAND = Object.assign({}, HELD0, { works: true, licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null } });
+const SIGNED = Object.assign({}, HELD0, { licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null }, by: "signin",
   provider: "microsoft", signinCode: SIGNED_CODE, signinOwner: false, checked: "2026-11-11", checkedAt: Date.UTC(2026, 10, 11, 13, 2), unanswered: false });
 /** Studio's page over `held`, what studio:licence answers, started as boot starts it: who is signed in read first where sign-in is
  *  offered, then the first paint on Overview. Every channel call is kept in `calls` as "name" or "name:arg,arg". */
@@ -764,8 +764,8 @@ async function clockHeard(w) {
 async function shellOn(o = {}) {
   const Module = require("node:module"), ud = path.join(A5_SCRATCH, "profile-" + (++shells));
   fs.mkdirSync(ud, { recursive: true });
-  /* A Studio that works, as a lead's does (the gate refuses every closed channel of one that does not): signed in under a trial a
-     throwaway root signed. `o.stopped` leaves the profile bare, and a leg that writes licence-service.json itself puts its own state. */
+  /* A Studio that works, as a lead's does (the gate refuses every closed channel of one that does not): signed in, with a seat under a
+     throwaway root. `o.stopped` leaves the profile bare, and a leg that writes licence-service.json itself puts its own state. */
   const seated = o.stopped === true ? {} : await seatEnv(ud, true, o.env);
   const handlers = {}, opened = [];
   class Win {
@@ -800,7 +800,7 @@ async function shellOn(o = {}) {
     return load.apply(this, arguments);
   };
   let mod = null;
-  try { dropEntry(main); mod = require(main); } finally { Module._load = load; }
+  try { dropEntry(main); mod = keyByShell(require(main), ud); } finally { Module._load = load; }
   await clockHeard(require(path.join(root, "src", "wire.cjs")));
   /* `o.sender` stands for the asking page's webContents (e.sender), `o.storage` for safeStorage. */
   const ev ={ senderFrame: { parent: null, url: pathToFileURL(path.join(root, "ui", "index.html")).href }, sender: o.sender };
@@ -1027,7 +1027,7 @@ const afterOf = async (a, st, extra) => {
   const callAt = step.indexOf("C.afterCheck("), refusedAt = step.indexOf("if (!a || a.ok !== true) {"), takeAt = step.indexOf("C.take(");
   check(renewed.answer.ok === true && !!renewed.state && renewed.state.signinAsk === undefined && asksOf(providerNo) && asksOf(serviceNo) && asksOf(noSeal) && noSealAsked === 0
     && unreached.answer.reason === "unreached" && !!unreached.state && unreached.state.refreshSealed === seal
-    && callAt > 0 && refusedAt > callAt && takeAt > refusedAt && !/renameSync|unlinkSync|rmSync|licenceFile/.test(step) && mainText.indexOf("async function quietSignIn(") < 0,
+    && callAt > 0 && refusedAt > callAt && takeAt > refusedAt && !/renameSync|unlinkSync|rmSync/.test(step) && mainText.indexOf("async function quietSignIn(") < 0,
     "si16 a check answering \"signin\" renews quietly and clears the ask; where the provider or the service will not, or no seal is kept (nothing sent), the seal"
     + " is forgotten and the cover asks the lead; a provider not reached forgets nothing; the shell's check runs afterCheck before taking anything and moves no"
     + " licence file: " + [renewed.answer.ok, providerNo.answer.reason, serviceNo.answer.reason, noSeal.answer.reason, "no-seal-asked:" + noSealAsked, unreached.answer.reason,
@@ -1275,10 +1275,9 @@ await leg("si22", async () => {
     && (mainText.match(/^ {2,4}\.\.\.\(await signInOffer\(\)\),$/gm) || []).length === 2;
   /* The cover for a lead never activated and for one activated by key before sign-in, each with what the shell then says: no
      sign-in control of any kind is drawn, no way in and no form, and what is held is still said. */
-  const NONE = { licence: { status: "none", trial: null, unusable: null }, grant: null, by: null, checked: null, keyChanged: false, hasKey: true,
+  const NONE = { licence: { status: "none", trial: null }, grant: null, by: null, checked: null, keyChanged: false, hasKey: true,
     signing: { keyId: "", problem: null }, signIn: offered, provider: null, signinAsk: false, signinCode: null, signinOwner: false };
-  const KEYED = Object.assign({}, NONE, { licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null, unusable: null }, by: "key", checked: "2026-11-11",
-    signinMoved: true });
+  const KEYED = Object.assign({}, NONE, { licence: { status: "active", org: "Kappa Tools", seats: 2, trial: null }, by: "key", checked: "2026-11-11" });
   const calls = [];
   const cover = async (held) => {
     const api = { signing: () => Promise.resolve({ error: null, signing: { keyId: "", problem: null } }),
@@ -1383,8 +1382,8 @@ await leg("si23", async () => {
 /* ---- si24, no paidWaits or Not now evaluation wording on the door or screens (S-3) ------------------------------------------ */
 await leg("si24", async () => {
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  const pauseAt = mainText.indexOf("async function notPaused()"), pause = mainText.slice(pauseAt, mainText.indexOf("\n}\n", pauseAt));
-  const PAUSED = { frame: "The trial has ended. Catalogs open again once a licence is bought.", why: "paused" };
+  const pauseAt = mainText.indexOf("async function signInWaits("), pause = mainText.slice(pauseAt, mainText.indexOf("\n}\n", pauseAt));
+  const PAUSED = { frame: "Publishing to a team waits for sign-in.", why: "paused" };
   const hand = await studio(HAND, { host: { signinDoor: true } });
   hand.P.S.err = PAUSED;
   const beside = hand.sx();
@@ -1399,16 +1398,16 @@ await leg("si24", async () => {
   await later.press("door-open");
   const doorText = plainText((await studio(HELD0)).main());
   const parts = {
-    pauseMarked: pauseAt > 0 && /paused\.said\.why = "paused";/.test(pause) && !/signin|readServiceState|signinDoor/.test(pause),
+    pauseMarked: pauseAt > 0 && /waits\.said\.why = "paused";/.test(pause) && !/readServiceState|signinDoor/.test(pause),
     nothingNewGated: (mainText.match(/signinDoor/g) || []).length === 4,
-    besideThePause: /data-err>[^<]*trial has ended[^<]*<button class="btn sm" data-act="door-open">Sign in<\/button>/.test(beside),
+    besideThePause: /data-err>[^<]*waits for sign-in[^<]*<button class="btn sm" data-act="door-open">Sign in<\/button>/.test(beside),
     onlyThePause: !/data-act="door-open"/.test(otherErr) && !/data-act="door-open"/.test(signedSx),
     opensTheDoor: /data-signin-door/.test(later.main()) && !later.P.S.err && !later.P.S.cover,
     /* The door's heading since the sign-in screens' redesign (was: "Etiuda Studio starts with a sign-in."). */
     noEvalLine: doorText.indexOf("Without signing in you can look round") < 0 && doorText.indexOf("Sign in to Etiuda Studio") >= 0,
   };
   check(Object.values(parts).every(Boolean),
-    "si24 the door carries S1 wording with no evaluation look-around sentence, and signInBeside stays beside a paused error: "
+    "si24 the door carries S1 wording with no evaluation look-around sentence, and signInBeside stays beside a wait for sign-in: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -1462,12 +1461,13 @@ await leg("si26", async () => {
   const sh = await shellOn();
   const STATE = { by: "signin", provider: "microsoft", refreshSealed: "c2VhbGVk", signinCode: CODE1, signinOwner: true, signinOrg: TID, signinAsk: true,
     signinSeed: "7a".repeat(32), lead: open.public, checked: NOW, tried: NOW };
-  const KEEP = { "etiuda-studio-license.js": "licence bytes as the service signed them\n", "relay-grant.json": "{\"grant\":1}\n",
+  const KEEP = { "etiuda-studio-license.js": "a licence file an earlier build left\n", "relay-grant.json": "{\"grant\":1}\n",
     "desk-seats.json": "{\"team\":{}}\n", "lead-seat-names.json": "{\"" + CODE3 + "\":\"Jan\"}\n" };
   let answer = null, left = {}, kept = {}, keyBefore = "", keyAfter = "";
   asked.length = 0;
   try {
     fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(STATE));
+    fs.rmSync(sh.file("signing-key.json")); /* no key here, so nothing can be sent for one */
     for (const [n, v] of Object.entries(KEEP)) fs.writeFileSync(sh.file(n), v);
     answer = await sh.ask("studio:licence-signout");
     left = JSON.parse(fs.readFileSync(sh.file("licence-service.json"), "utf8"));
@@ -1493,13 +1493,13 @@ await leg("si26", async () => {
     keepsFiles: Object.entries(KEEP).every(([n, v]) => kept[n] === v),
     /* Moved for board 1017: old "the answer's signinCode null"; new: the answer carries no signinCode at all. */
     answers: !!answer && !answer.error && answer.by === null && answer.provider === null && !("signinCode" in answer),
-    sendsNothing: asked.length === 0 && outAt > 0 && !/unlink|rmSync|rename|trashItem|licenceFile|wire\./.test(out),
+    sendsNothing: asked.length === 0 && outAt > 0 && !/unlink|rmSync|rename|trashItem|wire\./.test(out),
     page: s.calls.filter((c) => c === "licenceSignOut").length === 1 && fromSettings && s.P.S.screen === "projects" && /data-signin-door/.test(home)
       && s.home.node("#btnAcct").hidden === true,
   };
   check(Object.values(parts).every(Boolean),
     "si26 Sign out forgets how this Studio signed in, the provider, the sealed refresh token, the code, the ownership, the organisation and any ask to sign"
-    + " in again, and keeps the licence file, the relay grant, desk-seats.json, the names beside lead seats and the key's state; it sends nothing, and the"
+    + " in again, and keeps a licence file an earlier build left, the relay grant, desk-seats.json, the names beside lead seats and the key's state; with no key here it sends nothing, and the"
     + " page then shows Studio not signed in: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " left=" + Object.keys(left).join(","));
 });
 
@@ -1560,7 +1560,7 @@ await leg("si28", async () => {
   const sh = await shellOn();
   let licence = null;
   try {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, name: NAME, email: EMAIL, upn: UPN }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, name: NAME, email: EMAIL, upn: UPN });
     licence = await sh.ask("studio:licence");
   } finally { sh.done(); }
   /* The page fed an answer that carries them anyway shows neither, anywhere it draws the sign-in. */
@@ -1882,13 +1882,9 @@ await leg("si36", async () => {
   try {
     await sh.mod.makeKey();
     fs.rmSync(sh.file("licence-service.json"), { force: true });
-    /* The seat's licence the root signed works for anyone since review xi, so it is set aside for this ask. */
-    const seatFile = sh.file("etiuda-studio-license.js"), seatAway = seatFile + ".away";
-    if (fs.existsSync(seatFile)) fs.renameSync(seatFile, seatAway);
     unsignedList = await sh.ask("studio:people-list", TEAM_DIR);
-    if (fs.existsSync(seatAway)) fs.renameSync(seatAway, seatFile);
     sentUnsigned = bodies.length;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     before = await sh.ask("studio:people-list", TEAM_DIR);
     took = await sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list");
     after = await sh.ask("studio:people-list", TEAM_DIR);
@@ -2004,7 +2000,7 @@ await leg("si40", async () => {
       teams: { [TEAM_ID]: { keys: {}, folder: path.resolve(share), relay: { rt: "4d".repeat(16), url: "https://etiuda.dev" } } } }));
     await sh.mod.watchOnce(share); await drain();
     unsigned = asks().length;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, licenceRef: "ab".repeat(16) }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, licenceRef: "ab".repeat(16) });
     await sh.mod.watchOnce(share); await drain();
     signed = asks().length;
     const last = asks().pop();
@@ -2041,7 +2037,7 @@ await leg("si41", async () => {
   let afterFreed = null, afterRunOut = null;
   try {
     await sh.mod.makeKey();
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_ADA]: { code: ADA, at: 1 }, [PERSON_KIT]: { code: KIT, at: 1 } } }));
     fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: {
       [DESK_ADA]: { state: "freed", seat: "", code: "", until: 0, freed: { seat: PERSON_ADA, at: 2 }, last: PERSON_ADA },
@@ -2083,7 +2079,7 @@ await leg("si42", async () => {
   let freeSent = -1, freeWithdraws = -1, removed = null, whileHeld = -1, owedAfterMiss = null, afterLook = null, again = -1, body = null, signed = false;
   try {
     await sh.mod.makeKey();
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_ADA]: { code: ADA, at: 1 }, [PERSON_KIT]: { code: KIT, at: 1 } } }));
     fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: {
       [DESK_ADA]: { state: "seated", seat: PERSON_ADA, code: ADA, until: NOW + 86400000, last: PERSON_ADA },
@@ -2181,7 +2177,7 @@ async function removeWorld(rosters, fail, reread, o = {}) {
   const shares = [path.join(A5_SCRATCH, "share-d27-" + shells + "-a"), path.join(A5_SCRATCH, "share-d27-" + shells + "-b")];
   shares.forEach((s) => fs.mkdirSync(s, { recursive: true }));
   await sh.mod.makeKey();
-  fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+  seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
   fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: {
     [TEAM_ID]: { keys: {}, folder: path.resolve(shares[0]), relay: { rt: "4e".repeat(16), url: "https://etiuda.dev" }, autoAdmit: false },
     [TEAM2_ID]: { keys: {}, folder: path.resolve(shares[1]), relay: { rt: "4f".repeat(16), url: "https://etiuda.dev" }, autoAdmit: false } } }));
@@ -2390,7 +2386,7 @@ await leg("si59", async () => {
   const run = async (owner) => {
     const w = await removeWorld({ [TEAM_ID]: [DESK_KIT1, DESK_ADA1] });
     try {
-      fs.writeFileSync(w.sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, owner ? { signinOwner: true } : {})));
+      seatState(w.sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, owner ? { signinOwner: true } : {}));
       fs.writeFileSync(w.sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
       fs.writeFileSync(w.sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: { [DESK_KIT1]: seatedAs(PERSON_KIT, KIT), [DESK_ADA1]: seatedAs(PERSON_ADA, ADA) } } }));
       const before = [fs.readFileSync(w.sh.file("team-people.json"), "utf8"), fs.readFileSync(w.sh.file("desk-seats.json"), "utf8")];
@@ -3350,7 +3346,7 @@ await leg("si73e", async () => {
     await sh.mod.makeKey();
     const key = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")), file = sh.file("teams.json"), vault = { available: () => true, seal: (s) => Buffer.from(s), open: (b) => String(b) };
     pub = key.public;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, licenceRef: "5e".repeat(16) }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, licenceRef: "5e".repeat(16) });
     for (const id of [TEAM_ID, other]) {
       K.keepTeamKey(file, vault, id, 1, crypto.randomBytes(32));
       K.chooseSealed(file, id, true, null, { id, epoch: 1, lead: { keyId: key.keyId, public: pub }, catalogs: [], roster: [] });
@@ -3397,7 +3393,7 @@ await leg("si74", async () => {
     try {
       await sh.mod.makeKey();
       pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, licenceRef: "5e".repeat(16) }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, licenceRef: "5e".repeat(16) });
       fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: { [TEAM_ID]: { relay: {
         rt: "6d".repeat(16), url: "https://etiuda.dev/relay/v1/", created: true, door: pub + ":" + "5e".repeat(16) } } } }) + "\n");
       out = await sh.ask("studio:licence-signout");
@@ -3452,7 +3448,7 @@ await leg("si75", async () => {
   let restored = null, people = {}, seats = {}, removal = null;
   try {
     fs.writeFileSync(second.file("studio.json"), JSON.stringify({ uiLang: "en" }) + "\n");
-    fs.writeFileSync(second.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }) + "\n");
+    seatState(second.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(second.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: {} }) + "\n");
     fs.writeFileSync(second.file("team-people.json"), JSON.stringify(HERE));
     restored = place ? await second.mod.leadStoreAdopt(place, "adopt") : null;
@@ -3515,7 +3511,7 @@ await leg("si77", async () => {
     const sh = await shellOn({ thread, env, root, stopped });
     const said = {};
     try {
-      if (state) fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(state));
+      if (state) seatState(sh.file("licence-service.json"), state);
       said.stats = await sh.ask("studio:stats", TEAM_DIR);
       said.proposals = await sh.ask("studio:proposals", TEAM_DIR);
       said.count = await sh.ask("studio:review-count", TEAM_DIR); /* the Overview's count for each card: the same stop as the listing it reads */
@@ -3773,8 +3769,8 @@ await leg("si83", async () => {
     try {
       await sh.mod.makeKey();
       /* The Studio still believes it owns the licence (its last check), so nothing stops the press before the service. */
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true,
-        signinAdministers: [{ licence: SHOWN_83, name: "Harbour Ltd", role: "owner", held: 1, of: 3 }] }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true,
+        signinAdministers: [{ licence: SHOWN_83, name: "Harbour Ltd", role: "owner", held: 1, of: 3 }] });
       fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: {
         [DESK_ADA]: { state: "seated", seat: PERSON_ADA, code: ADA, until: NOW + 86400000, last: PERSON_ADA } } } }));
       /* RETIRED 2026-12-02 with a desk's Free seat (si82): out.desk pressed studio:seat-free for a desk and read the lapsed sentence. */
@@ -3822,6 +3818,7 @@ await leg("si90", async () => {
     try {
       fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", refreshSealed: "c2VhbGVk", signinCode: CODE1,
         lead: open.public, checked: NOW, tried: NOW }));
+      fs.rmSync(sh.file("signing-key.json")); /* no key here, so nothing can be sent for one */
       await sh.ask("studio:licence");
       const st = JSON.parse(fs.readFileSync(sh.file("licence-service.json"), "utf8"));
       const tok = fs.existsSync(sh.file(TOKEN)) ? JSON.parse(fs.readFileSync(sh.file(TOKEN), "utf8")) : null;
@@ -3971,7 +3968,7 @@ await leg("si85", async () => {
     overview: !/data-switch-ask|si-ask/.test(asking.home2()) };
   /* A colleague on a trial of their own; a named lead's own team, as Your team (the designer's notes of 15 December). */
   const member = await studio(Object.assign({}, SIGNED, { signinCode: CODE3, signinOwner: false, signinAskOwner: true,
-    licence: { status: "trial", trial: { until: "2026-11-27", ends: NOW + 14 * 86400000 }, unusable: null } }));
+    licence: { status: "trial", trial: { until: "2026-11-27", ends: NOW + 14 * 86400000 } } }));
   const memberSx = member.sx();
   const lead = await studio(Object.assign({}, SIGNED, { signinCode: CODE3, signinOwner: false }), { api: {
     licenceTeam: () => Promise.resolve({ error: null, team: 5, owner: CODE1, desks: { held: 18, of: 30 } }) } });
@@ -4005,7 +4002,7 @@ const run86 = async (root) => {
   const out = {};
   try {
     await sh.mod.makeKey();
-    const state = (o) => fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, o)));
+    const state = (o) => seatState(sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, o));
     const REF = "ab".repeat(16);
     answer = async (url, init) => {
       const route = String(url).replace(/^.*\/v1\//, ""), body = init && init.body ? JSON.parse(Buffer.from(init.body).toString("utf8")) : {};
@@ -4250,9 +4247,6 @@ await leg("si88", async () => {
     const out = {}, was = answer;
     try {
       await sh.mod.makeKey();
-      /* The seat's licence the root signed works for anyone since review xi: taken out, so the administrator's
-         own standing is what is judged. */
-      fs.rmSync(sh.file("etiuda-studio-license.js"), { force: true });
       /* The state as the shell's readServiceState shows it: licence-service.json, with the sealed refresh token read from the file of its
          own the shell keeps it in since si90 (signin-token.json), so "kept" and "forgotten" judge the token wherever it is written. */
       const state = () => {
@@ -4303,7 +4297,7 @@ await leg("si88", async () => {
       out.signout = so.sent.length === 1 && so.sent[0].route === "keys/end" && so.sent[0].body.key === so.sent[0].body.computer && v3.by === null && v3.admin === null && v3.provider === null
         && !["by", "provider", "refreshSealed", "adminCard"].some((k) => k in s3);
       /* A person, list or seat act refused on a managed licence: the copywriter's words. */
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false });
       adminStandIn({ "licence/set": { ok: false, reason: "managed" } });
       const m = await sh.ask("studio:licence-switch", true).then((x) => JSON.stringify(x), (e) => String(e && e.message || e));
       out.managedSaid = m.indexOf("Seats on this licence follow the roles the organisation's IT department assigns, so nothing was changed here.") >= 0;
@@ -4794,7 +4788,7 @@ await leg("si97", async () => {
       await sh.mod.makeKey();
       /* MOVED (board 1017, Studio sends no person's code): the owner's own row is found by the pseudonym its own seat certificate names (seatCerts.studio).
          Was: found by its code (signinCode). */
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true, seatCerts: { studio: { person: PERSON_ADA } } }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true, seatCerts: { studio: { person: PERSON_ADA } } });
       fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_ADA]: { code: ADA, at: 1 }, [PERSON_KIT]: { code: KIT, at: 1 } } }));
       const listed = await sh.ask("studio:people-list", TEAM_DIR);
       const adaRow = listed && listed.people && listed.people.find((p) => p.person === PERSON_ADA);
@@ -4987,7 +4981,7 @@ await leg("si100", async () => {
     };
     try {
       await sh.mod.makeKey();
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
       const listed = await sh.ask("studio:people-list", TEAM_DIR);
       const adaRow = listed && listed.people && listed.people.find((p) => p.person === PERSON_ADA);
       const doraRow = listed && listed.people && listed.people.find((p) => p.person === PERSON_DORA);
@@ -5088,7 +5082,7 @@ await leg("si102", async () => {
     };
     try {
       await sh.mod.makeKey();
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true });
       const listed = await sh.ask("studio:people-list", TEAM_DIR);
       const saved = await sh.ask("studio:seat-stay", TEAM_DIR, [HIDDEN, PERSON_KIT]);
       const sb = sent.find((x) => x.route === "seat/stay");
@@ -5420,8 +5414,8 @@ const run108 = async (root) => {
   return shell1017({ routes, root }, async (sh, sent) => {
     const r = {};
     const acts = () => sent.filter((x) => x.route !== "seat/list" && x.route !== "person/list");
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false,
-      signinAdministers: owned }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false,
+      signinAdministers: owned });
     const lic = await sh.ask("studio:licence");
     r.licence = !("signinCode" in lic) && !JSON.stringify(lic).includes(CODE1);
     const listed = await sh.ask("studio:licence-seats");
@@ -5437,7 +5431,7 @@ const run108 = async (root) => {
     const nFree = acts().length;
     await refusedText(() => sh.ask("studio:licence-people-act", "release", [CODE2], SHOWN));
     r.freeShape = acts().length === nFree;
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: false }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: false });
     const n1 = sent.length;
     const other = await sh.ask("studio:licence-seats");
     r.ownerAlone = (await refusedText(() => sh.ask("studio:licence-people-act", "release", [P_JAN], SHOWN))).length > 0 && !!other && other.seats.length === 0 && sent.length === n1;
@@ -5487,7 +5481,7 @@ const run109 = async (root) => {
     const r = {};
     /* join/list is the people list's read of another Studio's requests to join, as person/list is its read of the people. */
     const acts = () => sent.filter((x) => x.route !== "person/list" && x.route !== "seat/list" && x.route !== "join/list");
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(TEAM_ID) }) + "\n");
     await sh.ask("studio:person-invite", TEAM_DIR, " marek.nowicki@example.com ");
     const typed = JSON.parse(fs.readFileSync(sh.file("typed-addresses.json"), "utf8"));
@@ -5570,7 +5564,7 @@ const run112 = async (root) => {
   const routes = { "person/list": () => ({ ok: true, people: [], asks: [ask(ASK_FREE, null), ask(ASK_REL, R_ID)], invites: [] }), "invite": { ok: true, invite: H_MAREK, until: Date.now() + 30 * DAY_MS } };
   return shell1017({ thread, routes, root }, async (sh, sent) => {
     const r = {};
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: Object.assign({
       [F1_ID]: { keys: {}, folder: path.resolve(F1_DIR) }, [F2_ID]: { keys: {}, folder: path.resolve(F2_DIR) } }, relayRow(R_ID)) }) + "\n");
     const n0 = sent.length;
@@ -5634,14 +5628,14 @@ const run113 = async (root) => {
     const db = await refusedText(() => sh.ask("studio:person-decline", TEAM_DIR, "zz"));
     r.withdrawBad = wb.indexOf("so the invitation still stands.") >= 0; r.confirmBad = cb.indexOf("so nobody was confirmed.") >= 0;
     r.declineBad = db.indexOf("so the request still waits.") >= 0;
-    /* Each refusal names its reason, for the list of what became of several: no team, nobody signed in, an account with no team leader's seat, no signing key. */
+    /* Each refusal names its reason, for the list of what became of several: no team, and a Studio stopped for want of a seat. */
     const whys = async () => { const w = []; for (const [act, h] of [["person-invite-withdraw", H_MAREK], ["person-confirm", ASK_PIOTR], ["person-decline", ASK_PIOTR]]) { const a = await sh.ask("studio:" + act, TEAM_DIR, h); w.push(String(a && a.said && a.said.why)); } return w.join(); };
     const all = (w) => [w, w, w].join();
     r.whyNoTeam = (await whys()) === all("no-team"); /* signed in, the catalog on no team */
     fs.writeFileSync(sh.file("licence-service.json"), "{}");
-    r.whyNoSignin = (await whys()) === all("no-signin");
+    r.whyNoSignin = (await whys()) === all("stopped"); /* a Studio that holds no seat is stopped before any of them */
     fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "admin", provider: "microsoft", signinPerson: "a".repeat(32) }));
-    r.whyNotLead = (await whys()) === all("not-lead");
+    r.whyNotLead = (await whys()) === all("stopped");
     r.nothingSent = sent.length === 0;
     return r;
   });
@@ -5675,7 +5669,7 @@ const run134 = async (root) => {
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
   return shell1017({ routes, thread, root }, async (sh) => {
     const r = {};
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     const said = (x) => (x && x.said) || {};
     const ad = await sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list");
     const cf = await sh.ask("studio:person-confirm", TEAM_DIR, ASK_PIOTR);
@@ -5735,13 +5729,13 @@ const run146 = async (root) => {
   const routes = { "person/admit": { ok: false, reason: "team-unled" }, "person/list": { ok: true, people: [], asks: [], invites: [] } };
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
   return shell1017({ routes, thread, root }, async (sh, sent) => {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     const cf = await sh.ask("studio:person-confirm", TEAM_DIR, ASK_PIOTR), said = (cf && cf.said) || {};
-    /* A key file that does not open: the reason says this computer cannot sign, and nothing more is sent. */
+    /* A key file that does not open: this Studio holds no seat, so it is stopped, and nothing more is sent. */
     const asks = sent.length;
     fs.writeFileSync(sh.file("signing-key.json"), "{}");
     const ns = await sh.ask("studio:person-confirm", TEAM_DIR, ASK_PIOTR);
-    return { noSigning: !!ns && !!ns.said && ns.said.why === "no-signing" && sent.length === asks, asked: sent.some((x) => x.route === "person/admit" || String(x.url || "").indexOf("person/admit") >= 0), sentence: !!cf && !!cf.error && said.frame === UNLED_LINE,
+    return { noSigning: !!ns && !!ns.said && ns.said.why === "stopped" && sent.length === asks, asked: sent.some((x) => x.route === "person/admit" || String(x.url || "").indexOf("person/admit") >= 0), sentence: !!cf && !!cf.error && said.frame === UNLED_LINE,
       notUnreached: JSON.stringify(cf).indexOf("could not be reached") < 0 && JSON.stringify(cf).indexOf("needs this Studio signed in") < 0 };
   });
 };
@@ -5758,7 +5752,7 @@ await leg("si146", async () => {
   out.planted = JSON.stringify(planted);
   check(Object.values(out).every(Boolean),
     "si146 the licence service's team-unled at Confirm and admit is said in its own sentence, what the owner may do instead included, with its Polish"
-    + " twin; never as the service not reached; a computer that cannot sign answers with that reason: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " twin; never as the service not reached; a computer whose key does not open is stopped: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 const run114 = async (root) => {
@@ -5773,12 +5767,12 @@ const run114 = async (root) => {
   return shell1017({ routes, thread, root }, async (sh, sent) => {
     const r = {};
     const owner = { by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false };
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(owner));
+    seatState(sh.file("licence-service.json"), owner);
     await sh.ask("studio:licence-seats");
     await sh.ask("studio:people-list", TEAM_DIR);
     await sh.ask("studio:licence-signout");
     /* Another account signs in on the same Studio, with no restart, and presses on a screen still painted with the earlier account's pseudonyms. */
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(owner));
+    seatState(sh.file("licence-service.json"), owner);
     const n0 = sent.length;
     await refusedText(() => sh.ask("studio:licence-people-act", "release", [P_JAN], "a1".repeat(16)));
     await refusedText(() => sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list"));
@@ -5853,7 +5847,7 @@ const run117 = async (root) => {
     { code: KIT, person: P_FEN, signedIn: "2026-11-20", added: true, team: TEAM_ID, seated: false },
     { code: DORA, person: P_OLI, signedIn: "2026-11-19", added: true, team: JD_OTHER, seated: true }], asks: [], invites: [] }) };
   return shell1017({ thread, routes, root }, async (sh) => {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(TEAM_ID) }) + "\n");
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [P_FEN]: { via: "join", at: 1 }, [P_GONE]: { via: "join", at: 1 },
       [P_REM]: { via: "join", at: 1, removed: REMOVED, unplace: true }, [P_BACK]: { via: "join", at: 1, removed: REMOVED, ackAt: ACKED },
@@ -5955,7 +5949,7 @@ const run120 = async (root) => {
   let before = 0, after = null, body = null, teamSends = 0, record = {};
   try {
     await sh.mod.makeKey();
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: Object.assign(relayRow(TEAM_ID), relayRow(OTHER, {})) }) + "\n");
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { via: "join", at: 1 } }, [OTHER]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
     fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: {
@@ -6020,7 +6014,7 @@ const run121 = async (app, root) => {
   const sh = await shellOn({ root });
   let relayShown = null, folderShown = null;
   try {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 } }, [OTHER]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
     fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: { [DESK_KIT1]: { state: "seated", seat: PERSON_KIT, code: KIT, until: NOW + 86400000, last: PERSON_KIT } } } }));
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: Object.assign(relayRow(TEAM_ID), relayRow(OTHER)) }) + "\n");
@@ -6091,7 +6085,7 @@ const removeKit = async (root, people, o = {}) => {
   let after = null, scope = null;
   try {
     await sh.mod.makeKey();
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: Object.assign(relayRow(TEAM_ID), relayRow(OTHER)) }) + "\n");
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify(people(OTHER)));
     fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: { [DESK]: { state: "seated", seat: PERSON_KIT, code: KIT, until: NOW + 86400000, last: PERSON_KIT } } } }));
@@ -6679,7 +6673,7 @@ await leg("si137", async () => {
     };
     try {
       await sh.mod.makeKey();
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, managed ? { signinManaged: true } : {})));
+      seatState(sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, managed ? { signinManaged: true } : {}));
       return await sh.ask("studio:people-list", TEAM_DIR);
     } finally { answer = was; sh.done(); }
   };
@@ -6864,7 +6858,7 @@ await leg("si143", async () => {
     "not-signed-in": "No one was invited. An invitation needs a recent sign-in to Etiuda with this email address, on an account the organisation has given access to Etiuda.",
   };
   const refusedBy = (root, reason) => shell1017({ thread, root, routes: { "invite": { ok: false, reason } } }, async (sh) => {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(TEAM_ID) }) + "\n");
     return refusedText(() => sh.ask("studio:person-invite", TEAM_DIR, "kit@example.com"));
   });
@@ -6942,8 +6936,8 @@ const run145 = async (root) => {
         if (route === "person/withdraw") return { status: 200, body: '{"ok":true}' };
         return { status: 404, body: "{}" };
       };
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false,
-        lead: pub, checked: Date.now(), tried: Date.now(), signinAdministers: [{ licence: SHOWN_145, name: "Harbour Ltd", role: "owner", held: 2, of: 4 }] }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false,
+        lead: pub, checked: Date.now(), tried: Date.now(), signinAdministers: [{ licence: SHOWN_145, name: "Harbour Ltd", role: "owner", held: 2, of: 4 }] });
       await act(sh, sent, o);
       for (let i = 0; i < 200 && !checkAfter(sent, o.act); i++) await new Promise((r) => setTimeout(r, 10));
       return sent.filter((r) => r !== "seat/list" && r !== "person/list");
@@ -7043,7 +7037,7 @@ await leg("si152", async () => {
   try {
     await sh.mod.makeKey();
     pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) });
     shellList = await sh.ask("studio:licence-keys");
     shellBad = await sh.ask("studio:licence-key-end", "not-a-handle");
     for (const r of ["signin-timeout", "token", "unreached", "fault", "signin-cancelled", "fresh"]) { const x = await sh.mod.keyEndSaid(r); shellSaid[r] = x && x.frame; }
@@ -7134,7 +7128,7 @@ await leg("si154", async () => {
   try {
     await sh.mod.makeKey();
     pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) });
     out = await sh.ask("studio:licence-signout");
     owedAfterOut = owed();
     try { await sh.ask("studio:licence-check"); } catch { /* the check's own refusal; the owed end was asked first */ }
@@ -7187,7 +7181,7 @@ await leg("si155", async () => {
   try {
     await sh.mod.makeKey();
     pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) });
     up = true;
     locked = true;
     await sh.ask("studio:licence-signout");
@@ -7228,7 +7222,7 @@ await leg("si156", async () => {
   try {
     await sh.mod.makeKey();
     pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) });
     await sh.ask("studio:licence-signout");
     fs.writeFileSync(sh.file(JUNK), "not json at all\n");
     up = true;
@@ -7261,7 +7255,7 @@ await leg("si147", async () => {
   const NAMED = "Another team leader on this licence, Ada Lead, has already invited this address, so this invitation was not made.";
   const PLAIN = "Another team leader on this licence has already invited this address, so this invitation was not made.";
   const refusedBy = (root, body) => shell1017({ thread, root, routes: { "invite": body } }, async (sh) => {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(TEAM_ID) }) + "\n");
     return refusedText(() => sh.ask("studio:person-invite", TEAM_DIR, "kit@example.com"));
   });
@@ -7412,7 +7406,7 @@ await leg("si159", async () => {
     try {
       await sh.mod.makeKey();
       pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinAdministers: ADM, signinPerson: "5d".repeat(16) }, state)));
+      seatState(sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinAdministers: ADM, signinPerson: "5d".repeat(16) }, state));
       out = await sh.ask("studio:licence-signout");
       aside = (fs.existsSync(sh.file(".work-pending")) ? JSON.parse(fs.readFileSync(sh.file(".work-pending"), "utf8")) : {}).away === "5d".repeat(16) && fs.existsSync(sh.file("signing-key.json"));
     } finally { answer = was; sh.done(); }
@@ -7478,9 +7472,8 @@ await leg("si160", async () => {
   const after = await C.afterCheck(null, MS, CHECK, st, open, () => NOW);
   parts.check = !!after && after.answer === CHECK && after.state.by === "signin" && after.state.signinAsk === undefined
     && Array.isArray(after.state.signinAdministers) && after.state.signinAdministers[0].licence === ref;
-  /* The page is drawn from what the shell handed it, less the licence file an earlier leg's root signed, which this shell trusts no root for,
-     and with Buy offered, as a build with an order page offers it to anyone signed in. */
-  const handed = said && !said.error ? Object.assign({}, said, { licence: Object.assign({}, said.licence, { unusable: null }),
+  /* The page is drawn from what the shell handed it, and with Buy offered, as a build with an order page offers it to anyone signed in. */
+  const handed = said && !said.error ? Object.assign({}, said, {
     buy: Object.assign({}, said.buy, { offer: true }) }) : null;
   const en = handed ? await look(handed, "en") : null, pl = handed ? await look(handed, "pl") : null;
   parts.page = !!en && pageOk(en, WORDS.en);
@@ -7509,7 +7502,7 @@ await leg("si160", async () => {
     }
     const uiText = fs.readFileSync(path.join(ROOT, UI), "utf8");
     for (const [mark, from, to] of [
-      ["seatless-state", "    const seatless = isSignedIn && !works && status === \"none\" && !(l && l.unusable) && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */", "    const seatless = false;"],
+      ["seatless-state", "    const seatless = isSignedIn && !works && status === \"none\" && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */", "    const seatless = false;"],
       ["seatless-buy", "    return !!b && (seatlessOn() ? !!(b.pays && b.pays.formerOwner) : !!b.pays || (b.offer === true && ds.status !== \"active\")); /* plant:seatless-buy */", "    return !!b && (!!b.pays || (b.offer === true && ds.status !== \"active\"));"],
       ["seatless-door-tab", "      const tab = ds.seatless ? '<button class=\"btn sm solid\" data-act=\"to-admin\">' + esc(T(\"Open Administration\")) + \"</button>\" : \"\"; /* plant:seatless-door-tab */", "      const tab = \"\";"],
       ["seatless-drafts", "    const saveShown = !ds.seatless || (S.projects || []).length > 0; /* plant:seatless-drafts */", "    const saveShown = true;"],
@@ -7715,8 +7708,8 @@ await leg("lf3", async () => {
     };
     try {
       await sh.mod.makeKey();
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true,
-        seatCerts: { studio: { person: PERSON_ADA } }, signinLeft: [{ licence: ENTRY.licence, team: TEAM_ID, at: ENTRY.at }, SHORT] }));
+      seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true,
+        seatCerts: { studio: { person: PERSON_ADA } }, signinLeft: [{ licence: ENTRY.licence, team: TEAM_ID, at: ENTRY.at }, SHORT] });
       const listed = await sh.ask("studio:people-list", TEAM_DIR);
       out.lead = !!listed && JSON.stringify(listed.left) === JSON.stringify([{ person: PERSON_KIT, name: "Kit", at: 11 }]);
       out.noSeat = !!listed && JSON.stringify(listed.noSeat) === JSON.stringify(["Bo"]);
@@ -7764,7 +7757,7 @@ const run161 = async (root) => {
   const run = async (owner, unnamed) => {
     const w = await removeWorld({ [TEAM_ID]: [DESK_KIT1, DESK_ADA1] }, null, null, { names: unnamed ? {} : { [DESK_KIT1]: "Kit" }, root });
     try {
-      fs.writeFileSync(w.sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, owner ? { signinOwner: true } : {})));
+      seatState(w.sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1 }, owner ? { signinOwner: true } : {}));
       fs.writeFileSync(w.sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
       fs.writeFileSync(w.sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: { [DESK_KIT1]: seatedAs(PERSON_KIT, KIT), [DESK_ADA1]: seatedAs(PERSON_ADA, ADA) } } }));
       sent.length = 0;
@@ -8056,8 +8049,8 @@ const run165 = async (root, providerError = "invalid_grant") => {
   const out = {};
   try {
     await sh.mod.makeKey();
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1,
-      signinAdministers: [{ licence: REF, name: "Harbour", role: "directory", held: 1, of: 2 }], refreshSealed: Buffer.from("rt-dead-kept").toString("base64") }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1,
+      signinAdministers: [{ licence: REF, name: "Harbour", role: "directory", held: 1, of: 2 }], refreshSealed: Buffer.from("rt-dead-kept").toString("base64") });
     const first = await pressOnce();
     out.firstForms = forms.slice(); out.firstOpened = sh.opened.length; out.firstRoutes = routes.filter((r) => r === "person/signout").length;
     out.firstError = first && (first.error || first.threw) ? String(first.error || first.threw) : "";
@@ -8116,8 +8109,8 @@ const run166 = async (root) => {
     const r = {};
     /* The owner's list (person/list) read after a change of leader is the move book's, not one of these acts. */
     const acts = () => sent.filter((x) => x.route !== "seat/list" && x.route !== "person/list").map((x) => x.route + (x.body.licence ? "@" + x.body.licence : ""));
-    const as = (role) => fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: false },
-      role ? { signinAdministers: [{ licence: REF, name: "Acme", role, held: 3, of: 20 }] } : {})));
+    const as = (role) => seatState(sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: false },
+      role ? { signinAdministers: [{ licence: REF, name: "Acme", role, held: 3, of: 20 }] } : {}));
     as("coadmin");
     const org = await sh.ask("studio:licence-org");
     const moved = await sh.ask("studio:licence-org-leader", TEAM, P_TOM, REF);
@@ -8172,8 +8165,8 @@ const run167 = async (root) => {
   const run = async () => {
     const w = await removeWorld({ [TEAM_ID]: [DESK_KIT1, DESK_ADA1] }, null, null, { names: { [DESK_KIT1]: "Kit" }, root });
     try {
-      fs.writeFileSync(w.sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1,
-        signinAdministers: [{ licence: "c7".repeat(16), name: "Acme", role: "coadmin", held: 3, of: 20 }] }));
+      seatState(w.sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1,
+        signinAdministers: [{ licence: "c7".repeat(16), name: "Acme", role: "coadmin", held: 3, of: 20 }] });
       fs.writeFileSync(w.sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
       fs.writeFileSync(w.sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: { [DESK_KIT1]: seatedAs(PERSON_KIT, KIT), [DESK_ADA1]: seatedAs(PERSON_ADA, ADA) } } }));
       sent.length = 0;
@@ -8396,7 +8389,7 @@ await leg("si171", async () => {
   const P_GONE = "5c".repeat(32);
   const routes = { "person/list": () => ({ ok: true, people: [{ person: P_GONE, name: "Piotr Zielinski", address: "piotr.zielinski@example.com", signedIn: true, team: R_ID }], asks: [], invites: [] }) };
   const out = await shell1017({ thread, routes, root: ROOT }, async (sh) => {
-    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    seatState(sh.file("licence-service.json"), { by: "signin", provider: "microsoft", signinCode: CODE1 });
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(R_ID) }) + "\n");
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [R_ID]: { [P_GONE]: { removed: 1 } } }));
     const read = await sh.ask("studio:people-list", R_DIR);

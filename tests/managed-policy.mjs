@@ -423,10 +423,10 @@ async function shellHolds(mainText) {
 /* Moved for board 1017: the shell hands the page each seat by the person's pseudonym, never a code. */
 const PERSON_A = "a1".repeat(32), PERSON_B = "b2".repeat(32);
 const SEATS = [{ person: PERSON_A, you: true, proved: "2026-11-12" }, { person: PERSON_B, proved: "2026-11-10" }];
-const SIGNED = { licence: { status: "active", trial: null, unusable: null }, grant: { until: "2026-12-20", paid: true }, by: "signin", checked: "2026-11-13",
-  checkedAt: NOW, unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft", "google"], provider: "microsoft", signinAsk: false,
+const SIGNED = { licence: { status: "active", trial: null }, grant: { until: "2026-12-20", paid: true }, by: "signin", checked: "2026-11-13",
+  checkedAt: NOW, unanswered: false, keyChanged: false, signIn: ["microsoft", "google"], provider: "microsoft", signinAsk: false,
   signinCode: CODE_A, signinOwner: true, signinKeeps: true, hasKey: true, signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
-const UNSIGNED = Object.assign({}, SIGNED, { licence: { status: "none", trial: null, unusable: null }, grant: null, by: null, provider: null, signinCode: null, signinOwner: false, checkedAt: null });
+const UNSIGNED = Object.assign({}, SIGNED, { licence: { status: "none", trial: null }, grant: null, by: null, provider: null, signinCode: null, signinOwner: false, checkedAt: null });
 const pol = (values) => { const p = policy(values); return Object.assign({}, p); };
 const ALL_OFF = Object.assign({}, MP.NONE);
 /** Every surface this half touches, drawn on the page over `lic` (what studio:licence answers), with `f` a failed sign-in. */
@@ -468,7 +468,7 @@ async function pageHolds(source) {
   const u = await surfaces(SIGNED, { source }), pl = await surfaces(Object.assign({}, SIGNED, { policy: M }), { source, lang: "pl" });
   const ma = m.account, mt = text(ma);
   /* The door where the licence has ended: Use another account never on a managed computer that is not shared, and there on a shared one. */
-  const ended = (p) => Object.assign({}, SIGNED, { policy: p, licence: { status: "trial-ended", trial: null, unusable: null }, grant: null });
+  const ended = (p) => Object.assign({}, SIGNED, { policy: p, licence: { status: "trial-ended", trial: null }, grant: null });
   const md = await surfaces(ended(M), { source }), shd = await surfaces(ended(SH), { source });
   return {
     door: md.door.length > 0 && !/data-other/.test(md.door) && /data-act="acct-signout"/.test(md.door) && /data-other/.test(shd.door),
@@ -864,7 +864,7 @@ async function refusedShellHolds(mainText) {
   out.lines = lines[0].endsWith(REFUSED_SAID) && lines[1].endsWith(SHORT_SAID) && lines[2].endsWith(MISSED_SAID) && lines[3].endsWith(SHORT_SAID) && lines[4].endsWith("Może je nadać administrator komputera.") && lines[5].endsWith(SHORT_SAID) || lines;
   /* The door at the certificate's end: why signing in waits, and the way out for the drafts, before a press and after one refused; an earlier reading
      that still governs changes nothing there. */
-  const over = (why) => Object.assign({}, SIGNED, { works: false, licence: { status: "none", trial: null, unusable: null, unseated: "expired" } }, why ? { policyUnread: why } : {});
+  const over = (why) => Object.assign({}, SIGNED, { works: false, licence: { status: "none", trial: null, unseated: "expired" } }, why ? { policyUnread: why } : {});
   const door = async (lic, fail) => { const h = (await surfaces(lic, fail ? { fail: { why: "policy-unread", said: REFUSED_SAID } } : {})).door; return { t: text(h), save: h.includes("data-door-save"), sign: /data-act="lic-signin" data-v="[a-z]+" *(?:disabled)?>/.test(h) }; };
   const d1 = await door(over("refused")), d2 = await door(over("refused"), true), d3 = await door(over("there"), true), d4 = await door(over("unread")), d5 = await door(Object.assign({}, UNSIGNED, { works: false, policyUnread: "refused" }));
   const times = (h, s) => h.split(s).length - 1;

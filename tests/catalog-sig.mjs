@@ -35,7 +35,6 @@
  * is told to trust and a file that can be made to claim another key's name can be used to lie
  * about who published.
  */
-import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
