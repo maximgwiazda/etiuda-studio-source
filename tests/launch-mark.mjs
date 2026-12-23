@@ -93,7 +93,7 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*"
     "1e a folder the person chose and that is gone is said, with Change folder after the answers: " + JSON.stringify(rows(missing)));
   S.rootMissing = false;
   take(P.page, "paintProjects")();
-  const practice = { dir: "C:\\Projects\\p", name: "Sample catalog", practice: true, counts: { cards: 3 }, rev: 0 };
+  const practice = { dir: "C:\\Projects\\p", name: "Practice catalog", practice: true, counts: { cards: 3 }, rev: 0 };
   S.projects = [practice];
   take(P.page, "paintProjects")();
   const tried = blockOf(P.node("#main").innerHTML);

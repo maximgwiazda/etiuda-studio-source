@@ -104,7 +104,7 @@ export async function tourWorld(o) {
     host: async () => ({ version: "0.1.0", theme: W.theme, lang: W.lang, signIn: [], providers: [], tour: W.store.tour,
       langs: { builtIn: ["en", "pl", "de"], endonyms: { en: "English", pl: "Polski", de: "Deutsch" } }, tabs: W.store.tabs }),
     licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex", signinOwner: true, licence: { status: "active" } }),
-    teams: async () => ({ ok: true, teams: W.team ? [{ id: "t-0123456789abcdef", name: "North quay", projects: [{ id: "mirabelka", dir: W.dir, name: "Sample catalog" }], teammates: [] }] : [] }),
+    teams: async () => ({ ok: true, teams: W.team ? [{ id: "t-0123456789abcdef", name: "North quay", projects: [{ id: "mirabelka", dir: W.dir, name: "Practice catalog" }], teammates: [] }] : [] }),
     desks: async () => ({ error: null }),
     peopleList: async () => ({ people: [], invites: [], confirms: [] }),
     proposals: async (d) => Studio.listProposals ? wire(Studio.listProposals(d)) : [],

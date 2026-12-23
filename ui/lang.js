@@ -1320,17 +1320,14 @@
     "Delete reply": "Usuń odpowiedź",
     "Delete": "Usuń",
     "Name": "Nazwa",
-    /* A scenario's two forms, the heads of its fields in Scenarios (board 1018, piece C): the desk's own pairs, checked with
-           grep -o '"Nominative":"[^"]*"' engine/pinned/src/modules/ui-lang.js
-           grep -o '"Instrumental":"[^"]*"' engine/pinned/src/modules/ui-lang.js
-       The two lines on one form alone are Studio's. */
+    /* A scenario's two forms, the second head of its fields in Scenarios and the two lines on one form alone: Studio's own. */
     "In a sentence": "W zdaniu, po „z”",
     "Only the wording for a sentence is filled, so it also stands where the name belongs. Adding the name fixes that.":
       "Wypełniona jest tylko forma do zdania, więc trafi też tam, gdzie powinna stać nazwa. Wystarczy dopisać nazwę.",
     "Only the name is filled, so it also stands inside sentences, where it may read wrongly. Adding the wording for a sentence fixes that.":
       "Wypełniona jest tylko nazwa, więc trafi też do zdań, gdzie po „z” znajdzie się w złym przypadku. Wystarczy dopisać formę do zdania.",
     /* An intent's comment action and a category's look, the heads of their fields (board 1018, piece A): the desk's own
-       pairs, checked the same way. The colours keep the engine's own names, which its table leaves untranslated. */
+       pairs. The colours keep the engine's own names, which its table leaves untranslated. */
     "In the internal comment": "W komentarzu wewnętrznym",
     "Icon": "Ikona",
     "Colour": "Kolor",

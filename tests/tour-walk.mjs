@@ -35,7 +35,7 @@ function check(cond, line, detail) {
   else { failed++; process.stderr.write("  FAIL " + line + (detail === undefined ? "" : ": " + JSON.stringify(detail).slice(0, 1500)) + "\n"); }
 }
 const sha = (b) => (b ? crypto.createHash("sha256").update(b).digest("hex") : "");
-const KEY = "Sample catalog/";
+const KEY = "Practice catalog/";
 const OWN = "Quayside/";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const jsonOf = (buf) => { try { return JSON.parse(String(buf).replace(/^\uFEFF/, "")); } catch { return null; } };

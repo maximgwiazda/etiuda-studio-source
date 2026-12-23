@@ -265,12 +265,12 @@ async function main(argv) {
     await page.evaluate(() => { const b = document.querySelector("#prGates");
       b.scrollTop = b.scrollHeight; });
     await press('[data-act="do-publish"]', 900);
-    await settleOn(page, 'Array.from(document.querySelectorAll("#override")).some(b => Array.from((b.closest(".pwc-gate") || document.body).querySelectorAll(".n")).some(n => /needs a note saying why/.test(n.textContent)))', { bound: 30000 });
+    await settleOn(page, 'Array.from(document.querySelectorAll("#override")).some(b => Array.from((b.closest(".pwc-gate") || document.body).querySelectorAll(".n")).some(n => /explained in a note/.test(n.textContent)))', { bound: 30000 });
     const why = await page.evaluate(() => {
       const body = document.querySelector("#prGates").getBoundingClientRect();
       const box = document.querySelector("#override");
       const said = Array.from(box.closest(".pwc-gate").querySelectorAll(".n"))
-        .filter(n => /needs a note saying why/.test(n.textContent));
+        .filter(n => /explained in a note/.test(n.textContent));
       const r = said.length ? said[0].getBoundingClientRect() : null;
       return { said: !!r && r.top >= body.top - 1 && r.bottom <= body.bottom + 1,
         focused: document.activeElement === box, label: box.getAttribute("placeholder") || "" };

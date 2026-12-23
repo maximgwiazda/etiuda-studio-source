@@ -216,6 +216,8 @@ async function main(argv) {
     "st3a \"+\" on the Settings tab opens the New catalog tab, and the catalog named there is in front where that tab stood,"
     + " the Settings tab staying in the band: " + JSON.stringify(b3.map((t) => t.said + (t.on ? "*" : ""))));
   const C = fresh.dir;
+  /* The new catalog opens its first reply's window, and the keys that switch tabs wait while a window stands: it is closed. */
+  for (const k of P.__get("Object.keys(edsHere().win)")) await press("ed-x", { "data-k": k });
   await press("to-screen", { "data-v": "settings" });
   check(P.S.screen === "settings" && tabs().filter((t) => t.on).map((t) => t.said).join() === "Settings",
     "st3b and pressing it returns to Settings: " + where());

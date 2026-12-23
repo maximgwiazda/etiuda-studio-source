@@ -293,7 +293,8 @@ function sheetRules(html) {
     if (brace < 0) break;
     const end = css.indexOf("}", brace + 1);
     const body = css.slice(brace + 1, end).replace(/\s+/g, "");
-    css.slice(i, brace).split(",").forEach((s) => {
+    /* at the list's own commas only: one inside :is() or :has() belongs to its selector */
+    css.slice(i, brace).split(/,(?![^()]*\))/).forEach((s) => {
       const sel = s.trim().replace(/\s+/g, " ");
       if (sel) out.push({ sel, body, media: stack.length ? stack[stack.length - 1] : "" });
     });

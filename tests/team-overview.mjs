@@ -10,7 +10,7 @@
  *   3  two teams (folder and relay) are returned with their connection, lead print, catalogs, project and count against 30
  *   4  a foreign catalog shows name and edition only, with foreign: true, and no content
  *   5  no team key, card or secret reaches the page
- *   6  the Overview with no catalog and no team shows the start block and Make a team on the canvas
+ *   6  the Overview with no catalog and no team asks where the replies are, with no New team
  *   7  the Overview at 15 teammates names every desk on its team's card, each with its rev, the new edition's and the older
  *      one's apart, and the legend's words (moved 2026-11-29; was: "the overview HTML at 15 teammates draws map A with four
  *      rows, trunk and four columns")
@@ -472,19 +472,17 @@ async function main(argv) {
   });
 
   // --- Claim 6: Overview HTML at nothing connected ---
-  await leg("6 the Overview with no catalog and no team shows the start block and New team", async () => {
+  await leg("6 the Overview with no catalog and no team asks where the replies are, with no New team", async () => {
     const P = loadPage({ api: { teams: () => Promise.resolve({ teams: [] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }) } });
     P.page.S.screen = "projects";
     P.page.S.projects = [];
     P.page.S.teams = [];
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
-    /* the canvas: the start block, its .none, and Make a team while the Studio leads none; the map's branches went
-       with the map */
-    const hasStart = html.includes('class="none"') && html.includes('data-act="new"');
-    const hasMake = html.includes('data-act="team-new"');
+    /* the question stands in the canvas's place: its four answers, no team made from here, and no word of a shared folder */
+    const ways = (html.match(/<button type="button" class="fh-way" data-act="[^"]+"/g) || []).map((m) => m.replace(/^.*data-act="|"$/g, ""));
     const hasFolder = !html.includes("A shared folder") && !html.includes("teammates share one folder");
-    return hasStart && hasMake && hasFolder;
+    return ways.join() === "bring,open-catalog,new,practice-add" && !html.includes('data-act="team-new"') && hasFolder;
   });
 
   // --- Claim 7: Overview HTML at 15 teammates ---

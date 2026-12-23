@@ -486,7 +486,7 @@ const LEGS = {
     await page.evaluate(() => document.querySelector('#rail [data-act="home"][data-v="team"]').click()); await W(500);
     seen.no = {};
     for (const [why, words, once, again] of [["slow-down", "zbyt wiele prób", true, true], ["stale", "wskazuje zły czas", true, true], ["no-signin", "nikt nie jest zalogowany", true, true], ["no-seat", "nie ma miejsca lidera zespołu", true, false], ["no-team", "Ten katalog nie ma zespołu, więc nikt nie czeka na dołączenie", true, false],
-      ["managed", "dział IT", true, false], ["removed", "nie ma już w licencji", false, false], ["odd", "usługa licencyjna tego nie przyjęła", false, false]]) {
+      ["managed", "dział IT", true, false], ["removed", "nie ma już w licencji", false, false], ["odd", "usługa licencji tego nie przyjęła", false, false]]) {
       await refuse(why); const w = await decline(); seen.no[why] = w;
       f["no " + why] = (w.text.match(new RegExp(words, "g")) || []).length === (once ? 1 : 2) && w.states.join() === (once ? "no 2" : "no,no") && w.again === again && /late0/.test(w.text) === !once;
     }

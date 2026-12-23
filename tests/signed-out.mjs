@@ -695,7 +695,7 @@ leg("so27", async (id) => {
   /* The shell's switch over a page: `out.unsaved` is the page's word that an editor holds changes, `out.kept` the editors' typing the shell writes. */
   const shellOver = (run, out, ms) => {
     const win = { isDestroyed: () => false, get etiudaEditorsUnsaved() { return !!out.unsaved; }, webContents: { executeJavaScript: run } };
-    return new Function("theWindow", "relaunchAfterReset", "licenceSignal", "HIDE_WAIT_MS", "typingKept", "let verbsRunning = 0;\n" + part("async function askPage(", "const HIDE_WAIT_MS") + part("async function pageFlushed(", "function goAway(")
+    return new Function("theWindow", "relaunchAfterReset", "licenceSignal", "HIDE_WAIT_MS", "typingKept", "let verbsRunning = 0; const chosen = { every: () => true };\n" + part("const keptPicks =", "answer(\"studio:editors-kept\"") + part("async function askPage(", "const HIDE_WAIT_MS") + part("async function pageFlushed(", "function goAway(")
       + part("let accountSwitch = null;", "/* A switch not made is dropped") + "accountSwitch = { home: \"\", landed: true }; return { goes: switchGoes, held: switchHeld };")(win, () => { out.exits++; }, () => { out.signals++; }, ms,
       { put: (list) => { out.kept = JSON.parse(J(list)); return true; } });
   };

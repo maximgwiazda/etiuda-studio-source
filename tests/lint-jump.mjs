@@ -88,9 +88,9 @@ const WANT = [
   { key: "reserved-category-key", says: /^"fav" is a reserved category key/,
     section: "cards", category: "Glemule", id: "fav", focus: { id: "tw-name-en", l: "en" } },
   /* A CATEGORY MISSING ITS POLISH NAME (bug hunt 3, item 18) opens that name. The window shows
-     the category's name where the engine wrote its id, so the pattern holds for either. */
+     its own sentence with the category's name where the engine's line has a field and an id, so the pattern holds for either. */
   { key: "category-without-polish",
-    says: /^No Polish name, so the English one shows: (?:t-glemule|Glemule)\.$/,
+    says: /^(?:categoriesPl covers 1 of 2 categories; the rest fall back to EN: t-glemule|No Polish name, so the English one shows: Glemule\.)$/,
     section: "cards", category: "Glemule", id: "t-glemule", focus: { id: "tw-name-pl", l: "pl" } },
   /* STUDIO'S OWN RULE, stricter than the pin's warning (src/placeholders.mjs unknownTokens): the
      tour's old spelling, in the English of one card, opens that body. */
