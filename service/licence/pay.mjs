@@ -66,7 +66,7 @@
  * ANSWERS: a bad signature or a body of the wrong shape 401; an event seen before 200 at once; the provider's API unreachable,
  * refusing the key or answering in a shape not read, or D1 failing, 500 with nothing kept (every write is one batch); else 200.
  */
-import { attachStatements, statement } from "./attach.mjs";
+import { attachStatements, statement, tookOver } from "./attach.mjs";
 
 /* The providers' SDKs default to between five seconds (Paddle's) and five minutes (Stripe's); a replay here is a no-op by the event
    id, the payment's tag and the state read back, so the window is 300 seconds. */
@@ -789,7 +789,7 @@ const BUYER_KINDS = Object.freeze({ "second-subscription": "already-pays", manag
 async function buyerFacts(db, person, now, portals) {
   if (!db || typeof person !== "string" || !person || !Number.isSafeInteger(now)) return {};
   const paying = (await db.prepare("SELECT s.provider AS provider, s.person AS payer, l.paid_until AS until, "
-    + "EXISTS (SELECT 1 FROM admin_acts a WHERE a.licence = l.id AND a.act IN ('owner/take', 'owner/request:done', 'owner/transfer:done') AND a.actor = ?1) AS took " /* plant:buyer-took */
+    + tookOver("l.id", "?1") + " AS took " /* plant:buyer-took */
     + "FROM pay_subs s JOIN licences l ON l.id = s.licence WHERE "
     + ownedPayingWhere("s", "l", "?1") + " ORDER BY l.paid_until DESC, l.id DESC LIMIT 8").bind(person).all()).results || []; /* plant:buyer-pays */
   const pays = {};

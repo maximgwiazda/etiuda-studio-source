@@ -12981,6 +12981,7 @@
   /* A change of account a held file stopped, said at the start that could not make it. */
   function switchUnmadeAsk(h) {
     S.switchUnmade = !!(h && h.switchUnmade);
+    S.switchUnmadeNobody = !!(h && h.switchUnmadeNobody);
     if (!S.cover) S.cover = switchDue();
   }
   /* It waits for a notice that stands first: whatever closes one asks here what comes next. */
@@ -12992,7 +12993,8 @@
   }
   function switchUnmadeCoverHtml() {
     /* A bubble that states something opens with its first sentence in bold, as the other notices do. */
-    const said = T("The account was not changed: another program is using a file in Studio's folder. Close that program, then try again.");
+    const said = S.switchUnmadeNobody ? T("The sign-in was not completed: another program is using a file in Studio's folder. Close that program, then try again.")
+      : T("The account was not changed: another program is using a file in Studio's folder. Close that program, then try again.");
     const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(said) || [null, said, ""];
     return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-switch-unmade>' + (m[2] ? "<p>" + esc(m[2]) + "</p>" : "") + "</div>"
       + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Close")) + "</button>"
@@ -13344,11 +13346,10 @@
       : l.status === "active" ? T("{ORG}, seats: {N}, devices per seat: {D},"
           + " updates until {DATE}", { ORG: l.org, N: l.seats, D: l.devicesEach,
           DATE: window.STUDIO_T.D(l.updatesUntil) || l.updatesUntil })
-      /* A TRIAL IS A SIGNED LICENCE (src/licence.mjs TRIAL_KIND): a licence until its end, then the one calm sentence of
-         src/licence.mjs TRIAL_PAUSED, the frame the shell refuses statistics and proposals in. */
+      /* A TRIAL IS A SIGNED LICENCE (src/licence.mjs TRIAL_KIND): a licence until its end, then the door's sentence, which the
+         shell refuses in too (src/licence.mjs TRIAL_PAUSED). */
       : l.status === "trial" && tr ? T("Trial licence until {DATE}", { DATE: window.STUDIO_T.D(tr.until) || tr.until })
-      : l.status === "trial-ended" && tr ? T("The trial ended on {DATE}. Publishing, statistics and proposals are paused"
-          + " until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here.", { DATE: window.STUDIO_T.D(tr.until) || tr.until })
+      : l.status === "trial-ended" ? T("The trial has ended. Catalogs open again once a licence is bought.")
       : l.status === "held" ? T("The licence file could not be read just now, perhaps because another program has it open."
           + " Publishing goes on as normal, and Studio tries again at its next look.")
       : l.status === "paid-ended" ? (l.paidUntil ? T("The licence ended on {DATE}", { DATE: l.paidUntil }) : T("The licence has ended"))

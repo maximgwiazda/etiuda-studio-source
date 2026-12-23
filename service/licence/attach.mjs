@@ -31,6 +31,46 @@ function params() {
 }
 const statement = build => { const q = params(); const sql = build(q); return { sql, values: q.values }; };
 
+/* A PERSON REMOVED, TOLD TO THE TEAMS THEY LEAD (freed_notices.removed): each of their Studio keys, the ones they signed out of included, and every key
+   a team was set under (team_leads), which no purge takes, to each standing team t of theirs where `cond` holds, so its relay refuses the key that
+   leads it past the end of its certificates too. For the freeings by an administrator, a team leader or the person's own leaving alone; every other
+   one is told by freed_desks' triggers and lapses. SQL for person P, licence L and the instant `now`, always past the team's last word on its leader
+   (teams.removed, which freed_notices' triggers keep); before the statements that take the keys and the teams' leader away. `moved`, 1 where nobody took
+   the role: the leader went to another licence (LEFT_BY), and may take the team up again once nothing holds it there. */
+const REMOVED_LEAD = (P, L, now, cond, moved) => {
+  const at = "MAX(" + now + ", k.at + 1, ABS(t.removed) + 1)";
+  return "INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at, removed, moved) SELECT t.rt, t.url, k.lead, " + L + ", k.lead, " + at + ", " + at + ", " + (moved || 0)
+    + " FROM teams t CROSS JOIN (SELECT lead, NULL AS rt, MAX(at) AS at FROM (SELECT lead, proved_at AS at FROM bindings WHERE person = " + P
+    + " UNION ALL SELECT lead, proved_at FROM computers WHERE person = " + P + ") GROUP BY lead"
+    + " UNION ALL SELECT l.lead, l.rt, 0 FROM team_leads l JOIN teams lt ON lt.rt = l.rt WHERE lt.person = " + P /* plant:removed-lead-key */
+    + ") k WHERE (k.rt IS NULL OR k.rt = t.rt) AND t.person = " + P + " AND t.ended_at = 0 AND t.rt IS NOT NULL AND t.url IS NOT NULL AND " + cond
+    + " ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), removed = MAX(removed, excluded.removed), moved = excluded.moved, tries = 0, next_at = 0";
+};
+/* The acts that say so, one written by each way an ownership passes. */
+const TOOK_ACTS = "'owner/take', 'owner/request:done', 'owner/transfer:done'";
+/* AN OWNERSHIP PERSON P TOOK OVER on licence L, by a transfer, a request or its owner's erasure, and did not buy (SQL): read from the administrators' acts,
+   which name the new owner alone and so outlive the former owner's erasure. */
+const tookOver = (L, P) => "EXISTS (SELECT 1 FROM admin_acts a WHERE a.licence = " + L + " AND a.act IN (" + TOOK_ACTS + ") AND a.actor = " + P + ")";
+/* A team (a row t of teams) whose licence stands without its leader: another's, not refunded, and no trial that is over, which nobody can renew. */
+const STAYS_BEHIND = (t, now) => "EXISTS (SELECT 1 FROM licences tl WHERE tl.id = " + t + ".licence AND tl.refunded = 0 AND tl.owner IS NOT " + t + ".person"
+  + " AND IFNULL(tl.trial_ends > " + now + ", 1)" /* plant:trial-over-left */
+  + ")";
+/* How long the relay works a team past its paid end (the pinned relay/core.cjs WORK_AFTER_MS). */
+const WORK_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+/* Whether it stays there as its leader goes to licence Y. BY DECISION, whoever makes the move, their company's directory too: a team stays with another
+   owner's licence that is paid for, or was until its relay stops working, since an invoice is paid late; and with one run out where its leader goes to a
+   licence of their own. From a trial over, or between two of one owner, it goes with its leader; not where Y was handed to that owner, whose act it is not.
+   And with the leader's own, paid and running, where Y is another's. */
+const LEFT_BY = (t, Y, now) => "(0"
+  + " OR EXISTS (SELECT 1 FROM licences ol JOIN licences oy ON oy.id = " + Y + " WHERE ol.id = " + t + ".licence AND ol.owner IS " + t + ".person AND oy.owner IS NOT " + t + ".person AND ol.refunded = 0 AND ol.trial_ends IS NULL AND ol.paid_until > " + now + ")" /* plant:own-team-stays */
+  + " OR " + STAYS_BEHIND(t, now) + " AND EXISTS (SELECT 1 FROM licences yl JOIN licences xl ON xl.id = " + t + ".licence WHERE yl.id = " + Y + " AND (yl.owner IS " + t + ".person OR (1"
+  + " AND (0"
+  + " OR yl.owner IS NOT xl.owner" /* plant:move-one-owner */
+  + " OR EXISTS (SELECT 1 FROM ownership_moves ym WHERE ym.licence = yl.id AND ym.done_at IS NOT NULL)" /* plant:move-handed-over */
+  + ")"
+  + " AND xl.paid_until > " + now + " - " + WORK_AFTER_MS /* plant:move-ran-out */ /* never a trial, whose paid_until is 0 */
+  + "))))";
+
 function attachStatements(o) {
   /* The owner by the code the order names, or, where the caller hands `owner` (SQL naming one person, scripts/attach-seats.mjs --owner-address:
      (board 1017) an order paid by invoice names the owner by email), by that. */
@@ -47,6 +87,16 @@ function attachStatements(o) {
   /* Then the one this order made. */
   const L = q => "COALESCE(" + PAID(q) + ", (SELECT id FROM licences WHERE key_hash = " + q(o.tag) + "))";
   const expr = { OWNER, PAID, L, G };
+  /* PAYING FOR WHAT ONE ALREADY OWNS IS NO MOVE (a ruling): where the order raises a licence that was handed to its owner, not one they bought, and their seat is
+     on another paid licence that runs, their seat, keys and teams stay there. A licence the order makes has no such act, and one it raises
+     is theirs by now. True or false through the whole batch. */
+  const SEAT_STAYS = q => "EXISTS (SELECT 1 FROM seats ss JOIN licences sa ON sa.id = ss.licence WHERE ss.person = " + OWNER(q) + " AND sa.id <> " + L(q)
+    + " AND sa.refunded = 0" /* plant:order-stays-refunded */
+    + " AND sa.trial_ends IS NULL" /* plant:order-stays-trial */
+    + " AND sa.paid_until > " + q(o.now) /* plant:order-stays-runs */
+    + " AND " + tookOver(L(q), OWNER(q)) /* plant:order-stays-took */
+    + ")";
+  const MOVES = q => " AND NOT " + SEAT_STAYS(q);
   const f = o.fresh;
   const out = [
     /* 0: the order, recorded by this run, once, and only for an owner the service has answered a code */
@@ -93,9 +143,17 @@ function attachStatements(o) {
     /* A seat moved off a licence the owner does not own is kept as left there (departures), so they and its leaders are told; their own trial is not one. */
     statement(q => "INSERT INTO departures (licence, person, to_licence, why, at) SELECT s.licence, s.person, " + L(q) + ", 'own-licence', " + q(o.now)
       + " FROM seats s JOIN licences f ON f.id = s.licence WHERE s.person = " + OWNER(q) + " AND s.licence <> " + L(q) + " AND s.proved_at > 0 AND f.owner IS NOT " + OWNER(q)
+      + MOVES(q) /* plant:order-stays-departure */
       + " AND " + G(q) + " ON CONFLICT (licence, person) DO UPDATE SET to_licence = excluded.to_licence, why = excluded.why, at = excluded.at"), /* plant:attach-departure */
-    statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)),
-    statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)),
+    /* The teams they led on someone else's licence stay there, and are told so before their keys move; not one they were already told of. */
+    statement(q => REMOVED_LEAD(OWNER(q), "t.licence", q(o.now), STAYS_BEHIND("t", q(o.now)) + " AND t.removed <= 0 AND " + G(q)
+      + MOVES(q), /* plant:order-stays-left-behind */
+      1)), /* plant:attach-left-behind */
+    /* The keys before the seat, which SEAT_STAYS reads. */
+    statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)
+      + MOVES(q)), /* plant:order-stays-keys */
+    statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)
+      + MOVES(q)), /* plant:order-stays-seat */
   );
   /* 5: THE TRIAL'S PEOPLE CARRIED OVER: everyone seated on a trial of the owner's (a seat not freed) is admitted on the paid licence by name, on
      the team they were on, and the first seated are carried there while it has seats; the rest stay admitted, seated by their next sign-in
@@ -129,8 +187,13 @@ function attachStatements(o) {
      each team, its doors, its orders and how they ended, so no team is left on a licence that has gone. Of a trial also its open requests and
      invitations, its leaders who were carried, and the places of their computers. A row the paid licence already holds stands. */
   const LEFT = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND (trial_ends IS NOT NULL OR refunded = 1) AND id <> " + L(q) + ")";
+  /* And every other team of the owner's own, but one they were removed from or have just left behind: it goes with their keys. The text stays short: the
+     operator's script hands it all to a command line, which Windows ends at 32,767 characters. */
+  const THEIRS = q => " OR (person = " + OWNER(q) + " AND ended_at = 0 AND removed <= 0"
+    + MOVES(q) /* plant:order-stays-teams */
+    + ")"; /* plant:attach-teams-follow */
   for (const t of ["teams", "doors", "teams_left", "teams_ended", "team_ends", "move_orders", "move_ended"])
-    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + LEFT(q) + " AND " + G(q))); /* plant:carry-teams */
+    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE (licence IN " + LEFT(q) + (t === "teams" ? THEIRS(q) : "") + ") AND " + G(q))); /* plant:carry-teams */
   for (const t of ["asks", "invites"])
     out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND " + G(q))); /* plant:carry-asks */
   for (const t of ["lead_names", "desk_keys"])
@@ -150,4 +213,4 @@ function renderSql(statements) {
   return statements.map(s => s.sql.replace(/\?(\d+)/g, (_, n) => literal(s.values[Number(n) - 1])) + ";").join("\n");
 }
 
-export { attachStatements, renderSql, params, statement };
+export { attachStatements, renderSql, params, statement, REMOVED_LEAD, STAYS_BEHIND, LEFT_BY, WORK_AFTER_MS, tookOver, TOOK_ACTS };

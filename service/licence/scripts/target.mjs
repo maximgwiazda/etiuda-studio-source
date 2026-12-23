@@ -5,7 +5,9 @@
  * --production is refused before anything runs, and --production refuses contradictory staging arguments.
  */
 import child_process from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WRANGLER_VERSION, wranglerArgv } from "../../../tools/wrangler.mjs";
@@ -137,7 +139,7 @@ export function resolveTarget(o = {}) {
   };
 }
 
-/** Builds the wrangler D1 command `{execPath, argv, displayArgv}` for `sql`. */
+/** Builds the wrangler D1 command `{execPath, argv, displayArgv}` for `sql`, handed over as it is or, where `opts.file` names one, in that file. */
 export function buildWranglerCommand(sql, o = {}, target, opts = {}) {
   const resolved = target || resolveTarget(o);
   const d1Args = ["d1", "execute", resolved.database];
@@ -145,7 +147,8 @@ export function buildWranglerCommand(sql, o = {}, target, opts = {}) {
   if (o.local) d1Args.push("--local");
   if (resolved.env) d1Args.push("--env", resolved.env);
   if (resolved.config) d1Args.push("--config", resolved.config);
-  d1Args.push("--command", sql);
+  if (opts.file) d1Args.push("--yes", "--file", opts.file);
+  else d1Args.push("--command", sql);
   try {
     const argv = wranglerArgv(d1Args, { wrangler: o.wrangler });
     return { execPath: process.execPath, argv, displayArgv: [process.execPath].concat(argv) };
@@ -172,9 +175,24 @@ export function printTargetAndCommand(target, cmd) {
   console.log(formatCommandLine(cmd));
 }
 
-/** Runs `sql` on the resolved D1 database by wrangler (never a shell). */
-export function executeSql(sql, o = {}, resolvedTarget) {
+/** A name for a file of its own in the temp folder, for executeSql to write, run and remove. */
+export const sqlFile = () => path.join(os.tmpdir(), "etiuda-sql-" + crypto.randomBytes(8).toString("hex") + ".sql");
+
+/** Runs `sql` on the resolved D1 database by wrangler (never a shell). With `file` (sqlFile) wrangler reads it there, for a text longer than a command
+ *  line takes (32,767 characters on Windows): D1 applies a file whole or not at all, and answers nothing else while it does. The file is removed
+ *  whatever comes of it, an interrupt included. */
+export function executeSql(sql, o = {}, resolvedTarget, file) {
   const target = resolvedTarget || resolveTarget(o);
-  const cmd = buildWranglerCommand(sql, o, target, { requireExecutable: true });
-  child_process.execFileSync(cmd.execPath, cmd.argv, { stdio: "inherit", windowsHide: true });
+  const cmd = buildWranglerCommand(sql, o, target, { requireExecutable: true, file });
+  const run = () => child_process.execFileSync(cmd.execPath, cmd.argv, { stdio: "inherit", windowsHide: true });
+  if (!file) return void run();
+  const stay = () => {};
+  process.on("SIGINT", stay);
+  try {
+    fs.writeFileSync(file, sql, { flag: "wx", mode: 0o600 });
+    run();
+  } finally {
+    fs.rmSync(file, { force: true }); /* plant:sql-file-gone */
+    process.removeListener("SIGINT", stay);
+  }
 }

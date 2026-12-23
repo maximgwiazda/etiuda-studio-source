@@ -53,12 +53,15 @@ const PAID_ENDED = "expired";
 const ANSWER_MAX = 256 * 1024;
 
 /* A request's signature: the leader's key's, in hex; and where this computer has a key of its own (`open.computer`, src/computer-key.mjs), that
-   key's over the same bytes beside it, as the two fields the service reads, which call() puts into the body. Every signed request passes here. */
+   key's over the same bytes beside it, as the two fields the service reads, which call() puts into the body. Every signed request passes here.
+   `open.former`: the key is a former one of its person's, said and signed, so the service leaves this computer under the key in place (the check,
+   the renewal and the doors alone take it). */
 function signHex(open, bytes) {
   /* This computer's key file is there and was not read (shell/main.js computerHere): nothing is signed and `call` sends nothing. */
   if (open.computerShut) return { unsent: true };
-  const sign = (k) => crypto.sign(null, Buffer.from(bytes), k).toString("hex"), own = open.computer;
-  return own ? { sig: sign(open.privateKey), computer: own.public, csig: sign(own.privateKey) } : sign(open.privateKey);
+  const own = open.computer, former = !!own && open.former === true, said = former ? Q.formerBytes(bytes) : bytes;
+  const sign = (k) => crypto.sign(null, Buffer.from(said), k).toString("hex");
+  return own ? Object.assign({ sig: sign(open.privateKey), computer: own.public, csig: sign(own.privateKey) }, former ? { former: true } : {}) : sign(open.privateKey);
 }
 /* The key a sign-in's token is made for, which the service holds its nonce against: this computer's own where it has one. */
 const nonceKey = (open) => (open.computer ? open.computer.public : open.public);
@@ -1183,7 +1186,7 @@ function keepWho(st, a) {
   return next;
 }
 /** The service's `told` as kept: at most TOLD_MAX lines {note, licence, org, kind, name, address, at, pays?}, `pays` where the subscription is still the person's: to the owner who came back ("asked"), the one who
- *  asked ("ended", "became") and the owner it passed from ("passed"). */
+ *  asked ("ended", "became"), a transfer's new owner ("became") and the owner it passed from ("passed"). */
 const TOLD_MAX = 20, TOLD_KINDS = new Set(["asked", "ended", "passed", "became"]);
 const toldKept = (list) => (Array.isArray(list) ? list : []).filter((x) => x && HANDLE_RE.test(String(x.note)) && HANDLE_RE.test(String(x.licence)) && TOLD_KINDS.has(x.kind) && orgDay(x.at))
   .slice(0, TOLD_MAX).map((x) => Object.assign({ note: x.note, licence: x.licence, org: typeof x.org === "string" ? textOr(x.org, 128) : null, kind: x.kind, name: typeof x.name === "string" ? textOr(x.name, 128) : null,

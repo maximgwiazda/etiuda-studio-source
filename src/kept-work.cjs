@@ -175,9 +175,9 @@ function workMover(o) {
     if (came !== true) {
       /* The account set aside returns, and the change is said as not made. */
       if (came === "back" && bring(from) === true) { try { fs.unlinkSync(at); } catch { /* asked again at the next start */ } if (o.refused) o.refused(from, to); return false; }
-      /* Otherwise the mark stays and the next start goes on. A held file is said only while the sign-in still waits in `to`'s folder and one
-         stands here, the former account's: once that has moved, the account has changed, so this is silent and tried again. */
-      if (held && from && o.refused && [keptAt(ud, to), ud].every((d) => fs.existsSync(path.join(d, o.state[0])))) o.refused(from, to);
+      /* Otherwise the mark stays and the next start goes on. A held file is said only while the sign-in still waits in `to`'s folder: once
+         it has moved, its account is the one signed in, so this is silent and tried again. */
+      if (held && from && o.refused && fs.existsSync(path.join(keptAt(ud, to), o.state[0]))) o.refused(from, to);
       return false;
     }
     try { fs.unlinkSync(at); } catch { /* asked again, with nothing left to move */ }
@@ -195,8 +195,11 @@ function moveAtNextStart(ud, from, to) {
   fs.writeFileSync(path.join(ud, MOVE_MARK), JSON.stringify({ away: folderName(from), to: person(to) }), "utf8");
 }
 
+/** The account the move asked for is to bring in, "" where none is asked for or the mark does not read. */
+function movePending(ud) { return person((readJson(path.join(ud, MOVE_MARK)) || {}).to); }
+
 /** A move asked for and not yet made is asked no more: the account signed in again before the next start. A mark that stays throws, since the
  *  next start would make the move. */
 function moveDropped(ud) { try { fs.unlinkSync(path.join(ud, MOVE_MARK)); } catch (e) { if (!e || e.code !== "ENOENT") throw e; } }
 
-module.exports = { signinGone, signinWaits, moveDropped, OWNER_NAME, KEPT_DIR, MOVE_MARK, FIELDS_NAME, LAST_NAME, UNOWNED, ownerOf, ownerNow, ownerText, keptAt, lastOf, workMover, moveAtNextStart };
+module.exports = { movePending, signinGone, signinWaits, moveDropped, OWNER_NAME, KEPT_DIR, MOVE_MARK, FIELDS_NAME, LAST_NAME, UNOWNED, ownerOf, ownerNow, ownerText, keptAt, lastOf, workMover, moveAtNextStart };

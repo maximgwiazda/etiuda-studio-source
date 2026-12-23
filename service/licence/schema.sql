@@ -619,9 +619,37 @@ CREATE TABLE IF NOT EXISTS freed_notices (
   at INTEGER NOT NULL,
   tries INTEGER NOT NULL DEFAULT 0,
   next_at INTEGER NOT NULL DEFAULT 0,
+  -- When the key's person was removed, or left (migrations/0081_removed_leads.sql): the relay refuses it while it leads that team. 0 on any other freeing.
+  removed INTEGER NOT NULL DEFAULT 0,
+  -- When the key's person led the team again after a removal or a sign-out; 0 where they did not. The later of the two is told.
+  back INTEGER NOT NULL DEFAULT 0,
+  -- 1 where `removed` tells of a leader gone to another licence, whom nobody removed.
+  moved INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (rt, desk_key)
 );
 CREATE INDEX IF NOT EXISTS freed_notices_by_next ON freed_notices (next_at);
+-- When a key its team was set under was last named by a freeing that is no removal (team_leads.named); that key alone.
+CREATE TRIGGER IF NOT EXISTS freed_notices_lead AFTER INSERT ON freed_notices WHEN NEW.removed = 0 AND NEW.back = 0
+BEGIN UPDATE team_leads SET named = MAX(named, NEW.at) WHERE rt = NEW.rt AND lead = NEW.desk_key; END;
+CREATE TRIGGER IF NOT EXISTS freed_notices_lead_later AFTER UPDATE OF at ON freed_notices WHEN NEW.at > OLD.at AND NEW.removed = OLD.removed AND NEW.back = OLD.back
+BEGIN UPDATE team_leads SET named = MAX(named, NEW.at) WHERE rt = NEW.rt AND lead = NEW.desk_key; END;
+-- The last word on each key, and on the team's leader (teams.removed), kept as it is queued; a key another person is signed in on says nothing of the leader.
+-- Where no door put a key of the team on record, the ones its leader is told removed on are (at 0), so each is told back too.
+CREATE TRIGGER IF NOT EXISTS freed_notices_marked AFTER INSERT ON freed_notices WHEN NEW.removed > 0 OR NEW.back > 0
+BEGIN INSERT INTO team_leads (rt, lead, at) SELECT NEW.rt, NEW.desk_key, 0 WHERE NEW.removed > 0
+AND NOT EXISTS (SELECT 1 FROM team_leads l WHERE l.rt = NEW.rt AND (l.at > 0 OR l.lead = NEW.desk_key));
+UPDATE team_leads SET removed = CASE WHEN NEW.back >= NEW.removed THEN -NEW.back ELSE NEW.removed END WHERE rt = NEW.rt AND lead = NEW.desk_key AND MAX(NEW.removed, NEW.back) >= ABS(removed);
+UPDATE teams SET removed = CASE WHEN NEW.back >= NEW.removed THEN -NEW.back ELSE NEW.removed END, moved = NEW.moved WHERE rt = NEW.rt AND MAX(NEW.removed, NEW.back) >= ABS(removed)
+AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.lead = NEW.desk_key AND b.person IS NOT NULL AND b.person IS NOT teams.person); END;
+CREATE TRIGGER IF NOT EXISTS freed_notices_remarked AFTER UPDATE OF removed, back ON freed_notices WHEN NEW.removed > OLD.removed OR NEW.back > OLD.back
+BEGIN INSERT INTO team_leads (rt, lead, at) SELECT NEW.rt, NEW.desk_key, 0 WHERE NEW.removed > 0
+AND NOT EXISTS (SELECT 1 FROM team_leads l WHERE l.rt = NEW.rt AND (l.at > 0 OR l.lead = NEW.desk_key));
+UPDATE team_leads SET removed = CASE WHEN NEW.back >= NEW.removed THEN -NEW.back ELSE NEW.removed END WHERE rt = NEW.rt AND lead = NEW.desk_key AND MAX(NEW.removed, NEW.back) >= ABS(removed);
+UPDATE teams SET removed = CASE WHEN NEW.back >= NEW.removed THEN -NEW.back ELSE NEW.removed END, moved = NEW.moved WHERE rt = NEW.rt AND MAX(NEW.removed, NEW.back) >= ABS(removed)
+AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.lead = NEW.desk_key AND b.person IS NOT NULL AND b.person IS NOT teams.person); END;
+-- A removal no relay has taken is tried again as its leader's key goes to another licence: a grant of that one posted there first would clear it.
+CREATE TRIGGER IF NOT EXISTS bindings_told_first AFTER UPDATE OF licence ON bindings WHEN NEW.licence <> OLD.licence
+BEGIN UPDATE freed_notices SET next_at = 0 WHERE removed > back AND rt IN (SELECT rt FROM teams WHERE person = NEW.person); END;
 CREATE TRIGGER IF NOT EXISTS freed_notices_named AFTER INSERT ON freed_desks
 BEGIN INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) SELECT d.rt, d.url, d.lead, d.licence, NEW.desk_key, NEW.at FROM doors d JOIN licences l ON l.id = d.licence LEFT JOIN bindings b ON b.lead = d.lead AND b.licence = d.licence
 WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR b.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
@@ -709,7 +737,7 @@ CREATE TABLE IF NOT EXISTS team_ends (
 );
 CREATE INDEX IF NOT EXISTS team_ends_by_next ON team_ends (next_at);
 -- THE LASTING RECORD OF A TEAM (migrations/0060_teams.sql, whose header says what each column holds): one row for each team, which outlives
--- its door, its leader's sign-in and its licence (ended_own: migrations/0064_team_ended_own.sql). No name, no key and no member (core.mjs door/set, team/end, team/mine, team/take).
+-- its door, its leader's sign-in and its licence (ended_own: migrations/0064_team_ended_own.sql). No name and no member (core.mjs door/set, team/end, team/mine, team/take).
 CREATE TABLE IF NOT EXISTS teams (
   team TEXT PRIMARY KEY,
   rt TEXT UNIQUE,
@@ -718,8 +746,24 @@ CREATE TABLE IF NOT EXISTS teams (
   licence INTEGER,
   at INTEGER,
   ended_at INTEGER NOT NULL DEFAULT 0,
-  ended_own INTEGER NOT NULL DEFAULT 0 CHECK (ended_own IN (0, 1))
+  ended_own INTEGER NOT NULL DEFAULT 0 CHECK (ended_own IN (0, 1)),
+  -- migrations/0081_removed_leads.sql: when its leader was removed, or, below 0, when they led it again since; goes with the leader's erasure.
+  removed INTEGER NOT NULL DEFAULT 0,
+  -- 1 where that removal is their going to another licence, whom nobody removed.
+  moved INTEGER NOT NULL DEFAULT 0
 );
+-- Every public key a relay team's door was set under, since its relay is led by one of them (0081): the instant it was last set under (0 for one
+-- told removed where no door had put any on record), when the key was told removed (below 0, back since) and when last named by any other freeing. Goes
+-- with the team and with its leader's erasure.
+CREATE TABLE IF NOT EXISTS team_leads (
+  rt TEXT NOT NULL,
+  lead TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0,
+  named INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (rt, lead)
+);
+CREATE INDEX IF NOT EXISTS team_leads_by_lead ON team_leads (lead);
 CREATE INDEX IF NOT EXISTS teams_by_person ON teams (person) WHERE person IS NOT NULL;
 CREATE INDEX IF NOT EXISTS teams_by_licence ON teams (licence) WHERE licence IS NOT NULL;
 CREATE TABLE IF NOT EXISTS teams_left (

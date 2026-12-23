@@ -1286,9 +1286,10 @@ let doorButtonsWere = false;
   }
   /** Account's Buy row stands for an owner who already pays, and for anyone whose seat no paid licence holds (a trial, its end, none);
    *  a lead seated on a licence another pays for is not offered one of their own here. One with no seat is offered none, but a payer whose licence passed on
-   *  keeps the way to their subscription. */
+   *  keeps the way to their subscription. One who was handed a licence and sits on another reads that one's date in Administration, not beside this seat. */
   function buyRowShown(ds) {
     const b = buyNow();
+    if (b && b.pays && b.pays.previousOwner && S.lic.signinOwner === false) return false; /* plant:buy-row-elsewhere */
     return !!b && (seatlessOn() ? !!(b.pays && b.pays.formerOwner) : !!b.pays || (b.offer === true && ds.status !== "active")); /* plant:seatless-buy */
   }
   /** At the door: Buy or Add seats where there is one, and the line under it; where Buy goes nowhere (a build with no order page), one
@@ -1611,7 +1612,7 @@ let doorButtonsWere = false;
     return n && n !== t.id ? n : "";
   };
   /* And what came of a request for a licence's ownership (S.lic.told), each line by its handle, for the owner who came back, the one who asked and
-     the owner it passed from; Done closes it at the service too, so no other computer says it again. */
+     the owner it passed from, and a transfer's new owner; Done closes it at the service too, so no other computer says it again. */
   const leftList = () => (S.lic && Array.isArray(S.lic.left) ? S.lic.left : []).concat((S.lic && Array.isArray(S.lic.told) ? S.lic.told : []).map((x) => ({ key: x.note, told: x })));
   function toldWords(x) {
     const v = { PERSON: x.name || x.address || T("Co-administrator"), ORG: x.org || T("Organisation not named"), DATE: licenceDay(x.at) };

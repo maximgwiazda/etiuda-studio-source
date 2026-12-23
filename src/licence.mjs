@@ -64,9 +64,8 @@
  * sign-in in its own kind, TRIAL_KIND, so that no reader older than this one takes it for a licence
  * for ever (an older copy reads it `unreadable`, which is no licence), with `ends`, the trial's end in
  * milliseconds, inside its signature. Until then it is honoured as a licence; from
- * then on its state is `trial-ended`, and after the trial publishing, reading statistics and taking proposals pause with one calm sentence
- * while editing, lint and export stay open (`paused`). A full licence is read exactly as before: nothing
- * on its path reads `ends` or today.
+ * then on its state is `trial-ended` (`paused`): publishing on it is refused, and Studio does not work unless its own seat certificate
+ * holds (the shell's studioWorks). A full licence is read exactly as before: nothing on its path reads `ends` or today.
  *
  * THE CLOCK A LICENCE IS READ BY CANNOT BE SET BACK PAST WHAT THIS COPY HAS ALREADY SEEN. The
  * clock check counts from the later of today and the last published edition, and the licence's own `issued` day, which the service writes afresh at each quiet check, is a
@@ -98,10 +97,9 @@ const LICENCE_KIND = "etiuda-studio-license";
 /* THE TRIAL'S LICENCE: its own kind and its own format, read only by a copy that knows it ends. */
 const TRIAL_KIND = "etiuda-studio-trial-license";
 const TRIAL_FORMAT = 1;
-/* THE ONE CALM SENTENCE after a trial's end, a frame the page says in either language (ui/lang.js): the publish window's line,
-   publishing's refusal, and the shell's for statistics and proposals are all this one. */
-const TRIAL_PAUSED = "The trial ended on {DATE}. Publishing, statistics and proposals are paused until a licence is"
-  + " bought; editing, checks and export stay open. Signing in then brings the licence here.";
+/* AFTER A TRIAL'S END, the door's own sentence, a frame the page says in either language (ui/lang.js): the licence line,
+   publishing's refusal and the shell's for statistics and proposals are all this one. */
+const TRIAL_PAUSED = "The trial has ended. Catalogs open again once a licence is bought.";
 /* THE SENTENCE WHEN THE LICENCE FILE IS HELD OPEN, on the licence line and the publish window. Publishing stays open.
    It is not the pause above. */
 const HELD_SAID = "The licence file could not be read just now, perhaps because another program has it open."
@@ -623,7 +621,7 @@ async function licenceState(doc, o) {
   const S = floorFor(opts);
   if (S) at = floorOf(S, at, doc.issued); /* plant:seen-floor */
 
-  /* A TRIAL'S LICENCE: a licence until its end by the clock above, then the pause the record names. No release date locks
+  /* A TRIAL'S LICENCE: a licence until its end by the clock above, then `trial-ended`. No release date locks
      it, as it states no updates; its end is the one date it carries. */
   if (doc.kind === TRIAL_KIND) {
     const over = at >= doc.ends; /* plant:trial-over */

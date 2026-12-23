@@ -192,15 +192,14 @@ async function legs(source, ck) {
     const live = w.P.licenceSaid({ status: "trial", canPublish: true, file: "C:/x/etiuda-studio-license.js", trial: Object.assign({ over: false }, trial) });
     const ended = w.P.licenceSaid({ status: "trial-ended", canPublish: false, paused: true, file: "C:/x/etiuda-studio-license.js",
       trial: Object.assign({ over: true }, trial) });
-    ck(text(live.v) === "Trial licence until " + dayWords("2026-11-08", false) && text(ended.v) === "The trial ended on " + dayWords("2026-11-08", false) + ". Publishing, statistics and"
-      + " proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here." && !/Evaluation/.test(text(live.v) + text(ended.v)),
-      "lp8b the publish window says a trial's licence and its end, and after the end the one calm sentence, never evaluation: "
+    ck(text(live.v) === "Trial licence until " + dayWords("2026-11-08", false) && text(ended.v) === "The trial has ended. Catalogs open again once a licence is bought." && !/Evaluation/.test(text(live.v) + text(ended.v)),
+      "lp8b the publish window says a trial's licence and its end, and after the end the door's sentence, never evaluation: "
       + JSON.stringify([text(live.v), text(ended.v)]));
     const pl = pageWith(source, {}, "pl");
     await pl.P.ACTS.licence();
     const plEnded = pl.P.licenceSaid({ status: "trial-ended", canPublish: false, paused: true, file: null, trial: Object.assign({ over: true }, trial) });
     const plLive = pl.P.licenceSaid({ status: "trial", canPublish: true, file: null, trial: Object.assign({ over: false }, trial) });
-    ck(text(plEnded.v) === "Okres próbny skończył się dnia " + dayWords("2026-11-08", true) + ". Publikowanie, statystyki i propozycje są wstrzymane do czasu zakupu licencji; edycja, kontrola i eksport działają dalej. Zalogowanie się przeniesie potem licencję tutaj."
+    ck(text(plEnded.v) === "Okres próbny zakończył się. Katalogi otworzą się ponownie po zakupie licencji."
       && text(plLive.v) === "Licencja próbna do dnia " + dayWords("2026-11-08", true),
       "lp8c and in Polish they are the table's pairs: " + JSON.stringify([text(plLive.v), text(plEnded.v)]));
     const noneEn = w.P.licenceSaid({ status: "none", canPublish: false, paused: false, file: "C:/x/etiuda-studio-license.js", trial: null, unusable: null });
@@ -256,7 +255,7 @@ const PLANTS = [
   { name: "acct-moved-unsaid", reds: ["lp3g"], from: "const why = n.signinMoved === true ?", to: "const why = false ?" },
   { name: "door-not-alone", reds: ["lp3b"], from: "const signedOut = () => !!S.lic && studioDoorState(S).state === \"first\";", to: "const signedOut = () => false;" },
   { name: "rekey-unsaid", reds: ["lp6a"], from: "(n.keyChanged ?", to: "(false ?" },
-  { name: "trial-as-evaluation", reds: ["lp8b", "lp8c"], from: "      : l.status === \"trial-ended\" && tr ? T(", to: "      : false ? T(" },
+  { name: "trial-as-evaluation", reds: ["lp8b", "lp8c"], from: "      : l.status === \"trial-ended\" ? T(", to: "      : false ? T(" },
   { name: "held-as-evaluation", reds: ["lp8i", "lp8j"], from: "      : l.status === \"held\" ? T(", to: "      : false ? T(" },
   { name: "revoked-unsaid", reds: ["lp8a"], from: "      : u.reason === \"revoked\" ? T(\"the key that signed it was withdrawn by Etiuda\")\n", to: "" },
 ];

@@ -869,8 +869,8 @@ async function main(argv) {
 
   /* ---- 14. A TRIAL IS A SIGNED LICENCE THAT ENDS BY THE CLOCK ---------------------------------------------------------
      By design: "trials are signed licences too", and "With a lapsed, absent or
-     unusable licence, or after the trial, Publish, reading statistics and taking proposals pause with one calm sentence;
-     editing, lint and export stay open". The legs on the state run through
+     unusable licence, or after the trial, Publish, reading statistics and taking proposals pause with one calm sentence".
+     The legs on the state run through
      `trialled(M, chk)`, against the real module and the plants below, as leg 12's do; the publish legs on the real one. */
   const ENDS = Date.UTC(2026, 5, 15, 9, 0, 0), HOUR = 3600000;
   const trialled = async (M, chk) => {
@@ -965,10 +965,10 @@ async function main(argv) {
     const before = editions(proj.dir), ecBefore = fs.readFileSync(pub.ec);
     const e = await refusal(() => publishFull({ project: proj.dir, now: "2026-06-15T10:00:00Z", notes: "after the trial",
       licenceFile: trialFile, trustedKey: rootPub, released: "2026-10-01" }));
-    check(e && e.said && e.said.frame === L.TRIAL_PAUSED && e.said.vars.DATE === "2026-06-15" && editions(proj.dir) === before
+    check(e && e.said && e.said.frame === L.TRIAL_PAUSED && editions(proj.dir) === before
         && Buffer.compare(fs.readFileSync(pub.ec), ecBefore) === 0
-        && /^The trial ended on 2026-06-15\. Publishing, statistics and proposals are paused until a licence is bought; editing, checks and export stay open\. Signing in then brings the licence here\.$/.test(e.message),
-      "14i an hour after its end publishFull refuses in the one calm sentence, a frame the page says in Polish, and writes nothing: "
+        && e.message === "The trial has ended. Catalogs open again once a licence is bought.",
+      "14i an hour after its end publishFull refuses in the door's sentence, a frame the page says in Polish, and writes nothing: "
       + JSON.stringify(e && e.message));
     const plan = await publishPlan(proj.dir, { licenceFile: trialFile, trustedKey: rootPub, released: "2026-10-01" });
     const out = path.join(SCRATCH, "exported-trial.ec");
@@ -992,6 +992,21 @@ async function main(argv) {
     check(e2 && e2.said && e2.said.frame === L.TRIAL_PAUSED && editions(proj2.dir) === n2 && plan2.licence.status === "trial-ended",
       "14k with the clock set back to inside the trial after this computer published past its end (the floor the shell hands in),"
       + " the publish still refuses, and the cover says so: " + JSON.stringify([e2 && e2.message, plan2.licence.status]));
+
+    /* The shell's own refusal, sliced out of it and asked over each state its licence file can read. */
+    const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const at = main.indexOf("\nasync function notPaused()"), src = main.slice(at, main.indexOf("\n}\n", at) + 2);
+    const asked = async lic => {
+      const fn = new Function("licenceLib", "licenceFileNow", "refusal", src + "\nreturn notPaused;")(
+        async () => ({ TRIAL_PAUSED: L.TRIAL_PAUSED, readLicenceFile: () => null, licenceState: async () => lic }),
+        async () => "", async () => ({ refuse: (frame, vars) => Object.assign(new Error(frame), { said: { frame, vars } }) }));
+      try { await fn(); return "answered"; } catch (x) { return x.said ? [x.said.frame, x.said.why, x.said.vars || null] : String(x.message); }
+    };
+    const shellSaid = [await asked({ status: "trial-ended", paused: true, trial: { until: "2026-06-15" } }),
+      await asked({ status: "paid-ended", paused: true, trial: null }), await asked({ status: "active", paused: false, trial: null })];
+    check(at > 0 && JSON.stringify(shellSaid) === JSON.stringify([[L.TRIAL_PAUSED, "paused", null], "answered", "answered"]),
+      "14l the shell refuses statistics and proposals over an ended trial's file in that sentence, and says nothing of a trial over"
+      + " any other: " + JSON.stringify(shellSaid));
   });
 
   /* ---- 15. A FILE THE SYSTEM WILL NOT OPEN IS HELD, AND IT DOES NOT PAUSE ---------------------------
@@ -1529,7 +1544,7 @@ async function main(argv) {
     let e4 = null;
     try { await publishFull({ project: p4.dir, now: "2026-06-01T10:00:00", notes: "x", licenceFile: endedAt, trustedKey: rootPub }); }
     catch (e) { e4 = e; }
-    check(!!e4 && /trial ended/i.test(String(e4.message)),
+    check(!!e4 && /trial has ended/i.test(String(e4.message)),
       "xi6b and a folder whose name only looks like a day does not reopen an ended trial: " + (e4 ? e4.message : "it published"));
 
     /* The outer layer of the wiring: Studio's own publish hands the caller's licence file on. Dropped, the publish
@@ -1542,7 +1557,7 @@ async function main(argv) {
     let e5 = null;
     try { await publishProject(p5.dir, { now: "2026-06-01T10:00:00", notes: "x", licenceFile: endedAt, trustedKey: rootPub }); }
     catch (e) { e5 = e; }
-    check(!!e5 && /trial ended/i.test(String(e5.message)) && editions(p5.dir) === 0,
+    check(!!e5 && /trial has ended/i.test(String(e5.message)) && editions(p5.dir) === 0,
       "xi6c Studio's own publish acts on the licence file its caller names: " + (e5 ? e5.message : "it published"));
 
     const shellText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");

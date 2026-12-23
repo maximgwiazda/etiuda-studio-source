@@ -1313,8 +1313,7 @@ await leg("si22", async () => {
      start; the shell's host hands the page the shipped, empty list. */
   const bare = await studio(NONE, { host: { signIn: offered } });
   const bareHome = bare.main(), bareRail = bare.rail();
-  bare.P.S.err = { frame: "The trial ended on {DATE}. Publishing, statistics and proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here.",
-    vars: { DATE: "2026-11-01" }, why: "paused" };
+  bare.P.S.err = { frame: "The trial has ended. Catalogs open again once a licence is bought.", why: "paused" };
   const bareSx = bare.sx();
   const btnAcct = bare.home.node("#btnAcct");
   let hostSaid = null;
@@ -1385,8 +1384,7 @@ await leg("si23", async () => {
 await leg("si24", async () => {
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const pauseAt = mainText.indexOf("async function notPaused()"), pause = mainText.slice(pauseAt, mainText.indexOf("\n}\n", pauseAt));
-  const PAUSED = { frame: "The trial ended on {DATE}. Publishing, statistics and proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here.",
-    vars: { DATE: "2026-11-01" }, why: "paused" };
+  const PAUSED = { frame: "The trial has ended. Catalogs open again once a licence is bought.", why: "paused" };
   const hand = await studio(HAND, { host: { signinDoor: true } });
   hand.P.S.err = PAUSED;
   const beside = hand.sx();
@@ -1403,7 +1401,7 @@ await leg("si24", async () => {
   const parts = {
     pauseMarked: pauseAt > 0 && /paused\.said\.why = "paused";/.test(pause) && !/signin|readServiceState|signinDoor/.test(pause),
     nothingNewGated: (mainText.match(/signinDoor/g) || []).length === 4,
-    besideThePause: /data-err>[^<]*paused[^<]*<button class="btn sm" data-act="door-open">Sign in<\/button>/.test(beside),
+    besideThePause: /data-err>[^<]*trial has ended[^<]*<button class="btn sm" data-act="door-open">Sign in<\/button>/.test(beside),
     onlyThePause: !/data-act="door-open"/.test(otherErr) && !/data-act="door-open"/.test(signedSx),
     opensTheDoor: /data-signin-door/.test(later.main()) && !later.P.S.err && !later.P.S.cover,
     /* The door's heading since the sign-in screens' redesign (was: "Etiuda Studio starts with a sign-in."). */
@@ -3722,8 +3720,10 @@ await leg("si81", async () => {
     /* Moved for a co-administrator with no seat (si160): old, "back" for an administrator's card alone; new, also for a seatless sign-in, under
        a comment saying so. */
     /* Moved for an account whose work is not the work here (tests/lead-store.mjs le21): old, who signed in was read from the state here alone;
-       new, from the account's own folder where it waits there; the window is now up to 1900 characters (was 1300). */
-    seat: /\}, \(\) => kept, provider\.id\)\.then\(async \(v\) => \{\s*\/\*[^*]*\*\/\s*const home = [^\n]+ : readServiceState\(\);\s*land\(v && \(st\.by === "admin" \|\| st\.signinSeatless === true\) \? "back" \/\* plant:signin-seatless-land \*\/\s*: "seat"\);[\s\S]{0,1900}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
+       new, from the account's own folder where it waits there; the window is now up to 1900 characters (was 1300).
+       Moved for an account the organisation's settings no longer allow: old, the taken sign-in was told the provider; new, also whether it
+       stands apart from the account here. */
+    seat: /\}, \(\) => kept, provider\.id, apart\)\.then\(async \(v\) => \{\s*\/\*[^*]*\*\/\s*const home = [^\n]+ : readServiceState\(\);\s*land\(v && \(st\.by === "admin" \|\| st\.signinSeatless === true\) \? "back" \/\* plant:signin-seatless-land \*\/\s*: "seat"\);[\s\S]{0,1900}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
   check(Object.values(parts).every(Boolean),
     "si81 the shell's press lands the loopback with how the sign-in ended: the service's refusal could-not-finish, the person's Cancel and the organisation's"
     + " refusal at the provider each their own page, under the page's policy, after a 303 to the loopback's own path; a sign-in taken lands the seat: "

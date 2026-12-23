@@ -1739,6 +1739,7 @@
       "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi Studio w obecnym stanie.",
     "Try again": "Spróbuj ponownie",
     "The account was not changed: another program is using a file in Studio's folder. Close that program, then try again.": "Konto nie zostało zmienione: inny program używa pliku w\u00a0folderze Studia. Należy zamknąć ten program i\u00a0spróbować ponownie.",
+    "The sign-in was not completed: another program is using a file in Studio's folder. Close that program, then try again.": "Logowanie nie zostało ukończone: inny program używa pliku w\u00a0folderze Studia. Należy zamknąć ten program i\u00a0spróbować ponownie.",
     /* Several people of a team at once: the question of a removal, how it ended, and what became of each person an act took. */
     "Remove {N} from the team?": "Usunąć z\u00a0zespołu ({N})?",
     "Removed from the team: {N}.": "Usunięto z\u00a0zespołu: {N}.",
@@ -2213,14 +2214,11 @@
     /* The licence the cover says (board 745, and the ruling). The copywriter's words. */
     "The licence file could not be read just now, perhaps because another program has it open. Publishing goes on as normal, and Studio tries again at its next look.":
       "Nie udało się teraz odczytać pliku licencji, być może dlatego, że ma go otwartego inny program. Publikowanie działa normalnie, a Studio spróbuje ponownie przy następnym sprawdzeniu.",
-    /* A trial is a signed licence (src/licence.mjs TRIAL_KIND). The second is the one calm sentence after a trial's end,
-       said on the publish window and as the refusal of publishing, statistics and proposals alike (TRIAL_PAUSED). */
+    /* A trial is a signed licence (src/licence.mjs TRIAL_KIND). */
     "Trial licence until {DATE}": "Licencja próbna do dnia {DATE}",
     /* Review xi: a licence held by sign-in whose organisation, seats and updates the service has
        not said. The copywriter's words. */
     "A licence is held through this account's sign-in; its organisation and seats show once the service has answered.": "Licencja jest przypisana do tego konta przez logowanie; organizacja i liczba miejsc pojawią się, gdy usługa odpowie.",
-    "The trial ended on {DATE}. Publishing, statistics and proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here.":
-      "Okres próbny skończył się dnia {DATE}. Publikowanie, statystyki i propozycje są wstrzymane do czasu zakupu licencji; edycja, kontrola i eksport działają dalej. Zalogowanie się przeniesie potem licencję tutaj.",
     "No licence": "Brak licencji",
     "Sign in with an account that holds a licence, from the Menu, under Settings, then Account.":
       "Należy zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto.",

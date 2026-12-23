@@ -22,7 +22,7 @@
  * by purgeRetention's own rule. The row that stays holds the keyed person, the provider, the code and the dates, never their name,
  * address or vouched mark, which go in the same batch whether the row stays or not.
  */
-import { statement } from "./attach.mjs";
+import { statement, REMOVED_LEAD } from "./attach.mjs";
 
 /* WHERE INVITATIONS PASS TO ANOTHER LEADER and two of them stand for one address, one stays: the open one before one declined, then the new leader's
    own. Two deletions for before the move, each over SQL: `moves(i)`, whether row i passes; `to(i)`, whose it becomes. */
@@ -154,12 +154,15 @@ function eraseStatements(o) {
     statement(q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, lead, MAX(" + q(o.now) + ", proved_at + 1), " + q(o.keyUntil) /* plant:erase-lead-keys-end */
       + " FROM bindings WHERE person = " + P(q) /* plant:erase-lead-keys */
       + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED),
+    /* An erased leader has left for good: every team they lead goes on refusing their keys, the licence their own or not. */
+    statement(q => REMOVED_LEAD(P(q), "COALESCE(t.licence, 0)", q(o.now), "1")), /* plant:erase-removed-lead */
     /* After every key above is named freed, since the notice each relay team is sent is written from the doors, the ties and the teams as they stand then
        (freed_notices' triggers): the erased leader's own teams refuse their key at once, and an erased member's leader's team their desk. Before
        the bindings, which the doors are found through. */
     statement(q => "DELETE FROM doors WHERE lead IN (" + leads(q) + ")"),
     statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
-    statement(q => "UPDATE teams SET person = NULL WHERE person = " + P(q)), /* plant:erase-team-record */
+    statement(q => "DELETE FROM team_leads WHERE rt IN (SELECT rt FROM teams WHERE person = " + P(q) + ")"), /* plant:erase-team-leads */
+    statement(q => "UPDATE teams SET person = NULL, removed = 0, moved = 0 WHERE person = " + P(q)), /* plant:erase-team-record */
     statement(() => NAMES_LEFT), /* plant:erase-names-left */
     statement(q => "UPDATE stores SET ended_at = " + q(o.now) + ", unseated_at = 0 WHERE (ended_at = 0 OR unseated_at > 0) AND person = " + P(q)), /* plant:erase-stores */
     /* The keys kept of their copies, of every kind, and when each was handed out. */

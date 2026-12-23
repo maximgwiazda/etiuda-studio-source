@@ -74,7 +74,7 @@ const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "account-picture");
 const ONLY = process.env.ACCOUNT_PICTURE_ONLY || "";
-const EXPECTED = 20 + 41 + 1 + 3;
+const EXPECTED = 20 + 41 + 1 + 6;
 const require = createRequire(import.meta.url);
 
 let asserted = 0, failed = 0;
@@ -161,7 +161,7 @@ function standIn(provider, o = {}) {
       const claims = Object.assign({ iss: provider.id === "microsoft" ? "https://login.microsoftonline.com/" + TID + "/v2.0" : "https://accounts.google.com",
         aud: provider.clientId, sub: "harbour-lamp-person", tid: TID, exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000) }, o.claims || {});
       if (form.get("grant_type") === "authorization_code") claims.nonce = nonce;
-      const body = { token_type: "Bearer", id_token: jwt(claims), refresh_token: RAW_REFRESH, access_token: PIC_TOKEN };
+      const body = { token_type: "Bearer", id_token: jwt(claims), refresh_token: o.refresh || RAW_REFRESH, access_token: PIC_TOKEN };
       if (o.scope !== undefined) body.scope = o.scope;
       return { status: 200, body: JSON.stringify(body) };
     }
@@ -431,7 +431,7 @@ await leg("ap8", "the account's full name and a hash for it, from its token, kep
 /* ---- the shell ---------------------------------------------------------------------------------------------------------- */
 let shells = 0;
 async function shellOn(o = {}) {
-  const ud = path.join(SCRATCH, "profile-" + (++shells));
+  const ud = o.ud || path.join(SCRATCH, "profile-" + (++shells));
   fs.mkdirSync(ud, { recursive: true });
   const seated = await seatEnv(ud, true, {});
   const handlers = {}, opened = [];
@@ -696,10 +696,14 @@ await leg("ap21", "a change of account that a held file stopped at the start is 
       pages[lang] = html.replace(/&#39;/g, "'").indexOf(lang === "en" ? "<h2>The account was not changed: another program is using a file in Studio's folder.</h2>" : "<h2>Konto nie zostało zmienione: inny program używa pliku w\u00a0folderze Studia.</h2>") === 0
         && html.indexOf(lang === "en" ? "Close that program, then try again." : "Należy zamknąć ten program i\u00a0spróbować ponownie.") > 0
         && html.indexOf('data-act="switch-again">' + (lang === "en" ? "Try again" : "Spróbuj ponownie") + "<") > 0 && pressed.join() === "again" && P.S.cover === null;
+      P.__get("switchUnmadeAsk")({ switchUnmade: true, switchUnmadeNobody: true });
+      const out = P.__get("switchUnmadeCoverHtml")().replace(/&#39;/g, "'");
+      pages[lang + "Nobody"] = out.indexOf(lang === "en" ? "<h2>The sign-in was not completed: another program is using a file in Studio's folder.</h2>" : "<h2>Logowanie nie zostało ukończone: inny program używa pliku w\u00a0folderze Studia.</h2>") === 0
+        && out.indexOf(lang === "en" ? "Close that program, then try again." : "Należy zamknąć ten program i\u00a0spróbować ponownie.") > 0 && out.indexOf('data-act="switch-again"') > 0 && out.indexOf('data-act="cover-close"') > 0;
     }
-    const parts = { asked: !!asked.to && asked.away === first.signinPerson, said: host.switchUnmade === true, stayed, went: again.went === true && marked.to === asked.to && marked.away === asked.away,
+    const parts = { asked: !!asked.to && asked.away === first.signinPerson, said: host.switchUnmade === true && host.switchUnmadeNobody === false, stayed, went: again.went === true && marked.to === asked.to && marked.away === asked.away,
       changed: (readJson(sh.file("licence-service.json")) || {}).signinPerson === asked.to && after.accountName === "Bea Harbourlamp", once: twice.went === false,
-      en: pages.en, pl: pages.pl };
+      en: pages.en, pl: pages.pl, enNobody: pages.enNobody, plNobody: pages.plNobody };
     return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
   } finally { fs.renameSync = rename; sh.done(); }
 });
@@ -836,6 +840,112 @@ await leg("ap23", "a Close a held file stops is finished at the next start and n
     const parts = { finished, newerAfterHeld, newer, third, missing, half, pending, again, changed, done };
     return { ok: !!a && !!b && Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
   } finally { fs.renameSync = rename; fs.rmSync = remove; sh.done(); }
+});
+
+/* ---- ap24, the newer sign-in stands ------------------------------------------------------------------------------------------ */
+await leg("ap24", "signing in again over a half made return keeps the newer token at the next start, and a newer sign-in, or Sign out, leaves no older one waiting in any account's folder", async () => {
+  let sh = await shellOn({ root: SHELL });
+  const rename = fs.renameSync;
+  /* The start Studio makes: a new shell on the same profile, which settles the move asked for as it loads. */
+  const start = async () => { sh.done(); sh = await shellOn({ root: SHELL, ud: sh.ud }); };
+  try {
+    await sh.mod.makeKey();
+    const signIn = (sub, name, refresh) => {
+      const setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access", claims: Object.assign({ name }, sub ? { sub } : {}), refresh }, ADMIN));
+      return pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+    };
+    const mark = sh.file(".work-pending");
+    const read = (at) => { try { return fs.readFileSync(at, "utf8"); } catch { return null; } };
+    const waiting = () => fs.readdirSync(sh.file("kept-work"), { withFileTypes: true }).filter((e) => e.isDirectory())
+      .flatMap((e) => ["licence-service.json", "signin-token.json"].filter((n) => fs.existsSync(sh.file(path.join("kept-work", e.name, n)))));
+    await signIn("", NAME);
+    await signIn("another-person", "Bea Harbourlamp", "older-refresh");
+    const b = (readJson(mark) || {}).to, home = sh.file(path.join("kept-work", b)), older = read(path.join(home, "signin-token.json"));
+    /* The return stops after the key has come, on a failure that is not a held file, as a quit part way would leave it. */
+    fs.writeFileSync(path.join(home, "typed-addresses.json"), "[]");
+    fs.renameSync = (f, t) => { if (String(f) === path.join(home, "typed-addresses.json")) throw Object.assign(new Error("stopped"), { code: "EIO" }); return rename(f, t); };
+    await start();
+    fs.renameSync = rename;
+    const half = fs.existsSync(mark) && !!older && read(path.join(home, "signin-token.json")) === older;
+    await signIn("another-person", "Bea Harbourlamp", "newer-refresh");
+    const newer = read(sh.file("signin-token.json")), here = !!newer && newer !== older;
+    await start();
+    const stands = read(sh.file("signin-token.json")) === newer && (readJson(sh.file("licence-service.json")) || {}).signinPerson === b;
+    const gone = waiting().length === 0;
+    /* One left by a change never answered, in a third account's folder. */
+    const stray = () => { const at = sh.file(path.join("kept-work", "c".repeat(32))); fs.mkdirSync(at, { recursive: true }); for (const n of ["licence-service.json", "signin-token.json"]) fs.writeFileSync(path.join(at, n), "{}\n"); };
+    stray();
+    await signIn("another-person", "Bea Harbourlamp", "newest-refresh");
+    const signIns = waiting().length === 0;
+    stray();
+    await sh.ask("studio:licence-signout");
+    const signOuts = waiting().length === 0;
+    const parts = { half, here, stands, gone, signIns, signOuts };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+  } finally { fs.renameSync = rename; sh.done(); }
+});
+
+/* ---- ap25 and ap26, a mark left standing ------------------------------------------------------------------------------------- */
+/** A profile where A is signed in and a change to B stopped at its start on `name` of B's, on a failure that is no held file, so the mark
+ *  stands. `start` is Studio's next start on the profile. */
+async function stoppedChange() {
+  const rename = fs.renameSync;
+  const s = { sh: await shellOn({ root: SHELL }) };
+  s.start = async () => { s.sh.done(); s.sh = await shellOn({ root: SHELL, ud: s.sh.ud }); };
+  s.signIn = (sub, name, refresh) => {
+    const setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access", claims: Object.assign({ name }, sub ? { sub } : {}), refresh }, ADMIN));
+    return pressSignIn(s.sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+  };
+  s.read = (at) => { try { return fs.readFileSync(at, "utf8"); } catch { return null; } };
+  s.person = () => (readJson(s.sh.file("licence-service.json")) || {}).signinPerson;
+  s.failing = async (name) => {
+    await s.signIn("another-person", "Bea Harbourlamp", "b-refresh");
+    s.b = (readJson(s.sh.file(".work-pending")) || {}).to;
+    s.home = s.sh.file(path.join("kept-work", s.b));
+    s.theirs = { key: s.read(path.join(s.home, "signing-key.json")), token: s.read(path.join(s.home, "signin-token.json")) };
+    fs.renameSync = (f, t) => { if (String(f) === path.join(s.home, name)) throw Object.assign(new Error("stopped"), { code: "EIO" }); return rename(f, t); };
+    try { await s.start(); } finally { fs.renameSync = rename; }
+  };
+  await s.sh.mod.makeKey();
+  await s.signIn("", NAME, "a-refresh");
+  s.a = s.person();
+  return s;
+}
+await leg("ap25", "a sign-in or a Sign out that ends the sign-in a standing mark waits for drops the mark, so a quit before the next one is written brings no work in under another's sign-in", async () => {
+  const write = fs.writeFileSync;
+  /* The quit: the next mark is never written. */
+  const run = async (act) => {
+    const s = await stoppedChange();
+    try {
+      const mark = s.sh.file(".work-pending");
+      await s.failing("work-owner.json");
+      const stood = fs.existsSync(mark) && !!s.theirs.key && s.person() === s.a;
+      fs.writeFileSync = (f, ...r) => { if (String(f) === mark) throw Object.assign(new Error("quit"), { code: "EIO" }); return write(f, ...r); };
+      try { await act(s); } finally { fs.writeFileSync = write; }
+      await s.start();
+      return stood && s.read(s.sh.file("signing-key.json")) !== s.theirs.key && s.read(path.join(s.home, "signing-key.json")) === s.theirs.key && !fs.existsSync(mark);
+    } finally { fs.writeFileSync = write; s.sh.done(); }
+  };
+  const signIn = await run((s) => s.signIn("third-person", "Cal Fernsby", "c-refresh"));
+  const signOut = await run((s) => s.sh.ask("studio:licence-signout"));
+  const parts = { signIn, signOut };
+  return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+});
+await leg("ap26", "a token a stopped return left behind is kept for the account in place when another's sign-in waits, and comes to it after Stay", async () => {
+  const s = await stoppedChange();
+  try {
+    const token = () => s.read(s.sh.file("signin-token.json"));
+    const was = token();
+    await s.failing("signin-token.json");
+    const half = s.person() === s.b && token() === was && !!s.theirs.token && s.read(path.join(s.home, "signin-token.json")) === s.theirs.token;
+    await s.signIn("third-person", "Cal Fernsby", "c-refresh");
+    const kept = s.read(path.join(s.home, "signin-token.json")) === s.theirs.token;
+    await s.sh.ask("studio:account-switch", "stay");
+    await s.start();
+    const came = s.person() === s.b && token() === s.theirs.token && !fs.existsSync(path.join(s.home, "signin-token.json"));
+    const parts = { half, kept, came };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+  } finally { s.sh.done(); }
 });
 
 async function pageWith(held, lang) {

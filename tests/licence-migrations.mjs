@@ -59,6 +59,7 @@
  *        leaves the rest as it stood
  *   m37  0076 says of no order from before that the person left, and its undo leaves the rest as it stood
  *   m38  0078 tells a freed key to its leader's teams whose door is closed, each team once, and its undo tells by the doors alone again
+ *   m39  0081 says of no freed key from before that its person was removed, a freeing after it says none either, and its undo leaves the rest as it stood
  *   m36  0073 keeps a picture while a name or an address is kept, drops it when both are cleared, and its undo leaves the rest as it stood
  */
 import crypto from "node:crypto";
@@ -86,7 +87,7 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
    team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation; m30, when a
    person was put on a team; m31, the invitation's email; m32, a removal heard of late; m33, a catalog offered to another leader's team; m34, an owner
    who does not sign in; m35, an invitation declined; m36, a person's picture. */
-const EXPECTED = 1 + 1 + 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+const EXPECTED = 1 + 1 + 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -322,6 +323,7 @@ async function runLegs(migDir, checkFn, mods) {
   await declinedLegs(migDir, checkFn, migs);
   await leftLegs(migDir, checkFn, migs);
   await freedTeamsLegs(migDir, checkFn, migs);
+  await removedLeadsLegs(migDir, checkFn, migs);
   await pictureLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
@@ -1193,6 +1195,39 @@ async function freedTeamsLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ first: "r1 k1 4", told: "r1 k1 6,r2 k1 6", back: "r1 k1 8", undone: true }),
     "m38 0078 names a leader's freed key to their team whose door is closed as to the one with a door, each once, and to no other leader's, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+/* m39: A LEAD REMOVED (0081_removed_leads.sql) over a database just before it, one notice waiting in it. */
+async function removedLeadsLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0081_removed_leads.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0081")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
+  db.raw.exec("INSERT INTO bindings (lead, licence, bound_at, seen_at, person) VALUES ('k1', 1, 1, 1, 'p1'), ('k2', 1, 1, 1, 'p1')");
+  db.raw.exec("INSERT INTO teams (team, rt, url, person, licence, at) VALUES ('t1', 'r1', 'u', 'p1', 1, 1)");
+  db.raw.exec("INSERT INTO doors (licence, lead, team, rt, url, key_id, box, at) VALUES (1, 'k1', 't1', 'r1', 'u', 'i', 'b', 3)");
+  db.raw.exec("INSERT INTO freed_desks (licence, desk_key, at, until) VALUES (1, 'k1', 5, 9)");
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    db.raw.exec("INSERT INTO freed_desks (licence, desk_key, at, until) VALUES (1, 'k2', 6, 9)");
+    got = { rows: db.raw.prepare("SELECT desk_key || ' ' || at || ' ' || removed || ' ' || back AS t FROM freed_notices ORDER BY desk_key").all().map(r => r.t).join() };
+    /* The team's last word on its leader follows what is queued for it, the later of the two. */
+    const word = () => db.raw.prepare("SELECT removed FROM teams WHERE team = 't1'").get().removed, set = (c, v) => db.raw.prepare("UPDATE freed_notices SET " + c + " = ? WHERE desk_key = 'k1'").run(v);
+    /* And of the keys the team's doors were set under, each alone, when any other freeing last named it: no key it was not set under counts. */
+    const named = () => db.raw.prepare("SELECT lead || ' ' || at || ' ' || named || ' ' || removed AS t FROM team_leads WHERE rt = 'r1' ORDER BY lead").all().map(r => r.t).join();
+    got.named = [named(), db.raw.exec("UPDATE freed_desks SET at = 7 WHERE desk_key = 'k1'") || named()].join(" / ");
+    /* A team none of whose keys was kept keeps the ones its leader is told removed on, and says whether they went to another licence. */
+    db.raw.exec("INSERT INTO teams (team, rt, url, person, licence, at) VALUES ('t2', 'r2', 'u', 'p1', 1, 1)");
+    db.raw.exec("INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at, removed, moved) VALUES ('r2', 'u', 'k1', 1, 'k1', 5, 5, 1), ('r2', 'u', 'k2', 1, 'k2', 6, 0, 0)");
+    db.raw.exec("UPDATE freed_notices SET at = 7, removed = 7, moved = 1 WHERE rt = 'r2' AND desk_key = 'k2'");
+    got.unkept = db.raw.prepare("SELECT group_concat(l.lead || ' ' || l.at || ' ' || l.removed) || ' / ' || t.removed || ' ' || t.moved AS t FROM team_leads l JOIN teams t ON t.rt = l.rt WHERE l.rt = 'r2'").get().t;
+    db.raw.exec("DELETE FROM freed_notices WHERE rt = 'r2'");
+    got.words = [word(), set("removed", 7) && word(), set("back", 8) && word(), set("removed", 6) && word(), set("removed", 9) && word()].join();
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    Object.assign(got, { undone: shape() === was, left: db.raw.prepare("SELECT COUNT(*) AS n FROM freed_notices").get().n });
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ rows: "k1 5 0 0,k2 6 0 0", named: "k1 3 0 0 / k1 3 7 0", unkept: "k1 0 5,k2 0 7 / 7 1", words: "0,7,-8,-8,9", undone: true, left: 2 }),
+    "m39 0081 says of no freed key from before, nor of one the triggers name after it, that its person was removed, keeps on the team's record the later of a removal and a role given back, and the keys told it where none was kept, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 /* m32: A REMOVAL HEARD OF LATE (0071_removals.sql) over a database just before it, an admission and one an order kept in it. */
 async function removalLegs(migDir, checkFn, migs) {

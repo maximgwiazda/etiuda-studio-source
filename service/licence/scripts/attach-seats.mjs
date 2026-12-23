@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* AN INVOICE'S SEATS, ATTACHED BY HAND (board 980, decision 15): the SQL that
  * gives an organisation its one paid licence, owned by the person the order names, printed first, and run on D1 by wrangler
- * only with --execute.
+ * only with --execute, from a file of its own in the temp folder that is removed after.
  *
  *     node service/licence/scripts/attach-seats.mjs --owner <code> --org <name> --seats <n>
  *          (--provider <id> (--tenant <tenant id> | --domain <hd domain> | --issuer <url>) | --personal)
@@ -104,7 +104,7 @@ import { NO_KEY, PERSON, PERSONAL, SEAT_CODE_RE, ORG_DESKS_DEFAULT, ADDRESS_MAX 
 import { adminOrgBytes } from "../requests.mjs";
 import { attachStatements, renderSql, statement } from "../attach.mjs";
 import { GRACE_DAYS } from "../pay.mjs";
-import { buildWranglerCommand, consumeTargetArg, executeSql, printTargetAndCommand, resolveTarget } from "./target.mjs";
+import { buildWranglerCommand, consumeTargetArg, executeSql, printTargetAndCommand, resolveTarget, sqlFile } from "./target.mjs";
 
 export { executeSql };
 
@@ -366,11 +366,13 @@ async function main() {
   if (!o.personal && o.orgKeyed === undefined)
     o.orgKeyed = await keyedOrgFrom({ service: o.service, provider: o.provider, value: orgValue(o), rootKey: await openRoot(o) });
   const res = await makeAttachSql(o);
-  const cmd = buildWranglerCommand(res.sql, o, target);
+  /* Handed over in a file, never on the command line, which the longest order overruns (executeSql). */
+  const runs = !!o.execute && !o.plan, file = runs ? sqlFile() : "order.sql", cmd = buildWranglerCommand(res.sql, o, target, { file });
   console.log(res.sql);
   printTargetAndCommand(target, cmd);
   console.log(res.days);
-  if (o.execute && !o.plan) executeSql(res.sql, o, target);
+  if (runs) executeSql(res.sql, o, target, file);
+  else console.log("file: order.sql is the SQL above, saved as UTF-8");
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

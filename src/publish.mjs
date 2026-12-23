@@ -1216,7 +1216,7 @@ async function publishFull(o) {
      certificate publishes, and so does a licence the root signed by hand, the one narrow path; a licence the service issued is read as none. */
   const byHand = lic.root === true;
   if (!seatHolds(opts, licFile) && !(byHand && lic.canPublish)) { /* plant:publish-entitled */
-    if (byHand && lic.status === "trial-ended") throw refuse(TRIAL_PAUSED, { DATE: lic.trial.until });
+    if (byHand && lic.status === "trial-ended") throw refuse(TRIAL_PAUSED);
     if (byHand && lic.status === "paid-ended") throw new Error("the paid period ended on " + lic.paidUntil + ", so nothing was published");
     /* Reached by no screen: the shell stops a Studio that holds no licence at the door, before any act (shell/main.js worksNow). */
     if (lic.status === "none" || !byHand) throw new Error("this Studio holds no licence it can use, so nothing was published");

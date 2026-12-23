@@ -200,6 +200,10 @@ const hashLine = (kind, value) => sha256Hex(kind + "\n" + value);
 
 /* Crockford base32, the symbols a person's sign-in code is written in (core.mjs makeSeatCode). */
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+/** A REQUEST THAT SAYS ITS LEADER'S KEY IS A FORMER ONE of its computer's person (core.mjs FORMER_ACTS; the body's `former`): the request's own bytes and
+ *  one line more, so the word can be neither added nor taken away. Signed as the request is, by the leader's key and the computer's. */
+const formerBytes = bytes => enc.encode(new TextDecoder().decode(bytes) + "\nformer");
+export { formerBytes };
 /** The quiet check: the lead, t, and the team proof keys it registers (sorted, comma-joined; empty when it registers none,
  *  which leaves what is registered as it was, and "-" when it clears them). Signed by the lead. */
 const checkBytes = ({ lead, t, proofs }) => lines(DOMAINS.check,

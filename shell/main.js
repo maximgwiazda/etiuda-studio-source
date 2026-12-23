@@ -1957,6 +1957,8 @@ answer("studio:host", async () => ({
   resetUnfinished: resetNotice,
   /* A change of account a held file stopped at this start, said with Try again. */
   switchUnmade: switchWaiting(),
+  /* With nobody signed in here, what was not made is a sign-in and no change of account. */
+  switchUnmadeNobody: switchWaiting() && nobodySignedIn(),
   recentCleared: readStore().recentCleared || null,
   loginItem: loginItemStateNow(),
   quitOnClose: readQuitOnClose(),
@@ -6450,15 +6452,14 @@ async function licencePausedNow() {
   } catch { return false; }
 }
 
-/* AFTER A TRIAL'S END, READING STATISTICS AND TAKING PROPOSALS PAUSE BESIDE PUBLISHING (a decision). The
-   sentence is the trial's (src/licence.mjs TRIAL_PAUSED). Editing, lint and export stay open, and so does turning
-   back a proposal's marks, which is editing. Read from the licence file at each ask, as publishing reads it. */
+/* BEHIND THE GATE (studioWorks): statistics and proposals over an ended trial's licence file are refused in the door's sentence
+   (src/licence.mjs TRIAL_PAUSED). The file is read at each ask, so a trial that ends while the gate's answer is kept is met here. */
 async function notPaused() {
   const L = await licenceLib(), file = await licenceFileNow();
   const lic = await L.licenceState(L.readLicenceFile(file), { file });
-  if (!lic.paused) return;
+  if (lic.status !== "trial-ended") return;
   /* Marked as the pause, so the page can set the way to sign in beside the sentence (decision 16). */
-  const paused = (await refusal()).refuse(L.TRIAL_PAUSED, { DATE: lic.trial.until }); /* plant:eval-paused */
+  const paused = (await refusal()).refuse(L.TRIAL_PAUSED); /* plant:eval-paused */
   paused.said.why = "paused";
   throw paused; /* plant:trial-paused */
 }
@@ -6729,9 +6730,10 @@ async function licenceAct(way, act, sealed, provider, apart) {
   if (flowed && flowed.computer && flowed.computer.made) await computerKeep((!key.here && home) || app.getPath("userData"), flowed.computer.doc);
   const keepState = (next) => {
     keyEndOwedDrop(open.public);
-    if (home) { stateWaits(home, next); return; }
+    if (home) { stateWaits(home, next); signinsOlderGone(home); return; }
     switchDropped();
     Kept.moveDropped(app.getPath("userData")); /* before the state: a mark that stays fails the sign-in with nothing changed */
+    signinsOlderGone("");
     writeServiceState(next);
     if (relayRunner) relayRunner.doorsAgain(); /* plant:sd-signin */
     if (flowed && flowed.account) workOwned(flowed.account.person);
@@ -7114,6 +7116,7 @@ async function signOutHere() {
   if (unread) throw unread;
   if (signInLoop) signInLoop.close();
   switchDropped();
+  signinsOlderGone("");
   /* No pseudonym is kept against a code here any more (board 1017: Studio sends no person's code): a press names the person by the pseudonym the list
      gave, which the service judges against the signed-in account's own licence, so nothing an earlier account listed is held for the next. */
   const st = readServiceState(), who = workOwner(), signedIn = st.by === "signin" || st.by === "admin";
@@ -7165,6 +7168,11 @@ function asideMarked(who) {
 /* A CHANGE OF ACCOUNT THAT A HELD FILE STOPPED at this start (src/kept-work.cjs): the person here stays and the other account's sign-in
    waits in its own folder, so the page can ask for the same change again (studio:account-switch "again"). */
 let switchUnmade = null;
+/* Whether nobody is signed in here: no sign-in kept, or one ended from elsewhere. */
+function nobodySignedIn() {
+  const st = readServiceState();
+  return !((st.by === "signin" || st.by === "admin") && !st.signinOut);
+}
 /* Whether that change still has a sign-in waiting; with none, it is forgotten and not said again. */
 function switchWaiting() {
   if (switchUnmade && !fs.existsSync(path.join(Kept.keptAt(app.getPath("userData"), switchUnmade.to), path.basename(serviceStateAt())))) switchUnmade = null;
@@ -7220,10 +7228,8 @@ async function signInMoves(home, provider, kept) {
   /* The switch is written before anything of the picture: neither a picture that throws nor a quit while it is waited for undoes it. */
   if (!Kept.ownerOf(home)) writeWhole(path.join(home, Kept.OWNER_NAME), Kept.ownerText(kept.account.person));
   Kept.moveAtNextStart(ud, workOwner() || Kept.UNOWNED, kept.account.person);
-  /* This change takes the place of one not made, whose sign-in ends unless it is the same account's, written anew. */
-  const unmade = switchUnmade;
+  /* This change takes the place of one not made. */
   switchUnmade = null;
-  if (unmade && unmade.to !== kept.account.person) signinWaitsGone(Kept.keptAt(ud, unmade.to));
   try { await signInMovesPicture(home, provider, kept); } catch { /* the picture is not the switch */ } /* plant:st-picture-move-apart */
   if (leadStoreMade) { leadStoreMade.rest(); workStoreMade.rest(); visitsStop(); } /* plant:sw-rest */
   const mine = accountSwitch = { home, landed: false };
@@ -7285,6 +7291,25 @@ async function switchGoes(letGo) {
 }
 /* The sign-in waiting in the account folder `home` removed; that account's key and work stay (src/kept-work.cjs signinGone). */
 function signinWaitsGone(home) { Kept.signinGone(home, [path.basename(serviceStateAt()), TOKEN_FILE]); }
+/* A newer sign-in, or a Sign out, ends every older sign-in still waiting in an account's folder, so none moves over the newer one or is left
+   lying. `keep` the folder the newer one was just written to, "" for none. */
+function signinsOlderGone(keep) {
+  const ud = app.getPath("userData");
+  let names = [];
+  try { names = fs.readdirSync(path.join(ud, Kept.KEPT_DIR)); } catch { return; }
+  const state = path.basename(serviceStateAt()), pending = Kept.movePending(ud);
+  /* With the newer one waiting elsewhere the account here stays in place, and a token a stopped return left behind is the rest of its sign-in. */
+  const here = keep ? String(readServiceState().signinPerson || "") : "";
+  for (const n of names) {
+    const home = Kept.keptAt(ud, n);
+    if (!home || home === keep) continue;
+    const waits = [state, TOKEN_FILE].filter((f) => fs.existsSync(path.join(home, f)));
+    if (!waits.length || (n === here && waits.indexOf(state) < 0)) continue;
+    /* The mark goes first: left standing, a quit here would bring that account's work in under whoever is signed in. */
+    if (n === pending) Kept.moveDropped(ud);
+    signinWaitsGone(home);
+  }
+}
 /* A switch not made is dropped: who signed in goes from the other account's folder, whose key and work wait there as before, and the person
    here stays. The move's mark goes first: whatever fails after it, the next start changes nothing. */
 function switchDropped() {
@@ -8050,7 +8075,7 @@ async function formersLetGo(sync) {
       if (rows.some((w) => w.handedBy === f.pub && !teamGone(Rl, w))) continue; /* plant:rk-let-unsent */
       const open = await keyOpenAt(f.file), ids = rows.map((w) => w.team).slice(0, 64);
       if (open && ids.length) {
-        const a = await C.setDoors(wire.licenceRequest, Object.assign({}, open, await computerHere()), [], Date.now(), ids);
+        const a = await C.setDoors(wire.licenceRequest, Object.assign({}, open, await computerHere(), { former: true }), [], Date.now(), ids);
         if (!a || (a.ok !== true && ["no-seat", "signin"].indexOf(a.reason) < 0)) { all = false; continue; }
         /* This computer signs under the key in place again at once, which releases a former one it still stood under; one it did not went with its last door. */
         await C.myTeams(wire.licenceRequest, await leadOpen(), Date.now());
@@ -8065,7 +8090,7 @@ async function formersLetGo(sync) {
   } finally { releasing = false; }
 }
 /* A former key that still leads a team keeps its seat's certificate and its grant current, and a computer that took it from the copy gets both:
-   the sign-in is renewed under it at half their time, and at once under the key in place again, which this computer stands under at the service. */
+   the sign-in is renewed under it at half their time, said as a former key's, so this computer stands under the key in place at the service throughout. */
 const formerAsked = new Map();
 async function formersCurrent() {
   const C = await licenceClient(), Rl = await relayLib(), now = Date.now(), led = (await teamStore()).relayTeams(await teamsAt()).map((w) => w.lead);
@@ -8074,14 +8099,13 @@ async function formersCurrent() {
     const half = (d) => !!d && now < (Number(d.issued) + Number(d.until)) / 2, st = readServiceState();
     if ((half(formerSeat(f)) && half(Rl.readGrant(f.file))) || now - (formerAsked.get(f.pub) || 0) < SEAT_RENEW_MS || st.by !== "signin") continue; /* plant:rk-former-half */
     formerAsked.set(f.pub, now);
-    const key = await keyOpenAt(f.file), open = key ? Object.assign({}, key, await computerHere()) : null;
+    const key = await keyOpenAt(f.file), open = key ? Object.assign({}, key, await computerHere(), { former: true }) : null; /* plant:rk-former-said */
     if (!open) continue;
     const a = await C.quietCheck(wire.licenceRequest, open, now);
     await C.take(a, await licenceCtx(f.pub, now, f.file));
     const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
     if (after.answer && after.answer.ok === true && after.state.seatCerts) writeWhole(f.seat, JSON.stringify(after.state.seatCerts, null, 1) + "\n", { mode: OWNER_ONLY });
     if (sameSignIn(st, readServiceState()) && after.state.refreshSealed) writeServiceState(Object.assign({}, readServiceState(), { refreshSealed: after.state.refreshSealed }));
-    await seatRenewNow(true); /* plant:rk-former-back */
   }
 }
 /* What the leader's copy carries of it: the former keys that lead a team still, so a computer signed in next can hand those teams over where this one is gone.
@@ -11112,7 +11136,7 @@ answer("studio:stats", async (e, dir) => guard(async () => {
 
 /* THE STATISTICS WORKBOOK. The save dialog is this channel's own, so an edition's .ec pick is
    left as it was. The page sends the dialog's words and, as one string, the sheet names and
-   the column heads. Reading statistics pauses after a trial; exporting does not. */
+   the column heads. */
 answer("studio:stats-export-pick", async (e, title, name, kind) => guard(async () => {
   if (testOnly("STUDIO_TEST_STATS")) return { file: chosen.keep("stats-xlsx", testOnly("STUDIO_TEST_STATS")) };
   const win = BrowserWindow.fromWebContents(e.sender);

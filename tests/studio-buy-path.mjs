@@ -579,8 +579,11 @@ async function runSuite(o, ck) {
         && plain(door).indexOf(line) >= 0 && !buyBtn(door);
       if (!parts[lang]) parts[lang + "Seen"] = { row: plain(row), door: plain(door).slice(0, 400) };
     }
-    ck(["kept", "nowhere", "view", "en", "pl"].every((k) => parts[k] === true), "sbuy16 an owner who is not the subscription's payer: kept with the paid date and no portal,"
-      + " even one the answer carries; Buy goes nowhere; Account's Buy row and the door tell the date on the previous owner's account with no button, EN and PL: "
+    /* Seated on another licence, which the row would be read as speaking of: no line, and one who owns the licence they sit on has it. */
+    const on = (owner) => rowOf(pageFor(Object.assign({}, LIC_PAID, { signinOwner: owner }), VIEW.previous, { lang: "en", source: o.app }).rows(), "buy");
+    parts.elsewhere = on(false) === "" && on(true) !== "";
+    ck(["kept", "nowhere", "view", "en", "pl", "elsewhere"].every((k) => parts[k] === true), "sbuy16 an owner who is not the subscription's payer: kept with the paid date and no portal,"
+      + " even one the answer carries; Buy goes nowhere; Account's Buy row and the door tell the date on the previous owner's account with no button, EN and PL, and the row says nothing to one seated on another licence: "
       + JSON.stringify(parts));
   });
 
@@ -736,6 +739,7 @@ const PLANTS = [
     to: "    return { line: T(\"The order page opens in the browser, and the licence bought there is this account's.\"), btn: T(\"Buy\"), note: pend }; /* plant:buy-offer */", reds: ["sbuy4"] },
   { mark: "buy-row-seat", file: "app", from: "    if (buyRowShown(ds)) { /* plant:buy-row-seat */",
     to: "    if (buyNow()) { /* plant:buy-row-seat */", reds: ["sbuy5"] },
+  { mark: "buy-row-elsewhere", file: "app", from: "    if (b && b.pays && b.pays.previousOwner && S.lic.signinOwner === false) return false; /* plant:buy-row-elsewhere */", to: "", reds: ["sbuy16"] },
   { mark: "buy-held-line", file: "app", from: "    const line = PAY_HELD_LINES[h.kind]; /* plant:buy-held-line */",
     to: "    const line = PAY_HELD_LINES.review; /* plant:buy-held-line */", reds: ["sbuy6"] },
   { mark: "buy-open-name", file: "app", from: "    \"buy-open\": () => { if (API && API.buyOpen) API.buyOpen(); }, /* plant:buy-open-name */",

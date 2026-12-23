@@ -132,7 +132,7 @@
  *        leaves both and the answer names them; le60 a copy turned off everywhere stays off; le61 one let go before it began is said as not made
  *   PLANTS in a scratch copy (tests/plant-copy.mjs), each turning its leg red, the checkout unchanged after: ls-best (lp3),
  *        ls-own-later (lp3), ls-fresh-over (lp3), rk-seat-since (le55), rk-row-midway, rk-formers-back, rk-row-lead and rk-copy-formers (le50),
- *        rk-older-file (le66), rk-row-unsent and rk-let-unsent (le64), rk-all-sent (le67), rk-box-copy (le65), rk-left-out (le68), rk-list-again (le70), rk-rows-unsent and rk-past-key (le67), rk-spared (le52), rk-former-half and rk-former-back (le54), rk-about (le51), rk-again-late and rk-again-desks (le49),
+ *        rk-older-file (le66), rk-row-unsent and rk-let-unsent (le64), rk-all-sent (le67), rk-box-copy (le65), rk-left-out (le68), rk-list-again (le70), rk-rows-unsent and rk-past-key (le67), rk-spared (le52), rk-former-half and rk-former-said (le54), rk-about (le51), rk-again-late and rk-again-desks (le49),
  *        store-studio-signed (ls1), store-studio-seat (ls2), store-studio-owner (ls3), store-studio-cert (ls1), ls-held-sent (le1),
  *        ls-unadopted (lp6), lk-unsent-makes-none and lk-unsent-writes-none (le41), lk-handed-first (le43), lk-team-waits (le44), ls-policy-off (lp8), ls-forgot-ids (lp9), ls-forgot-joined (lp9),
  *        ls-others-newest (lp9), fg-fresh (le5), fg-handover (le5), fg-mark (le10), clear-keys (le13),
@@ -2221,22 +2221,41 @@ async function switchAndRepair() {
     w.shells.push(A.shell);
     const at = (...n) => path.join(A.ud, ...n), held = await lookUntil(A, heldNow(A), 30), home = keptDir(A, "quill-lead"), other = keptDir(A, "quill-other");
     const leads = () => keyPub(A) === A.lead.public && !!K.keptTeam(A.teamsFile, A.teamId);
-    /* le32: the account's teams file is held as its work comes back, then it signs in again before Studio starts again. */
+    /* le32: the account's teams file does not come back with the rest of its work. Held by another program, everything that came is put back.
+       Then a failure that is not a held file leaves the return half made, as a quit part way would, and it signs in again before Studio starts again. */
     await A.shell.ask("studio:licence-signout");
     await w.again(A, "a");
     BROWSER.sub = "quill-lead"; BROWSER.then = ""; BROWSER.pages = [];
     await A.shell.ask("studio:licence-signin", "microsoft");
     const rename = fs.renameSync;
-    fs.renameSync = (a, b) => { if (path.basename(String(a)) === "teams.json" && path.dirname(String(b)) === path.resolve(A.ud)) throw Object.assign(new Error("held"), { code: "EPERM" }); return rename(a, b); };
-    try { await w.again(A, "a"); } finally { fs.renameSync = rename; }
+    const stopped = async (code) => {
+      fs.renameSync = (a, b) => { if (path.basename(String(a)) === "teams.json" && path.dirname(String(b)) === path.resolve(A.ud)) throw Object.assign(new Error("stopped"), { code }); return rename(a, b); };
+      try { await w.again(A, "a"); } finally { fs.renameSync = rename; }
+    };
+    await stopped("EPERM");
+    const back32 = !fs.existsSync(A.teamsFile) && fs.existsSync(path.join(home, "teams.json")) && svcState(A).by !== "signin" && !marksOf(A).includes(".work-pending")
+      && (await A.shell.ask("studio:host")).switchUnmade === true && (await A.shell.ask("studio:host")).switchUnmadeNobody === true;
+    await A.shell.ask("studio:account-switch", "again");
+    await stopped("EIO");
     const cut = keyPub(A) === A.lead.public && !fs.existsSync(A.teamsFile) && fs.existsSync(path.join(home, "teams.json"));
     const in32 = await A.shell.ask("studio:licence-signin", "microsoft"), short32 = !fs.existsSync(A.teamsFile) && svcState(A).by === "signin";
     const looked = await A.shell.mod.leadStoreLook(true), wrote32 = !!A.shell.mod.leadStoreOf().state().wrote;
     await w.again(A, "a");
     const whole = await lookUntil(A, async () => leads() && (await heldNow(A)()), 20);
-    check(held && cut && !!in32 && !in32.error && short32 && looked === null && !wrote32 && whole,
-      "le32 a return cut short with the teams still in the account's folder, and a sign-in over it: the store is not looked at and no place is written without them; the next start "
-      + "brings them, and then it is: " + short({ held, cut, in: in32 && in32.error, short32, looked, wrote32, whole }));
+    /* With nobody signed in, Try again only finishes the sign-in the notice is about: no browser, and that account is in. */
+    await A.shell.ask("studio:licence-signout");
+    await w.again(A, "a");
+    BROWSER.pages = [];
+    await A.shell.ask("studio:licence-signin", "microsoft");
+    await stopped("EPERM");
+    const asked = BROWSER.pages.length;
+    await A.shell.ask("studio:account-switch", "again");
+    await w.again(A, "a");
+    const finishes = asked === 1 && BROWSER.pages.length === 1 && svcState(A).by === "signin" && leads() && !marksOf(A).includes(".work-pending")
+      && (await lookUntil(A, heldNow(A), 20)); /* the store running again, as the checks below find it */
+    check(finishes && held && back32 && cut && !!in32 && !in32.error && short32 && looked === null && !wrote32 && whole,
+      "le32 a return a held file stops is put back whole and said; one cut short with the teams still in the account's folder, and a sign-in over it: the store is not looked at and no "
+      + "place is written without them; the next start brings them, and then it is: " + short({ finishes, held, back32, cut, in: in32 && in32.error, short32, looked, wrote32, whole }));
     if (ONLY === "le32") return;
 
     /* le33: another account signs in while an editor here holds changes not saved. The page hands its typing to the shell (STUDIO_HOLD.aside)
@@ -3068,11 +3087,21 @@ async function keysSpared() {
     const grantOf = () => { try { return JSON.parse(fs.readFileSync(path.join(fDir, "relay-grant.json"), "utf8")).lead; } catch { return ""; } };
     const had = [certOf() === was, grantOf() === was];
     for (const n of ["seat.json", "relay-grant.json"]) fs.renameSync(path.join(fDir, n), path.join(w.lab, "gone-" + n));
+    /* No team of the key in place has a door, and the network goes as soon as the former key's sign-in is renewed. */
+    const proofs = () => db.prepare("SELECT COUNT(*) AS n FROM admin_proofs WHERE lead = ? AND proved_at > 0").get(next).n, proved = proofs(), go = w.svc.fetch, cut = { renewed: 0, on: false };
+    db.exec("CREATE TRIGGER no_doors BEFORE INSERT ON doors BEGIN SELECT RAISE(IGNORE); END");
+    db.prepare("DELETE FROM doors WHERE lead = ?").run(next);
+    w.svc.fetch = async (url, init) => { if (cut.on) throw new TypeError("fetch failed"); const r = await go(url, init);
+      if (String(url) === LICENCE_BASE + "signin/renew" && JSON.parse(Buffer.from(init.body).toString("utf8")).lead === was && r.status === 200) { cut.renewed++; cut.on = true; } return r; };
     const fresh = await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return certOf() === was && grantOf() === was; }, 20000);
+    const stays = { lead: db.prepare("SELECT lead FROM computers WHERE person = ? AND ended_at = 0").all(w.svc.personOf("quill-lead")).every((r) => r.lead === next), bound: !!db.prepare("SELECT lead FROM bindings WHERE lead = ?").get(next),
+      freed: !!db.prepare("SELECT 1 AS n FROM freed_desks WHERE desk_key = ?").get(next), proof: proved === 1 && proofs() === 1, cut: cut.renewed === 1 && cut.on };
+    w.svc.fetch = go;
+    db.exec("DROP TRIGGER no_doors");
     const asks = await Client.myTeams(w.svc.ask, openHere(A.ud, A.keyAt), Date.now()), turned = db.prepare("SELECT lead FROM computers WHERE person = ? AND ended_at = 0").all(w.svc.personOf("quill-lead")).map((r) => r.lead === next);
     const both = [await leadsAt(A, A.rt), await leadsAt(A, two.rt)].map((l) => (l[0] === was ? "was" : l[0] === next ? "next" : "none"));
-    check(had.every(Boolean) && fresh && asks.ok === true && turned.join() === "true" && both.join() === "was,next",
-      "le54 a former key that still leads a team is given its seat's certificate and its grant anew, and the key in place stands at the service as before: " + short({ had, fresh, asks: asks.ok || asks.reason, turned, both }));
+    check(had.every(Boolean) && fresh && JSON.stringify(stays) === '{"lead":true,"bound":true,"freed":false,"proof":true,"cut":true}' && asks.ok === true && turned.join() === "true" && both.join() === "was,next",
+      "le54 a former key that still leads a team is given its seat's certificate and its grant anew, and the key in place, none of whose teams has a door, stands at the service as before though the network goes right after: " + short({ had, fresh, stays, asks: asks.ok || asks.reason, turned, both }));
     db.prepare("UPDATE licences SET paid_until = ?, updates_until = ? WHERE id = ?").run(Date.now() - 60 * DAY, "2020-01-01", other);
     const said2 = await pressed(A), done2 = await replacedWhole(A), third = keyPub(A);
     await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return !A.shell.mod.formersNow().length; }, 15000);
@@ -3530,7 +3559,7 @@ async function main() {
       { mark: "rk-past-key", leg: "le67", rel: "src/studio.mjs", line: "" },
       { mark: "rk-spared", leg: "le52", rel: SH, line: "" },
       { mark: "rk-former-half", leg: "le54", rel: SH, line: "    continue;" },
-      { mark: "rk-former-back", leg: "le54", rel: SH, line: "" },
+      { mark: "rk-former-said", leg: "le54", rel: SH, line: "    const key = await keyOpenAt(f.file), open = key ? Object.assign({}, key, await computerHere()) : null;" },
       { mark: "rk-about", leg: "le51", rel: SH, line: "  return { known: true, apart: [] };" },
       { mark: "rk-again-late", leg: "le49", rel: "src/replace-keys.cjs", line: "" },
       { mark: "rk-again-desks", leg: "le49", rel: "src/replace-keys.cjs", line: "  return \"now\";" },

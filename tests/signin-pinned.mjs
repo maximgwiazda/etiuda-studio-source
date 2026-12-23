@@ -238,7 +238,9 @@ function pinnedReader(file) {
      invitations waiting for the person (engine fold 131, board 1017: signinInvitedOf, signinInvitedWords): their helpers and constants,
      sliced where the pin has them (a constant's line may carry a trailing plant mark). */
   /* From the pin that says where the person's seat left another owner's team (signinLeftOf, signinLeftSeenOf): the same, by name. */
-  for (const c of ["SIGNIN_ASKED_MAX", "signinAskedWords", "SIGNIN_INVITED_MAX", "signinInvitedWords", "SIGNIN_PAY_PROVIDERS", "SIGNIN_HELD_KINDS", "SIGNIN_PORTAL", "SIGNIN_COMPUTERS_MAX", "SIGNIN_LEFT_MAX", "SIGNIN_OFF_MAX"]) {
+  for (const c of ["SIGNIN_ASKED_MAX", "signinAskedWords", "SIGNIN_INVITED_MAX", "signinInvitedWords", "SIGNIN_PAY_PROVIDERS", "SIGNIN_HELD_KINDS", "SIGNIN_PORTAL", "SIGNIN_COMPUTERS_MAX", "SIGNIN_LEFT_MAX", "SIGNIN_OFF_MAX",
+    /* the day a licence is paid to (signinPaidDay), from the pin that shows it */
+    "signinPaidDay"]) {
     const m = text.match(new RegExp("^const " + c + " = [^\\n]*;(?:\\s*/\\*[^\\n]*\\*/)?\\s*$", "m"));
     if (m) parts.push(m[0]);
   }

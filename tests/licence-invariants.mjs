@@ -41,6 +41,10 @@ const NAMED = []
      (bindings proved_at 0, core.mjs endedLeadKeys) until a fresh sign-in, as a customer owner's removal does. */
   .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "seat_stays", "freed_desks", "persons", "bindings", "team_ties", "directory_cards"],
     why: "a token without the role frees the seat it proves on a licence whose seats follow Entra, the person's choice to stay goes with it, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded); a token without Etiuda.Admin ends the person's administrator's cards (core.mjs noRole)" })))
+  /* And where that person led a team there, the refusal is their removal, which its relay is told (attach.mjs REMOVED_LEAD): the instant on the team's
+     record and on each key it was set under, those columns alone, watched by themselves. */
+  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["teams.removed", "team_leads.removed"],
+    why: "a team leader the directory gives no role any more is removed at that refusal, the one place the service hears of it, so their team's relay goes on refusing them" })))
   /* The administrator's card refused for want of Etiuda.Admin ends every card of its person, on any key (core.mjs licence/admin and
      directoryOf), so a role taken away in the directory ends that person's reads of the seats and teams at that check, not a window later. */
   .concat([{ route: "licence/admin", status: 403, reason: "no-role", tables: ["directory_cards"],
@@ -209,15 +213,18 @@ async function scenarios(K, h) {
 /* THIS LEG'S PLANTS (i1w's teeth), each named alone: LICENCE_INVARIANTS_PLANT=<name> node tests/licence-invariants.mjs, expected red on i1w.
    inv-wait-touches-invites: the take at sign-in is gone (Join is the only way), so no wait may touch invites; a wait's batch writing an
    invitation row must be named, with no allowance for a wait that took one. inv-wait-touches-licences: every wait's batch also writes licences,
-   a table no wait may write. inv-race-call-touches-licences: the seat
+   a table no wait may write. inv-wait-touches-teams: it says of every team that its leader was removed, which only the waiter's own lost role may.
+   inv-race-call-touches-licences: the seat
    batch of a renewal that carries the licence end its reads saw (opt.runs) also writes its licence, in the batch a race staged by
    beforeBatch (LR11, VX1) lands before; the baseline taken after that act must still catch it, so the step sets aside the act's
    writes and not the call's own. */
 const INV_PLANTS = [
-  { name: "inv-wait-touches-invites", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])',
-    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("INSERT OR REPLACE INTO invites (licence, address, lead, team, at) SELECT id, \'x\', \'x\', NULL, 1 FROM licences LIMIT 1")].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])' },
-  { name: "inv-wait-touches-licences", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])',
-    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE licences SET grace_days = grace_days + 1")].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-wait-touches-invites", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, lost(unspent(spend)).map(build => statementOf(c.db, build)) /* plant:role-lost-wait */, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("INSERT OR REPLACE INTO invites (licence, address, lead, team, at) SELECT id, \'x\', \'x\', NULL, 1 FROM licences LIMIT 1")].concat(stillHeld, lost(unspent(spend)).map(build => statementOf(c.db, build)) /* plant:role-lost-wait */, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-wait-touches-licences", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, lost(unspent(spend)).map(build => statementOf(c.db, build)) /* plant:role-lost-wait */, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE licences SET grace_days = grace_days + 1")].concat(stillHeld, lost(unspent(spend)).map(build => statementOf(c.db, build)) /* plant:role-lost-wait */, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-wait-touches-teams", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, lost(unspent(spend)).map(build => statementOf(c.db, build)) /* plant:role-lost-wait */, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE teams SET removed = ABS(removed) + 1")].concat(stillHeld, lost(unspent(spend)).map(build => statementOf(c.db, build)) /* plant:role-lost-wait */, [personRow(c.db, s, c.now, spend.digest)])' },
   { name: "inv-race-call-touches-licences", from: '      + " AND " + taken(q, true))); /* plant:removal-cleared */',
     to: '      + " AND " + taken(q, true)));\n    if (opt.runs) stmts.push(statement(q => "UPDATE licences SET grace_days = grace_days + 1 WHERE id = " + q(licence)));' },
 ];
@@ -228,9 +235,9 @@ function installHook() {
     const o = {};
     for (const { name } of db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()) {
       const rows = db.raw.prepare("SELECT * FROM \"" + name + "\"").all(), hash = (x) => crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");
-      /* A column a refusal may write is watched by itself, under "table.column", and the table without it. */
-      const apart = { persons: "owner_seen", owner_notes: "handle" }[name];
-      if (apart) { o[name + "." + apart] = hash(rows.map((r) => r[apart]).filter(Boolean)); for (const r of rows) delete r[apart]; }
+      /* A column a refusal may write is watched by itself, under "table.column" (the first, where two are written as one), and the table without it. */
+      const apart = { persons: ["owner_seen"], owner_notes: ["handle"], teams: ["removed", "moved"], team_leads: ["removed", "named"] }[name];
+      if (apart) { o[name + "." + apart[0]] = hash(rows.map((r) => apart.map((c) => r[c])).filter((v) => v.some(Boolean))); for (const r of rows) for (const c of apart) delete r[c]; }
       /* licences.seats_held follows seats (its triggers), which are watched themselves: what is watched of it is that the two still agree. */
       if (name === "licences") {
         for (const r of rows) delete r.seats_held;
@@ -276,6 +283,9 @@ function installHook() {
     proved: rowsOr(db, "SELECT s.person, s.licence, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     binds: rowsOr(db, "SELECT licence, person, lead FROM bindings WHERE person IS NOT NULL"),
     desks: rowsOr(db, "SELECT person, desk_key, signed_at FROM person_desks"),
+    teams: rowsOr(db, "SELECT rt, person, removed, moved FROM teams"),
+    leads: rowsOr(db, "SELECT l.rt, l.lead, l.removed, l.named, t.person FROM team_leads l JOIN teams t ON t.rt = l.rt"),
+    roles: rowsOr(db, "SELECT person, IFNULL(roles, 0) AS roles FROM persons"),
   });
   store.left = (pre, post, body) => {
     const before = new Map(pre.seats.map((r) => [r.person, r]));
@@ -300,6 +310,10 @@ function installHook() {
     const released = unproved.filter((r) => r.person === waiter && r.source !== "entra");
     const releasedKey = (r) => released.some((x) => String(x.licence) === String(r.licence) && (pre.keys.some((k) => k.person === x.person && k.licence === x.licence && k.desk_key === r.desk_key)
       || (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)));
+    /* A TEAM'S LEADER REMOVED IN A WAIT: the waiter's own teams alone, and only where that same call took the leader's role from the roles kept of them. */
+    const leads = (rows, person) => rows.some((r) => r.person === person && (r.roles & 2) === 2), lostRole = !!waiter && leads(pre.roles, waiter) && !leads(post.roles, waiter);
+    for (const [what, k] of [["teams", (x) => x.rt], ["leads", (x) => x.rt + "|" + x.lead]])
+      for (const r of changed(pre[what], post[what], k)) if (!(lostRole && r.person === waiter && r.removed > 0)) off.push("a team's leader removed " + String(r.rt).slice(0, 6));
     for (const r of changed(pre.freed, post.freed, (x) => x.licence + "|" + x.desk_key))
       if (!pre.keys.some((k) => k.licence === r.licence && k.desk_key === r.desk_key && gone.has(k.licence + "|" + k.person)) && !releasedKey(r)) off.push("freed_desks " + r.licence);
     return off;
@@ -404,8 +418,9 @@ async function parent() {
      Q10a holds it unseen), and, for a person the company assigned, their seats before the turn released in the same batch (Q5e). And
      a wait on their own licence by a person the company no longer assigns comes after their
      removal from the company's licence, which writes removals, freed_desks and stores, as a no-role does (tests/licence-service.mjs Q13b):
-     admitted only where they serve that removal (store.left). */
-  const WAIT_ROWS = ["persons", "persons.owner_seen", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "seat_stays", "freed_desks", "stores"];
+     admitted only where they serve that removal (store.left). And a wait by a team leader the directory leaves the agent's role alone writes their removal
+     on their teams' records (RML8), since the roles kept of them change in it and no later sign-in would tell it: admitted there alone (store.left). */
+  const WAIT_ROWS = ["persons", "persons.owner_seen", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "seat_stays", "freed_desks", "stores", "teams.removed", "team_leads.removed"];
   /* By ruling ("Join is the only way (board 1017). Nobody is put on a team or a licence at sign-in by another
      person's act alone") no sign-in takes an invitation, so a wait never writes admits, admitted_by or invites: the earlier allowance
      for a wait that took one (R12) is gone, and the control below now holds that none did (store.taken still reads the call's rows). */

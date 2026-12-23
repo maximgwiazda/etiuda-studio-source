@@ -782,9 +782,8 @@ LEGS.ls14 = async () => {
     "ls14h a Studio not yet working makes its key as its sign-in does and remembers it as made here: " + JSON.stringify(first));
 };
 
-/* AFTER A TRIAL'S END: "Publish, reading statistics and taking proposals pause with one
-   calm sentence; editing, lint and export stay open". The trial is ended in the service's own table and brought by Check now,
-   so the file is the service's; the thread answers what a leg names and records each verb that reached it. */
+/* AFTER A TRIAL'S END Studio does not work: every act on a catalog is refused and the way out stays open. The trial is ended in the
+   service's own table and brought by Check now, so the answer is the service's; the thread answers what a leg names and records each verb that reached it. */
 LEGS.ls15 = async () => {
   const reached = [];
   const thread = (verb) => { reached.push(verb); return Promise.resolve({ ok: true }); };
