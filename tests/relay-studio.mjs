@@ -3262,7 +3262,7 @@ LEGS.rsA4quiet = async () => {
     const rows = () => store.list("inv:").filter(([, v]) => v && v.door === true).length;
     const held = rows(), judged = K.askedDoorDesks(s.teamsFile, s.teamId).length;
     const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
-    const gate = shell.indexOf("if (!W.watchDue({ changed, forced, held: watchHeld.has(key), owed: owedReseal || newNames, editions: editionsMoved, lastAt: watchLooked.get(key), now: Date.now() })) return;");
+    const gate = shell.indexOf("if (!W.watchDue({ changed, forced, held: watchHeld.has(key), owed: owedReseal || newNames || readBack.has(t.team), editions: editionsMoved, lastAt: watchLooked.get(key), now: Date.now() })) return;");
     const gated = gate > 0 && shell.indexOf("watchLooked.set(key, Date.now());", gate) > gate;
     /* The shell's per-team gate, run at each tick with the stamp the shell reads. */
     const memo = new Map(), T0 = Date.now(), stamps = new Set(), passes = [];

@@ -400,13 +400,15 @@ async function windowHalf() {
     const edsBefore = editionsIn(dir).length;
     await press('[data-act="publish"]', 900);
     await settleOn(page, "!!document.querySelector('" + NO_TEAM + "')", { bound: 30000 });
-    await press('[data-act="do-publish"]', 900);
+    /* Nothing is new since its revision and it is on no team, so Publish stands greyed; the Team is opened by its own tab. */
+    const greyed = await page.evaluate((q) => { const b = document.querySelector(q + " #pbGo"); return !!b && b.disabled; }, PW);
+    await press(PW + ' [role="tab"][data-sec="team"]', 900);
     const noFolderOffer = await page.evaluate((q) => !document.querySelector(q + ' :is([data-act="team-where"], [data-act="change-folder"], [data-act="settings-folder"])'), PW);
     const chooseBtn = await page.evaluate((q) => { const b = document.querySelector(q); return b && b.getClientRects().length ? b.textContent : ""; }, NO_TEAM);
-    check(noFolderOffer && chooseBtn.trim() !== ""
+    check(greyed && noFolderOffer && chooseBtn.trim() !== ""
           && editionsIn(dir).length === edsBefore
           && readJson(path.join(dir, PROJECT_FILE)).folder == null,
-      "3a Publish pressed with no place chosen opens the window's Team, offering New team and no folder"
+      "3a on no team with nothing new Publish stands greyed, and the window's Team offers New team and no folder"
       + " (was: the place choice offering the relay, and before it the folder's own choose button, until 2026-11-20), writes no"
       + " edition and records no folder: " + JSON.stringify(chooseBtn));
     await press(PW + ' .foot [data-act="ed-x"]', 500);

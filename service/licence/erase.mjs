@@ -77,8 +77,8 @@ function eraseStatements(o) {
     statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
     statement(q => "UPDATE lead_names SET named_by = 'erased' WHERE named_by = " + P(q)),
     /* Their place as a co-administrator, one pending for their address, an administrator's proof of theirs and a move of ownership naming
-       them go; a co-administrator they added stays, its adder written 'erased', and one still pending that they added as an owner is withdrawn,
-       so no invitee becomes an administrator of a licence left with no owner. */
+       them go, one done to them apart (below); a co-administrator they added stays, its adder written 'erased', and one still pending that
+       they added as an owner is withdrawn, so no invitee becomes an administrator of a licence left with no owner. */
     statement(q => "DELETE FROM co_admins WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-coadmins */
     statement(q => "DELETE FROM co_admins WHERE became_at IS NULL AND added_by = " + P(q)
       + " AND licence IN (SELECT id FROM licences WHERE owner = " + P(q) + ")"), /* plant:erase-pending-withdrawn */
@@ -89,6 +89,9 @@ function eraseStatements(o) {
     statement(q => "DELETE FROM admin_lapses WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-lapses */
     statement(q => "DELETE FROM licence_exclusions WHERE person = " + P(q)), /* plant:erase-exclusions */
     statement(q => "UPDATE licence_exclusions SET by = 'erased' WHERE by = " + P(q)),
+    /* A move done to them stays, naming them no more: who handed the licence on may still pay for it, and pay.mjs buyerFacts reads this row
+       to keep their way to the subscription. */
+    statement(q => "UPDATE ownership_moves SET to_person = NULL WHERE to_person = " + P(q) + " AND done_at IS NOT NULL"), /* plant:erase-moves-taker */
     statement(q => "DELETE FROM ownership_moves WHERE from_person = " + P(q) + " OR to_person = " + P(q)), /* plant:erase-moves-owner */
     /* A line telling of an ownership taken, shown to them or naming them as who took it. */
     statement(q => "DELETE FROM owner_notes WHERE person = " + P(q) + " OR taker = " + P(q)), /* plant:erase-notes */

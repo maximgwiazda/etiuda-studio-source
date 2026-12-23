@@ -126,7 +126,7 @@ async function markerLines(LAB, P) {
   const whole = other("Hello.\n[step]\nBye."); whole.id = "c-whole"; whole.cards.forEach((c) => { if (c.id === id) c.title = { en: " ", pl: "Widuma" }; });
   const bad = write(path.join(LAB, "whole.ec"), whole);
   roads.file = await tried(() => S.upgradeLand(root, bad, "Whole"));
-  const refused = Object.keys(roads).every((k) => there(roads[k], k, "[step]", k === "file" ? "Widuma" : title)) && queue === 3 && fs.readdirSync(root).join() === folders;
+  const refused = Object.keys(roads).every((k) => there(roads[k], k, "[step]", k === "file" ? "Widuma" : title)) && queue === 2 && fs.readdirSync(root).join() === folders;
   /* Already held: written past every road, as an earlier version left it. */
   write(at, other("Held.\n[step]\nText."));
   const back = await S.openProject(dir).then((r) => !!r && !r.damaged, (e) => String(e && e.message));

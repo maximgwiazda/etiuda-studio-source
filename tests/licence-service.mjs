@@ -411,7 +411,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2766; /* asking again met by a list read in pages, MG1: 2765 + 1; the standing offers' cap, SP8, and the plants held-room and held-stale; the gate by case and a licence's count of its seats, GT1 and GT2; a large licence: SP4 to SP7, SP6b and MJ5b, SP3 one check for two, less the plant seat-page-released; beside them, counted from 2726, who left first and is then taken off, an unconfirmed address's Join after a leaving, and a request over a change of leader: 2751 + LV6 and four plants; asking for a team left again, how long a leaving is kept and a late word whose role is gone: 2735 + 5 and eleven plants; a removal no longer the asker's to make: 2734 + its plant; a person's own leaving of a team: 2726 + LV1's two and six plants; a team leader whose role was taken away: 2701 + FL1 to FL9 and sixteen plants; two invitations to one address, WL3 and WL4 and six plants: 2693 + 8; no member key: 2736 less 45, and WL1 and WL2; an owner who does not sign in: 2678 + AW1 to AW12's 37 and their 21 plants; a personal account's owner may invite any address, and a public mail service is on no list: 2659 + IM5f, IM5g, IM12a to e, IM13a to c, IM14, IM15, IM16, IM17, IM18, IM19, IM20, IM21 and IM22; one the new leader had admitted by name: 2655 + RM6 and the plants carried-by-name, carried-since, carried-kept; a removal heard after its leader took the team up: 2653 + RM5 and the plant withdraw-not-carried; every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2770; /* the picture of a request to join again where seats follow a directory: 2768 + LV3b and its plant; a payer whose new owner is erased keeps the subscription's way: 2766 + AW10c and its plant; asking again met by a list read in pages, MG1: 2765 + 1; the standing offers' cap, SP8, and the plants held-room and held-stale; the gate by case and a licence's count of its seats, GT1 and GT2; a large licence: SP4 to SP7, SP6b and MJ5b, SP3 one check for two, less the plant seat-page-released; beside them, counted from 2726, who left first and is then taken off, an unconfirmed address's Join after a leaving, and a request over a change of leader: 2751 + LV6 and four plants; asking for a team left again, how long a leaving is kept and a late word whose role is gone: 2735 + 5 and eleven plants; a removal no longer the asker's to make: 2734 + its plant; a person's own leaving of a team: 2726 + LV1's two and six plants; a team leader whose role was taken away: 2701 + FL1 to FL9 and sixteen plants; two invitations to one address, WL3 and WL4 and six plants: 2693 + 8; no member key: 2736 less 45, and WL1 and WL2; an owner who does not sign in: 2678 + AW1 to AW12's 37 and their 21 plants; a personal account's owner may invite any address, and a public mail service is on no list: 2659 + IM5f, IM5g, IM12a to e, IM13a to c, IM14, IM15, IM16, IM17, IM18, IM19, IM20, IM21 and IM22; one the new leader had admitted by name: 2655 + RM6 and the plants carried-by-name, carried-since, carried-kept; a removal heard after its leader took the team up: 2653 + RM5 and the plant withdraw-not-carried; every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -24307,7 +24307,13 @@ async function legs(K, ck) {
     const i = ((await M.desk("agent", ROLE, { renew: true })).body.again || [])[0], ask = i ? await askFor(w, "desk", "lv3-agent", { licence: i.licence, lead: i.lead.person, team: i.team }) : null;
     const list = async key => ((await listPeople(w, key, { t: M.tn() })).body.asks || []), seen = await list(A.k), said = (await M.desk("agent", ROLE, { renew: true })).body;
     f.asked = !!ask && ask.body.state === "waiting" && seen.length === 1 && seen[0].again === true && seen[0].person === p && !(await list(N.k)).length && !teamRow(w, M.lic.id, M.p("agent")).length && ((said.again || [])[0] || {}).asked === true;
+    /* The request is listed with the picture's hash, so the picture is answered to whoever is shown the request, and to nobody else. */
+    w.db.raw.prepare("UPDATE persons SET picture = 'cGljdHVyZQ==', picture_hash = 'h' WHERE person = ?").run(M.p("agent"));
+    const pictured = async key => ((await signedCall(w, key, "person/pictures", RQ.personPicturesBytes, { view: "team", people: [p], t: M.tn() })).body.pictures || []).map(x => x.person === p && x.hash).join();
+    const face = { listed: ((await list(A.k))[0] || {}).picture, asked: await pictured(A.k), other: await pictured(N.k) };
     const other = seen.length ? await acceptAsk(w, N.k, seen[0].ask, N.door.team, { t: M.tn() }) : null, no = seen.length ? await refuseAsk(w, A.k, seen[0].ask, { t: M.tn() }) : null;
+    face.closed = await pictured(A.k);
+    ck(JSON.stringify(face) === JSON.stringify({ listed: "h", asked: "h", other: "", closed: "" }), "LV3b where the seats follow Entra the picture of someone asking to join again is answered to the leader shown the request, while it is open, and to no other: " + JSON.stringify(face));
     f.declined = !!no && no.status === 200 && other.status !== 200 && !(await list(A.k)).length && !teamRow(w, M.lic.id, M.p("agent")).length;
     if (i) await askFor(w, "desk", "lv3-agent", { licence: i.licence, lead: i.lead.person, team: i.team });
     const s2 = (await list(A.k))[0], held = seatRows(w), yes = s2 ? await acceptAsk(w, A.k, s2.ask, A.door.team, { t: M.tn() }) : null;
@@ -27178,6 +27184,13 @@ async function legs(K, ck) {
     for (const t of ["seats", "bindings"]) N.w.db.raw.prepare("DELETE FROM " + t + " WHERE person = ?").run(N.po); N.w.db.raw.prepare("DELETE FROM admits WHERE licence = ?").run(N.lic.id);
     const bare = await back(N.w, N.owner), quiet = (await check_(N.w, N.ko, { t: ct(N.w) })).body || {}, has = b => b.licence === null && ((b.pays || {}).team || {}).portal === PORTAL && b.pays.team.formerOwner === true;
     ck(has(bare) && has(quiet) && told(bare).startsWith("passed:"), "AW10b nor does a payer with no seat left there lose it, at their sign-in and their Studio's own checks: " + JSON.stringify([bare, quiet].map(b => [!!b.licence, b.pays, b.told])));
+    /* The new owner erased: the payer is still charged, and the record of the move names the erased person no more. */
+    const E = await awayWorld("aw10gone", 1); Object.assign(E.w.env, { STRIPE_MODE: "test", STRIPE_PORTAL: PORTAL }); paidBy(E.w, E.lic.id, E.po, "sub_aw10g");
+    await transferTo(E.w, E.ko, E.ola.out); await check_(E.w, E.ola.k, { t: ct(E.w) });
+    const took = ownerOfLic(E.w, E.lic.id) === E.ola.p, gone = await eraseMe(E.w, E.ola.k, E.ola.tok(), { t: ct(E.w) });
+    const still = ((await back(E.w, E.owner)).pays || {}).team || {}, kept = E.w.db.raw.prepare("SELECT * FROM ownership_moves").all();
+    ck(took && gone.status === 200 && still.portal === PORTAL && still.formerOwner === true && kept.length === 1 && !JSON.stringify(kept).includes(E.ola.p),
+      "AW10c a new owner who has their data erased takes their name from the move of ownership and not the payer's way to the subscription: " + JSON.stringify({ took, gone: reason(gone), still, kept: kept.map(r => [r.from_person === E.po, r.to_person === null]) }));
   });
 
   await leg("AW11", async () => {
@@ -27755,6 +27768,7 @@ const PLANTS = [
     ["core.mjs", `c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-proof */`, ""],
     ["core.mjs", `c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, P), /* plant:remove-admin-proofs */`, ""]] },
   { name: "erase-admin-proofs", reds: ["CA10d"], subs: [["erase.mjs", 'statement(q => "DELETE FROM admin_proofs WHERE person = " + P(q)), /* plant:erase-admin-proofs */', ""]] },
+  { name: "erase-moves-taker", reds: ["AW10c"], subs: [["erase.mjs", `statement(q => "UPDATE ownership_moves SET to_person = NULL WHERE to_person = " + P(q) + " AND done_at IS NOT NULL"), /* plant:erase-moves-taker */`, `statement(q => "SELECT 1"),`]] },
   { name: "erase-moves-owner", reds: ["CA7b"], subs: [["erase.mjs", `statement(q => "DELETE FROM ownership_moves WHERE from_person = " + P(q) + " OR to_person = " + P(q)), /* plant:erase-moves-owner */`, `statement(q => "SELECT 1"),`]] },
   /* A seat that left another owner's licence at its person's own purchase (departures; attach.mjs step 4, core.mjs leftOf, person/list's left). */
   { name: "attach-departure", reds: ["TW16c", "TW16d", "TW16e", "TW16f"], subs: [["attach.mjs", "\" AND \" + G(q) + \" ON CONFLICT (licence, person) DO UPDATE SET to_licence", "\" AND 0 AND \" + G(q) + \" ON CONFLICT (licence, person) DO UPDATE SET to_licence"]] },
@@ -28215,6 +28229,7 @@ const PLANTS = [
   { name: "put-latest", reds: ["RM2"], subs: [["core.mjs", "put_at = MAX(put_at, excluded.put_at)\"; /* plant:put-latest */", "put_at = excluded.put_at\"; /* plant:put-latest */"]] },
   { name: "off-left", reds: ["LV6"], subs: [["core.mjs", "await leftNoMore(c, L, out, b.team); /* plant:off-left */", "/* plant:off-left */;"]] },
   { name: "gate-left", reds: ["LV6"], subs: [["core.mjs", "await leftNoMore(c, g.admin.licence, b.person); /* plant:gate-left */", "/* plant:gate-left */"]] },
+  { name: "picture-again", reds: ["LV3b"], subs: [["core.mjs", ".concat(again.map(r => r.person)) /* plant:picture-again */", ""]] },
   { name: "again-unconfirmed", reds: ["LV6"], subs: [["core.mjs", "\"(\" + a + \".source <> 'unconfirmed' AND EXISTS (SELECT 1 FROM people_orders ar", "\"(1 AND EXISTS (SELECT 1 FROM people_orders ar"]] },
   { name: "again-onward", reds: ["LV6"], subs: [["core.mjs", "AND state = 'open' AND \" + AGAIN(\"asks\") + \" AND EXISTS (SELECT 1\" + ORDER_NAMES(5)", "AND 0 AND EXISTS (SELECT 1\" + ORDER_NAMES(5)"]] },
   { name: "again-elsewhere", reds: ["LV2b"], subs: [["core.mjs", "if (here.leads || here.on.size) return []; /* plant:again-elsewhere */", "if (here.leads) return []; /* plant:again-elsewhere */"]] },

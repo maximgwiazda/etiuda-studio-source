@@ -4895,7 +4895,9 @@ function makeService(o) {
       if (!lead) return { no: managed() };
       const rows = (await c.db.prepare("SELECT x.person AS person FROM admitted_by x JOIN persons p ON p.person = x.person WHERE x.licence = ?1 AND x.lead = ?2 " /* plant:picture-members-lead */
         + "AND x.team IN (SELECT team FROM teams WHERE person = ?2 AND ended_at = 0) AND p.picture IS NOT NULL").bind(lead.licence, lead.person).all()).results;
-      return { licence: lead.licence, people: rows.map(r => r.person) };
+      /* ...and whoever's request to join again that list shows, read as memberList reads it. */
+      const again = (await listAsks(c, lead, 0, c.now - ASK_MS, null, true)).filter(r => r.picture);
+      return { licence: lead.licence, people: rows.map(r => r.person).concat(again.map(r => r.person)) /* plant:picture-again */ };
     }
     const mine = await leaderOrAdmin(c, b.lead);
     if (!mine) return { no: gateRefused(c) }; /* plant:picture-team-gate */
