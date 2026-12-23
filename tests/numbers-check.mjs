@@ -4,7 +4,7 @@
  *
  * Pure cardNumbers() / extractNumbers() rules over invented cards, Studio's findings() / lintProject() /
  * openProject() / saveCard() / publishPlan() / publishProject() integration, the page's words for the finding (lintLine) and
- * coverHtml(), and inline scratch-copy plant proofs (skipped with a NOT RUN line when ETIUDA_PLANTS=off).
+ * the publish window, and inline scratch-copy plant proofs (skipped with a NOT RUN line when ETIUDA_PLANTS=off).
  */
 import "./licensed-env.mjs";
 import crypto from "node:crypto";
@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -234,21 +234,22 @@ async function runStudioAndUiChecks(N, ck = check) {
   ck(pub && pub.refused === null && !!pub.ec,
     "nc16 publishProject does not refuse publish over a numbers warning: " + JSON.stringify(pub));
 
-  /* The page's words for the finding (lintLine: a card's Checks fold and its bubble) + publish cover. */
+  /* The page's words for the finding (lintLine: a card's Checks fold and its bubble) + the publish window. */
   const { page } = loadPage({ uiLang: "en" });
-  Object.assign(page.S, { dir, open, screen: "project", section: "cards", lang: "en", sel: null, stats: null, plan, planDesks: null });
+  Object.assign(page.S, { dir, open, screen: "project", section: "cards", lang: "en", sel: null, stats: null });
   const worded = (p) => open.lint.rows.filter(r => r.kind === "numbers").map((r) => { const w = p.__get("lintLine")(r); return [w.pill, w.what, w.why].join(" | "); }).join(" / ");
   const lintHtml = worded(page);
   ck(lintHtml.includes("Numbers differ between languages") && lintHtml.includes("Warning") && lintHtml.includes("14") && lintHtml.includes("30"),
     "nc17 the page words the numbers mismatch as a warning in English, with each language's numbers: " + lintHtml);
   const pl = loadPage({ uiLang: "pl" });
-  Object.assign(pl.page.S, { dir, open, screen: "project", section: "cards", lang: "pl", sel: null, stats: null, plan, planDesks: null });
+  Object.assign(pl.page.S, { dir, open, screen: "project", section: "cards", lang: "pl", sel: null, stats: null });
   ck(worded(pl.page).includes("Liczby r\u00f3\u017cni\u0105 si\u0119 w zale\u017cno\u015bci od j\u0119zyka"),
     "nc23 the numbers warning is said in Polish in the copywriter's words");
 
-  const cover = page.coverHtml().replace(NB, " ");
-  ck(cover.includes("1 finding") && cover.includes("None stops publishing.") && !/data-act="warn"|class="cbx/.test(cover),
-    "nc18 publish cover displays the warning count and asks for no tick over it");
+  const win = publishWindow(page, Object.assign({}, plan, { licence: null })), checks = win.sec("checks");
+  ck(win.says.checks.text.replace(NB, " ") === "1 worth a look" && win.says.checks.warn === false && checks.includes("Worth a look") && checks.includes("Numbers differ")
+    && !/data-act="warn"|class="cbx|id="pbOver"/.test(checks) && /data-act="do-publish"/.test(win.foot),
+    "nc18 the publish window's Checks count the warning as worth a look, name it, and ask for no tick and no reason over it: " + JSON.stringify(win.says.checks));
 
   /* Editing PL to match EN clears the warning on saveCard. */
   const saved = await S.saveCard(dir, bad, { body: { pl: "Zwroty docierają w ciągu 14 dni za 50 PLN." } });

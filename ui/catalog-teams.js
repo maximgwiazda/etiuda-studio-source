@@ -1,6 +1,6 @@
 "use strict";
-/* THE TEAMS OF ONE CATALOG on the page: the Teams row of Catalog details, adding and removing one, and the publish window's
-   list of teams before the press and after it (the designer's values). One function of the names of ui/app.js it reads, as the
+/* THE TEAMS OF ONE CATALOG on the page: the Teams row of Catalog details, adding and removing one, and what became of a
+   revision with each of them, for the publish window and the status text. One function of the names of ui/app.js it reads, as the
    other screens are; CT_ACTS joins the act table. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).catalogTeams = function (core) {
   const { $, API, I, S, T, bubbleModule, chooseTeams, errOf, errText, esc, heldBase, landOn, loadProjects, onScreen, openHomeTeam, paint, paintCover, paintMain, refreshHeld, samePath, saidText, signInBeside, signedIn, teamDefaultName, teamName, tell } = core;
@@ -148,7 +148,7 @@
     if (S.screen === "project" && S.section === "settings" && !S.cover) paintMain();
   }
 
-  /* ---- the publish window ---- */
+  /* ---- what the publish window and Review read ---- */
   /** What came from a person of one of the open catalog's teams, `said` with that team's name where the catalog is on several, or
       where it is another leader's. `team` is {id, name} or the id. */
   function ctFrom(said, team) {
@@ -156,71 +156,18 @@
     const name = on && id ? (ctTeam(id) ? ctName(id) : (team && team.name) || "") : "";
     return name ? (said ? said + " (" + name + ")" : name) : said || "";
   }
-  const prSeveral = () => { const r = S.plan ? ctAll(S.plan) : []; return r.length > 1 || r.some((t) => t.other); };
   const ctMates = (id) => { const t = ctTeam(id); return ((t && t.teammates) || []).filter((m) => m && m.admitted); };
   const ctSum = (rows, f) => rows.reduce((n, r) => n + f(r), 0);
-  const ctComputers = (n) => C(n, "{N} computer", "{N} computers");
-  function ctHeadHtml(n, lead) {
-    return '<p class="pwd-team">' + esc(n === 1 ? T("1 team") : T("{N} teams", { N: n })) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "");
-  }
-  /** Where it goes, before the press and until it is answered: every team by name with its computers. */
-  function ctGoesHtml(lead, say) {
-    const rows = ctAll(S.plan).map((t) => ({ t, name: ctNameOf(t), c: t.other ? 0 : ctMates(t.team).length })), own = rows.some((r) => !r.t.other);
-    const all = ctSum(rows, (r) => r.c);
-    return ctHeadHtml(rows.length, rows.every((r) => !r.t.other) ? lead : "")
-      + (own ? '<p class="pwd-big"><b>' + all + "</b><span>" + esc(C(all, "computer", "computers")) + "</span></p>" : "") + (say ? '<p class="pwd-say" aria-live="polite">' + esc(say) + "</p>" : "")
-      + '<ul class="pwt-list">' + rows.map((r) => '<li class="plain"><span class="nm">' + esc(r.name) + '</span><span class="c">' + esc(r.t.other ? (r.t.leader ? T("led by {PERSON}", { PERSON: r.t.leader }) : "") : ctComputers(r.c)) + "</span></li>").join("") + "</ul>";
-  }
   /** What became of a revision, team by team: `sent`, `late` and `way` count the teams that have it, wait for it and are being sent it. */
   function ctWent(r) {
     const rows = ((r && Array.isArray(r.teams)) ? r.teams : []).concat(((r && Array.isArray(r.others)) ? r.others : []).map((t) => Object.assign({}, t, { other: true }))), n = (s) => rows.filter((t) => t.state === s).length;
     return { rows, all: rows.length, sent: n("sent"), way: n("waiting"), late: n("failed") + n("kept") };
-  }
-  /** Where it went: the teams it did not reach first, then those with a computer still to load it, then those where every one has it. */
-  function ctWentHtml(live, lead) {
-    const w = ctWent(live.r), was = new Map(ctAll(S.plan).map((t) => [t.team, t]));
-    const rows = w.rows.map((t) => {
-      const mates = t.other ? [] : ctMates(t.team), out = t.state === "sent";
-      return { t, name: ctNameOf(t), out, c: mates.length, has: out ? mates.filter((m) => m.catalog && !m.catalog.foreign && Number(m.catalog.rev) >= Number(live.rev)).length : 0 };
-    });
-    const rank = (r) => (!r.out ? 0 : r.has < r.c ? 1 : 2);
-    rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-    const all = ctSum(rows, (r) => r.c), have = ctSum(rows, (r) => r.has), many = rows.length > CT_ROWS;
-    const li = (r) => '<li class="' + (r.out ? "" : "late") + '" data-went="' + esc(r.t.team) + '" data-state="' + esc(r.t.state || "") + '">' + (r.out && r.has === r.c ? I("accept") : '<i class="ring"></i>')
-      + '<span class="nm">' + esc(r.name) + '</span><span class="c">' + esc(r.out && r.t.other ? T("sent") : r.out ? T("{A} of {B}", { A: r.has, B: r.c }) : r.t.state === "waiting" ? T("Sending rev {N}…", { N: live.rev }) : T("not sent yet")) + "</span>"
-      + (r.out || r.t.state === "waiting" ? "" : '<span class="why">' + esc(ctWhy({ relay: !!(was.get(r.t.team) || {}).relay, why: r.t.state === "failed" ? "server" : r.t.why })) + "</span>") + "</li>";
-    const late = rows.filter((r) => !r.out);
-    const of = (all === 1 ? T("of 1 computer has revision {REV}") : C(have, "of {M} computers has revision {REV}", "of {M} computers have revision {REV}")).split("{M}").join(String(all)).split("{REV}").join(String(live.rev));
-    return ctHeadHtml(rows.length, rows.every((r) => !r.t.other) ? lead : "") + (rows.every((r) => r.t.other) ? "" : '<p class="pwd-big" aria-live="polite"><b>' + have + "</b><span>" + esc(of) + "</span></p>"
-      + '<div class="pwd-bar" aria-hidden="true"><i style="width:' + (all ? (100 * have / all).toFixed(1) : 0) + '%"></i></div>')
-      + (many && late.length ? '<ul class="pwt-list lateonly">' + late.map(li).join("") + "</ul>" : "")
-      + (many ? '<div class="pwt-scroll"><ul class="pwt-list many">' + rows.filter((r) => r.out).map(li).join("") + "</ul></div>" : '<ul class="pwt-list">' + rows.map(li).join("") + "</ul>");
   }
   /** What is said of a revision of a catalog on one team that another computer's came before; "" of any other. */
   function ctBeaten(r) {
     const w = ctWent(r), t = w.all === 1 ? w.rows[0] : null;
     return t && t.state === "kept" && ctStuck(t) ? ctWhy(t) : "";
   }
-  /** The title and the line under it once the press is answered, for several teams; null where one team's own words do. */
-  function ctAfterSaid(r, rev) {
-    const w = ctWent(r), togo = w.all - w.sent, stuck = w.rows.some((t) => t.state === "kept" && ctStuck(t));
-    if (w.all < 2 && !w.rows.some((t) => t.other)) return null;
-    return { title: !togo ? T("Revision {N} is published", { N: rev }) : w.sent ? T("Revision {N} is published to {A} of {B} teams", { N: rev, A: w.sent, B: w.all }) : "",
-      line: !togo ? "" : stuck ? ctAgain() : togo === 1 ? T("Studio sends it to the remaining team by itself. This window can be closed.") : T("Studio sends it to the remaining teams by itself. This window can be closed.") };
-  }
-
-  /** The computers on the catalog's teams, for the bubble after a publish. */
-  const ctOnSaid = () => {
-    const r = ctRows(S.plan), n = ctAll(S.plan).length - r.length;
-    return [!r.length ? "" : r.length === 1 ? T("Computers on the team: {N}", { N: ctMates(r[0].team).length }) : ctOwnSaid(r), n ? T("Teams led by others: {N}", { N: n }) : ""].filter(Boolean).join(". ");
-  };
-  const ctOwnSaid = (r) => T("Computers on the {N} teams: {M}", { N: r.length, M: ctSum(r, (t) => ctMates(t.team).length) });
-  /** The publish window's title over a revision some of its teams have and some do not; "" where none or all do. */
-  function ctOwedTitle(p) {
-    const r = ctAll(p), a = r.filter((t) => !t.owed).length;
-    return a && a < r.length ? T("Revision {N} is published to {A} of {B} teams", { N: p.rev, A: a, B: r.length }) : "";
-  }
-
   const CT_ACTS = {
     "team-rows-all": (el) => { const dir = el.getAttribute("data-dir") || ""; S.ctAll = S.ctAll === dir ? "" : dir; paintMain(); },
     "team-add-ask": (el) => {
@@ -422,5 +369,5 @@
         + esc(on.map((x) => ctElseName({ name: x.label, leader: x.leader }) + (x.accepted ? "" : " (" + T("not accepted yet") + ")")).join(", ") + ". " + T("After a stop each team keeps its revision until its team leader puts an earlier one back.")) + "</span></div>";
     }).join("");
   }
-  return { CT_ACTS, invLines, invTitle, invitePaint, invites, ctAdminRows, ctAfterSaid, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLed, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, ctWrites, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml };
+  return { CT_ACTS, invLines, invTitle, invitePaint, invites, ctAdminRows, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctHeard, ctLed, ctLeftSaid, ctMates, ctNameOf, ctOthers, ctRead, ctRows, ctStuck, ctWent, ctWhy, ctWrites, offersRead, teamAddCoverHtml, teamLeaveCoverHtml };
 };

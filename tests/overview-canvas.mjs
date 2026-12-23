@@ -300,6 +300,7 @@ async function main() {
       const where = () => page.evaluate(() => ({
         screen: window.STUDIO_READY && window.STUDIO_READY.screen,
         cover: window.STUDIO_READY && window.STUDIO_READY.cover,
+        publish: ((e) => !!e && e.getClientRects().length > 0)(document.querySelector('.edw[data-kind="publish"]')),
         tab: (document.querySelector("#tabs .tab.on[data-dir]") || { getAttribute: () => "" }).getAttribute("data-dir"),
         team: !!document.querySelector('#rail a[data-act="home"][data-v="team"].on'),
         desks: (window.__desks || []).slice(window.__desksFrom || 0),
@@ -317,13 +318,13 @@ async function main() {
         seen[v].ok = pressed && w.screen === want && w.tab === cA.dir;
       }
       /* moved: edits not published open the publish window over that catalog's Cards, where its changes open in place, the Changes
-         page having gone (was: ov-sec to Changes); cA is on t1, so it is the publish window, not the no-team step */
+         page having gone (was: ov-sec to Changes); cA is on t1, so the window has its team */
       await back();
       const edits = await press(page, '#main [data-cv="cat"][data-dir="' + cA.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-publish"]');
       await sleep(1500);
       const we = await where();
-      seen["edits not published"] = { pressed: edits, screen: we.screen, cover: we.cover, tab: we.tab,
-        ok: edits && we.screen === "cards" && we.cover === "publish" && we.tab === cA.dir };
+      seen["edits not published"] = { pressed: edits, screen: we.screen, window: we.publish, tab: we.tab,
+        ok: edits && we.screen === "cards" && !we.cover && we.publish && we.tab === cA.dir };
       await back();
       await page.evaluate(() => { window.__desksFrom = (window.__desks || []).length; });
       const noTeam = await press(page, '#main [data-cv="cat"][data-dir="' + cB.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-team-pick"]');

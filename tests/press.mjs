@@ -28,7 +28,7 @@
  * follows is the leg, and a screen that never settled fails there, in the leg's own sentence,
  * with what the screen actually held. So waiting cannot turn a wrong screen green; it only stops
  * a slow one reading red. Measured with a planted delay, not argued: the audit screen's load,
- * the publish cover's plan and the publish answer, each 2500 ms late, reddened 7 of 13 legs of
+ * the publish window's plan and the publish answer, each 2500 ms late, reddened 7 of 13 legs of
  * audit-screen and 5a, 5c, 5d of publish-screen while the reads slept a fixed time.
  *
  * `attr` selects among matches by an attribute compared as a string, for the project rows whose

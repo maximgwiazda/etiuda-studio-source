@@ -13,15 +13,14 @@
  *   lf6  Review's part of the sentence for them says found by Studio
  *   lf8  on a catalog with real findings (the engine's own rows), Review's finding cards say them whole in the desk's language: no
  *        card id in the words, and no second line that restates the sentence
- *   lf9  the publish window's first row counts in the same word: "{N} findings" ("Uwagi: {N}") as many as Review holds, or "No
+ *   lf9  the publish window's Checks count what Review holds, errors and what is worth a look; was the same word: "{N} findings" ("Uwagi: {N}") as many as Review holds, or "No
  *        findings" ("Brak uwag"), and "None stops publishing." ("Żadna nie wstrzymuje publikacji.") only where no finding is an error
  *   lf11 every finding is a sentence with a capital and a full stop, the reply named by its title and the language by its name: on the
  *        card, and in the publish window's list of errors ("Same title, English: ...", "Same title, angielski: ...")
  *   lf10 the Library's count is the findings Review holds: the row facts do not add a language still awaiting
- *   lf7  the table's Polish: Findings is Uwagi in the column, the publish window's heading
- *        (what must hold before a publish) "Przed publikacją", and the counted noun in the replies' line uwaga, uwagi, uwag;
- *        the old pairs (Checks, Checks ##door, all clear, to look at) are gone, and ui/app.js heads the publish window's gates
- *        "Before publishing"
+ *   lf7  the table's Polish: Findings is Uwagi in the column, the publish window's
+ *        Checks are Kontrola, and the counted noun in the replies' line uwaga, uwagi, uwag; the old pairs (Checks ##door,
+ *        all clear, to look at) are gone
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -222,39 +221,37 @@ async function main() {
         { n: list.length, bad, english, first: list.slice(0, 3) });
     }
 
-    /* lf9: the publish window's first row, from the engine's own plan */
+    /* lf9: the publish window's Checks, from the engine's own plan */
     const paneOf = async (lang, x) => {
       const page = await boot(browser, lang, o);
       await page.click('#main .lib-pane tr[data-dir="' + x.dir.replace(/\\/g, "\\\\") + '"] [data-act="open"]');
       await page.waitForSelector('#rail a[data-v="cards"]', { timeout: 10000 });
       await sleep(600);
       await page.evaluate(() => { const b = document.querySelector('[data-act="publish"]'); if (b) b.click(); });
-      await page.waitForSelector("#press", { timeout: 10000 });
+      await page.waitForSelector('.edw[data-kind="publish"]', { timeout: 10000 });
       await sleep(600);
       const r = await page.evaluate(() => {
-        const g = document.querySelector('#press [data-gate="lint"]'), flat = (e) => (e ? e.textContent : "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-        return { head: flat(document.querySelector("#press .pwc-pane.gates h3")), title: flat(g && g.querySelector(".t")), desc: flat(g && g.querySelector(".d")),
-          errors: Array.from(document.querySelectorAll("#press .pw-refuse span")).map((e) => flat(e)) };
+        const w = document.querySelector('.edw[data-kind="publish"]'), flat = (e) => (e ? e.textContent : "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+        const heads = Array.from(w.querySelectorAll('[data-page="checks"] .pb-h')).map(flat).filter((h) => /\d+$/.test(h));
+        return { says: flat(w.querySelector('.edp-s[data-sec="checks"]')), heads, n: heads.reduce((n, h) => n + +/\d+$/.exec(h)[0], 0),
+          errors: Array.from(w.querySelectorAll('[data-page="checks"] .pb-row.err')).map((r) => flat(r.querySelector("b")) + ": " + flat(r.querySelector(".pb-s"))) };
       });
       await page.close();
       return r;
     };
-    const W = { en: { none: "No findings", stops: "None stops publishing.", head: "Before publishing" },
-      pl: { none: "Brak uwag", stops: "Żadna nie wstrzymuje publikacji.", head: "Przed publikacją" } };
-    const many = (lang, n) => (lang === "en" ? n + (n === 1 ? " finding" : " findings") : "Uwagi: " + n);
+    const W = { en: { none: "Nothing to mend", stops: /stops? publishing/, look: "1 worth a look" }, pl: { none: "Bez uwag", stops: /Blokuj[eą] publikację/, look: "Do sprawdzenia: 1" } };
     for (const lang of ["en", "pl"]) {
       const a = await paneOf(lang === "en" ? "" : "pl", F), d = await paneOf(lang === "en" ? "" : "pl", D), e = await paneOf(lang === "en" ? "" : "pl", E);
       const nD = heldBy(D), nE = heldBy(E), w = W[lang];
-      check(a.title === w.none && !a.desc.includes(w.stops) && d.title === many(lang, nD) && !d.desc.includes(w.stops) && nD > 1
-        && e.title === many(lang, nE) && e.desc.includes(w.stops) && nE === 1 && d.head.indexOf(w.head) === 0,
-        "lf9 " + lang + " the publish window's first row counts findings as Review does: none, " + nD + " with errors (stopping nothing is not claimed), 1 with none that stops",
+      check(a.n === 0 && a.says.includes(w.none) && d.n === nD && w.stops.test(d.says) && nD > 1 && e.n === nE && e.says.includes(w.look) && !w.stops.test(e.says) && nE === 1,
+        "lf9 " + lang + " the publish window's Checks count what Review holds: none, " + nD + " with errors, which stop publishing, 1 worth a look, which does not",
         { a, d, e, nD, nE });
       const want = lang === "en"
-        ? ["Empty: no text in English, the primary language.", "Same title, English: {NOPE} is not a variable the desk fills; the desk fills {NAME}."]
-        : ["Empty: brak treści w języku głównym (angielski).", "Same title, angielski: {NOPE} nie jest zmienną, którą stanowisko wypełnia; wypełnia {NAME}."];
+        ? ["Empty: No text in English, the primary language.", "Same title: English: {NOPE} is not a variable the desk fills; the desk fills {NAME}."]
+        : ["Empty: Brak treści w języku głównym (angielski).", "Same title: Angielski: {NOPE} nie jest zmienną, którą stanowisko wypełnia; wypełnia {NAME}."];
       check(d.errors.length === 4 && d.errors.every((x) => /^[\p{Lu}]/u.test(x) && /\.$/.test(x) && !/\bc-[0-9a-f]{12,}|\(en\)/.test(x))
         && want.every((w) => d.errors.indexOf(w) >= 0) && d.errors.some((x) => x.indexOf("Same title: ") === 0 && /“Same title”|„Same title”/.test(x)),
-        "lf11 " + lang + " the publish window's list of errors names the reply by its title and the language by its name, each a sentence with a capital and a full stop",
+        "lf11 " + lang + " the publish window's list of errors names the reply by its title, and says the language by its name in a sentence with a capital and a full stop",
         d.errors);
     }
 
@@ -272,14 +269,14 @@ async function main() {
     const few = lang.slice(lang.indexOf("const PL_FEW = {"));
     const app = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
     const home = fs.readFileSync(path.join(ROOT, "ui", "repertoire-home.js"), "utf8");
-    const got = ["Findings", "Before publishing", "{N} finding", "{N} findings", "{COUNT} findings ##cell", "{COUNT} finding ##cell", "none"]
+    const got = ["Findings", "Checks", "{N} finding", "{N} findings", "{COUNT} findings ##cell", "{COUNT} finding ##cell", "none"]
       .map((k) => pairs.get(k));
-    check(got.join("|") === "Uwagi|Przed publikacją|{N} uwaga|{N} uwag|Uwagi: {COUNT}|Uwagi: {COUNT}|brak"
+    check(got.join("|") === "Uwagi|Kontrola|{N} uwaga|{N} uwag|Uwagi: {COUNT}|Uwagi: {COUNT}|brak"
       && /"\{N\} findings": "\{N\} uwagi"/.test(few)
-      && ["Checks", "Checks ##door", "all clear", "to look at: {N}"].every((k) => !pairs.has(k))
-      && /esc\(T\("Before publishing"\)\)/.test(app) && !/T\("Checks/.test(app.replace(/T\("Checks: /g, ""))
+      && ["Checks ##door", "all clear", "to look at: {N}"].every((k) => !pairs.has(k))
+      && !/T\("Checks/.test(app.replace(/T\("Checks: /g, ""))
       && /T\("Findings"\)/.test(home),
-      "lf7 the table and the source carry Findings and Before publishing with their Polish, and the old Checks pairs are gone", got);
+      "lf7 the table and the source carry Findings, and Checks for the publish window, with their Polish, and the old Checks pairs are gone", got);
   } finally {
     await browser.close();
     dropScratch(SCRATCH, "library-findings");

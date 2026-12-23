@@ -149,7 +149,7 @@ function plant(root, key, catalog) {
 }
 
 /* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH, as tests/publish-screen.mjs stages it: the page opens the
-   publish cover only for a catalog its record puts on a team, and the window's profile keeps that team plain. */
+   publish window's press only for a catalog its record puts on a team, and the window's profile keeps that team plain. */
 const TEAM = "t-0123456789abcdef";
 function onTeam(dir, userData) {
   const at = path.join(dir, PROJECT_FILE);
@@ -434,18 +434,18 @@ async function main(argv) {
       shown.before = before;
     }
 
-    /* ---- the override note, on the cover where it is written ---------------------------------- */
+    /* ---- the reason for errors, in the window where it is written ------------------------------ */
     await press('[data-act="to-projects"]', 400);
     await press('#rail [data-act="home"][data-v="library"]', 400);
     /* opened in the walk above and still in its tab, so its row offers Close: Enter on the row opens it */
     await enterRow(page, dirs["duplicate-card-title"], { who: "tests/lint-jump.mjs" });
     await sleep(800);
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg .pwc-gate[data-gate="lint"]\')', { bound: 30000 });
+    await settleOn(page, '!!document.querySelector("#pbOver")', { bound: 30000 });
     cover = await state(`{
-      notes: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="lint"] .pw-refuse span')).map(e => e.textContent),
-      box: !!document.querySelector("#override"),
-      checked: (document.querySelector('#dlg .pwc-gate[data-gate="lint"] .t') || {}).textContent || "",
+      notes: Array.from(document.querySelectorAll('.edw[data-kind="publish"] [data-page="checks"] .pb-row.err .pb-s')).map(e => e.textContent),
+      box: !!document.querySelector("#pbOver"),
+      checked: (document.querySelector('.edw[data-kind="publish"] .edp-s[data-sec="checks"]') || {}).textContent || "",
     }`);
   } finally {
     await studio.shut();
@@ -496,18 +496,18 @@ async function main(argv) {
       + JSON.stringify(shown.marked) + ", filter " + JSON.stringify(shown.filter));
   }
 
-  /* ---- the override note ---------------------------------------------------------------------- */
+  /* ---- the reason for errors -------------------------------------------------------------------- */
 
   const draft = JSON.parse(fs.readFileSync(path.join(dirs["duplicate-card-title"], DRAFT_FILE), "utf8"));
-  /* The cover prints each error as a sentence a person reads (findingLine): a capital, a full stop, the reply by its title and
+  /* The window prints each error as a sentence a person reads (findingLine): a capital, a full stop, the reply by its title and
      no id; what the archive keeps is the engine's own line. */
   const errs = S.findings(draft).rows.filter(r => r.severity === "error");
   const printed = (cover.notes || []).filter(n => /^[\p{Lu}\p{N}{“"]/u.test(n) && /[.!?…]$/.test(n) && !/\bc-[0-9a-f]{12,}/.test(n));
   check(cover.box && errs.length > 0 && printed.length === errs.length && (cover.notes || []).length === errs.length,
-    "3a the publish cover prints every error the note would be written over, each as a sentence with a capital, a full stop"
-    + " and no id: " + printed.length + " of " + errs.length + " above the note box " + JSON.stringify(cover.notes));
-  check(/finding/.test(cover.checked) && !/^No findings/.test(cover.checked),
-    "3b beside the count it already carried (" + JSON.stringify(cover.checked) + ")");
+    "3a the publish window prints every error the reason would be written over, each as a sentence with a capital, a full stop"
+    + " and no id: " + printed.length + " of " + errs.length + " above its box " + JSON.stringify(cover.notes));
+  check(/stops? publishing/.test(cover.checked),
+    "3b beside the count its Checks carry (" + JSON.stringify(cover.checked) + ")");
 
   /* ---- 5: THE SAME-TITLE LINE ON A POLISH SCREEN (board 794) --------------------------------
      0i holds the line to a frame and a pair; this holds the screen to them. A Polish window on

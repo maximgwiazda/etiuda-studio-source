@@ -82,8 +82,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the Paths map (board 814, step 11, S3c) */
   "PM", "pm", "pathsModel", "pathsStarts", "pathsReach", "pathsTeam", "pathsCanvasHtml", "pathsPanelHtml",
   "paintPaths", "pathsWalk", "pathsKey", "pathsLink",
-  /* the publish cover that counts the suggestions (board 814, S3e) */
-  "coverHtml", "ruleSaid",
+  "ruleSaid",
   /* the Menu's list, the About and the status bar (2026-10-06, tests/studio-about.mjs) */
   "run", "menuHtml", "paintMenu", "menuShow", "saveState",
   "statusLeftHtml", "statusRightHtml", "paintStatus", "flushFacts",
@@ -213,3 +212,52 @@ export function engineVars() {
   const names = (/\nexport \{([\s\S]*)\};?\s*$/.exec(fs.readFileSync(at("variables.js"), "utf8")) || [, ""])[1].split(",").map((x) => x.trim()).filter(Boolean);
   return Object.assign(mod("variables.js", names), mod("polish.js", ["plVocative", "plGenitive", "plFirstName", "zForm"]));
 }
+
+/** What the rail reads of a catalog, where a leg's own S.open leaves it out. */
+const railed = (P) => { P.S.open = Object.assign({ counts: {}, lint: { errors: 0, warnings: 0, rows: [] }, editions: [] }, P.S.open); };
+
+/** The publish window over `plan`, on a page whose S.open is a catalog, with no press and nothing read: its state, its markup whole and by
+ *  section ("changes", "note", "checks", "team"), and its foot. Called again it draws the same window over the plan given; called with none, the
+ *  window as the page has it. */
+export function publishWindow(P, plan, desks) {
+  const X = P.__get("CORE"), keyOf = () => P.__get("edKeyOf")("publish", "publish");
+  if (!X.pbWin()) {
+    const paint = P.__get("paint");
+    P.__set("paint", () => {}); /* the page behind the window is not drawn: a leg's catalog need hold no more than the window reads */
+    try { P.__get("edOpenTag")({ kind: "publish", id: "publish", dir: P.S.open.dir, sec: "changes", all: {}, n: 0, err: "", miss: "", roll: null, plan, desks: null, seen: null, shownAt: 0 }); }
+    finally { P.__set("paint", paint); }
+  }
+  const w = Object.assign(X.pbWin(), plan && { plan: Object.assign({ name: "", fileName: "", rev: 0, next: 1, langs: [], awaiting: [], lint: { errors: 0, warnings: 0, rows: [] }, teams: [], others: [], strip: { groups: [] }, signing: {} }, plan), desks: desks || null });
+  const html = String(X.pbHtml(keyOf(), w)), foot = html.indexOf('class="foot');
+  return { w, html, foot: html.slice(foot), says: X.pbSays(w),
+    sec: (name) => { const i = html.indexOf('data-page="' + name + '"'), j = html.indexOf('data-page="', i + 12); return html.slice(html.indexOf(">", i) + 1, html.lastIndexOf("<", j < 0 ? foot : j)); } };
+}
+
+/** Publish pressed over `plan` and answered with `answer` by a stand-in for the shell, the page's own press between: the window as the answer
+ *  leaves it. `after` is what the plan read again holds beyond the new revision (a team's `owed`, its `why`); `away`
+ *  puts the window away while it goes. An answer with no `rev` is a refusal. */
+export async function publishAnswered(P, plan, answer, after, away) {
+  railed(P);
+  const open = P.S.open, wire = (v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v)));
+  const full = Object.assign({ dir: open.dir, name: open.name || "", fileName: "c.ec", rev: 1, next: 2, langs: ["en"], awaiting: [], lint: { errors: 0, warnings: 0, rows: [] }, strip: { groups: [] },
+    signing: { opens: true, keyId: "k" }, lastKeyId: "k", teams: [{ team: "t-1", relay: true }], others: [], print: "p1" }, plan);
+  let gone = false;
+  Object.assign(P.__get("API"), {
+    publishPlan: async () => wire(gone ? Object.assign({}, full, { rev: answer.rev, next: answer.rev + 1, unchanged: true, print: "p2" }, after) : full),
+    publish: async () => {
+      if (away) P.ACTS["ed-min"](P.__get("ctxStub")({ "data-k": P.__get("edKeyOf")("publish", "publish") }));
+      gone = !!answer.rev;
+      return wire(answer);
+    },
+    open: async () => wire(Object.assign({}, open, { project: Object.assign({}, open.project, { rev: gone ? answer.rev : full.rev }) })),
+    teams: async () => wire({ teams: P.S.teams || [] }), desks: async () => wire({ team: null }), projects: async () => wire({ root: "", projects: [] }),
+    changesSince: async () => wire({ list: [] }),
+  });
+  await P.ACTS.publish();
+  await P.ACTS["do-publish"]();
+  return publishWindow(P);
+}
+
+/** A value typed into the publish window: `what` is the box's own mark ("data-pb-note", with its language, or "data-pb-over"). */
+export const publishTyped = (home, what, value, code) => home.doc.heard.filter((l) => l.type === "input").forEach((l) => l.fn({ target: { value, id: "", tagName: "TEXTAREA",
+  closest: () => null, matches: () => false, removeAttribute() {}, hasAttribute: (a) => a === what, getAttribute: (a) => (a === what ? code || "" : null) } }));

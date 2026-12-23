@@ -11,18 +11,18 @@
  * some desks refuse.
  *
  * THE SECOND HALF IS THE REFUSAL. A catalog the pinned lint calls broken must not publish from
- * the screen either, and the cover must ask for the note that will be kept in the archive before
+ * the screen either, and the window must ask for the reason that will be kept in the archive before
  * it will. That the button does nothing while the box is empty is asserted by pressing it and
  * then looking at the disk, not by reading the button's own state.
  *
  * AND THE THING THAT IS NOT A REFUSAL. A draft awaiting a second language publishes (board 510):
- * the cover counts what it is waiting for, asks for nothing, and the press
- * writes the file. It is asserted on the screen because the cover is where the ruling changed
+ * the window counts what it is waiting for, asks for nothing, and the press
+ * writes the file. It is asserted on the screen because the window is where the ruling changed
  * what a person sees - the module's own half is tests/publish.mjs 1h and 1i.
  *
- * THE REQUEST FOR STATISTICS IS NOT ON THIS COVER SINCE BOARD 560. The row
+ * THE REQUEST FOR STATISTICS IS NOT IN THIS WINDOW SINCE BOARD 560. The row
  * that asked the desks moved to the Statistics screen then, and left the app with board 891, when
- * live statistics replaced the request. What this file keeps of it is one assertion that the cover
+ * live statistics replaced the request. What this file keeps of it is one assertion that the window
  * kept nothing: a move tested only where it landed passes just as well with the control standing
  * in both places.
  *
@@ -136,8 +136,7 @@ async function main(argv) {
     "broken-catalog", "Travel desk", (c) => { c.cards[2].title.en = ""; });
   /* The one-language shape, which is what a vendor export is: the Polish columns dropped at the
      importer's door, so the draft declares en alone. Its quick facts carry one line over the
-     lint's 100 characters, a warning and not an error, so this cover offers the warnings tick
-     that 2l and 2m press. */
+     lint's 100 characters, a warning and not an error. */
   const waiting = await plant(projects, "d-waiting", pile("waiting", 55, 12, []),
     "waiting-catalog", "Pilot desk", (c) => { c.facts = "Ondrave plasule: " + "zubynt ".repeat(16); },
     { title_pl: null, body_pl: null });
@@ -153,16 +152,13 @@ async function main(argv) {
     projects, userDataDir: path.join(SCRATCH, "ud"), env: { STUDIO_SIGNING_KEY: KEY_AT, STUDIO_KEY_PASSPHRASE: KEY_WORDS },
   });
 
+  const PW = '.edw[data-kind="publish"]';
   try {
     const page = studio.page;
-    /* THE PRESS DRAWS THE EDITION GOING OUT once the file is written (the Publishing window, 2026-10-08): where Publish
-       goes ahead, Escape finishes the drawing as a person's would, so what is read next is the window landed. */
     const press = async (sel, ms) => {
-      /* Confirm takes no press for the window's first second */
+      /* Publish takes no press for a plan's first second */
       if (sel === '[data-act="do-publish"]') await sleep(1100);
       await pressWhen(page, sel, { who: "tests/publish-screen.mjs" });
-      if (sel === '[data-act="do-publish"]') await page.evaluate(() => { if (document.querySelector('#prGo[aria-busy], #prGo[data-act="cover-close"]'))
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
       await sleep(ms || 400);
     };
     const put = async (sel, v) => {
@@ -181,53 +177,50 @@ async function main(argv) {
       await sleep(600);
     };
 
-    /* ---- 1. THE CLEAN ONE, THROUGH THE COVER ------------------------------------------------ */
+    /* ---- 1. THE CLEAN ONE, THROUGH THE WINDOW ----------------------------------------------- */
 
     await openNamed(a.dir);
     await press('[data-act="publish"]', 700);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector("#dlg")', { bound: 30000 });
-    const cover = await page.evaluate(() => {
-      const d = document.querySelector("#dlg");
-      const rev = d && d.querySelector(".facts .big");
-      return d ? { up: !document.querySelector("#scrim").hidden, text: d.textContent,
-        rev: rev ? (rev.getAttribute("aria-label") || rev.textContent).split(String.fromCharCode(160)).join(" ") : "" } : null;
-    });
-    /* The line under the title is the offer (board 873): every desk that reads the folder is offered this edition. */
-    check(cover && cover.up && /Before publishing/.test(cover.text) && /Where it goes/.test(cover.text)
-          && /Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it\./.test(cover.text),
-      "1a the press comes up on Publish with its checks, where it goes, and the line under the title");
+    await settleOn(page, "!!document.querySelector('" + PW + "')", { bound: 30000 });
+    const cover = await page.evaluate((q) => {
+      const d = document.querySelector(q);
+      const rev = d && d.querySelector(".pb-rev");
+      return d ? { up: d.getClientRects().length > 0, text: d.textContent, secs: Array.from(d.querySelectorAll(".edp-nav .edp-s")).map((b) => b.getAttribute("data-sec")).join(),
+        rev: rev ? rev.getAttribute("aria-label").split(String.fromCharCode(160)).join(" ") : "" } : null;
+    }, PW);
+    check(cover && cover.up && cover.secs === "changes,note,checks,team" && /First revision/.test(cover.text),
+      "1a Publish opens its window with its changes, its note, its checks and its team");
     check(cover && cover.rev === "rev 1",
       "1b it names the revision the publish will write: " + JSON.stringify(cover && cover.rev));
 
     /* THE OTHER HALF OF BOARD 560'S MOVE, ASSERTED WHERE THE CONTROL USED TO BE. The row is
        tested on the Statistics screen; what can only be tested here is that nothing of it is
-       left on the cover that publishes - no span, no button, and no mention of the file. */
+       left in the window that publishes - no span, no button, and no mention of the file. */
     const kept = await page.evaluate(() => ({
       fields: !!document.querySelector("#askFrom") || !!document.querySelector("#askTo"),
       button: !!document.querySelector('[data-act="ask-desks"]'),
     }));
     check(!kept.fields && !kept.button
           && !/Asks the desks|Ask for statistics|etiuda-request/.test(cover.text),
-      "1g the cover keeps nothing of the request for statistics, which is on the Statistics"
+      "1g the window keeps nothing of the request for statistics, which is on the Statistics"
       + " screen since 560: fields " + kept.fields + ", button " + kept.button);
     /* THE ONE NOTE IN BOTH LANGUAGES: it goes into the catalog by language and into the archive, and section 3 gives the
        command line the same words as --notes-en and --notes-pl, so the compare holds the note too. */
-    await put("#leadNote-en", NOTES);
-    await put("#leadNote-pl", NOTES_PL);
+    await put("#pbNote-en", NOTES);
+    await put("#pbNote-pl", NOTES_PL);
 
-    /* THE COVER WRITES THE CATALOG AND NOTHING BESIDE IT: no second output is offered, by its
+    /* THE WINDOW WRITES THE CATALOG AND NOTHING BESIDE IT: no second output is offered, by its
        control or by the name of a file it would write. */
-    const second = await page.evaluate(() => ({
-      box: !!document.querySelector('#dlg [data-act="build"]'),
-      html: /\.html\b/.test(document.querySelector("#dlg").textContent),
-    }));
+    const second = await page.evaluate((q) => ({
+      box: !!document.querySelector(q + ' [data-act="build"]'),
+      html: /\.html\b/.test(document.querySelector(q).textContent),
+    }), PW);
     check(!second.box && !second.html,
-      "1e the cover offers no second output: box " + second.box + ", an .html name " + second.html);
+      "1e the window offers no second output: box " + second.box + ", an .html name " + second.html);
 
-    /* Warnings ask for nothing, so no tick stands on the cover, here over none and in 2k over some. */
-    const warnTick = await page.evaluate(() => !!document.querySelector('#dlg [data-act="warn"]'));
-    check(!warnTick, "1h no warnings tick is offered: tick "
-      + warnTick + ", " + JSON.stringify((/\d+ errors?[^]{0,40}?\d+ warnings?/.exec(cover.text) || [""])[0]));
+    /* Warnings ask for nothing, so no tick stands in the window, here over none and in 2k over some. */
+    const warnTick = await page.evaluate((q) => !!document.querySelector(q + ' :is([data-act="warn"], .cbx, input[type="checkbox"])'), PW);
+    check(!warnTick, "1h no warnings tick is offered: tick " + warnTick);
 
     await press('[data-act="do-publish"]', 4000);
 
@@ -241,10 +234,10 @@ async function main(argv) {
     check(/rev 2/.test(after), "1d and the screen now offers the next revision: "
       + JSON.stringify(after));
 
-    /* ---- 2. THE BROKEN ONE, AND THE NOTE THE COVER ASKS FOR ---------------------------------- */
+    /* ---- 2. THE BROKEN ONE, AND THE REASON THE WINDOW ASKS FOR------------------------------- */
 
     await openNamed(broken.dir);
-    /* The engine's errors wait in Review, each a card of its own; the note publishing over them needs is the cover's (2c on). */
+    /* The engine's errors wait in Review, each a card of its own; the reason publishing over them needs is the window's (2c on). */
     await press('[data-act="section"][data-v="proposals"]', 600);
     /* The rows are .rvw-row.stk-check; the sentence carries a part of the same kind (.rvw-part.stk-check), not a row. */
     await settleOn(page, 'document.querySelectorAll("#main #stk .rvw-row.stk-check").length > 0', { bound: 30000 });
@@ -257,78 +250,60 @@ async function main(argv) {
       + JSON.stringify(lint.heads.slice(0, 3)) + ")");
 
     await press('[data-act="publish"]', 700);
-    await settleOn(page, '!!document.querySelector("#override")', { bound: 30000 });
-    const asks = await page.evaluate(() => !!document.querySelector("#override"));
-    check(asks, "2c the cover asks for the override note when errors stand");
-    /* A REFUSED PRESS SHOWS WHY (polish 03, item 9): pressed from the foot of a scrolled cover it
-       brought the box to the top of the view and the sentences saying why out of it above. */
-    await page.evaluate(() => { const b = document.querySelector("#prGates");
-      b.scrollTop = b.scrollHeight; });
+    await settleOn(page, '!!document.querySelector("#pbOver")', { bound: 30000 });
+    const asks = await page.evaluate(() => !!document.querySelector("#pbOver"));
+    check(asks, "2c the window asks for the reason when errors stand");
+    /* A REFUSED PRESS SHOWS WHY: from another section it opens Checks at the reason, marked, focused and in view. */
     await press('[data-act="do-publish"]', 900);
-    await settleOn(page, 'Array.from(document.querySelectorAll("#override")).some(b => Array.from((b.closest(".pwc-gate") || document.body).querySelectorAll(".n")).some(n => /explained in a note/.test(n.textContent)))', { bound: 30000 });
-    const why = await page.evaluate(() => {
-      const body = document.querySelector("#prGates").getBoundingClientRect();
-      const box = document.querySelector("#override");
-      const said = Array.from(box.closest(".pwc-gate").querySelectorAll(".n"))
-        .filter(n => /explained in a note/.test(n.textContent));
-      const r = said.length ? said[0].getBoundingClientRect() : null;
-      return { said: !!r && r.top >= body.top - 1 && r.bottom <= body.bottom + 1,
-        focused: document.activeElement === box, label: box.getAttribute("placeholder") || "" };
-    });
-    check(why.said && why.focused && why.label.length > 0,
-      "2n and the refused press brings the sentence saying why into view with the box, focused"
-      + " and labelled " + JSON.stringify(why.label));
+    await settleOn(page, 'document.activeElement === document.querySelector("#pbOver")', { bound: 30000 });
+    const why = await page.evaluate((q) => {
+      const box = document.querySelector("#pbOver"), r = box.getBoundingClientRect(), v = document.querySelector(q).getBoundingClientRect();
+      return { shown: r.height > 0 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1, marked: box.getAttribute("aria-invalid") === "true",
+        focused: document.activeElement === box, label: (box.closest("label").querySelector("b") || {}).textContent || "" };
+    }, PW);
+    check(why.shown && why.marked && why.focused && why.label === "Reason for publishing with these errors",
+      "2n and the refused press opens Checks at the reason, in view, marked, focused and labelled " + JSON.stringify(why));
     const ecB = path.join(broken.dir, "c-broken.ec");
     check(!fs.existsSync(ecB) && !fs.existsSync(path.join(broken.dir, ARCHIVE)),
-      "2d pressing Publish with the note empty wrote nothing at all");
+      "2d pressing Publish with the reason empty wrote nothing at all");
 
-    await put("#override", WHY);
+    await put("#pbOver", WHY);
     await press('[data-act="do-publish"]', 1400);
-    check(fs.existsSync(ecB), "2e and with the note it publishes");
+    check(fs.existsSync(ecB), "2e and with the reason it publishes");
     const eds = fs.readdirSync(path.join(broken.dir, ARCHIVE));
     const notes = fs.readFileSync(path.join(broken.dir, ARCHIVE, eds[0], RELEASE_IN_ARCHIVE), "utf8");
     const report = JSON.parse(fs.readFileSync(path.join(broken.dir, ARCHIVE, eds[0],
       REPORT_IN_ARCHIVE), "utf8"));
     check(notes.indexOf(WHY) >= 0 && report.override === WHY,
-      "2f the note is in the release notes and in the archived report, word for word");
+      "2f the reason is in the release notes and in the archived report, word for word");
     check(report.lint.errors > 0 && report.lint.errorLines.length === report.lint.errors,
       "2g and the archive records every error it went out over (" + report.lint.errors + ")");
 
     /* ---- 2 (second half). THE ONE-LANGUAGE DRAFT, WHICH PUBLISHES ---------------------------
      *
      * Board 510: the absence of a second language is a state and not a
-     * fault, so the cover reports it and asks nothing. Three things are therefore measured on
-     * the screen rather than in the module: that the count per language is on the cover, that
-     * the cover does NOT ask for an override note, and that pressing Publish with no note
+     * fault, so the window reports it and asks nothing. Three things are therefore measured on
+     * the screen rather than in the module: that the count per language is in the window, that
+     * the window does NOT ask for a reason, and that pressing Publish with no note
      * writes the catalog. The third is the one that would have failed yesterday.
      */
     await openNamed(waiting.dir);
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '((document.querySelector("#dlg .pwc-gate[data-gate=\\"lint\\"]") || {}).textContent || "").trim() !== ""', { bound: 30000 });
-    const wait = await page.evaluate(() => {
-      const gate = (n) => (document.querySelector('#dlg .pwc-gate[data-gate="' + n + '"]') || {}).textContent || "";
-      /* moved: was read with ordinary spaces; the count is bound to its words by no-break spaces (tests/polish.mjs 8), read as one */
-      return { checked: (gate("lint") + " " + gate("langs")).split(String.fromCharCode(160)).join(" "),
-               asks: !!document.querySelector("#override"),
-               /* Every tick on the cover with the words beside it: none stands, the awaiting state's or the warnings'. */
-               ticks: Array.from(document.querySelectorAll("#dlg .cbx"))
-                 .map(b => ((b.parentNode || {}).textContent || "").trim()) };
-    });
-    check(/Awaiting its PL text on 12 replies\./.test(wait.checked),
-      "2h the cover counts what the draft is awaiting, naming the language by its code (532 and"
-      + " 549), beside the lint counts: "
-      + JSON.stringify(wait.checked));
-    check(!wait.asks && !wait.ticks.some(w => /waiting|awaiting|language/i.test(w)),
-      "2i and it asks for nothing: no override box, and no tick on the cover is about the"
-      + " awaiting state (" + JSON.stringify(wait.ticks) + ")");
-    /* The cover counts findings in one word ("{N} findings", "Uwagi: {N}"): errors, warnings and suggestions together, so the
-       warnings are read from the catalog's own lint, and the cover must count them. */
+    await settleOn(page, "!!document.querySelector('" + PW + " [data-page=\"checks\"] .pb-h')", { bound: 30000 });
+    const wait = await page.evaluate((q) => {
+      const page_ = document.querySelector(q + ' [data-page="checks"]'), flat = (s) => String(s || "").split(String.fromCharCode(160)).join(" ");
+      return { checked: flat(page_.textContent), found: Array.from(page_.querySelectorAll(".pb-h span")).reduce((n, e) => n + (parseInt(e.textContent, 10) || 0), 0),
+               asks: !!document.querySelector("#pbOver"), ticks: document.querySelectorAll(q + ' :is(.cbx, input[type="checkbox"])').length };
+    }, PW);
+    check(/Polish is still missing in 12 replies/.test(wait.checked),
+      "2h the window counts what the draft is awaiting, naming the language, beside its checks: " + JSON.stringify(wait.checked));
+    check(!wait.asks && !wait.ticks, "2i and it asks for nothing: no box for a reason, and no tick");
+    /* Checks count what Review holds, errors and what is worth a look, so the warnings are read from the catalog's own lint. */
     const lintW = await (await import("../src/studio.mjs")).lintProject(waiting.dir);
-    const m2k = /(\d+) findings?|Uwagi: (\d+)/.exec(wait.checked) || [];
-    const shownN = +(m2k[1] || m2k[2] || 0), warnN = lintW.warnings | 0;
-    check(warnN > 0 && shownN === (lintW.errors | 0) + warnN + (lintW.suggestions | 0) && wait.ticks.length === 0,
+    const shownN = wait.found, warnN = lintW.warnings | 0;
+    check(warnN > 0 && shownN === (lintW.errors | 0) + warnN + (lintW.suggestions | 0) && !wait.ticks,
       "2k no tick is offered over warnings either, as warnings ask for nothing: " + warnN + " warning(s) in the lint, " + shownN
-      + " findings on the cover, ticks " + JSON.stringify(wait.ticks));
+      + " counted in Checks");
 
     /* RETIRED: 2l and 2m, "a ticked box differs from an empty one at 4.5:1 or more in both themes" and "the box says its state
        as a checkbox", measured on the warnings tick, which is gone; warnings ask for nothing. */
@@ -410,10 +385,10 @@ async function main(argv) {
     "3e carrying rev 1, the edition it was archived under, and its own content hash");
 
 
-  /* ---- 5. a newer build carries the mark, and the licence is named on the cover ---------------
+  /* ---- 5. a newer build, and a licence whose updates ended, stop no publish ---------------
      A licence whose updates ended on 2025-06-01, signed with a key made here and trusted through
      the variable the licence tests use, against a build STUDIO_RELEASED says was released on
-     2026-09-23. The cover says the mark and does not pause. Nothing is pressed, because a press
+     2026-09-23. The window says nothing of a licence that lets it publish. Nothing is pressed, because a press
      would publish. */
   const pair = crypto.generateKeyPairSync("ed25519");
   const pubHex = pair.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
@@ -432,33 +407,19 @@ async function main(argv) {
     await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who });
     await pressWhen(page, '[data-act="open"]', { who, attr: ["data-dir", a.dir] });
     await sleep(900);
-    /* THE READ WAITS FOR ITS OWN FACT (board 801): the cover paints when the publish plan comes
+    /* THE READ WAITS FOR ITS OWN FACT (board 801): the window opens when the publish plan comes
        back, and the refusal when the publish answer does, so each read waits for that paint, not
-       for a time. A cover or a refusal that never comes is read anyway and 5a to 5d fail on it. */
+       for a time. A window or a refusal that never comes is read anyway and 5a to 5d fail on it. */
     await pressWhen(page, '[data-act="publish"]', { who });
-    await settleOn(page, `(window.STUDIO_READY || {}).cover === "publish"
-      && !!document.querySelector("#dlg h2")`);
+    await settleOn(page, "!!document.querySelector('" + PW + "')");
     if (press) {
       await sleep(1100);
       await pressWhen(page, '[data-act="do-publish"]', { who });
-      await settleOn(page, `((document.querySelector("#dlg [data-err]") || {}).textContent || "")
-        !== ""`);
+      await settleOn(page, "((document.querySelector('" + PW + " [data-err]') || {}).textContent || '') !== ''");
     }
-    return JSON.parse(await page.evaluate(`JSON.stringify((() => {
-      const said = document.querySelector("#dlg [data-err]");
-      let box = said && said.parentElement;
-      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-      const r = said ? said.getBoundingClientRect() : null, v = box ? box.getBoundingClientRect() : null;
-      const kv = document.querySelector('#dlg .pwc-gate[data-gate="licence"]');
-      return { said: said ? said.textContent : "", inView: !!(r && v && r.top >= v.top - 0.5
-                 && r.bottom <= v.bottom + 0.5 && r.bottom <= innerHeight),
-               top: r ? Math.round(r.top) : null, fold: v ? Math.round(v.bottom) : null,
-               /* moved: was read with ordinary spaces; a count is bound to its colon by a no-break space (tests/polish.mjs 8) */
-               licence: kv ? kv.textContent.split(String.fromCharCode(160)).join(" ") : "",
-               screen: (window.STUDIO_READY || {}).screen || "",
-               h2: (document.querySelector("#dlg h2") || {}).textContent || "",
-               opens: document.querySelectorAll('[data-act="open"]').length };
-    })())`));
+    return page.evaluate((q) => { const d = document.querySelector(q), flat = (e) => (e ? e.textContent : "").split(String.fromCharCode(160)).join(" ");
+      return { said: flat(d.querySelector("[data-err]")), checks: flat(d.querySelector('[data-page="checks"]')), nav: flat(d.querySelector('.edp-s[data-sec="checks"]')),
+        go: !!d.querySelector('[data-act="do-publish"]:not([disabled])'), gate: !!d.querySelector('[data-act="pb-licence"]') }; }, PW);
   };
   const coverOf = async (env, who, press) => {
     const win = await openStudio("tests/publish-screen.mjs " + who, { words: true,
@@ -468,37 +429,30 @@ async function main(argv) {
 
   const lock = await coverOf({ STUDIO_VENDOR_KEY: pubHex, STUDIO_LICENCE_FILE: licAt,
     STUDIO_RELEASED: "2026-09-23" }, "lock", false);
-  check(!lock.said
-        && lock.licence.indexOf("Zubynt Ondrave, seats: 3, devices per seat: 3, updates"
-          + " until " + dayWords("2025-06-01")) >= 0
-        && !/valuation/.test(lock.licence)
-        && lock.licence.indexOf("Publishing is locked") < 0
-        && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
-    "5a a build released after the licence's updates is read as any other: the cover says the licence, no evaluation"
-    + " mark, and nothing is written because nothing was pressed: " + JSON.stringify(lock.licence));
-  /* A file is named only where one was found and could not be used (ui/app.js licenceSaid); nokey below holds that case. */
-  check(lock.licence.indexOf(licAt) < 0 && lock.licence.indexOf(path.basename(licAt)) < 0,
-    "5b and the cover names no file for a licence it used: " + JSON.stringify(lock.licence));
+  const lets = (w) => !w.said && w.go && !w.gate && !/licence|valuation/i.test(w.checks) && !/stops? publishing/.test(w.nav);
+  check(lets(lock) && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
+    "5a a build released after the licence's updates is read as any other: the window offers Publish and says nothing of the licence,"
+    + " no evaluation mark, and nothing is written because nothing was pressed: " + JSON.stringify(lock));
+  /* A file is named only where one was found and could not be used; nokey below holds that case. */
+  check(lock.checks.indexOf(licAt) < 0 && lock.checks.indexOf(path.basename(licAt)) < 0,
+    "5b and the window names no file for a licence it used: " + JSON.stringify(lock.checks));
 
-  /* THE SAME LICENCE UNDER A BUILD RELEASED INSIDE ITS UPDATES, which is the use that does not
-     expire: the cover counts the EULA's way and nothing refuses. No press, because a publish
-     here would move the archive 5a counted. */
+  /* THE SAME LICENCE UNDER A BUILD RELEASED INSIDE ITS UPDATES, which is the use that does not expire. No press, because a
+     publish here would move the archive 5a counted. */
   const within = await coverOf({ STUDIO_VENDOR_KEY: pubHex, STUDIO_LICENCE_FILE: licAt,
     STUDIO_RELEASED: "2025-05-30" }, "within", false);
-  check(within.licence.indexOf("Zubynt Ondrave, seats: 3, devices per seat: 3, updates"
-          + " until " + dayWords("2025-06-01")) >= 0 && !within.said,
-    "5c CONTROL: the same licence under a build of 2025-05-30 reads active, with the EULA's count,"
-    + " more than a year after its updates ended: " + JSON.stringify(within.licence));
+  check(lets(within), "5c CONTROL: the same licence under a build of 2025-05-30 lets it publish as well, more than a year after its"
+    + " updates ended: " + JSON.stringify(within));
 
   /* AN UNUSABLE LICENCE IS NO LICENCE. The vendor root key is embedded now (board 742), so a genuine licence signed by a
      throwaway key and checked with no key handed in is the root's refusal: its signature is not the root's. The window is
      signed in (the door's seat) with that file as its licence and no STUDIO_VENDOR_KEY, the seat's own root taken out too.
      SINCE S-1b A STUDIO WITH NO LICENCE IT CAN USE STANDS AT THE DOOR (shell/main.js worksNow): no project opens, so the
-     publish cover, where this read the file and the reason until then, is not reached, and what is read is the door's own
+     publish window is not reached, and what is read is the door's own
      sentence and that no Open is offered. The file's name and the reason must be on the screen Studio stops at, with what to
      do: a paying person whose licence file is refused and told nothing is stranded (class B, the test architect with the lead
      engineer, 2026-11-22; S-1b dropped them unasked). So 5d asks the door for the file's name and the refusal's reason, as it
-     asked the publish cover before S-1b, and is red until the product puts them back; the next step's words are the
+     asked at the publish before S-1b, and is red until the product puts them back; the next step's words are the
      copywriter's and are not bound here. The door stands
      only where a way to sign in is offered, and this tree ships no client id, so the window asks the sign-in preview
      (ETIUDA_SIGNIN_PREVIEW=1), which offers both providers by name and signs nobody in (shell/main.js signInOffer). */
@@ -523,10 +477,10 @@ async function main(argv) {
     + " (was, since S-1b: the door said only that the licence file could not be used): "
     + JSON.stringify([nokey.door.slice(0, 240), nokey.opens]));
 
-  /* ---- 6. the folder on the cover (bug hunt 3, item 14) -------------------------------------
+  /* ---- 6. the folder in the window (bug hunt 3, item 14)------------------------------------
      A folder changed on the Publish cover and then cancelled was forgotten by the project's Settings, and a change the disk
-     refused said nothing. RE-AIMED: the cover's Change folder and Settings' folder row are retired, as a team is the only place a
-     catalog publishes, so 6a holds that neither the cover nor Settings offers a folder to change and the record keeps its folder,
+     refused said nothing. RE-AIMED: the publish page's Change folder and Settings' folder row are retired, as a team is the only place a
+     catalog publishes, so 6a holds that neither the window nor Settings offers a folder to change and the record keeps its folder,
      and 6b that Settings says no plain folder as where the catalog writes to. STUDIO_TEST_FOLDER still answers a pick, so a press
      that reached the picker would move the record and turn 6a red. */
   const elsewhere = path.join(SCRATCH, "elsewhere");
@@ -547,10 +501,10 @@ async function main(argv) {
     await click('#rail [data-act="home"][data-v="library"]', 400);
     await click('[data-act="open"][data-dir="' + waiting.dir.replace(/\\/g, "\\\\") + '"]', 900);
     await click('[data-act="publish"]', 900);
-    await settleOn(page, `(window.STUDIO_READY || {}).cover === "publish" && !!document.querySelector("#dlg h2")`, { bound: 30000 });
-    onCover = await page.evaluate((sel) => ({ up: !!document.querySelector("#dlg h2"),
-      presses: document.querySelectorAll("#dlg :is(" + sel + ")").length }), FOLDER_PRESSES);
-    await click('[data-act="cover-close"]', 400);
+    await settleOn(page, "!!document.querySelector('" + PW + "')", { bound: 30000 });
+    onCover = await page.evaluate((q, sel) => ({ up: !!document.querySelector(q),
+      presses: document.querySelectorAll(q + " :is(" + sel + ")").length }), PW, FOLDER_PRESSES);
+    await click(PW + ' .foot [data-act="ed-x"]', 400);
     await pressWhen(page, '[data-act="section"][data-v="settings"]', { who: "tests/publish-screen.mjs 6" });
     await settleOn(page, 'document.querySelectorAll("#main .kv").length > 0', { bound: 30000 });
     inSettings = await page.evaluate((sel) => ({
@@ -560,7 +514,7 @@ async function main(argv) {
   } finally { await folderWin.shut(); }
   check(onCover.up && onCover.presses === 0 && inSettings.presses === 0
         && JSON.parse(fs.readFileSync(projAt, "utf8")).folder === folderWas,
-    "6a neither the publish cover nor Settings offers a folder to change, and the record keeps the folder it had (was: a folder"
+    "6a neither the publish window nor Settings offers a folder to change, and the record keeps the folder it had (was: a folder"
     + " changed on the cover and then cancelled is the folder Settings shows, as it is the one on disk): "
     + JSON.stringify([onCover, inSettings.presses]));
   /* The Catalog folder row names where the catalog itself is kept, which here is the folder its record names too. */

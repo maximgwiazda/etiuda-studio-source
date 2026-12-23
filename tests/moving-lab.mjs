@@ -685,7 +685,11 @@ function people(w) {
     /** The account's bubble, open with `act` or Join in it: one that opens late closes it, and it is then opened again. */
     async opensAct(act) {
       let said = "";
-      for (let i = 0; i < 20 && !(await this.drawnAct(act)) && !(await this.drawnAct("join")); i++) { said = await this.account(); await sleep(500); }
+      for (let i = 0; i < 20 && !(await this.drawnAct(act)) && !(await this.drawnAct("join")); i++) {
+        /* On a slow computer the desk's own offer of the team this account leads may stand first; it is put off, or it is read as the account's bubble. */
+        if (act !== "own" && await this.page.evaluate(() => [...document.querySelectorAll('.bub [data-signin-act="own"]')].some((b) => b.getClientRects().length > 0))) { await this.press("button", "Not now"); await sleep(400); }
+        said = await this.account(); await sleep(500);
+      }
       if (!(await this.drawnAct(act)) && !(await this.drawnAct("join"))) throw new Error(this.name + " shows no " + act + "; its account says: " + said.replace(/\s+/g, " ").slice(0, 400));
     }
     /** Join, pressed on the invitation the desk shows; and the question before it, answered yes. */

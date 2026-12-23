@@ -100,7 +100,7 @@ function check(cond, line) {
    is drawn inside the language list's row, not by a builder of its own, and is not here.
    wd6b counts them independently: every Confirm press in the page's sources, by the act its button carries, must be some entry's
    act, save the forms whose Confirm submits what was typed or ticked (New team, Rename, Add people), the team leader picker's, whose Confirm
-   submits the person chosen, the acts on one person in the Administration tab, the language row's, the publish cover's and the naming bubble's,
+   submits the person chosen, the acts on one person in the Administration tab, the language row's and the naming bubble's,
    which are not questions. */
 {
   const table = (() => {
@@ -114,7 +114,7 @@ function check(cond, line) {
      without a team name to hand. */
   const BUBBLES = [
     ["undo a restore from its offer", "undoAskHtml", "undo-ask-go", () => ({ undoAsk: { later: 2 } })],
-    ["undo a restore", "undoRestoreCoverHtml", "undo-restore-go", () => ({ prRoll: { n: 1, later: 2 } })],
+    ["undo a restore", "undoRestoreHtml", "undo-restore-go", () => ({}), [{ n: 1, later: 2 }]],
     ["reset Studio", "resetStudioCoverHtml", "do-reset-studio", () => ({ resetWord: "", resetBusy: false })],
     ["stop publishing to a team", "teamLetGoCoverHtml", "do-team-letgo", () => ({})],
     ["take a catalog off a team", "teamLeaveCoverHtml", "do-team-catalog-leave", () => ({ teamLeave: { catTitle: "Alpha", teamName: "Night shift" } })],
@@ -150,7 +150,7 @@ function check(cond, line) {
   /* wd6b: the Confirm presses of the page's sources, each by the nearest act before it, against the entries' acts. */
   const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui");
   /* adm-act-go and og-act-go: the Administration tab's and page's acts, each bubble titled by its act, not asked as a question. */
-  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "og-act-go", "lang-go", "do-publish", "do-team-add", "naming-accept", "tm-add-go"];
+  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "og-act-go", "lang-go", "do-team-add", "naming-accept", "tm-add-go"];
   const sourced = [];
   for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js"))) {
     const t = fs.readFileSync(path.join(UI, f), "utf8");

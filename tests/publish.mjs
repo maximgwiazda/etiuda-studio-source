@@ -42,9 +42,7 @@ import { publishFull, editionsIn, archivedCatalog, stampEdition, editionRules,
 import { diffCatalogs } from "../src/diff.mjs";
 import { makeKeyFile, readKeyFile, unlockKey } from "../src/sign.mjs";
 import * as Studio from "../src/studio.mjs";
-import { loadPage } from "./page-stand-in.mjs";
-/* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
-const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
+import { loadPage, publishTyped, publishWindow } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { engineRepo, gitText, blob } from "../tools/engine-fetch.mjs";
 import { writeSpan } from "../src/stats.mjs";
@@ -54,6 +52,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-legs");
 const CLOCK = "2026-09-17T09:00:00";
+/** The page's plan of a catalog on a team and with a licence: what the page's legs hold is the draft. */
+const planOf = (d) => Studio.publishPlan(d).then((x) => Object.assign(JSON.parse(JSON.stringify(x)), { licence: null, teams: [{ team: "t-1" }] }));
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant leg 9p and counts it; PUBLISH_NO_PLANTS, which 9p's own children
    carry, is the same switch folded in. The release profile runs with plants on, so 9p still runs there. */
@@ -192,7 +192,7 @@ async function legR2(cleanCsv, PASS) {
   Studio.setPublishFolder(pR.dir, share);
   const planR2 = await Studio.publishPlan(pR.dir);
   check(planR2.next === 6,
-    "r2x the publish cover promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
+    "r2x the publish window promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
   let second = null, threw = "";
   try { second = await publishFull({ project: pR.dir, folder: share, key: keyFile, passphrase: PASS, now: "2026-11-15T10:00:00.000Z" }); }
   catch (e) { threw = e && e.message ? e.message : String(e); }
@@ -428,39 +428,35 @@ async function legLate(cleanCsv, F) {
     "pl1 an error that reached the draft after the cover counted one goes out under no note written over that one: "
     + JSON.stringify({ shown, published: ecsIn(boundOut).length, outErrors, refused: pressed && (pressed.refused || pressed.threw) || null }));
 
-  /* pl1b the page: Confirm answered "changed" leaves the cover open over a fresh plan, its counts the draft's as it is now, with the line. */
+  /* pl1b the page: Publish answered "changed" leaves the window over a fresh plan, the draft's as it is now, with the line. */
   const seen = await project("late-cover", cleanCsv, "late-cover", null, (c) => { c.cards[2].title.en = ""; });
   const seenOut = path.join(seen.dir, "out");
   Studio.setPublishFolder(seen.dir, seenOut);
   const pg = loadPage({ api: {
-    publishPlan: (d) => Studio.publishPlan(d).then((x) => JSON.parse(JSON.stringify(x))),
+    publishPlan: planOf,
     publish: (d, o) => Studio.publishProject(d, Object.assign({ now: CLOCK }, o)).then((x) => JSON.parse(JSON.stringify(x))),
     changesSince: (d) => Studio.changesSince(d).then((x) => JSON.parse(JSON.stringify(x))),
+    teams: async () => ({ error: null, teams: [] }),
   }, uiLang: "en" });
-  const coverPlan = JSON.parse(JSON.stringify(await Studio.publishPlan(seen.dir)));
-  Object.assign(pg.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(seen.dir))), plan: coverPlan, cover: "publish",
-    screen: "project", section: "cards", lang: "en" });
-  pg.page.paint();
+  Object.assign(pg.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(seen.dir))), screen: "project", section: "cards", lang: "en" });
+  await pg.page.ACTS.publish();
+  const coverPlan = publishWindow(pg.page).w.plan;
   rehash(path.join(seen.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
-  pg.node("#override").value = "Over the one error the cover showed.";
+  publishTyped(pg, "data-pb-over", "Over the one error the window showed.");
   pg.page.S.chg = { dir: seen.dir, list: [], stale: true };
-  await pressClosed(pg.page, { getAttribute: () => null });
-  const again = pg.page.S.plan;
-  const listNow = pg.page.S.chg;
-  const dlgNow = pg.node("#dlg").innerHTML;
-  const counted = (dlgNow.match(/data-gate="lint"[\s\S]*?class="t">([^<]*)/) || ["", ""])[1];
-  check(coverPlan.lint.errors === 1 && ecsIn(seenOut).length === 0 && pg.page.S.cover === "publish" && !!again && again.reopened === true
-        && again.lint.errors === 2 && dlgNow.indexOf("data-pr-changed") >= 0 && /^2\D/.test(counted),
-    "pl1b Confirm over a draft changed since the cover opened publishes nothing and shows the cover again, its counts the draft's now and"
-    + " the line saying why: " + JSON.stringify({ shown: coverPlan.lint.errors, published: ecsIn(seenOut).length, cover: pg.page.S.cover,
-      now: again && again.lint ? again.lint.errors : null, line: dlgNow.indexOf("data-pr-changed") >= 0, counted }));
+  await pg.page.ACTS["do-publish"]();
+  const again = publishWindow(pg.page), listNow = pg.page.S.chg;
+  const MOVED = "The catalog changed just now, so nothing was published. This is how it stands.";
+  check(coverPlan.lint.errors === 1 && ecsIn(seenOut).length === 0 && again.w.plan.lint.errors === 2 && again.sec("changes").indexOf(MOVED) >= 0 && again.sec("checks").indexOf("Over the one error the window showed.") >= 0,
+    "pl1b Publish over a draft changed on the disk since the window read it publishes nothing and reads the plan again, with the line saying why and the reason typed still there: "
+    + JSON.stringify({ shown: coverPlan.lint.errors, published: ecsIn(seenOut).length, now: again.w.plan.lint.errors, says: again.says.checks.text, line: again.sec("changes").indexOf(MOVED) >= 0 }));
 
-  /* pl9 the cover shown again over a fresh plan keeps no list of changes from before: the list is read with it. */
+  /* pl9 the window over a fresh plan keeps no list of changes from before: the list is read with it. */
   check(!!listNow && !listNow.stale && Array.isArray(listNow.list),
-    "pl9 the cover shown again reads the list of changes again with the plan, and does not keep the one it had: " + JSON.stringify(listNow && { stale: listNow.stale || false, entries: (listNow.list || []).length }));
+    "pl9 the window reads the list of changes again with the plan, and does not keep the one it had: " + JSON.stringify(listNow && { stale: listNow.stale || false, entries: (listNow.list || []).length }));
 
   /* pl3 the press publishes where the cover said: a catalog moved to another place after the cover read it is not published, to
-     either place, and answers "changed"; pl3b on the page, Confirm hands back the folder shown and the cover is read again over
+     either place, and answers "changed"; pl3b on the page, Publish hands back the folder shown and the plan is read again over
      the new one. */
   const moved = await project("late-where", cleanCsv, "late-where");
   const placeA = path.join(moved.dir, "out-a"), placeB = path.join(moved.dir, "out-b");
@@ -484,21 +480,20 @@ async function legLate(cleanCsv, F) {
   Studio.setPublishFolder(where.dir, whereA);
   const sent = [];
   const pw = loadPage({ api: {
-    publishPlan: (d) => Studio.publishPlan(d).then((x) => JSON.parse(JSON.stringify(x))),
+    publishPlan: planOf, teams: async () => ({ error: null, teams: [] }),
     publish: (d, o) => { sent.push(o); return Studio.publishProject(d, Object.assign({ now: CLOCK }, o)).then((x) => JSON.parse(JSON.stringify(x))); },
   }, uiLang: "en" });
-  const wherePlan = JSON.parse(JSON.stringify(await Studio.publishPlan(where.dir)));
-  Object.assign(pw.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(where.dir))), plan: wherePlan, cover: "publish",
-    screen: "project", section: "cards", lang: "en" });
-  pw.page.paint();
+  Object.assign(pw.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(where.dir))), screen: "project", section: "cards", lang: "en" });
+  await pw.page.ACTS.publish();
+  const wherePlan = publishWindow(pw.page).w.plan;
   Studio.setPublishFolder(where.dir, whereB);
-  await pressClosed(pw.page, { getAttribute: () => null });
-  const whereNow = pw.page.S.plan;
+  await pw.page.ACTS["do-publish"]();
+  const whereNow = publishWindow(pw.page).w.plan, whereSaid = publishWindow(pw.page).sec("changes").indexOf(MOVED) >= 0;
   check(sent.length === 1 && sent[0].coverFolder === wherePlan.place && ecsIn(whereA).length === 0 && ecsIn(whereB).length === 0
-        && pw.page.S.cover === "publish" && !!whereNow && whereNow.reopened === true && whereNow.folder === path.resolve(whereB),
-    "pl3b Confirm hands back the folder the cover showed, and over another one the cover is shown again over the new place with nothing written: "
+        && whereSaid && whereNow.folder === path.resolve(whereB),
+    "pl3b Publish hands back the folder the window showed, and over another one the plan is read again over the new place with nothing written and the line said: "
     + JSON.stringify({ sent: sent.map((o) => o.coverFolder), shown: wherePlan.place, a: ecsIn(whereA).length, b: ecsIn(whereB).length,
-      cover: pw.page.S.cover, now: whereNow && whereNow.folder }));
+      said: whereSaid, now: whereNow.folder }));
 
   const late = await project("late-record", cleanCsv, "late-record");
   const lateOut = path.join(late.dir, "out");
@@ -1011,33 +1006,29 @@ async function main(argv) {
     "7j a note in a language the catalog does not declare is refused before anything is written ["
     + (undeclared ? undeclared.message : "published") + "]");
 
-  /* THE COVER: one box per declared language, and Publish hands the page's note to the verb as a
+  /* THE WINDOW: one box per declared language, and Publish hands the page's note to the verb as a
      table. Run on the page's own code over a stand-in DOM (tests/page-stand-in.mjs), reading
      markup and the arguments of the call; the real window is the publish screen leg's. */
   const coverDir = lead("lead-cover");
-  const plan = JSON.parse(JSON.stringify(await Studio.publishPlan(coverDir)));
   const asked = [];
-  const stub = { publish: (dir, o) => { asked.push(o); return Promise.resolve({ error: "stopped here" }); } };
+  const stub = { publishPlan: planOf, teams: async () => ({ error: null, teams: [] }), publish: (dir, o) => { asked.push(o); return Promise.resolve({ error: "stopped here" }); } };
   const pg = loadPage({ api: stub, uiLang: "en" });
   const opened = JSON.parse(JSON.stringify(await Studio.openProject(coverDir)));
-  Object.assign(pg.page.S, { open: opened, plan, cover: "publish", screen: "project",
-                             section: "cards", lang: "en" });
-  pg.page.paint();
-  const dlg = pg.node("#dlg").innerHTML;
-  check((plan.langs || []).join(",") === "en,pl" && dlg.includes('id="leadNote-en"')
-        && dlg.includes('id="leadNote-pl"') && (dlg.match(/data-lead="/g) || []).length === 2
-        && !dlg.includes('id="notes"'),
-    "7k the cover paints one note box per declared language, and no second box for the archive ["
-    + (dlg.match(/id="leadNote-[a-z-]+"/g) || []).join(", ") + "]");
-  pg.node("#leadNote-en").value = "  " + NOTE_EN + "  ";
-  pg.node("#leadNote-pl").value = "";
-  await pressClosed(pg.page, { getAttribute: () => null });
+  Object.assign(pg.page.S, { open: opened, screen: "project", section: "cards", lang: "en" });
+  await pg.page.ACTS.publish();
+  const win = publishWindow(pg.page), note = win.sec("note");
+  check((win.w.plan.langs || []).join(",") === "en,pl" && note.includes('data-pb-note="en"')
+        && note.includes('data-pb-note="pl"') && (win.html.match(/data-pb-note="/g) || []).length === 2,
+    "7k the window has one note box per declared language, and no second box for the archive ["
+    + (win.html.match(/data-pb-note="[a-z-]+"/g) || []).join(", ") + "]");
+  publishTyped(pg, "data-pb-note", "  " + NOTE_EN + "  ", "en");
+  await pg.page.ACTS["do-publish"]();
   check(asked.length === 1 && asked[0].notes === undefined
         && JSON.stringify(asked[0].leadNotes) === JSON.stringify({ en: NOTE_EN.trim() }),
     "7l Publish hands the verb the filled box as a table, leaves the blank one out, and sends no words of its own for the archive ["
     + JSON.stringify(asked[0] && asked[0].leadNotes) + "]");
-  pg.node("#leadNote-en").value = "";
-  await pressClosed(pg.page, { getAttribute: () => null });
+  publishTyped(pg, "data-pb-note", "", "en");
+  await pg.page.ACTS["do-publish"]();
   check(asked.length === 2 && asked[1].leadNotes === undefined && asked[1].notes === undefined,
     "7m and with every box blank it hands over no table at all, and no note for the archive");
 
@@ -1062,7 +1053,7 @@ async function main(argv) {
     "7n2 Studio.publishProject handed the key and its secret signs the edition, and the signature verifies; 7n's carries none");
 
   /* AN OLDER NOTE IN THE DRAFT (14i, the lead engineer's to decide): a draft can carry a `notes` table it did not get
-     from this cover, one a review brought in, and the cover shows no such note. A publish with no note sends none. */
+     from the publish window, one a review brought in, and the window shows no such note. A publish with no note sends none. */
   const olderNote = (name) => {
     const d = lead(name), at = path.join(d, DRAFT_FILE), draft = read(at);
     draft.notes = { en: "An older note nobody wrote for this edition.", pl: "Starsza notka, nie do tej wersji." };
@@ -1336,7 +1327,7 @@ async function main(argv) {
   /* The plants of the late legs, in a scratch copy and never in this checkout: each turns its own leg red and only it. */
   const LATE_PLANTS = [
     ["src/publish.mjs", "/* plant:pl1-cover-showed */", "  void 0;", "pl1", "pl2"],
-    ["ui/app.js", "/* plant:pl1-cover-again */", "      if (false) return;", "pl1b", "pl2"],
+    ["ui/publish-window.js", "/* plant:pl1-cover-again */", "        return failed(w, run, W.failed(), \"team\");", "pl1b", "pl2"],
     ["src/publish.mjs", "/* plant:pl2-record-after */", "    stampProject(home, project, (cur) => joined(record(cur, {})));", "pl2", "pl1"],
   ];
   if (PLANTS_OFF) {

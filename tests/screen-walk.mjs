@@ -8,7 +8,7 @@
  * screen that carries them.
  *
  * The fixture: a project imported from a generated pile, published once from the command line
- * so that the archive and the publish cover have a revision to show, and one proposal in the
+ * so that the archive and the publish window have a revision to show, and one proposal in the
  * inbox so that the review queue and an open proposal are screens with rows.
  */
 import fs from "node:fs";
@@ -143,7 +143,7 @@ export async function walkScreens(page, dir, visit) {
   }
   await press('[data-act="publish"]', 800);
   await at("cover-publish");
-  await press('[data-act="cover-close"]', 300);
+  await press('.edw[data-kind="publish"] .foot [data-act="ed-x"]', 300);
 
   if (sections.indexOf("import") >= 0) {
     /* The chrome row opens the Import page. Choose a file is the pick, answered by STUDIO_TEST_FILE. */

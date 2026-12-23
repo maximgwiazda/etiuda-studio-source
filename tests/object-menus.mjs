@@ -73,7 +73,7 @@ import * as Studio from "../src/studio.mjs";
 import { DRAFT_FILE, lintOf, editionsIn } from "../src/publish.mjs";
 import * as Engine from "../src/engine.mjs";
 import { makeKeyFile, readKeyFile, verifySignature } from "../src/sign.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -372,7 +372,7 @@ const CHECKS = {
     /* A CHANGE IN THE PUBLISH WINDOW'S LIST: the change copied, its Undo a row. */
     w.P.S.chg = { dir: w.P.S.open.dir, list: [{ n: 3, at: "2026-10-15T09:00:00.000Z", facts: { was: "a", now: "b" }, cards: [] }] };
     const undo = node("button", { type: "button", class: "btn sm", "data-act": "pr-undo", "data-n": "3" }, [], "Undo");
-    const chgEl = node("div", { class: "pwc-chg", "data-ctx": "change", "data-n": "3" }, [node("b", {}, [], "Quick facts"), undo]);
+    const chgEl = node("li", { class: "pb-c", "data-ctx": "change", "data-n": "3" }, [node("b", {}, [], "Quick facts"), undo]);
     w.fire("contextmenu", ev("contextmenu", chgEl.children[0]));
     const g = w.saids();
     if (g[0] !== "Undo" || g.indexOf("Copy the change") < 0 || g.indexOf("Undo") < 0) return no("om9", "the change's row: rows " + JSON.stringify(g));
@@ -413,10 +413,8 @@ const CHECKS = {
     const checks = rows.filter((k) => String(k.cls || "").indexOf("stk-check") >= 0);
     P.S.section = "cards";
     P.S.chg = Object.assign({}, await Studio.changesSince(w.lamps.dir), { dir: w.lamps.dir });
-    P.S.prList = "n";
     let listHtml = "";
-    try { listHtml = String(P.__get("prListHtml")("")); } catch (e) { listHtml = "threw " + e.message; }
-    P.S.prList = null;
+    try { listHtml = publishWindow(P, {}).sec("changes"); } catch (e) { listHtml = "threw " + e.message; }
     const marks = {
       "project rows": (projects.match(/<tr[^>]*data-ctx="project"[^>]*data-where="row"[^>]*data-act="row-pick" data-list="library"/g) || []).length === 2,
       "tabs": /data-ctx="project" data-where="tab"/.test(tabs),
@@ -429,7 +427,7 @@ const CHECKS = {
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),
       "Review's finding cards": checks.length > 0 && checks.every((k) => k.attrs && k.attrs["data-ctx"] === "finding" && k.attrs["data-id"] === w.card.id),
-      "the publish window's changes": /<div class="pwc-chg[^"]*" data-ctx="change" data-n="\d+"/.test(listHtml),
+      "the publish window's changes": /<li class="pb-c" data-ctx="change" data-n="\d+"/.test(listHtml),
       "the catalog's path": (() => {
         const menu = P.ctxItems({
           getAttribute(k) {

@@ -3,25 +3,13 @@
  *     node tests/publish-start.mjs
  *
  *   ps1  Publish is the main action button, a disc in the corner, on a project with no place.
- *   ps2  Publish on a catalog with no team stays the publish step, names the catalog and offers Make a team (was: its Team page; before
- *        that the place choice, Where the team meets, defaulting to the relay).
- *   ps8  With a team this Studio leads, the step lists it at once with its press (was: behind Add to a team…); the press puts the catalog
- *        on it and publishing comes back, saying so.
- *   ps9  Make a team from the step makes it, puts the catalog on it, and publishing comes back, saying so.
- *   ps3  The folder answer alone opens the picker. The relay publishes there. Cancelling, and a
- *        refused folder, leave the edit unpublished and say nothing false.
- *   ps4  A project on a real folder keeps it: the choice defaults to that folder, a relay mirror
- *        does not count as one, and nothing moves a real folder unless the lead chooses the relay.
- *        Sealing an existing real folder that Publish opened continues into Publish.
+ *   ps2  Publish on a catalog with no team opens the publish window, whose Team section says so and offers New team.
+ *   ps8  With a team this Studio leads, that section lists it at once with its press; the press puts the catalog on it, and the window
+ *        stands at the same section with the team, Publish the next press.
+ *   ps9  New team from the window makes it, puts the catalog on it, and leaves the window the same way.
  *   ps5  The tour's Publish step finds #discPublish on a project with no place.
- *   ps6  Switching project while the relay answer is still out clears publishPlace, so a later
- *        folder pick in the other project does not open Publish.
- *   fd4  In evaluation with no relay licence and a provider offered, the relay's team cover offers signing in (the
- *        first-day review, F4; board 980, stage 4): its sentence and the door's Sign in, which opens the door and sends nothing;
- *        a licensed Studio, and a Studio with no provider offered press Seal as before; Publish's place
- *        choice offers it too. Its plants run in a scratch copy (tests/plant-copy.mjs), after the in-place plants below.
  *
- * Each plant: line in ui/app.js is removed here. The leg it guards goes red, and the file is put
+ * Each plant: line in ui/ is removed here. The leg it guards goes red, and the file is put
  * back by sha256. The child runs one leg and does not plant again.
  */
 import fs from "node:fs";
@@ -29,16 +17,14 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { copyPlants, markHolder } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
-const APP_PATH = path.join(ROOT, "ui", "app.js");
 const ONLY = process.env.PUBLISH_START_ONLY || "";
 
-const MIRROR = "C:/etiuda/relay/" + "ab".repeat(16);
 const REAL = "C:/Share/real-team";
 
 /* ETIUDA_PLANTS=off (a merge's area run, and this file's own plant children) skips the plants phase and counts each plant
@@ -127,54 +113,48 @@ LEGS.ps1 = async () => {
     "ps1 Publish is the main action button, a disc, on a project with no place: hasPublish=" + hasPublish + " noFolderBtn=" + noFolderBtn + " said=" + said);
 };
 
-/* ps2. Publish on a catalog with no team stays the publish step (the owner's ruling, first-hour finding 10): it names the
-   catalog, says what publishing does, offers Make a team, asks for no plan and leaves the screen where it was.
-   MOVED 2026-12-01: was "Publish on a catalog with no team opens its Team page, which says it publishes nowhere yet and offers Make a team,
-   and asks for no plan" (screen projects, home team, data-no-team, desks read). Before that, MOVED 2026-11-26: the place choice. */
+/* The window's Team section, plain. */
+const teamOf = (P) => publishWindow(P).sec("team").replace(/&#39;/g, "'").split("\u00a0").join(" ");
+
+/* ps2. Publish on a catalog with no team opens the window over it: the draft's plan is read, the Team section says there is no team yet
+   and offers New team and no folder, and the screen stays where it was. */
 LEGS.ps2 = async () => {
   const calls = [];
   const loaded = pageOf(makeApi(calls)), P = loaded.page;
   P.S.open = mockProject(null);
   P.S.teams = [];
   await P.ACTS.publish();
-  const html = dlgOf(loaded);
-  /* MOVED (the chief of staff's mend: one lede, no tail): was "Once a team is made, publishing comes back to this step." after the first sentence. */
-  const says = html.indexOf("Test Project is not assigned to a team") >= 0 && html.indexOf(">Publishing sends a catalog to a team.</p>") >= 0;
-  const offers = /data-act="pr-team-new"/.test(html) && !/pr-team-add/.test(html) && /data-act="cover-close"/.test(html);
-  /* moved: the step lists what is in the draft under "In the draft" (ui/app.js prDraftHtml, from the plan read at the press), so the
-     plan is read and held for this catalog, and no roster is, there being no team (was: no plan read and S.plan null) */
-  const readsDraft = called(calls, "publishPlan") && !called(calls, "desks") && !!P.S.plan && P.S.plan.dir === P.S.open.dir
-    && (P.S.plan.strip && P.S.plan.strip.groups && P.S.plan.strip.groups.length ? /data-pr-draft/.test(html) : true);
-  const stays = P.S.screen === "project" && P.S.cover === "pr-noteam";
-  /* the way to a team from a catalog with none is this step: the catalog's own left menu holds no row leading to Team (it had "no team yet") */
+  const win = publishWindow(P), team = teamOf(P);
+  const says = team.indexOf("Not on a team yet") >= 0 && team.indexOf("A catalog is published to a team, and there is no team yet.") >= 0 && win.says.team.warn;
+  const offers = /data-act="pr-team-new"/.test(team) && !/data-act="pr-team-pick"/.test(team) && !/folder/.test(team);
+  const stays = P.S.screen === "project" && !P.S.cover && called(calls, "publishPlan");
+  await P.ACTS["do-publish"]();
+  const led = win.w.sec === "team" && !called(calls, "publish");
+  /* the catalog's own left menu holds no row leading to Team */
   P.paintRail();
   const rail = loaded.node("#rail").innerHTML;
   const noRailRow = />Review</.test(rail) && />Archive</.test(rail) && !/data-act="to-team"/.test(rail) && !/no team yet/.test(rail);
-  check(noRailRow, "ps2a a catalog with no team has no row in its left menu leading to Team; Publish's step (ps2) is its way to one");
-  check(says && offers && readsDraft && stays,
-    "ps2 Publish on a catalog with no team stays the publish step: it names the catalog, says publishing sends a catalog to a team, offers New team,"
-    + " reads the draft's changes but no team's roster, and leaves the screen: says=" + says + " offers=" + offers + " readsDraft=" + readsDraft + " stays=" + stays);
+  check(noRailRow, "ps2a a catalog with no team has no row in its left menu leading to Team; the publish window (ps2) is its way to one");
+  check(says && offers && stays && led,
+    "ps2 Publish on a catalog with no team opens the window over it, whose Team section says so and offers New team; its Publish leads there and sends nothing: says="
+    + says + " offers=" + offers + " stays=" + stays + " led=" + led);
 
   const pl = pageOf(makeApi([]), "pl");
   pl.page.S.open = mockProject(null);
   pl.page.S.teams = [];
   await pl.page.ACTS.publish();
-  const plHtml = dlgOf(pl);
-  check(plHtml.indexOf("Katalog Test Project nie jest przypisany do żadnego zespołu") >= 0 && /Nowy zespół…/.test(plHtml) && plHtml.indexOf("folder") < 0,
-    "ps2 the step is Polish, and offers no folder");
+  const plTeam = teamOf(pl.page);
+  check(plTeam.indexOf("Jeszcze bez zespołu") >= 0 && /Nowy zespół…/.test(plTeam) && plTeam.indexOf("folder") < 0,
+    "ps2 the section is Polish, and offers no folder");
 };
 
-/* The cover as the page last drew it. */
-const dlgOf = (loaded) => String(loaded.node("#dlg").innerHTML || "");
-
-/* ps8. MOVED (the chief of staff's mend): was "the step says so and offers Add to a team…, which lists the team with its press"; the
-   rows are listed at once now and the button is gone. With a team this Studio leads, the step lists it with its press; the press puts the
-   catalog on that team and publishing comes back to its step, saying the catalog is on that team now. */
+/* ps8. With a team this Studio leads, the section lists it with its press; the press puts the catalog on that team and the window stands
+   at the same section, the team in it. */
 LEGS.ps8 = async () => {
   const calls = [];
   const TEAM = { id: "t-00000000000000c3", name: "Night shift", sealed: true, led: true, connection: "relay", relay: { rt: "cd".repeat(16), url: "https://etiuda.dev" }, catalogs: [], projects: [], teammates: [] };
   let chosen = false;
-  const api = makeApi(calls, {}, {
+  const api = makeApi(calls, { publishPlan: () => Object.assign({}, PLAN, { teams: chosen ? [{ team: TEAM.id, relay: true }] : [] }) }, {
     teamChoose: async (d, t) => { calls.push(["teamChoose", d, t]); chosen = true; return { error: null, team: { id: t } }; },
     teams: async () => ({ teams: [TEAM] }), projects: async () => ({ root: "C:/Projects", projects: [] }),
     open: async (d) => { calls.push(["open", d]); const p = mockProject(null); if (chosen) p.project.teams = [{ team: TEAM.id }]; return p; },
@@ -183,30 +163,26 @@ LEGS.ps8 = async () => {
   P.S.open = mockProject(null);
   P.S.teams = [TEAM];
   await P.ACTS.publish();
-  const first = dlgOf(loaded).replace(/&#39;/g, "'");
-  const out = {};
-  /* was: the line ending "or make a new one; publishing then comes back to this step." and the pr-team-add button, the rows not yet shown */
-  out.line = first.indexOf(">Publishing sends a catalog to a team. Assign it to an existing team or create a new one.</p>") >= 0
-    && !/pr-team-add/.test(first) && /data-act="pr-team-new"/.test(first) && !/Add to a team…/.test(first);
-  const listed = first;
-  out.listed = /data-act="pr-team-pick" data-team="t-00000000000000c3"/.test(listed) && listed.indexOf("Night shift") >= 0;
+  const first = teamOf(P), out = {};
+  out.line = first.indexOf("Choose the team that gets this catalog.") >= 0 && /data-act="pr-team-new"/.test(first);
+  out.listed = /data-act="pr-team-pick" data-team="t-00000000000000c3"/.test(first) && first.indexOf("Night shift") >= 0;
   await P.ACTS["pr-team-pick"]({ getAttribute: (k) => (k === "data-team" ? TEAM.id : null) });
   out.chose = calls.some((c) => c[0] === "teamChoose" && c[1] === "C:/Projects/test-project" && c[2] === TEAM.id);
-  out.back = P.S.cover === "publish" && called(calls, "publishPlan") && !!P.S.plan;
-  const press = dlgOf(loaded);
-  out.said = press.indexOf("Test Project is assigned to Night shift and ready to publish.") >= 0;
+  const win = publishWindow(P);
+  out.back = !P.S.cover && win.w.sec === "team" && /id="pbGo"/.test(win.foot);
+  out.said = /Night shift/.test(teamOf(P)) && !/Not on a team yet/.test(teamOf(P)) && win.says.team.text === "Night shift";
   const ok = Object.values(out).every((v) => v === true);
-  check(ok, "ps8 with a team this Studio leads the step lists it at once with its press, no Add to a team… button; the press puts the catalog on it and"
-    + " publishing comes back to its step, saying the catalog is on that team now: " + JSON.stringify(out));
+  check(ok, "ps8 with a team this Studio leads the window lists it at once with its press; the press puts the catalog on it and the window stands at that team,"
+    + " Publish the next press: " + JSON.stringify(out));
 };
 
-/* ps9. Make a team from the step: the press asks for the team's name, and its Confirm makes the team,
-   the catalog goes on it, and publishing comes back to its step. */
+/* ps9. New team from the window: the press asks for the team's name, its Confirm makes the team, the catalog goes on it, and the window
+   stands at it. */
 LEGS.ps9 = async () => {
   const calls = [];
   const NEW = "t-00000000000000d4";
   let chosen = false, made = false;
-  const api = makeApi(calls, {}, {
+  const api = makeApi(calls, { publishPlan: () => Object.assign({}, PLAN, { teams: chosen ? [{ team: NEW, relay: true }] : [] }) }, {
     teamNew: async (...a) => { calls.push(["teamNew"].concat(a)); made = true; return { error: null, created: true, relay: true, team: { id: NEW } }; },
     teamChoose: async (d, t) => { calls.push(["teamChoose", d, t]); chosen = true; return { error: null, team: { id: t } }; },
     teams: async () => ({ teams: made ? [{ id: NEW, name: "Day shift", sealed: true, led: true, connection: "relay", relay: { rt: "de".repeat(16), url: "https://etiuda.dev" }, catalogs: [], projects: [], teammates: [] }] : [] }),
@@ -221,13 +197,14 @@ LEGS.ps9 = async () => {
   const asked = P.S.cover === "team" && P.S.teamWant === "new" && calls.every((c) => c[0] !== "teamNew");
   await P.ACTS["do-team-new"]();
   const out = { asked };
-  out.cover = P.S.cover !== "team";
+  out.cover = !P.S.cover;
   out.made = calls.some((c) => c[0] === "teamNew" && c.length === 1);
   out.chose = calls.some((c) => c[0] === "teamChoose" && c[1] === "C:/Projects/test-project" && c[2] === NEW);
-  out.back = P.S.cover === "publish" && called(calls, "publishPlan");
-  out.said = dlgOf(loaded).indexOf("Test Project is assigned to Day shift and ready to publish.") >= 0;
+  const win = publishWindow(P);
+  out.back = win.w.sec === "team" && /id="pbGo"/.test(win.foot);
+  out.said = win.says.team.text === "Day shift";
   const ok = Object.values(out).every((v) => v === true);
-  check(ok, "ps9 New team from the step asks for its name, makes the team, puts the catalog on it, and publishing comes back to its step, saying so: " + JSON.stringify(out));
+  check(ok, "ps9 New team from the window asks for its name, makes the team, puts the catalog on it, and the window stands at it: " + JSON.stringify(out));
 };
 
 /* ps5. The tour's Publish step has its target once the main button is Publish: the action button, #discPublish. */
@@ -258,11 +235,8 @@ const PLANTS = [
     mark: "u1-publish-btn", leg: "ps5",
     line: '    discBtn($("#discPublish"), I("folder"), T("Choose the folder your team reads from"), true);',
   },
-  { mark: "u1-publish-place", leg: "ps2", line: "      if (false) {" },
-  { mark: "pr-rows-at-once", leg: "ps8", line: "    const rowsShown = \"\";" },
   { mark: "pr-pick-back", leg: "ps8", line: "      S.cover = null; paint();" },
   { mark: "pr-make-back", leg: "ps9", line: "        if (c && !c.error) { await openHomeTeam(); return; }" },
-  { mark: "pr-noteam-make", leg: "ps2", line: "      + '<button class=\"btn\" data-act=\"team-new\">' + esc(T(\"New team…\")) + \"</button></div>\";" },
 ];
 
 /* fd4's plants retired with teamTrialWanted in S-3. */

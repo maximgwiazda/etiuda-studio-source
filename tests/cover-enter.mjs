@@ -6,11 +6,11 @@
  * does that from a textarea, and Enter alone in a textarea does not. New project's language
  * box presses Add a language, the button in its own row, and does not make the project. The
  * Enter in the counting period presses nothing, and a desk's code presses Admit. A project name,
- * a card field and a finder keep the Enter they already had. Publish's own listener is this
- * one handler now, and Enter in its note box while the box is empty publishes, as its foot says (ce10, ce11).
+ * a card field and a finder keep the Enter they already had. The publish window
+ * answers this one handler too: Ctrl+Enter in its note publishes, and Enter there is a new line (ce11).
  *
  * With the focus on no field (the cover's words, or nothing at all), Enter presses the solid
- * button of a cover that has a field (ce16, ce17). A cover with no field is a confirmation, and
+ * button of a cover that has a field (ce17), and of the publish window (ce16). A cover with no field is a confirmation, and
  * there Enter presses only a primary marked data-enter, and no cover is marked today: Make a team's refusal bubble presses nothing (ce20);
  * Remove, Hand over, Move the team, Discard and the team's Seal press
  * nothing (ce21). A control inside keeps its own Enter.
@@ -23,23 +23,23 @@
  * the button it would press is the one the painted markup's selectors name.
  *
  * PROVED BY MAKING IT FAIL: COVER_ENTER_APP=<a copy of ui/app.js> reads that copy. A copy whose
- * confirmKey returns "" reddens ce2, ce3, ce5 and ce10 (ce9 retired, P2). Two plants, each removed in a scratch
+ * confirmKey returns "" reddens ce2, ce3, ce5 and ce11. Two plants, each removed in a scratch
  * copy (tests/plant-copy.mjs): the no-field guard (f11-enter) reddens ce21, the relay start's
- * mark (f11-relay-enter) reddens ce20, and the empty note's Enter (pn-empty-enter) reddens ce10. ETIUDA_PLANTS=off skips both and counts them.
+ * mark (f11-relay-enter) reddens ce20. ETIUDA_PLANTS=off skips both and counts them.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { uiCode } from "./ui-code.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
-const EXPECTED = 26; /* 26 less ce9, retired with the code door (P2), and the empty note's plant */
+const EXPECTED = 24;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let skipped = 0;
 function skip(line) {
@@ -145,26 +145,20 @@ check(r.act === "" && pressed.length === 0,
   "ce8 Enter in the counting period presses nothing: " + JSON.stringify(r.act));
 
 /* RETIRED, P2 (no code is typed in a desk's row): ce9, "Enter in a desk's code admits that desk". */
-/* THE PUBLISH WINDOW'S NOTE (its file name is no longer typed): Enter in the note while it is empty publishes, as the foot
-   says, since no note is needed; once a word is written Enter is a new line and Ctrl+Enter publishes. */
+/* THE PUBLISH WINDOW'S NOTE: Enter is a new line there, empty or not, and Ctrl+Enter publishes; while a revision is going the button is
+   disabled, and nothing presses it. */
 solid.getAttribute = (k) => (k === "data-act" ? "do-publish" : null);
-P.S.cover = "publish";
-const note = (value) => Object.assign(field("TEXTAREA", "leadNote-en", {
-  attr: { "data-lead": "en" }, closest: (sel) => (sel === "#dlg" ? dlg : null) }), { value });
+P.S.cover = null;
+const going = { querySelector: () => null };
+const note = (value, box) => Object.assign(field("TEXTAREA", "pbNote-en", {
+  attr: { "data-pb-note": "en" }, closest: (sel) => (sel === ".edw" ? box || dlg : null) }), { value });
 pressed.length = 0;
-r = key(note(""));
-const blank = key(note("  "));
-check(r.act === "do-publish" && r.prevented && blank.act === "do-publish" && pressed.join() === "do-publish,do-publish",
-  "ce10 Enter in the publish window's empty note, or one of spaces only, publishes: " + JSON.stringify([r.act, blank.act]));
-pressed.length = 0;
-const typedNote = key(note("The courier hours."));
+const emptyNote = key(note("")), typedNote = key(note("The courier hours."));
 const ctrlNote = key(note("The courier hours."), { ctrlKey: true });
-P.__set("prBusy", true);
-const busyNote = key(note(""));
-P.__set("prBusy", false);
-check(typedNote.act === "" && !typedNote.prevented && ctrlNote.act === "do-publish" && busyNote.act === "" && pressed.join() === "do-publish",
-  "ce11 once a word is written Enter in the note is a new line and Ctrl+Enter publishes, and a publish already going is not pressed again: "
-  + JSON.stringify([typedNote.act, ctrlNote.act, busyNote.act]));
+const busyNote = key(note("The courier hours.", going), { ctrlKey: true });
+check(emptyNote.act === "" && typedNote.act === "" && !typedNote.prevented && ctrlNote.act === "do-publish" && busyNote.act === "" && pressed.join() === "do-publish",
+  "ce11 in the publish window's note Enter is a new line and Ctrl+Enter publishes, and a revision already going is not pressed again: "
+  + JSON.stringify([emptyNote.act, typedNote.act, ctrlNote.act, busyNote.act]));
 
 function cover(kind, extra) {
   Object.assign(P.S, { cover: kind, err: null, coverKind: null, keyWant: null, keyCopy: null, newLangs: null }, extra || {});
@@ -192,12 +186,11 @@ check(!/e\.key !== "Enter" \|\| S\.cover !== "publish"/.test(app),
   "ce14 publish is not a second Enter handler of its own");
 
 /* ---- WITH THE FOCUS ON NO FIELD -----------------------------------------------------------------------------------------
-   The publish cover's foot says "Enter publishes". A click on the cover's words leaves the focus on nothing (the body,
-   in a window), and Enter there presses the cover's solid button, as it did before this batch. Each cover is read
+   A click on a cover's words, or a window's, leaves the focus on nothing (the body), and Enter there presses its solid button. Each is read
    from its own painted markup: whether it holds a field, and the act its foot's solid button carries. */
 const FIELD = 'input:not([type="hidden"]), textarea, select';
 function painted(html) {
-  const m = /<div class="foot[^"]*">[^]*?<button class="btn solid"(?: id="[^"]*")? data-act="([^"]+)"([^>]*)>/.exec(html) || [];
+  const m = /<div class="foot[^"]*">[^]*?<button (?:type="button" )?class="btn solid"(?: id="[^"]*")? data-act="([^"]+)"([^>]*)>/.exec(html) || [];
   const act = m[1] || null, enter = /\sdata-enter\b/.test(m[2] || "");
   const btn = act ? button(act, enter) : null;
   const typed = /<(input|textarea|select)\b(?![^>]*type="hidden")/.test(html);
@@ -211,53 +204,57 @@ function nowhere(kind, box, extra) {
   dlgNode.querySelector = box.querySelector;
   try { return key(home.doc.body, extra); } finally { dlgNode.querySelector = dlgWas; }
 }
-/* The cover's own words, which take no focus and carry no act. */
-const words = (box) => ({ tagName: "SPAN", closest: (sel) => (sel === "#dlg" ? box : null) });
-/* A control inside the cover: a tick (a span with an act) and a button keep their own Enter. */
+/* The publish window's own words, which take no focus and carry no act. */
+const words = (box) => ({ tagName: "SPAN", closest: (sel) => (sel === ".edw" ? box : null) });
+/* A control inside it: a span with an act and a button keep their own Enter. */
 function control(box, tag) {
   const c = {
-    tagName: tag, disabled: false, getAttribute: (k) => (k === "data-act" ? "pr-lead" : null),
-    closest: (sel) => (sel === "#dlg" ? box : /\[data-act\]|(^|, )button\b/.test(sel) ? c : null),
+    tagName: tag, disabled: false, getAttribute: (k) => (k === "data-act" ? "pr-undo" : null),
+    closest: (sel) => (sel === ".edw" ? box : /\[data-act\]|(^|, )button\b/.test(sel) ? c : null),
   };
   return c;
 }
-["do-key-restore", "do-team-new", "cover-close", "pr-lead",
+["do-key-restore", "do-team-new", "cover-close", "pr-undo",
   "do-member-remove", "do-team-handover"].forEach(watch);
 
-P.S.plan = { dir: "p", next: 2, lint: { errors: 0, warnings: 1, rows: [] }, langs: ["en"] };
-const pubWarn = painted(cover("publish"));
-P.S.plan = { dir: "p", next: 2, lint: { errors: 1, warnings: 0, rows: [{ severity: "error", why: "Two cards carry one title." }] },
-  langs: ["en"] };
-const pubErr = painted(cover("publish"));
+const win = (lint, busy) => {
+  const box = painted(publishWindow(P, { dir: "p", rev: 1, next: 2, lint, langs: ["en"], teams: [{ team: "t-1", relay: true }], signing: { opens: true } }).html);
+  return busy ? Object.assign(box, { querySelector: (sel) => (sel === SOLID ? null : {}) }) : box;
+};
+/** Enter with the focus on nothing, the window in front answering as its painted markup does. */
+function inFront(box, extra, modal) {
+  P.S.cover = null;
+  P.__set("edsModal", () => modal !== false);
+  P.__set("edFrontEl", () => box);
+  return key(home.doc.body, extra);
+}
+P.S.screen = "project";
+const pubWarn = win({ errors: 0, warnings: 1, rows: [{ severity: "warning", why: "Two replies carry one title.", where: "A" }] });
+const pubErr = win({ errors: 1, warnings: 0, rows: [{ severity: "error", why: "Two replies carry one title.", where: "A" }] });
 pressed.length = 0;
-P.S.cover = "publish";
-const w1 = key(words(pubWarn));
-const w2 = nowhere("publish", pubWarn);
-const w3 = nowhere("publish", pubErr);
+const w2 = inFront(pubWarn), w3 = inFront(pubErr), w1 = key(words(pubWarn));
 check(pubWarn.act === "do-publish" && pubErr.act === "do-publish"
     && w1.act === "do-publish" && w1.prevented && w2.act === "do-publish" && w2.prevented && w3.act === "do-publish"
     && pressed.join() === "do-publish,do-publish,do-publish",
-  "ce16a Enter with the focus on the publish cover's words, or on nothing, publishes, with the warnings and with an error: "
+  "ce16a Enter with the focus on the publish window's words, or on nothing, publishes, with warnings and with an error: "
   + JSON.stringify([w1.act, w2.act, w3.act]) + " pressed " + pressed.join());
 
 pressed.length = 0;
-P.__set("prBusy", true);
-const b1 = nowhere("publish", pubWarn);
-P.__set("prBusy", false);
-const b2 = nowhere("publish", pubWarn, { ctrlKey: true });
-const b3 = nowhere("publish", pubWarn, { shiftKey: true });
-const b4 = nowhere("publish", pubWarn, { defaultPrevented: true });
-const b5 = nowhere(null, pubWarn);
+const b1 = inFront(win({ errors: 0, warnings: 0, rows: [] }, true));
+const b2 = inFront(pubWarn, { ctrlKey: true });
+const b3 = inFront(pubWarn, { shiftKey: true });
+const b4 = inFront(pubWarn, { defaultPrevented: true });
+const b5 = inFront(pubWarn, {}, false);
 check([b1, b2, b3, b4, b5].every((x) => x.act === "" && !x.prevented) && pressed.length === 0,
-  "ce16b from nothing, Enter presses nothing while a publish is going, with Ctrl or Shift, when a handler before it took"
-  + " the key, or with no cover up: " + JSON.stringify([b1, b2, b3, b4, b5].map((x) => x.act)) + " pressed " + pressed.join());
+  "ce16b from nothing, Enter presses nothing while a revision is going, with Ctrl or Shift, when a handler before it took"
+  + " the key, or with no window in front: " + JSON.stringify([b1, b2, b3, b4, b5].map((x) => x.act)) + " pressed " + pressed.join());
 
 pressed.length = 0;
-P.S.cover = "publish";
+P.__set("edsModal", () => true);
 const c1 = key(control(pubWarn, "SPAN"));
 const c2 = key(control(pubWarn, "BUTTON"));
 check(c1.act === "" && !c1.prevented && c2.act === "" && !c2.prevented && pressed.length === 0,
-  "ce16c a tick and a button inside the cover keep their own Enter: confirmKey presses nothing over them: "
+  "ce16c a control inside the window keeps its own Enter: confirmKey presses nothing over it: "
   + JSON.stringify([c1.act, c2.act]) + " pressed " + pressed.join());
 
 /* Every cover with a field, from nothing, presses its own solid button. The team's Seal and Start the new team
@@ -265,7 +262,6 @@ check(c1.act === "" && !c1.prevented && c2.act === "" && !c2.prevented && presse
 const withField = {
   lang: painted(covers.lang),
   /* MOVED (B1b): key and keyRestore, the key's backup and restore covers, went with the key's backup copy. */
-  publish: pubWarn,
   teamNew: painted(cover("team", { teamWant: "new" })),
 };
 const kindOf = { teamNew: "team" };
@@ -381,7 +377,6 @@ copyPlants({
     { mark: "ton-cover", leg: "ce20", rel: "ui/app.js", line: "        + \"</div>\";" },
     { mark: "reset-word-enter", leg: "ce22", rel: "ui/app.js", line: "" },
     /* the empty note's Enter taken away: the note box is a textarea like any other again */
-    { mark: "pn-empty-enter", leg: "ce10", rel: "ui/app.js", line: "      && false;" },
   ],
 });
 

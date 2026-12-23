@@ -247,7 +247,7 @@ function shapeOf(body, codes, marker) {
  * STUDIO CLASSES, IT DOES NOT OVERRULE. Every other error stands as an error and the engine's
  * untouched counts stay at engineLint.raw. PUBLISH SHOWS THE STATE AND DOES NOT REFUSE IT by
  * ruling (board 510): src/publish.mjs asks this same classifier and counts
- * what is awaited per language onto the publish cover and into the release notes, and only
+ * what is awaited per language onto the publish window and into the release notes, and only
  * errors still refuse. An importer that refused would be a wall, and this is a floor.
  */
 
@@ -348,7 +348,7 @@ function awaitingOver(catalog, base, lintCatalog, builtIn, contentHash) {
  *
  * The finding above says "pl: 8 card(s) lacking text" and names no card, because the engine
  * counts the state over the whole catalog. A screen that marks a ROW has to know which eight,
- * and board 548 is that gap: the publish cover could say the number and the cards table could
+ * and board 548 is that gap: the publish window could say the number and the cards table could
  * say nothing at all.
  *
  * IT IS ASKED, NOT DERIVED, for the reason the classifier above gives at length. The rule that
@@ -1064,7 +1064,7 @@ async function importCsv(opts) {
 
 /* ONE WRITER, SO THE TWO DOORS CANNOT DISAGREE. `node tools/import.mjs` and the Import wizard
  * both land an import by calling this, exactly as publishing is one function called by the
- * command line and by the publish cover. The names and the indent are part of what a draft IS -
+ * command line and by the publish window. The names and the indent are part of what a draft IS -
  * a project folder is recognised by a single `<stem>.draft.json` - so a second writer anywhere
  * would mean two files that differ by a byte and a screen whose output the command line cannot
  * read back. tests/import-screen.mjs holds the two to the same sha256.

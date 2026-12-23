@@ -13,8 +13,8 @@
  * carries the same id and no name, and the release notes are headed by the new name.
  *
  * THE FILE NAME'S WINDOW LEGS (section 5) run on a second project planted unpublished: its first
- * publish cover shows the name taken from the title, as text, the Settings row moves the file on disk, the
- * next cover names the moved file (the list has had no Written to cell since board 982 E), and a Polish
+ * publish window shows the name taken from the title, as text, the Settings row moves the file on disk, the
+ * next window names the moved file (the list has had no Written to cell since board 982 E), and a Polish
  * window reads the row's label and button.
  *
  * THE ROW'S OWN EDITION is the other half of this piece. A row that says rev 14 says nothing a
@@ -125,14 +125,14 @@ async function main(argv) {
   try {
     const page = studio.page;
     const press = async (sel, ms) => {
-      /* Confirm takes no press for the window's first second */
+      /* Publish takes no press for a plan's first second */
       if (sel === '[data-act="do-publish"]') await sleep(1100);
       await pressWhen(page, sel, { who: "tests/rename-project.mjs" });
-      /* the press draws the edition going out once the file is written: Escape finishes it, as a person's would */
-      if (sel === '[data-act="do-publish"]') await page.evaluate(() => { if (document.querySelector('#prGo[aria-busy], #prGo[data-act="cover-close"]'))
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
       await sleep(ms || 350);
     };
+    /* The publish window: its Checks name the file in one row, as text. */
+    const PW = '.edw[data-kind="publish"]', UP = "!!document.querySelector('" + PW + " [data-page=\"checks\"]')", SHUT = PW + ' .foot [data-act="ed-x"]';
+    const FILE_ROW = "Array.from(document.querySelectorAll('" + PW + " [data-page=\"checks\"] .pb-row')).filter((r) => (r.querySelector('b') || {}).textContent.split(String.fromCharCode(160)).join(' ') === 'File name').map((r) => r.textContent)";
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
 
     /* THE ROWS ARE THE LIBRARY'S (board 982 E, 2026-11-11): Overview keeps up to four opened catalogs as cards and no table, and
@@ -141,7 +141,7 @@ async function main(argv) {
     await settleOn(page, 'document.querySelectorAll("#main tr[data-dir]").length > 1', { bound: 30000 });
     /* The edition is looked for in the row's Last publish alone, since Last edit beside it is a date too. */
     row = await state(`(() => {
-      const tr = document.querySelector("#main table tr:nth-child(2)");
+      const tr = document.querySelector("#main tr[data-dir]");
       return {
         name: (tr.querySelector(".pn[data-proj]") || {}).textContent || "",
         cells: Array.from(tr.querySelectorAll("td")).map(td => td.textContent),
@@ -155,7 +155,7 @@ async function main(argv) {
 
     /* F2 starts the rename where the name stands, Enter keeps it (board 901). The field is absent until then. */
     await page.evaluate(() => {
-      const tr = document.querySelector("#main table tr:nth-child(2)");
+      const tr = document.querySelector("#main tr[data-dir]");
       if (tr) tr.focus();
     });
     await page.keyboard.press("F2");
@@ -176,15 +176,14 @@ async function main(argv) {
       screen: window.STUDIO_READY.screen,
     }`);
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!(document.querySelector("#dlg h2") || {}).textContent', { bound: 30000 });
+    await settleOn(page, UP, { bound: 30000 });
     cover = await state(`{
-      h2: (document.querySelector("#dlg h2") || {}).textContent || "",
-      up: !document.querySelector("#scrim").hidden,
+      title: (document.querySelector('.edw[data-kind="publish"] .hd') || document.querySelector('.edw[data-kind="publish"]') || {}).textContent || "",
       field: !!document.querySelector("#fileName"),
-      file: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="file"]')).map(k => k.textContent),
+      file: ${FILE_ROW},
     }`);
     await page.evaluate(() => {
-      const e = document.querySelector("#dlg textarea[data-lead]:not([hidden])");
+      const e = document.querySelector("#pbNote-en");
       e.value = "After the rename."; e.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await press('[data-act="do-publish"]', 1600);
@@ -201,26 +200,26 @@ async function main(argv) {
     await pressWhen(page, '[data-act="open"]', { who: "tests/rename-project.mjs", attr: ["data-dir", dir2] });
     await sleep(1000);
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg .pwc-gate[data-gate="file"]\')', { bound: 30000 });
+    await settleOn(page, UP, { bound: 30000 });
     firstCover = await state(`{
       field: !!document.querySelector("#fileName"),
-      shown: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="file"]')).map(k => k.textContent),
+      shown: ${FILE_ROW},
     }`);
     await press('[data-act="do-publish"]', 1600);
     firstEcs = ecs(share2); firstName = readJson(path.join(dir2, PROJECT_FILE)).fileName;
-    /* The publish keeps the team's row, its folder with it; the catalog is opened again for the next cover. */
+    /* The publish keeps the team's row, its folder with it; the catalog is opened again for the next window. */
     await press('[data-act="to-projects"]', 900);
     await press('#rail [data-act="home"][data-v="library"]', 400);
     /* still open in its tab, so its row offers Close: Enter on the row opens it again, reading the record put back */
     await enterRow(page, dir2, { who: "tests/rename-project.mjs" });
     await sleep(1000);
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !document.querySelector("#fileName") && !!document.querySelector(\'#dlg .pwc-gate[data-gate="file"]\')', { bound: 30000 });
+    await settleOn(page, UP, { bound: 30000 });
     fixedCover = await state(`{
       field: !!document.querySelector("#fileName"),
-      shown: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="file"]')).map(k => k.textContent),
+      shown: ${FILE_ROW},
     }`);
-    await press('[data-act="cover-close"]', 500);
+    await press(SHUT, 500);
 
     await press('[data-act="section"][data-v="settings"]', 600);
     await settleOn(page, '!!document.querySelector(\'[data-act="file-name"]\')', { bound: 30000 });
@@ -257,15 +256,15 @@ async function main(argv) {
         : (document.querySelector(".kv:has([data-act=\\"file-name\\"]) .mono") || {}).textContent || "").replace(/\\.ec$/, ""),
       said: (document.querySelector("#main .lss.hard") || {}).textContent || "",
     }`);
-    /* THE NEXT COVER FOLLOWS THE MOVE. The list's Written to cell, which 5h read until then, left the Library with board 982 E
-       (5a holds its absence); the cover is the other place the file a desk reads is named. Nothing is pressed on it. */
+    /* THE NEXT WINDOW FOLLOWS THE MOVE. The list's Written to cell, which 5h read until then, left the Library with board 982 E
+       (5a holds its absence); the window is the other place the file a desk reads is named. Nothing is pressed on it. */
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg .pwc-gate[data-gate="file"]\')', { bound: 30000 });
+    await settleOn(page, UP, { bound: 30000 });
     listAfter = await state(`{
       field: !!document.querySelector("#fileName"),
-      shown: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="file"]')).map(k => k.textContent),
+      shown: ${FILE_ROW},
     }`);
-    await press('[data-act="cover-close"]', 500);
+    await press(SHUT, 500);
   } finally {
     await studio.shut();
   }
@@ -297,8 +296,8 @@ async function main(argv) {
   check(band.tabs.some(t => t.indexOf(NOW_NAME) === 0),
     "3a the band's tab carries the new name after the project is opened: "
     + JSON.stringify(band.tabs));
-  check(cover.up && cover.h2 === "Publish " + NOW_NAME,
-    "3b and the publish cover is headed by it: " + JSON.stringify(cover.h2));
+  check(cover.title.indexOf(NOW_NAME) >= 0,
+    "3b and the publish window is headed by it: " + JSON.stringify(cover.title.slice(0, 120)));
 
   check(cover.field === false && cover.file.length === 1 && cover.file[0].indexOf("sarnesk-pile.ec") >= 0,
     "3c and it shows the file name fixed at the first publish, as text, from before the rename: "
@@ -334,7 +333,7 @@ async function main(argv) {
     "5a the list has no Written to column, and both catalogs keep a row; the path stays on the row's menu: "
     + JSON.stringify(listRows));
   check(firstCover.field === false && firstCover.shown.length === 1 && firstCover.shown[0].indexOf("tolvane-draft.ec") >= 0,
-    "5b the first publish cover of an unpublished project shows the name taken from its title, as text, with no"
+    "5b the first publish window of an unpublished project shows the name taken from its title, as text, with no"
     + " field to type in: " + JSON.stringify(firstCover));
   check(JSON.stringify(firstEcs) === JSON.stringify(["tolvane-draft.ec"])
         && firstName === "tolvane-draft.ec",
@@ -342,7 +341,7 @@ async function main(argv) {
     + JSON.stringify(firstEcs));
   check(fixedCover.field === false && fixedCover.shown.length === 1
         && fixedCover.shown[0].indexOf("tolvane-draft.ec") >= 0,
-    "5d the next cover shows the fixed name as text with no field: " + JSON.stringify(fixedCover));
+    "5d the next window shows the fixed name as text with no field: " + JSON.stringify(fixedCover));
   check(setRow.value === "tolvane-draft" && setRow.button === true,
     "5e Settings' File name row holds the fixed name's stem beside a Change file name button: "
     + JSON.stringify(setRow));
@@ -360,7 +359,7 @@ async function main(argv) {
     + JSON.stringify([ending, movedRow.value]));
   check(listAfter.field === false && listAfter.shown.length === 1 && listAfter.shown[0].indexOf("moved-name.ec") >= 0
         && listAfter.shown[0].indexOf("tolvane-draft.ec") < 0,
-    "5h and the next publish cover follows, naming the moved file as text: " + JSON.stringify(listAfter));
+    "5h and the next publish window follows, naming the moved file as text: " + JSON.stringify(listAfter));
   /* 5i, the W3 shape of the list's Written to cell, went with the cell (board 982 E, 2026-11-11); 5a holds that it is gone. */
 
   /* ---- 6. UNDER --lang pl: the Settings row's label and button ------------------------------- */

@@ -323,16 +323,11 @@ try {
     await openVar(page, "LOW_TYDE"); await page.tap(W() + ' [data-act="ve-near"]');
     f.mended = C.body("two") === "High water: {LOW_TIDE}. Low: {LOW_TIDE}.";
     await page.tap("#discPublish"); await settle(page);
-    seen.kinds = await page.evaluate(() => Array.from(document.querySelectorAll('#dlg [data-act="pr-count"]')).map((b) => b.getAttribute("data-k")));
-    for (const k of seen.kinds) {
-      if (await page.evaluate(() => !!document.querySelector('#dlg [data-act="pr-undo"]'))) break;
-      await page.tap('#dlg [data-act="pr-count"][data-k="' + k + '"]');
-    }
-    seen.rows = await page.evaluate(() => Array.from(document.querySelectorAll("#dlg .pwc-chg")).slice(0, 3).map((r) => r.textContent.replace(/\s+/g, " ").trim()));
-    await page.tap('#dlg .pwc-chg[data-ctx="change"] [data-act="pr-undo"]'); await settle(page);
+    seen.rows = await page.evaluate(() => Array.from(document.querySelectorAll('.edw[data-kind="publish"] .pb-c')).slice(0, 3).map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+    await page.tap('.edw[data-kind="publish"] .pb-c[data-ctx="change"] [data-act="pr-undo"]'); await settle(page);
     seen.two = C.body("two"); f.undone = seen.two === "High water: {LOW_TYDE}. Low: {LOW_TIDE}.";
     await page.keyboard.press("Escape"); await settle(page);
-    seen.shut = await page.evaluate(() => !document.querySelector('#dlg [data-act="pr-undo"]'));
+    seen.shut = await page.evaluate(() => !document.querySelector('.edw[data-kind="publish"]:not([hidden]) [data-act="pr-undo"]'));
     seen.held = await typed();
     await page.tap('.edw [data-act="ce-save"]'); await settle(page);
     seen.one = C.body("one"); f.saved = seen.one === "Low water is {LOW_TIDE}. Mind it.";

@@ -100,7 +100,7 @@ const textOf = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/&#39;|&q
 const attr = (map) => ({ getAttribute: (k) => (Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null) });
 
 async function main() {
-  const { loadPage } = await import("./page-stand-in.mjs");
+  const { loadPage, publishWindow } = await import("./page-stand-in.mjs");
 
   /* MOVED, 2026-11-26 (findings 29 and 31: a team is made on its own, a catalog is put on afterwards). Was: a lead with one catalog and no
      team presses Make a team on the Library and lands on Team at that catalog's own Make a team; with two catalogs the same press asks which
@@ -226,10 +226,10 @@ async function main() {
     check(!/Writes to/.test(after) && !/Etiuda(?:'|&#39;)s servers/.test(after),
       id + " after taking off, Catalog details has no Writes to row (was: it read no folder chosen yet)");
     if (second) check(!/also carries/.test(after), id + " the other catalog is not still named as carried from a stale row");
+    Object.assign(P.__get("API"), { publishPlan: async () => ({ error: null, dir, name: "Lantern", rev: 0, next: 1, langs: ["en"], lint: { errors: 0, warnings: 0, rows: [] }, signing: { opens: true }, teams: [] }) });
     await P.ACTS.publish();
-    /* MOVED 2026-12-01 (Publish explains itself in place, first-hour finding 10): was "Publish on a catalog with no team opens its Team page (was: the
-       place cover)", screen projects, home team, no cover. */
-    check(P.S.cover === "pr-noteam" && !!P.S.prNoTeam && P.S.plan == null, id + " Publish on a catalog with no team stays its publish step, saying it is on no team (was: its Team page; before that the place cover) (cover: " + String(P.S.cover) + ", open reads: " + openedCalls + ")");
+    const win = P.__get("CORE").pbWin() ? publishWindow(P) : null;
+    check(!P.S.cover && !!win && win.says.team.text === "Not on a team yet" && win.says.team.warn && /data-act="pr-team-new"/.test(win.sec("team")), id + " Publish on a catalog with no team opens the publish window, whose Team section says so and offers New team (says: " + JSON.stringify(win && win.says.team) + ", open reads: " + openedCalls + ")");
   }
 
   await leg("974c13", async () => { await takenOff("974c13", false); });

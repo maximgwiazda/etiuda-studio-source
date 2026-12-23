@@ -4371,15 +4371,15 @@ LEGS.r2pub = async () => {
     await wait(500);
 
     /* condition E1: the landing line shows whenever this publish's sync ended without the relay holding the edition */
-    const { loadPage } = await import("./page-stand-in.mjs");
+    const { loadPage, publishAnswered } = await import("./page-stand-in.mjs");
     const { en: failLineEn, pl: failLinePl } = tableSaid("Saved on this computer. Studio sends it when it next connects");
-    const pageLineOf = (r, lang) => {
+    const pageLineOf = async (r, lang) => {
       try {
-        const home = loadPage({ api: {}, uiLang: lang });
-        home.page.S.open = { dir: S.dir, folder: S.mirror };
-        home.page.__get("prLanded")(r, {}, home.page.__get("prDeskLine")());
-        return String(home.node("#pressedBody") ? home.node("#pressedBody").textContent : "").replace(/\s+/g, " ").trim();
-      } catch { return ""; }
+        const P = loadPage({ api: {}, uiLang: lang }).page;
+        Object.assign(P.S, { screen: "project", section: "cards", lang: "en", open: { dir: S.dir, name: "", project: { rev: r.rev - 1 }, draft: { cards: [], tags: [], langs: [{ code: "en" }] } } });
+        const win = await publishAnswered(P, { rev: r.rev - 1, next: r.rev }, r, r.syncFailed ? { teams: [{ team: "t-1", relay: true, owed: true }] } : null);
+        return win.sec("team").replace(/<[^>]*>/g, " ").split("\u00a0").join(" ").replace(/\s+/g, " ").trim();
+      } catch (e) { return "threw " + (e && e.message); }
     };
 
     /* case 1: the lab relay itself refuses the publish's upload */
@@ -4393,7 +4393,7 @@ LEGS.r2pub = async () => {
     const reply3 = await S.shell.ask("studio:publish", S.dir, { notes: "Edition three." });
     S.t.answer = null;
     const landed3 = !!reply3 && reply3.error === null && reply3.refused === null && typeof reply3.edition === "string";
-    const body3En = pageLineOf(reply3, "en"), body3Pl = pageLineOf(reply3, "pl");
+    const body3En = await pageLineOf(reply3, "en"), body3Pl = await pageLineOf(reply3, "pl");
     const fail1Ok = landed3 && reply3.syncFailed === true && !reply3.syncPending
       && body3En.includes(failLineEn) && body3Pl.includes(failLinePl);
     check(fail1Ok, "r2fail a publish whose upload the lab relay refuses lands with syncFailed true and the copywriter's failure sentence " + fail1Ok
@@ -4406,7 +4406,7 @@ LEGS.r2pub = async () => {
     const reply4 = await S.shell.ask("studio:publish", S.dir, { notes: "Edition four." });
     S.t.down = false;
     const landed4 = !!reply4 && reply4.error === null && reply4.refused === null && typeof reply4.edition === "string";
-    const body4En = pageLineOf(reply4, "en"), body4Pl = pageLineOf(reply4, "pl");
+    const body4En = await pageLineOf(reply4, "en"), body4Pl = await pageLineOf(reply4, "pl");
     const fail2Ok = landed4 && reply4.syncFailed === true && !reply4.syncPending
       && body4En.includes(failLineEn) && body4Pl.includes(failLinePl);
     check(fail2Ok, "r2fail a publish when the lab relay cannot be reached lands with syncFailed true and the copywriter's failure sentence " + fail2Ok
@@ -4417,7 +4417,7 @@ LEGS.r2pub = async () => {
     await Studio.addCard(S.dir, shelf, "Fifth card", "Still here.");
     const reply5 = await S.shell.ask("studio:publish", S.dir, { notes: "Edition five." });
     const landed5 = !!reply5 && reply5.error === null && reply5.refused === null && typeof reply5.edition === "string";
-    const body5En = pageLineOf(reply5, "en");
+    const body5En = await pageLineOf(reply5, "en");
     const fail3Ok = landed5 && !reply5.syncFailed && !reply5.syncPending
       && !body5En.includes(failLineEn) && !body5En.includes("shortly");
     check(fail3Ok, "r2fail a publish when the relay takes the edition lands with syncFailed absent " + fail3Ok
@@ -9084,20 +9084,20 @@ LEGS.rnw1 = async () => {
   check(!!b4 && b4.rev === 4 && late.held.refused === "changed" && late.rev === 3 && named(late.plan) === JSON.stringify({ rev: 4, from: 3, opens: true }) && late.gone.rev === 5,
     "rnw1g a revision the window had not named stops the press once, and goes on once it is named: " + JSON.stringify([b4 && (b4.error || b4.rev), late.held.refused, late.rev, late.plan.newer, late.gone.error || late.gone.rev]));
   /* The words in the window; the marks on the Archive's rows are tests/archive-page.mjs ap12, on a page that is drawn. */
-  const { loadPage } = await import("./page-stand-in.mjs");
+  const { loadPage, publishWindow } = await import("./page-stand-in.mjs");
   const textOf = (h) => String(h).replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").split("\u00a0").join(" ").replace(/\s+/g, " ");
-  const WORDS = { en: ["The team already has revision 2, published from another computer. This draft was made from revision 1, so publishing it removes any changes made since then that were not restored.",
-      "To keep them, restore them from revision 2 in the Archive first.", "Revision 2 cannot be opened on this computer yet, so its changes cannot be brought into this draft for now."],
-    pl: ["Zespół ma już wersję 2, opublikowaną z innego komputera. Ten szkic powstał z wersji 1, więc jego publikacja usunie wprowadzone od tamtej pory zmiany, których nie przywrócono.",
-      "Aby je zachować, należy najpierw przywrócić je z wersji 2 w Archiwum.", "Wersji 2 nie można jeszcze otworzyć na tym komputerze, więc jej zmian nie da się na razie przenieść do szkicu."] };
+  const WORDS = { en: ["The team already has rev 2 from another computer", "Publishing this draft removes what changed there. To keep it, restore it from the Archive first.",
+      "Revision 2 cannot be opened on this computer yet, so its changes cannot be brought into this draft for now."],
+    pl: ["Zespół ma już wersję 2 z innego komputera", "Publikacja tego szkicu usunie tamte zmiany. Aby je zachować, należy najpierw przywrócić je z Archiwum.",
+      "Wersji 2 nie można jeszcze otworzyć na tym komputerze, więc jej zmian nie da się na razie przenieść do szkicu."] };
   for (const lang of ["en", "pl"]) {
     const home = loadPage({ api: {}, uiLang: lang }), P = home.page, W = WORDS[lang];
     Object.assign(P.S, { open: x.opened, screen: "project", section: "archive", lang: "en", tabs: [{ dir: R.proj, name: "Lantern Quay", rev: 1 }], host: { langs: S.builtLangs() } });
-    const shown = (plan) => { P.S.plan = plan; return textOf(P.__get("coverHtml")()); };
+    const shown = (plan) => textOf(publishWindow(P, plan).sec("checks"));
     const on = shown(x.plan), shut = shown(Object.assign({}, x.plan, { newer: x.shut.newer })), off = shown(x.afterWhole);
-    check(on.includes(W[0] + " " + W[1]) && !on.includes(W[2]) && shut.includes(W[0] + " " + W[2]) && !shut.includes(W[1]) && !off.includes(W[0].slice(0, 20))
-        && /data-act="do-publish"/.test(P.__get("coverHtml")()),
-      "rnw1h " + lang + " the window says both revisions and the way to keep the changes, or that it does not open here yet, and nothing once restored: "
+    check(on.includes(W[0] + " " + W[1]) && !on.includes(W[2]) && shut.includes(W[0]) && shut.includes(W[2]) && !shut.includes(W[1]) && !off.includes(W[0].slice(0, 20))
+        && /data-act="do-publish"/.test(publishWindow(P).foot),
+      "rnw1h " + lang + " the window says the other computer's revision and the way to keep the changes, or that it does not open here yet, and nothing once restored: "
       + JSON.stringify([on.includes(W[0]), on.includes(W[1]), shut.includes(W[2]), off.includes(W[0].slice(0, 20))]));
   }
   /* A revision kept here counts towards the next number though no file of the team's is there to say so, and where this computer never
@@ -9268,40 +9268,32 @@ LEGS.rnw1 = async () => {
     "rnw1x where the other computer's lands first, this computer's is marked once the sync finds it was not sent, and the other's with it: "
     + JSON.stringify([b15.error || b15.refused || b15.rev, a15.r.error || a15.r.rev, b16.error || b16.refused || b16.rev, marksOf(wait15.arch), wait15.plan.newer, marksOf(lost15.arch), lost15.plan.newer]));
 
-  const SAID = { en: ["The team already has revision 5, published from another computer. Publishing this draft replaces it and removes any of its changes that were not restored.",
+  const SAID = { en: ["The team already has rev 5 from another computer Publishing this draft removes what changed there.",
       "Revision 6 from this computer was not sent, because the team already had a revision 6 from another computer. Both are in the Archive: this computer's is marked “Not sent to the team”, the other's “Published from another computer”. Publishing the draft makes revision 7 with what the draft holds now, so anything in either revision that is not in the draft will not reach the team. To keep it, restore it from the Archive first.",
-      "marked “Not sent to the team”, the other's “Published from another computer”", "This draft was made from", "The team has another revision",
-      "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.", "Every desk on the team loads this revision by itself, between conversations."],
-    pl: ["Zespół ma już wersję 5, opublikowaną z innego komputera. Publikacja tego szkicu zastąpi ją i usunie te z jej zmian, których nie przywrócono.",
+      "marked “Not sent to the team”, the other's “Published from another computer”", ],
+    pl: ["Zespół ma już wersję 5 z innego komputera Publikacja tego szkicu usunie tamte zmiany.",
       "Wersja 6 z tego komputera nie została wysłana, ponieważ zespół miał już wersję 6 z innego komputera. Obie są w Archiwum: wersja z tego komputera jest oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”. Publikacja szkicu utworzy wersję 7 z tym, co szkic zawiera teraz, więc to, czego w nim nie ma, a było w którejś z tych wersji, nie trafi do zespołu. Aby to zachować, należy najpierw przywrócić to z Archiwum.",
-      "oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”", "Ten szkic powstał z", "Zespół ma inną wersję",
-      "Każdy komputer w zespole sam wczyta tę wersję, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.", "Każde stanowisko w zespole samo wczyta tę wersję, między rozmowami."] };
+      "oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”", ]};
   for (const lang of ["en", "pl"]) {
     let dueNow = hit.due;
     const seenOf = [];
     const home = loadPage({ api: { relayLapse: async () => ({ teams: [], due: dueNow }), relayLapseSeen: async (rows) => { seenOf.push(...rows); return { ok: true }; } }, uiLang: lang }), P = home.page, W = SAID[lang];
     Object.assign(P.S, { open: JSON.parse(JSON.stringify(x.opened)), screen: "project", section: "archive", lang: "en", tabs: [{ dir: R.proj, name: "Lantern Quay", rev: 6 }], host: { langs: S.builtLangs(), tour: { offered: true } } });
-    const shown = (plan) => { P.S.plan = plan; return textOf(P.__get("coverHtml")()); };
+    const shown = (plan) => textOf(publishWindow(P, plan).sec("checks"));
     const zero = shown(planFresh), on = shown(hit.plan), off = shown(hit.restored);
-    P.S.plan = hit.plan;
-    const win = String(P.__get("coverHtml")()), gate = (/<div class="pwc-gate" data-gate="newer">([\s\S]*?)<\/div><\/div>/.exec(win) || [])[1] || "";
-    P.S.plan = Object.assign({}, hit.plan, { folder: path.join(lab, "a-folder") });
-    const plain = textOf(P.__get("coverHtml")());
+    const checks = publishWindow(P, hit.plan).sec("checks"), row = (/<li class="pb-row warn">([\s\S]*?)<\/li>/.exec(checks) || [])[1] || "";
     check(shown(in9.plan).includes(W[1].replace(/6/g, "8").replace("7", "10")),
       "rnw1y " + lang + " once the other's has landed here the window still says the warning, with the numbers as they are then: " + JSON.stringify(in9.plan.next));
-    P.S.plan = null;
     P.S.published = { dir: R.proj, rev: 6, edition: "" };
     await P.relayLapseAsk();
     const notice = P.S.cover === "relay-lapse" ? textOf(P.relayLapseCoverHtml()) : "", raw = String(P.relayLapseCoverHtml());
     const still = P.S.published, tabRev = P.S.tabs[0].rev;
     P.relayLapseSeen();
-    check(zero.includes(W[0]) && !zero.includes(W[3]) && on.includes(W[1]) && !on.includes(W[3]) && !off.includes(W[1].slice(0, 20)),
-      "rnw1q " + lang + " with nothing published here the window leaves out what the draft was made from; a revision never sent is said with its number and the next: "
-      + JSON.stringify([zero.includes(W[0]), zero.includes(W[3]), on.includes(W[1]), on.includes(W[2]), off.includes(W[1].slice(0, 20))]));
-    check(/^<span class="g warn"/.test(gate) && textOf((/<span class="t">([\s\S]*?)<\/span><div/.exec(gate) || [])[1]) === W[4] && textOf((/<div class="d">([\s\S]*)$/.exec(gate) || [])[1]).includes(W[1])
-        && win.indexOf('data-gate="newer"') < win.indexOf('data-gate="lint"') && textOf(win).includes(W[5]) && !textOf(win).includes(W[6]) && plain.includes(W[6]) && !plain.includes(W[5]),
-      "rnw1s " + lang + " it stands first among the window's checks as one of them, under its heading; a team on Etiuda's servers is told of its computers and a folder of its desks: "
-      + JSON.stringify([gate.slice(0, 60), textOf(win).includes(W[5]), plain.includes(W[6])]));
+    check(zero.includes(W[0]) && on.includes(W[1]) && !off.includes(W[1].slice(0, 20)),
+      "rnw1q " + lang + " with nothing published here the window names the other computer's revision; a revision never sent is said with its number and the next: "
+      + JSON.stringify([zero.includes(W[0]), on.includes(W[1]), on.includes(W[2]), off.includes(W[1].slice(0, 20))]));
+    check(textOf(row).includes(W[1]) && /data-act="dmg-archive"/.test(row) && checks.indexOf('class="pb-row warn"') < checks.indexOf('class="pb-row one"'),
+      "rnw1s " + lang + " it stands first among the window's Checks, with the way to the Archive beside it: " + JSON.stringify(textOf(row).slice(0, 80)));
     check(notice.includes("Lantern Quay") && notice.includes(W[1]) && notice.includes(W[2]) && !/lapse-licence/.test(raw) && seenOf.length === 1 && seenOf[0].key === d6.key
         && still === null && tabRev === 5 && P.S.open.project.rev === 5 && P.S.open.kept === 7,
       "rnw1r " + lang + " the notice of a sync says the same for the catalog by name, once, and Studio no longer says the revision was published: "

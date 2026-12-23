@@ -16,25 +16,25 @@
  *        Studio's own bug; anything else (a role listed twice, the {WHO} token), and every line Studio places, is a finding
  *   df4  a stale finding, naming a reply, a category, a scenario or a variable no longer in the draft, or a commitment whose reply
  *        has gone, is no Review card and no count; a finding naming nothing stays, and so does one whose reply is there
- *   df5  en: Publish on a damaged catalog opens the state in place of the window: the designer's sentence, then Open the Archive,
- *        Open the file again and Close in that order, Close holding the focus; no list, no Leave as it is, no do-publish
+ *   df5  en: Publish on a damaged catalog opens the publish window at its Checks: the designer's sentence, then Archive, Open again
+ *        and Close in that order, the keyboard in the window; no list of what is in the revision, no Publish
  *   df6  en: and nothing is written: the draft's and the project's bytes, the share and the archive as they were, no publish sent
- *   df7  en: Open the Archive shuts it and the Archive is the page on screen
- *   df8  en: opening Review on the damaged catalog shows the same state, Close holding the focus
+ *   df7  en: Archive puts it away and the Archive is the page on screen
+ *   df8  en: opening Review on the damaged catalog shows the same window
  *   df9  en: the status text holds "{CATALOG} · the file is damaged" with Open the Archive, which opens the Archive
  *   df10 en: the Library's Findings says "file damaged" in the status text's problem colour
  *   df11 pl: df5, df9 and df10 in the designer's Polish
- *   df12 a file damaged after it opened (the reader refuses its grew): Publish reads the plan and opens the state, the status text
+ *   df12 a file damaged after it opened (the reader refuses its grew): Publish reads the plan and the window says so, the status text
  *        then holding its line
- *   df12 also presses Publish in the window wherever one opened, so a plan that lets the window open over the damage publishes
- *   df13 Open the file again, once the file reads whole on disk, reads it: the state and the status text's line go
+ *   df12 also presses Publish in the window wherever it stands, so a plan that is silent about the damage publishes
+ *   df13 Open again, once the file reads whole on disk, reads it: the window goes on with the draft, its Publish back, and the state and the status text's line go
  *   df14 each trigger the reader refuses, through Studio's own lint: the id, the rev, notes, grew and desk are damaged, no finding
  *   df15 a frame fault in what Studio writes (variables not an entry, its list not a list, stop words not a table): no finding row,
  *        the lint names it as Studio's own fault and the plan answers that state alone; the publish verb refuses it
  *   df16 the fault's details keep the frame and an id, never other text: a reply's words planted in the line are cut
- *   df17 en: Publish over Studio's own fault (a line planted in the engine's lint, carrying a reply's words) opens its state in place
- *        of the window: the designer's sentence, then Copy the details, Open the Archive and Close in that order, Close holding the
- *        focus; no list, no publish, nothing written
+ *   df17 en: Publish over Studio's own fault (a line planted in the engine's lint, carrying a reply's words) opens the window at its
+ *        Checks: the designer's sentence, then Copy the details, Archive and Close in that order, the keyboard in the window; no
+ *        list, no publish, nothing written
  *   df18 en: Copy the details puts the catalog's id and rev and the line's frame on the clipboard, none of the catalog's reply text,
  *        and the button reads "Details copied" a moment, then "Copy the details" again, with no toast
  *   df19 en: the status text holds "{CATALOG} · Studio's own error stops publishing" with Copy the details, which copies the same
@@ -272,6 +272,8 @@ async function boot(browser, root, dir, lang) {
     if (name === "projects") return wire(S.listProjects(root));
     /* The Archive of the damaged catalog, as the shell lists it (shell/main.js studio:archive). */
     if (name === "archive") return wire(S.archiveTimeline(args[0]));
+    /* The plan on the open's team, with no word of a licence, which is not these legs' matter. */
+    if (name === "publishPlan") return wire(S.publishPlan(...args).then((p) => Object.assign(p, { licence: null, teams: [{ team: "t-0123456789abcdef" }] })));
     /* The Library's row facts, as the shell answers them (shell/main.js studio:row-facts). */
     return wire(S[name](...args));
   });
@@ -330,21 +332,23 @@ async function openIt(page) {
   await until(page, () => !!document.querySelector('#rail a[data-v="proposals"]'), "the catalog to open");
   await idle(page);
 }
+const PW = '.edw[data-kind="publish"]';
 const look = (page) => page.evaluate(() => {
-  const d = document.querySelector("#dlg"), a = document.activeElement, sb = document.querySelector("#sbProblem");
-  const shown = !!d && !!d.closest && !document.querySelector("#scrim").hidden;
+  const d = document.querySelector('.edw[data-kind="publish"]'), a = document.activeElement, sb = document.querySelector("#sbProblem");
+  const shown = !!d && d.getClientRects().length > 0, checks = shown && d.querySelector('[data-page="checks"]');
+  /* The buttons of what stops the publish, then the window's own at its foot. */
+  const btns = shown ? Array.from(checks.querySelectorAll(".pb-row.err button")).concat(Array.from(d.querySelectorAll(".foot button"))) : [];
   /* A button's label as it reads: a copy button holds its two labels in one cell, one of them hidden (ui/index.html .si-copy-l). */
   const label = (b) => { const two = b.querySelector(".si-copy-l"); const on = two ? Array.from(two.children).find((x) => getComputedStyle(x).visibility === "visible") : null;
     return (two ? (on ? on.textContent : "") : b.textContent).replace(/\s+/g, " ").trim(); };
   const box = (n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); };
   return {
     shown,
-    said: shown ? (d.textContent || "").replace(/\s+/g, " ").trim() : "",
-    buttons: shown ? Array.from(d.querySelectorAll(".foot button")).map(label) : [],
-    focus: a ? a.textContent.replace(/\s+/g, " ").trim() + "|" + (a.closest && a.closest("#dlg") ? "dlg" : "out") : "",
-    publishes: !!document.querySelector('#dlg [data-act="do-publish"]'),
-    list: !!document.querySelector("#dlg #pwcList, #dlg .pwc-cnt"),
-    leave: /Leave as it is|Zostaw bez zmian/.test(shown ? d.textContent : ""),
+    said: shown && checks.getClientRects().length ? (checks.textContent || "").replace(/\s+/g, " ").trim() : "",
+    buttons: btns.map(label),
+    within: !!a && !!d && d.contains(a),
+    publishes: shown && !!d.querySelector('[data-act="do-publish"]'),
+    list: shown && !!d.querySelector('[data-page="checks"] .pb-row:not(.err)'),
     /* The line's words, then its one button's, with what it does. */
     status: sb && !sb.hidden ? Array.from(sb.childNodes).filter((n) => n.tagName !== "BUTTON").map((n) => n.textContent).join("").replace(/\s+/g, " ").trim()
       + Array.from(sb.querySelectorAll("button")).map((b) => " [" + label(b) + "]").join("") : "",
@@ -355,13 +359,13 @@ const look = (page) => page.evaluate(() => {
     /* No toast is drawn for a copy: the pressed button says it. */
     toast: (() => { const u = document.querySelector("#undo"); return !!u && !u.hidden; })(),
     /* Where the window and each of its buttons stand. */
-    rects: shown ? [d].concat(Array.from(d.querySelectorAll(".foot button"))).map(box) : [],
+    rects: shown ? [d].concat(btns).map(box) : [],
     theme: document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
   };
 });
 /** A press on what `sel` names, where it stands; a page without it is left as it is, and the checks after read that. */
 async function press(page, sel) {
-  /* Confirm takes no press for its window's first second. */
+  /* Publish takes no press for a plan's first second. */
   if (/do-publish/.test(sel)) await new Promise((r) => setTimeout(r, 1100));
   const there = await page.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); return !!b; }, sel);
   await idle(page);
@@ -375,13 +379,13 @@ const PROBLEM = { light: "rgb(163, 74, 8)", dark: "rgb(245, 166, 35)" };
 const COPIED_WAIT_MS = 2000;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const WORDS = {
-  en: { s1: "This catalog's file is damaged, so it cannot be published.", s2: "Restore a revision from the Archive, or open the file again.",
-    b: ["Open the Archive", "Open the file again", "Close"], line: " · the file is damaged", cell: "file damaged" },
-  pl: { s1: "Plik tego katalogu jest uszkodzony, więc nie można go opublikować.", s2: "Należy przywrócić wersję z Archiwum albo ponownie otworzyć plik.",
-    b: ["Otwórz Archiwum", "Otwórz plik ponownie", "Zamknij"], line: " · plik jest uszkodzony", cell: "plik uszkodzony" },
+  en: { s1: "The catalog's file is damaged", s2: "Restore a revision from the Archive, or open the file again.",
+    b: ["Archive", "Open again", "Close"], to: "Open the Archive", line: " · the file is damaged", cell: "file damaged" },
+  pl: { s1: "Plik katalogu jest uszkodzony", s2: "Należy przywrócić wersję z Archiwum albo otworzyć plik ponownie.",
+    b: ["Archiwum", "Otwórz ponownie", "Zamknij"], to: "Otwórz Archiwum", line: " · plik jest uszkodzony", cell: "plik uszkodzony" },
 };
 const stateHolds = (x, w) => x.shown && x.said.indexOf(w.s1) >= 0 && x.said.indexOf(w.s2) >= 0 && x.buttons.join("|") === w.b.join("|")
-  && x.focus === w.b[2] + "|dlg" && !x.publishes && !x.list && !x.leave;
+  && x.within && !x.publishes && !x.list;
 
 async function windows(browser, root) {
   /* df5 to df10: a catalog damaged before Studio opened it, alone in its folder of catalogs */
@@ -397,26 +401,26 @@ async function windows(browser, root) {
   const was = { draft: bytes(c.draftAt), project: bytes(path.join(c.dir, "project.json")), share: listing(c.share), archive: listing(path.join(c.dir, "archive")) };
   await press(page, "#discPublish");
   const x5 = await look(page);
-  /* Publish in the window, wherever a window opened over the damage: the press a person would make. */
-  await press(page, '#dlg [data-act="do-publish"]');
+  /* Publish in the window, wherever it stands over the damage: the press a person would make. */
+  await press(page, PW + ' [data-act="do-publish"]');
   x5.published = (await look(page)).published;
   check(stateHolds(x5, WORDS.en),
-    "df5 en: Publish opens the state in place of the window, the designer's sentence and Open the Archive, Open the file again and"
-    + " Close in that order, Close holding the focus, with no list, no Leave as it is and no publish", x5);
+    "df5 en: Publish opens the window at its Checks, the designer's sentence and Archive, Open again and Close in that order, the"
+    + " keyboard in the window, with no list and no Publish", x5);
   const now = { draft: bytes(c.draftAt), project: bytes(path.join(c.dir, "project.json")), share: listing(c.share), archive: listing(path.join(c.dir, "archive")) };
   check(JSON.stringify(now) === JSON.stringify(was) && x5.published === 0,
     "df6 en: and nothing is written: the draft, the project, the share and the archive as they were, no publish sent",
     { same: Object.keys(was).filter((k) => was[k] === now[k]), published: x5.published });
-  if (x5.shown && x5.buttons.length) await press(page, '#dlg [data-act="dmg-archive"]');
+  if (x5.shown && x5.buttons.length) await press(page, PW + ' [data-act="dmg-archive"]');
   const x7 = await look(page);
   check(x5.shown && !x7.shown && x7.page === "archive",
-    "df7 en: Open the Archive shuts it and the Archive is the page on screen", { shown: x7.shown, page: x7.page });
+    "df7 en: Archive puts it away and the Archive is the page on screen", { shown: x7.shown, page: x7.page });
   await press(page, '#rail a[data-v="proposals"]');
   const x8 = await look(page);
-  check(stateHolds(x8, WORDS.en), "df8 en: opening Review on the damaged catalog shows the same state, Close holding the focus", x8);
-  if (x8.shown) await press(page, '#dlg [data-act="cover-close"]');
+  check(stateHolds(x8, WORDS.en), "df8 en: opening Review on the damaged catalog shows the same window", x8);
+  if (x8.shown) await press(page, PW + ' .foot [data-act="ed-x"]');
   const x9 = await look(page);
-  const statusOk = x9.status === c.name + WORDS.en.line + " [" + WORDS.en.b[0] + "]" && x9.statusAct.join() === "dmg-archive";
+  const statusOk = x9.status === c.name + WORDS.en.line + " [" + WORDS.en.to + "]" && x9.statusAct.join() === "dmg-archive";
   if (x9.statusAct.length) await press(page, '#sbProblem [data-act="dmg-archive"]');
   const x9b = await look(page);
   check(!x9.shown && statusOk && x9b.page === "archive",
@@ -430,9 +434,9 @@ async function windows(browser, root) {
   await openIt(page);
   await press(page, "#discPublish");
   const p5 = await look(page);
-  if (p5.shown) await press(page, '#dlg [data-act="cover-close"]');
+  if (p5.shown) await press(page, PW + ' .foot [data-act="ed-x"]');
   const p9 = await look(page);
-  check(stateHolds(p5, WORDS.pl) && p9.status === c.name + WORDS.pl.line + " [" + WORDS.pl.b[0] + "]" && pcell.said === WORDS.pl.cell
+  check(stateHolds(p5, WORDS.pl) && p9.status === c.name + WORDS.pl.line + " [" + WORDS.pl.to + "]" && pcell.said === WORDS.pl.cell
       && pcell.colour === PROBLEM[pcell.theme],
     "df11 pl: the state, the status text's line and Findings in the designer's Polish", { p5, status: p9.status, cell: pcell });
   await page.close();
@@ -445,30 +449,29 @@ async function windows(browser, root) {
   damage(d, GREW);
   await press(page, "#discPublish");
   const x12 = await look(page);
-  await press(page, '#dlg [data-act="do-publish"]');
+  await press(page, PW + ' [data-act="do-publish"]');
   x12.published = (await look(page)).published;
-  check(stateHolds(x12, WORDS.en) && x12.status === d.name + WORDS.en.line + " [" + WORDS.en.b[0] + "]" && x12.published === 0,
-    "df12 a file damaged after it opened: Publish reads the plan and opens the state, the status text then holding its line;"
+  check(stateHolds(x12, WORDS.en) && x12.status === d.name + WORDS.en.line + " [" + WORDS.en.to + "]" && x12.published === 0,
+    "df12 a file damaged after it opened: Publish reads the plan and the window says so, the status text then holding its line;"
     + " nothing is published", x12);
   fs.writeFileSync(d.draftAt, whole);
-  if (x12.shown) await press(page, '#dlg [data-act="dmg-reopen"]');
+  if (x12.shown) await press(page, PW + ' [data-act="dmg-reopen"]');
   const x13 = await look(page);
-  check(x12.shown && !x13.shown && x13.status === "" && x13.published === 0,
-    "df13 Open the file again, once the file reads whole, reads it: the state and the status text's line go", { shown: x13.shown, status: x13.status });
+  check(x12.shown && x13.shown && x13.publishes && x13.said.indexOf(WORDS.en.s1) < 0 && x13.status === "" && x13.published === 0,
+    "df13 Open again, once the file reads whole, reads it: the window goes on with its Publish, the state and the status text's line go",
+    { shown: x13.shown, publishes: x13.publishes, said: x13.said.slice(0, 160), status: x13.status });
   await page.close();
 }
 
 /* ---- df17 to df21: Studio's own fault at Publish, headless Chrome ---- */
 const FAULT = {
-  en: { s: ["This catalog's draft is damaged, so it cannot be published.", "Nothing was changed.",
-    "Copy the details to report the fault, or restore a revision from the Archive."],
-  b: ["Copy the details", "Open the Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied" },
-  pl: { s: ["Szkic tego katalogu jest uszkodzony, więc nie można go opublikować.", "Nic nie zmieniono.",
-    "Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wersję z Archiwum."],
-  b: ["Skopiuj szczegóły", "Otwórz Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
+  en: { s: ["Studio made a mistake in this draft", "Nothing was changed. Copy the details to report it, or restore a revision from the Archive."],
+  b: ["Copy the details", "Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied" },
+  pl: { s: ["Studio popełniło błąd w tym szkicu", "Niczego nie zmieniono. Można skopiować szczegóły i zgłosić błąd albo przywrócić wersję z Archiwum."],
+  b: ["Skopiuj szczegóły", "Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
 };
 const faultHolds = (x, w) => x.shown && w.s.every((t) => x.said.indexOf(t) >= 0) && x.buttons.join("|") === w.b.join("|")
-  && x.focus === w.b[2] + "|dlg" && !x.publishes && !x.list && !x.leave;
+  && x.within && !x.publishes && !x.list;
 const filesOf = (c) => ({ draft: bytes(c.draftAt), project: bytes(path.join(c.dir, "project.json")), share: listing(c.share),
   archive: listing(path.join(c.dir, "archive")) });
 const copiedOf = (page) => page.evaluate(() => window.__copied.slice());
@@ -486,12 +489,12 @@ async function faults(browser, root) {
   const was = filesOf(c);
   await press(page, "#discPublish");
   const x = await look(page);
-  await press(page, '#dlg [data-act="do-publish"]');
+  await press(page, PW + ' [data-act="do-publish"]');
   x.published = (await look(page)).published;
   check(faultHolds(x, FAULT.en) && JSON.stringify(filesOf(c)) === JSON.stringify(was) && x.published === 0,
-    "df17 en: Publish over Studio's own fault opens its state in place of the window: the designer's sentence, then Copy the details,"
-    + " Open the Archive and Close in that order, Close holding the focus; no list, no publish, nothing written", x);
-  await press(page, '#dlg [data-act="fault-copy"]');
+    "df17 en: Publish over Studio's own fault opens the window at its Checks: the designer's sentence, then Copy the details,"
+    + " Archive and Close in that order, the keyboard in the window; no list, no publish, nothing written", x);
+  await press(page, PW + ' [data-act="fault-copy"]');
   const y = await look(page), clip = await copiedOf(page);
   await pause(COPIED_WAIT_MS);
   const y2 = await look(page);
@@ -501,7 +504,7 @@ async function faults(browser, root) {
     + " the button reads \"Details copied\" a moment, then \"Copy the details\" again; no toast", { clip, now: y.buttons, later: y2.buttons, toast: y.toast });
   check(x.rects.length === 4 && JSON.stringify(y.rects) === JSON.stringify(x.rects),
     "df23 en: the copy moves nothing: the window and its three buttons stand where they stood", { before: x.rects, after: y.rects });
-  if (y.shown) await press(page, '#dlg [data-act="cover-close"]');
+  if (y.shown) await press(page, PW + ' .foot [data-act="ed-x"]');
   const z = await look(page);
   const zOk = !z.shown && z.status === c.name + FAULT.en.line + " [" + FAULT.en.b[0] + "]" && z.statusAct.join() === "fault-copy";
   if (z.statusAct.length) await press(page, '#sbProblem [data-act="fault-copy"]');
@@ -519,10 +522,9 @@ async function faults(browser, root) {
   await press(page, "#discPublish");
   const w = await look(page);
   await page.evaluate(() => { window.__publishOk = true; });
-  await press(page, '#dlg [data-act="do-publish"]');
+  await press(page, PW + ' [data-act="do-publish"]');
   /* The window stays open over the landed publish until Close, the one press that ends it here, and the line is read after it. */
-  const up = (await look(page)).shown, closed = await press(page, '#dlg [data-act="cover-close"]');
-  await until(page, () => !document.querySelector("#scrim") || document.querySelector("#scrim").hidden, "the publish window to close").catch(() => null);
+  const up = (await look(page)).shown, closed = await press(page, PW + ' .foot [data-act="ed-x"]');
   await idle(page);
   const w2 = await look(page);
   check(w.shown && w.publishes && up && closed && !w2.shown && w.status === c.name + FAULT.en.line + " [" + FAULT.en.b[0] + "]" && w2.published === 1 && w2.status === "",
@@ -539,9 +541,9 @@ async function faults(browser, root) {
   await openIt(page);
   await press(page, "#discPublish");
   const p = await look(page);
-  await press(page, '#dlg [data-act="fault-copy"]');
+  await press(page, PW + ' [data-act="fault-copy"]');
   const p2 = await look(page), pclip = await copiedOf(page);
-  if (p2.shown) await press(page, '#dlg [data-act="cover-close"]');
+  if (p2.shown) await press(page, PW + ' .foot [data-act="ed-x"]');
   const p3 = await look(page);
   plantedFor = null;
   check(faultHolds(p, FAULT.pl) && p2.buttons[0] === FAULT.pl.copied && pclip.length === 1 && detailsHold(pclip[0], d2)
@@ -640,7 +642,7 @@ async function mends(browser, root) {
   await openIt(page);
   damage(c, GREW);
   await press(page, "#discPublish");
-  await press(page, '#dlg [data-act="cover-close"]');
+  await press(page, PW + ' .foot [data-act="ed-x"]');
   const before = await look(page);
   await mendOnDisk(page, c, whole);
   const after = await look(page);
@@ -697,7 +699,6 @@ const PLANTS = [
   { mark: "unplaced-kind", leg: "df3", rel: "src/studio.mjs", line: "  return null;" },
   { mark: "fault-plan", leg: "df17", rel: "src/studio.mjs", line: "  void 0;" },
   { mark: "fault-scrub", leg: "df16", rel: "src/studio.mjs", line: "  return (lines || []).map(String);" },
-  { mark: "dmg-close-focus", leg: "df5", rel: "ui/app.js", line: "      || null" },
   { mark: "finding-gone", leg: "df4", rel: "ui/app.js", line: "    return false;" },
   { mark: "df-drop", leg: "df0", rel: "tests/studio-damaged-file.mjs", line: "  void 0;" },
 ].filter((pl) => !ONE_PLANT || pl.mark === ONE_PLANT);

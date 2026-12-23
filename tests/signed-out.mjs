@@ -208,7 +208,7 @@ const toCatalog = async (page) => { await tap(page, '#tabs [data-act="to-project
 const beside = (page) => page.evaluate(() => {
   const seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden", out = [];
   if (!seen(document.querySelector("#main > .si-door[data-signin-door]"))) out.push("NO-DOOR");
-  for (const q of ["#rail", "#chrome", "#tabs", "#eds", "#undo", "#bulk", "#scrim", "#menuList", "#tabList", "#ctxMenu", "#acctPop", "#tourRoot", "#tourInvite", "#places", "#arrive", "#pressed", "#veil"])
+  for (const q of ["#rail", "#chrome", "#tabs", "#eds", "#undo", "#bulk", "#scrim", "#menuList", "#tabList", "#ctxMenu", "#acctPop", "#tourRoot", "#tourInvite", "#places", "#arrive", "#veil"])
     if (seen(document.querySelector(q))) out.push(q);
   document.querySelectorAll("[data-act], input, textarea, select, [tabindex='0']").forEach((e) => {
     if (!seen(e) || e.closest(".si-door")) return;

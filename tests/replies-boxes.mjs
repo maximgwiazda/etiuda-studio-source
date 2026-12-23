@@ -543,8 +543,6 @@ async function main() {
   };
   const names = () => items().map((b) => b.getAttribute("data-v"));
   const on = () => (doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute("data-v") || "" : "");
-  const pressedBox = node("#pressed");
-  pressedBox.hidden = false;                      /* a landed publish's box: an Escape any other handler hears shuts it */
   const kK = await shapedCard("Keys", [{ label: {}, text: { en: "One.", pl: "Jeden." } }, { label: {}, text: { en: "Dear , two.", pl: "Dwa." } }]);
   edOf(kK);
 
@@ -554,19 +552,19 @@ async function main() {
   type(ra, "{");
   const openA = /class="vr-menu vr-insm"/.test(holders[2].innerHTML), eA = key("Escape");
   esc.box = { open: openA, menu: P.S.vrIns, painted: holders[2].innerHTML, focused: doc.activeElement === ra, caret: ra.selectionStart,
-    value: ra.value, prevented: eA.defaultPrevented, pressed: pressedBox.hidden };
+    value: ra.value, prevented: eA.defaultPrevented };
   button("en", 0).focus();
   P.ACTS["vr-insert"](el({ "data-l": "en", "data-vr-at": "0" }));
   key("ArrowDown");
   const walkedB = on(), eB = key("Escape");
   esc.button = { walked: walkedB, menu: P.S.vrIns, painted: holders[0].innerHTML, focused: doc.activeElement === button("en", 0),
-    prevented: eB.defaultPrevented, pressed: pressedBox.hidden };
+    prevented: eB.defaultPrevented };
   field(ra, "Dear {, two.", 6);
   type(ra, "{");
   key("ArrowDown"); key("ArrowDown");
   const walkedC = on(), eC = key("Escape");
   esc.walked = { walked: walkedC, menu: P.S.vrIns, focused: doc.activeElement === ra, caret: ra.selectionStart, value: ra.value,
-    prevented: eC.defaultPrevented, pressed: pressedBox.hidden };
+    prevented: eC.defaultPrevented };
   await P.flush();
   P.S.sel = plainId; P.S.rp = null; P.S.vrIns = null;
   const bb = field(bodyBox, "Hello {", 7);
@@ -577,16 +575,15 @@ async function main() {
   key("ArrowDown");
   const walkedD = on(), eD2 = key("Escape");
   esc.body = { open: openD, shut: bodyShut, walked: walkedD, menu: P.S.vrIns, focused: doc.activeElement === bb, caret: bb.selectionStart,
-    value: bb.value, prevented: eD.defaultPrevented && eD2.defaultPrevented, pressed: pressedBox.hidden };
+    value: bb.value, prevented: eD.defaultPrevented && eD2.defaultPrevented };
   check(esc.box.open && esc.box.menu === null && esc.box.painted === "" && esc.box.focused && esc.box.caret === 6
-        && esc.box.value === "Dear {, two." && esc.box.prevented && esc.box.pressed === false
+        && esc.box.value === "Dear {, two." && esc.box.prevented
         && esc.button.walked !== "" && esc.button.menu === null && esc.button.painted === "" && esc.button.focused
-        && esc.button.prevented && esc.button.pressed === false
+        && esc.button.prevented
         && esc.walked.walked !== "" && esc.walked.menu === null && esc.walked.focused && esc.walked.caret === 6
-        && esc.walked.value === "Dear {, two." && esc.walked.prevented && esc.walked.pressed === false
+        && esc.walked.value === "Dear {, two." && esc.walked.prevented
         && esc.body.open && esc.body.shut.menu === null && esc.body.shut.painted === "" && esc.body.walked !== ""
-        && esc.body.menu === null && esc.body.focused && esc.body.caret === 7 && esc.body.value === "Hello {" && esc.body.prevented
-        && esc.body.pressed === false,
+        && esc.body.menu === null && esc.body.focused && esc.body.caret === 7 && esc.body.value === "Hello {" && esc.body.prevented,
     "rx19 Escape shuts the menu and nothing else, the hand left in the box at its caret or handed back to the box or the"
     + " button that opened it, on a reply and on the body: " + JSON.stringify(esc));
 

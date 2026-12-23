@@ -236,7 +236,7 @@ const handlers = {
   closeQuit: async () => { QUIT++; return { ok: true }; },
   resetDefaults: async () => { SENT.push({ verb: "resetDefaults" }); return RESET_REFUSED ? { error: "refused" } : { reset: true, prefs: {}, lang: "en" }; },
   removeLang: (d, code, sure) => { SENT.push({ verb: "removeLang" }); return wire(S.removeLang(d, code, sure)); },
-  publishPlan: async (d) => { SENT.push({ verb: "publishPlan" }); return d === PUB ? wire(S.publishPlan(d)) : { error: "not here" }; },
+  publishPlan: async (d) => { SENT.push({ verb: "publishPlan" }); return d === PUB ? wire(S.publishPlan(d).then((p) => Object.assign(p, { licence: null, teams: [{ team: "t-0123456789abcdef" }] }))) : { error: "not here" }; },
   publish: (d, o) => { SENT.push({ verb: "publish" }); return wire(S.publishProject(d, { leadNotes: o.leadNotes, coverShowed: o.coverShowed })); },
   changesSince: async (d) => { const r = await wire(S.changesSince(d)); CHANGES = r.list || []; return r; },
   undoChange: (d, n, spot, sure) => { SENT.push({ verb: "undoChange", n }); return wire(S.undoChange(d, n, spot, sure)); },
@@ -463,12 +463,12 @@ try {
     const page = await boot(browser, "en"), body = ' textarea[data-f="body"][data-l="en"]', words = "Held over the publish.";
     const press = async (name, attrs, ms) => { await page.evaluate((a, m) => { const b = document.createElement("button"); b.setAttribute("data-act", a);
       Object.keys(m).forEach((k) => b.setAttribute(k, m[k])); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, name, attrs || {}); await settle(page, ms || 700); };
-    const lines = () => page.evaluate(() => ({ up: !!document.querySelector("#dlg #prGo"), text: (document.querySelector("#dlg") || {}).textContent || "" }));
-    const eds1 = await T(page, "Editors with unsaved changes: {N}. Those changes are not published.", { N: 1 });
+    const lines = () => page.evaluate(() => { const e = document.querySelector('.edw[data-kind="publish"]'), up = !!e && e.getClientRects().length > 0; return { up, text: up ? e.textContent : "" }; });
+    const eds1 = await T(page, "One editor has unsaved changes. They are not published."), PW = '.edw[data-kind="publish"]';
     const sorry = await T(page, "An editor of this catalog has unsaved changes. Save or cancel them first.");
     await press("publish");
     const none = await lines();
-    await tap(page, '#dlg [data-act="cover-close"]'); await settle(page);
+    await tap(page, PW + ' [data-act="ed-x"]'); await settle(page);
     /* one finding answered in Review, written at once */
     await press("disc-review", {}, 900);
     await press("stk-a", { "data-a": "no" });
@@ -485,18 +485,18 @@ try {
     const after = await lines(), back = replyIn(q.dir, q.b).body.en;
     await press("pr-undo", { "data-n": String(add && add.n) });
     const held = { on: !!replyIn(q.dir, q.a), said: (await lines()).text.indexOf(sorry) >= 0, value: await valueOf(page, w + body) };
-    await settle(page, 1100); /* Confirm takes no press for the window's first second */
+    await settle(page, 1100); /* Publish takes no press for a plan's first second */
     await press("do-publish", {}, 300);
-    /* the window stays after the press until Close: Escape, as a person's would */
-    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    await page.waitForFunction(() => !document.querySelector("#dlg #prGo"), { timeout: 15000 });
+    /* the window stays after the press; its number then moves on */
+    await page.waitForFunction((q) => /rev\s2/.test((document.querySelector(q + " .pb-rev") || {}).textContent || ""), { timeout: 15000 }, PW);
+    await tap(page, PW + ' .foot [data-act="ed-x"]');
     await settle(page, 500);
     const landed = { rev: (await S.openProject(q.dir)).project.rev, value: await valueOf(page, w + body), dirty: await dirty(page, w), disk: (replyIn(q.dir, q.a) || { body: {} }).body.en };
-    /* back in the window: its button brings the editor forward and puts the window away */
+    /* back in the window: its button brings the editor forward beside it */
     await press("publish");
     const again = await lines();
-    await tap(page, '#dlg [data-act="pr-eds"]'); await settle(page, 400);
-    const shownNow = { up: await shown(page, w), cover: (await lines()).up };
+    await tap(page, PW + ' [data-act="pr-eds"]'); await settle(page, 400);
+    const shownNow = { up: await shown(page, w), beside: (await lines()).up };
     await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
     const saved = { disk: (replyIn(q.dir, q.a) || { body: {} }).body.en, dirty: await dirty(page, w), note: await noteIn(page, w),
       said: await page.evaluate((x) => { const e = document.querySelector(x + " [data-err]"); return e ? e.textContent : ""; }, w) };
@@ -504,7 +504,7 @@ try {
     check("es38", none.up && !has(none, "unsaved changes") && opened.up && has(opened, eds1)
       && back === "A spare rope is in the shed." && has(after, eds1)
       && held.on && held.said && held.value === words && landed.rev === 1 && landed.value === words && landed.dirty && landed.disk === "The lamp is lit at dusk."
-      && has(again, eds1) && shownNow.up && !shownNow.cover && saved.disk === words && !saved.dirty && !saved.note && !saved.said,
+      && has(again, eds1) && shownNow.up && shownNow.beside && saved.disk === words && !saved.dirty && !saved.note && !saved.said,
       "Publish opens over an unsaved editor after an answer in Review and counts the editor; the editor keeps its words through an Undo, the publish and the re-read, and saves after it",
       { none: none.up, opened: { up: opened.up, eds: has(opened, eds1) }, edit: edit && edit.n, add: add && add.n, back, after: { eds: has(after, eds1) }, held, landed, again: has(again, eds1), shownNow, saved });
     errs.push(...page.__errs); await page.close(); BOOT = HOME; PUB = "";

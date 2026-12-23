@@ -657,7 +657,7 @@ let doorButtonsWere = false;
 
   /* ---- the licence (board 936, S6) ---------------------------------------------------------------------------------------
    * A COVER OF ITS OWN, reached from Settings' foot beside the About, since Settings is at its height limit (the tour row's
-   * note). It says what this Studio holds, as the shell reads it: the licence publishing acts on (the publish cover's own
+   * note). It says what this Studio holds, as the shell reads it: the licence publishing acts on (the publish window's own
    * line), the relay grant held for this key and the day it ends, which the lead sees nowhere else (the lead's-month review),
    * and when the quiet check last answered. Where nobody is signed in and a provider is offered, the way to a seat is the
    * door's Sign in; with none offered there is no way in from here. The words are the engineer's draft in both languages, for
@@ -1126,7 +1126,7 @@ let doorButtonsWere = false;
   }
   /* AT A PAID ACT (decision 16): a Studio nobody signed in to works as an unlicensed one does, and where publishing,
      statistics or proposals wait in the pause's sentence, the way to sign in stands beside it. */
-  const signInBeside = () => (S.err && S.err.why === "paused" && signInOffered().length && !signedIn()
+  const signInBeside = (err) => (((err === undefined ? S.err : err) || {}).why === "paused" && signInOffered().length && !signedIn()
     ? ' <button class="btn sm" data-act="door-open">' + esc(T("Sign in")) + "</button>" : "");
   /* plant:admin-paid stood on paidWaits, which is gone with the evaluation screens; the mark stays until the plant guard has a way to retire one. */
 
@@ -1885,10 +1885,10 @@ let doorButtonsWere = false;
     S.hist = null; S.arch = null;
     if (S.undo && S.undo.n) S.undo = null; /* the list of changes began again with that publish, and its numbers with it */
   }
-  /** The Publish window has said it, so the notice of that catalog's revision is not given after it. */
-  function unsentTold() {
-    if (!S.plan || !S.plan.newer || !S.plan.newer.unsent) return;
-    const dir = S.plan.dir;
+  /** The publish window has said it of its `plan`, so the notice of that catalog's revision is not given after it. */
+  function unsentTold(plan) {
+    if (!plan || !plan.newer || !plan.newer.unsent) return;
+    const dir = plan.dir;
     lapseTold((S.lapseDue || []).filter((x) => x.step === "unsent" && samePath(x.dir, dir)));
   }
   /* The lead closed the notice: each step it showed is told, and only then (shell/main.js studio:relay-lapse-seen). */

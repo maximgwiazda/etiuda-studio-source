@@ -333,7 +333,7 @@
     /* THE AWAITING STATE ON THE CARDS SCREEN (board 544). The language arrives as its CODE
        since board 532 - two capitals, which cannot inflect and need not - so the Polish puts it
        behind the preposition the English puts it behind and neither has a case to get wrong.
-       The strip's own sentence is the publish cover's, further down this file, rather than a
+       The strip's own sentence is the publish window's, further down this file, rather than a
        second wording of one state. */
     "awaiting {LANG}": "czeka na {LANG}",
     "Show all": "Pokaż wszystkie",
@@ -343,8 +343,6 @@
     "What is wrong": "Co jest nie tak",
     "Error": "Błąd",
     "Warning": "Ostrzeżenie",
-    "Errors must be fixed, or explained in a note, before publishing.":
-      "Przed publikacją błędy trzeba poprawić albo wyjaśnić w notatce.",
     /* THE LIST'S THIRD KIND (board 544). `Czeka` is the third severity's pill beside Błąd and
        Ostrzeżenie, and it is the one word on the segment that filters to it, because the pill
        and the filter item name the same thing and two words for it would be two things. The
@@ -352,22 +350,10 @@
        written yet is a state - and it is the same sentence the wizard's pane says. */
     "Awaiting": "Czeka",
     "the whole catalog": "cały katalog",
-    "The catalog can be published without it.": "Katalog można opublikować bez niego.",
 
-    /* The publish cover, from the canvas's publish-pl screen, word for word, with the heading
-       as the copywriter corrected it: the colon goes and the noun the name belongs to carries it. */
-    "Publish {name}": "Publikacja katalogu {name}",
-    /* The line under that title (board 873): every desk that reads the folder is offered the edition. */
-    "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.":
-      "Każde stanowisko, które czyta ten folder, dostanie propozycję wczytania tej wersji, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
-    "The checks ran on the draft as it is now.":
-      "Kontrola objęła szkic w obecnej postaci.",
-    /* Said in the landed bubble only when the edition went out and the catalog's own record could not take it; the designer's words. */
+    /* Said in the publish window only when the edition went out and the catalog's own record could not take it; the designer's words. */
     "The catalog's own record could not be updated, so Studio still shows the previous revision and date. Desks receive this one as usual, nothing is lost, and the next publish puts the record right.":
       "Nie udało się zaktualizować zapisu w katalogu, więc Studio nadal pokazuje poprzednią wersję i datę. Stanowiska dostają nową wersję jak zwykle, nic nie zginęło, a następna publikacja poprawi zapis.",
-    /* Said with the counts only when Publish found the catalog changed while the cover was open; the designer's words. */
-    "The catalog changed while this was open, so nothing was published. The counts show it as it is now, and Confirm publishes it as it stands.":
-      "Katalog zmienił się, gdy to okno było otwarte, więc nic nie opublikowano. Liczby pokazują jego obecny stan, a Potwierdź opublikuje go w tej postaci.",
     /* WHAT THE DRAFT IS AWAITING, IN ITS TWO SHAPES (board 538, the copywriter's pass).
        `langName()` hands {LANG} over nominative and capitalised - Angielski, Polski, or an
        unknown code in capitals - so it cannot inflect inside a clause: Polish takes it as a
@@ -384,94 +370,37 @@
     "Revision": "Wersja",
     /* Polish 03, item 9: the label of the note publishing over errors needs. Placeholder Polish
        for the copywriter. */
-    "Why these can go out as they are": "Dlaczego mogą wyjść w tej postaci",
-    /* The lead's note for an edition. */
-    "Note for this revision": "Notatka do tej wersji",
-    "What the agents should know about this revision": "Co konsultanci powinni wiedzieć o tej wersji",
-    "Shown to each agent when the revision loads, in their language where there is one, and kept in the archive.":
-      "Pokazywana każdemu członkowi zespołu po wczytaniu wersji, w jego języku, o ile notatkę w nim napisano, i zachowywana w archiwum.",
     "Writes to": "Miejsce zapisu",
     "File name": "Nazwa pliku",
-    "Every desk will list the catalog under this name.":
-      "Pod tą nazwą katalog pojawi się na każdym stanowisku.",
-    "Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.":
-      "Każde stanowisko w zespole samo wczyta tę wersję, między rozmowami. Inne stanowiska, które czytają ten folder, najpierw o to zapytają.",
     "Cancel": "Anuluj",
 
     /* THE PRESS, the Publishing window: its words are the designer's placeholders and
        the Polish is the engineer's, written from what each line is for; both are the copywriter's to replace. */
-    "{N} reply changed": "{N} odpowiedź zmieniona",
-    "{N} replies changed": "{N} odpowiedzi zmienionych",
-    "{N} reply retired": "{N} odpowiedź wycofana",
-    "{N} replies retired": "{N} odpowiedzi wycofanych",
-    "{N} reply as in rev {REV}": "{N} odpowiedź jak w wer. {REV}",
-    "{N} replies as in rev {REV}": "{N} odpowiedzi jak w wer. {REV}",
-    "{N} reply goes out in rev {REV}": "{N} odpowiedź wychodzi w wer. {REV}",
-    "{N} replies go out in rev {REV}": "{N} odpowiedzi wychodzi w wer. {REV}",
-    "{N} reply, new": "{N} odpowiedź, nowa",
-    "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
-    "The first revision of {name}": "Pierwsza wersja katalogu {name}",
-    "Since rev {REV}: nothing yet": "Od wer. {REV}: jeszcze nic",
     "Findings": "Uwagi",
-    "Before publishing": "Przed publikacją",
     "{A} of {B}": "{A} z {B}",
-    "Every reply has its text in each language.": "Każda odpowiedź ma treść we wszystkich językach.",
-    "The name every desk lists it under.": "Pod tą nazwą katalog widnieje na każdym stanowisku.",
     /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
        way to retire one. */
-    "Where it goes": "Dokąd trafia",
-    /* Where it goes, the pane: the designer's words. The people counted take Polish's three forms; the computers stand after a colon. */
     "led by {PERSON}": "prowadzi: {PERSON}",
-    "person, on 1 computer": "osoba, komputery: 1",
-    "person, on {M} computers": "osoba, komputery: {M}",
-    "people, on {M} computers": "osób, komputery: {M}",
-    /* after the press */
-    "of {M} computers has revision {REV}": "z {M} komputerów ma już wersję {REV}",
-    "of {M} computers have revision {REV}": "z {M} komputerów ma już wersję {REV}",
-    "of 1 computer has revision {REV}": "z 1 komputera ma już wersję {REV}",
-    "Revision {REV} is on the team's only computer.": "Wersja {REV} jest już na jedynym komputerze zespołu.",
-    "Not yet loaded on {N} computer": "Jeszcze bez wersji {REV}, komputery: {N}",
-    "Not yet loaded on {N} computers": "Jeszcze bez wersji {REV}, komputery: {N}",
-    "Show the names": "Pokaż osoby",
-    "All {M} computers have revision {REV}": "Wersja {REV} jest już na wszystkich komputerach ({M})",
+    /* after a publish to a folder */
     "Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations.":
       "Wersja {REV} jest już w folderze. Każdy komputer sam wczytuje ją stamtąd, między rozmowami.",
     "Revision {REV} is in the folder. Each computer offers it, and its user decides.":
       "Wersja {REV} jest już w folderze. Każdy komputer zaproponuje jej wczytanie, a decyzja należy do użytkownika.",
-    "Computers on the team: {N}": "Komputery w zespole: {N}",
     "{N} more is named and not admitted yet.": "Oczekujące na przyjęcie: {N}.",
     "{N} more are named and not admitted yet.": "Oczekujące na przyjęcie: {N}.",
-    "Enter publishes; Esc goes back to the replies.": "Enter publikuje, Esc wraca do odpowiedzi.",
-    /* The foot of a cover an old variable stops, which offers no Confirm for Enter to press. */
-    "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
-    "Publishing rev {n}": "Publikowanie wersji {n}",
-    /* The designer's words: the title after a publish, by where the revision is. */
-    "Revision {N} is published.": "Wersja {N} została opublikowana.",
-    "Revision {N} is being sent.": "Wersja {N} jest wysyłana.",
+    /* The designer's words: a revision that has not left this computer. */
     "Revision {N} is saved, not yet sent.": "Wersja {N} jest zapisana, jeszcze niewysłana.",
     /* The copywriter's words */
     "The folder already held revision {N} of this catalog, newer than the one here, so this one was given a higher number.":
       "W folderze była już wersja {N} tego katalogu, nowsza niż tutaj, więc ta otrzymała wyższy numer.",
     /* The designer's words: a newer revision the team holds, said in the publish window, and its mark in the Archive. */
-    "The team already has revision {NEW}, published from another computer. This draft was made from revision {OLD}, so publishing it removes any changes made since then that were not restored.":
-      "Zespół ma już wersję {NEW}, opublikowaną z innego komputera. Ten szkic powstał z wersji {OLD}, więc jego publikacja usunie wprowadzone od tamtej pory zmiany, których nie przywrócono.",
-    "To keep them, restore them from revision {NEW} in the Archive first.":
-      "Aby je zachować, należy najpierw przywrócić je z wersji {NEW} w Archiwum.",
     "Revision {NEW} cannot be opened on this computer yet, so its changes cannot be brought into this draft for now.":
       "Wersji {NEW} nie można jeszcze otworzyć na tym komputerze, więc jej zmian nie da się na razie przenieść do szkicu.",
-    "The team already has revision {NEW}, published from another computer. Publishing this draft replaces it and removes any of its changes that were not restored.":
-      "Zespół ma już wersję {NEW}, opublikowaną z innego komputera. Publikacja tego szkicu zastąpi ją i usunie te z jej zmian, których nie przywrócono.",
     "Published from another computer": "Opublikowano z innego komputera",
     "Revision {N} from this computer was not sent, because the team already had a revision {N} from another computer. Both are in the Archive: this computer's is marked “Not sent to the team”, the other's “Published from another computer”. Publishing the draft makes revision {NEXT} with what the draft holds now, so anything in either revision that is not in the draft will not reach the team. To keep it, restore it from the Archive first.":
       "Wersja {N} z tego komputera nie została wysłana, ponieważ zespół miał już wersję {N} z innego komputera. Obie są w Archiwum: wersja z tego komputera jest oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”. Publikacja szkicu utworzy wersję {NEXT} z tym, co szkic zawiera teraz, więc to, czego w nim nie ma, a było w którejś z tych wersji, nie trafi do zespołu. Aby to zachować, należy najpierw przywrócić to z Archiwum.",
     "Not sent to the team": "Nie wysłano do zespołu",
-    "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.":
-      "Każdy komputer w zespole sam wczyta tę wersję, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.",
-    "Every computer on the team is offered this revision, and nothing changes for anyone until they accept it.":
-      "Każdy komputer w zespole dostanie propozycję wczytania tej wersji, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
     "The team has another revision": "Zespół ma inną wersję",
-    "Revision {EDITION}.": "Wersja {EDITION}.",
-    "Open the archive": "Otwórz archiwum",
 
     /* ---- THE COPYWRITER'S WORDS, SECOND PASS -------------------------------------------------
        Everything from here to the engine's section is `copywriter-studio-pass-2.md`, landed in
@@ -678,7 +607,7 @@
     "no": "nie",
     /* After a colon the phrase is a label rather than a predicate, so it agrees with nothing;
        the same device as the archive's `Dotąd w archiwum {REVISIONS}.` above. */
-    /* Not Zmień, which the publish cover already uses as its imperative. */
+    /* Not Zmień, which the publish window already uses as its imperative. */
     "What changes": "Co się zmienia",
     "Accept": "Przyjmij",
     "Reject": "Odrzuć",
@@ -724,7 +653,7 @@
        THE FOUR CHIPS ARE PAST PARTICIPLES IN BOTH LANGUAGES and neuter plural in Polish, so
        each agrees with nothing and reads the same over a card, a tag and a catalog field.
        The English is Added/Changed rather than the frame's New/Change because `Change` is
-       already a key of this table and already means Zmień, the publish cover's imperative:
+       already a key of this table and already means Zmień, the publish window's imperative:
        one English word cannot be an imperative on one screen and a noun on another. */
     "Added": "Dodane",
     "Changed": "Zmienione",
@@ -1412,7 +1341,6 @@
     /* A replace refused because a ticked row no longer holds the text its preview showed. */
     "Nothing was replaced, because some of the text has changed since the search. The list now shows the current text. Check what is ticked, then select Replace the ticked again.":
       "Niczego nie zamieniono, ponieważ od czasu wyszukania część tekstu się zmieniła. Lista pokazuje teraz aktualny tekst. Należy sprawdzić, co jest zaznaczone, i ponownie wybrać Zamień zaznaczone.",
-    "Editors with unsaved changes: {N}. Those changes are not published.": "Edytory z niezapisanymi zmianami: {N}. Te zmiany nie zostaną opublikowane.",
     "Show the editors": "Pokaż edytory",
     "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
     "“{TITLE}” was deleted elsewhere, so its title was not changed.": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej tytułu nie zmieniono.",
@@ -1595,8 +1523,6 @@
       "Wszystkie nieopublikowane zmiany; tutaj dodana zmienna. <b>Cofnij</b> wycofuje tylko tę jedną zmianę. Proszę kliknąć <b>Cofnij</b>.",
     "With a team":
       "Gdy jest zespół",
-    "The practice catalog has no team, so the window asks for one. With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.":
-      "Katalog do ćwiczeń nie ma zespołu, więc okno najpierw o niego pyta. Gdy zespół jest, okno pokazuje kontrolę, a <b>Potwierdź</b> wysyła wersję wszystkim członkom zespołu. Przy pierwszej wersji stanowisko pyta przed wczytaniem; kolejne wczytują się same, między rozmowami. Proszę kliknąć <b>Anuluj</b>.",
     "Keeps every published revision, to compare two or bring one back to the draft. It is empty until the first publish. Click <b>Archive</b>.":
       "Przechowuje każdą opublikowaną wersję: dwie można porównać, a wybraną przywrócić do szkicu. Do pierwszej publikacji jest puste. Proszę kliknąć <b>Archiwum</b>.",
     "Once a team uses the catalog: which replies are sent, which never are, and who has the newest revision. Click <b>Statistics</b>.":
@@ -1623,8 +1549,6 @@
       "Następne kroki dotyczą tego katalogu. Proszę kliknąć jego kartę, aby iść dalej.",
     "Every catalog this Studio holds, with the state of its draft and its findings. The tour needs the practice catalog. Click <b>Add the practice catalog</b>.":
       "Wszystkie katalogi w tym Studiu, ze stanem szkicu i uwagami. Przewodnik potrzebuje katalogu do ćwiczeń. Proszę kliknąć <b>Dodaj katalog do ćwiczeń</b>.",
-    "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.":
-      "Gdy zespół jest, okno pokazuje kontrolę, a <b>Potwierdź</b> wysyła wersję wszystkim członkom zespołu. Przy pierwszej wersji stanowisko pyta przed wczytaniem; kolejne wczytują się same, między rozmowami. Proszę kliknąć <b>Anuluj</b>.",
     "Add the practice catalog":
       "Dodaj katalog do ćwiczeń",
     "Close the practice catalog":
@@ -2278,7 +2202,7 @@
     "The licence file could not be read just now, perhaps because another program has it open. Publishing goes on as normal, and Studio tries again at its next look.":
       "Nie udało się teraz odczytać pliku licencji, być może dlatego, że ma go otwartego inny program. Publikowanie działa normalnie, a Studio spróbuje ponownie przy następnym sprawdzeniu.",
     /* A trial is a signed licence (src/licence.mjs TRIAL_KIND). The second is the one calm sentence after a trial's end,
-       said on the publish cover and as the refusal of publishing, statistics and proposals alike (TRIAL_PAUSED). */
+       said on the publish window and as the refusal of publishing, statistics and proposals alike (TRIAL_PAUSED). */
     "Trial licence until {DATE}": "Licencja próbna do dnia {DATE}",
     /* Review xi: a licence held by sign-in whose organisation, seats and updates the service has
        not said. The copywriter's words. */
@@ -2597,8 +2521,6 @@
     "{CARDS}. {FINDINGS}, unfixed since the last publish.":
       "{CARDS}. {FINDINGS}, bez poprawek od ostatniej publikacji.",
     "{CARDS}. {FINDINGS}.": "{CARDS}. {FINDINGS}.",
-    "No findings": "Brak uwag",
-    "None stops publishing.": "Żadna nie wstrzymuje publikacji.",
 
     /* THE AUDIT PACK'S SCREEN AND THE FOLDER IT WRITES (board 606, 2026-09-20). Every pair below
        is the lead engineer's draft rather than the copywriter's, as the review queue's five notes were on
@@ -3014,9 +2936,7 @@
     "A team led by somebody else receives the catalog once its team leader accepts.": "Zespół, który prowadzi ktoś inny, otrzyma katalog, gdy jego lider go przyjmie.",
     "After accepting, that leader can also make their own copy of the catalog.": "Po przyjęciu lider może też utworzyć własną kopię katalogu.",
     "After accepting, you can also make your own copy of the catalog.": "Po przyjęciu można też utworzyć własną kopię katalogu.",
-    "1 team": "1 zespół",
     "sent": "wysłano",
-    "Teams led by others: {N}": "Zespoły innych liderów: {N}",
     "You are no longer a team leader on this licence. New revisions no longer reach this team.": "To konto nie ma już roli lidera zespołu w tej licencji. Nowe wersje nie docierają już do tego zespołu.",
     "{PERSON} is no longer a team leader and can no longer publish this catalog.": "{PERSON} nie jest już liderem zespołu i nie może publikować tego katalogu.",
     "{PERSON} stopped sending this catalog.": "Ten katalog nie jest już wysyłany. Decyzja autora: {PERSON}.",
@@ -3084,30 +3004,14 @@
     "It leaves the Library on every team member's desk, and no new revision reaches them.": "Katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadna nowa wersja.",
     "The other teams keep it.": "Pozostałe zespoły go zachowają.",
     "Adding it to the team again restores it.": "Wraca po ponownym dodaniu do zespołu.",
-    "Every computer on the {N} teams loads this revision by itself, between conversations.": "Każdy komputer w zespołach ({N}) wczyta tę wersję samodzielnie, między rozmowami.",
-    "{N} teams": "Zespoły: {N}",
-    "computer": "komputer",
-    "computers": "komputerów",
-    "{N} computer": "komputery: {N}",
-    "{N} computers": "komputery: {N}",
-    "Revision {N} is published": "Wersja {N} została opublikowana",
-    "Revision {N} is published to {A} of {B} teams": "Wersja {N} opublikowana, zespoły: {A} z {B}",
-    "Each computer loads it by itself, between conversations.": "Każdy komputer wczyta ją samodzielnie, między rozmowami.",
-    "Studio sends it to the remaining team by itself. This window can be closed.": "Do pozostałego zespołu Studio wyśle ją samo. To okno można zamknąć.",
-    "Studio sends it to the remaining teams by itself. This window can be closed.": "Do pozostałych zespołów Studio wyśle ją samo. To okno można zamknąć.",
-    "Where it went": "Dokąd trafiła",
     "not sent yet": "jeszcze nie wysłano",
-    "{N} reply went out in {REV}": "Odpowiedzi w {REV}: {N}",
-    "{N} replies went out in {REV}": "Odpowiedzi w {REV}: {N}",
     "Etiuda's servers cannot be reached just now.": "Serwery Etiudy są teraz niedostępne.",
     "This team's files on this computer cannot be saved just now.": "Plików tego zespołu nie można teraz zapisać na tym komputerze.",
     "No revision has reached it yet.": "Nie dotarła do niego jeszcze żadna wersja.",
     "Each team added receives the first revision when it is published.": "Każdy dodany zespół otrzyma pierwszą wersję, gdy zostanie opublikowana.",
     "The catalog no longer goes to {TEAM}. The other teams keep it.": "Katalog nie trafia już do zespołu {TEAM}. Pozostałe zespoły go zachowują.",
     "Computers that already use this catalog load this revision by themselves, between conversations. The others ask first.": "Komputery, na których ten katalog jest już używany, wczytają tę wersję samodzielnie, między rozmowami. Pozostałe najpierw o to zapytają.",
-    "Each computer asks before it loads this revision.": "Każdy komputer zapyta przed wczytaniem tej wersji.",
     "rev {REV} published to {A} of {B} teams": "wer. {REV} opublikowana, zespoły: {A} z {B}",
-    "Computers on the {N} teams: {M}": "Komputery w zespołach ({N}): {M}",
     "Take as a base": "Użyj jako podstawy",
     /* A team another computer of the leader's reached first, and what leaves Review with a team. */
     "This team has a different revision, published from another computer.": "Ten zespół ma inną wersję, opublikowaną z innego komputera.",
@@ -3279,12 +3183,6 @@
     "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place": "pole {N} jest puste w języku {CODE}, więc stanowiska je pominą, a każde następne przesunie się o miejsce wyżej",
     "Found in its keywords": "Znaleziona w słowach kluczowych",
     "Found in its note": "Znaleziona w notatce",
-    "Cannot sign this revision": "Nie można podpisać tej wersji",
-    "Signing unavailable": "Podpis niedostępny",
-    "Earlier revisions of this catalog were signed. This computer cannot sign now, so this revision cannot be published.":
-      "Wcześniejsze wersje tego katalogu były podpisane. Ten komputer nie może teraz podpisywać, więc tej wersji nie można opublikować.",
-    "This computer could not sign, so the revision is published unsigned.":
-      "Ten komputer nie mógł podpisać, więc wersja zostanie opublikowana bez podpisu.",
     "Not published. Earlier revisions of this catalog were signed, and this computer cannot sign now. Sign in again to restore signing.":
       "Nie opublikowano. Wcześniejsze wersje tego katalogu były podpisane, a ten komputer nie może teraz podpisywać. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
     /* The New card cover's text box once a shape is chosen (E2): it holds the card's first reply. The lead engineer's
@@ -3526,18 +3424,13 @@
     "Add a category": "Dodaj kategorię",
     "Correct in Quick facts": "Popraw w Szybkich faktach",
     "Leave as it is": "Zostaw bez zmian",
-    /* A damaged catalog file, the catalog's state in place of the publish window, the status text and the Library's Checks: the designer's. */
-    "This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.":
-    "Plik tego katalogu jest uszkodzony, więc nie można go opublikować. Należy przywrócić wersję z Archiwum albo ponownie otworzyć plik.",
+    /* A damaged catalog file, the catalog's state in the status text and the Library's Checks: the designer's. */
     "Open the Archive": "Otwórz Archiwum",
-    "Open the file again": "Otwórz plik ponownie",
     "{CATALOG} · the file is damaged": "{CATALOG} · plik jest uszkodzony",
     "{CATALOG} · the damaged file was replaced without the latest changes. The damaged one is kept as {FILE}.":
       "{CATALOG} · uszkodzony plik zastąpiono wersją bez ostatnich zmian. Uszkodzony zachowano jako {FILE}.",
     "file damaged": "plik uszkodzony",
-    /* Studio's own fault, which stops the publish, in place of the publish window and in the status text: the designer's. */
-    "This catalog's draft is damaged, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.":
-    "Szkic tego katalogu jest uszkodzony, więc nie można go opublikować. Nic nie zmieniono. Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wersję z Archiwum.",
+    /* Studio's own fault, which stops the publish, in the publish window and in the status text: the designer's. */
     "Copy the details": "Skopiuj szczegóły",
     "Details copied": "Skopiowano szczegóły",
     "{CATALOG} · Studio's own error stops publishing": "{CATALOG} · błąd Studia wstrzymuje publikację",
@@ -4602,10 +4495,6 @@
     "Copies these details as plain text, to paste into a message to support.": "Kopiuje te dane jako zwykły tekst do wklejenia w wiadomości do pomocy technicznej.",
     "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.":
       "Wszystkie miejsca w licencji są zajęte, więc nie zaproszono tej osoby ({NAME}). Właściciel licencji może dodać miejsca albo zwolnić jedno z menu, w Ustawieniach, w części Konto.",
-    "{CATALOG} is not assigned to a team": "Katalog {CATALOG} nie jest przypisany do żadnego zespołu",
-    "Publishing sends a catalog to a team.": "Publikacja wysyła katalog do zespołu.",
-    "Publishing sends a catalog to a team. Assign it to an existing team or create a new one.": "Publikacja wysyła katalog do zespołu. Należy przypisać go do istniejącego zespołu lub utworzyć nowy.",
-    "{CATALOG} is assigned to {TEAM} and ready to publish.": "Katalog {CATALOG} przypisano do zespołu {TEAM} i można go opublikować.",
     "The teams file cannot be read, so no invitation was made.": "Nie udało się odczytać pliku zespołów, więc zaproszenia nie utworzono.",
     "A name and a role. It is kept in the team file and shown to every team member.": "Imię i nazwisko oraz stanowisko służbowe. Zostaje zapisane w pliku zespołu i jest widoczne dla każdego członka zespołu.",
     "no team yet": "jeszcze bez zespołu",
@@ -4637,16 +4526,13 @@
     "Catalog {NAME}. {CHIPS}. Enter opens it.": "Katalog {NAME}. {CHIPS}. Enter otwiera katalog.",
     "Catalog {NAME}, closed. {CHIPS}.": "Katalog {NAME}, zamknięty. {CHIPS}.",
     "{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.": "{TEAM}. Komputery: {N}. Komputery z nową wersją: {K}. Enter otwiera Zespół.",
-    /* Publishing, one dot a computer (the designer's words): under the field in the window, and on the Overview's team card. */
-    "Sending to Etiuda's servers…": "Wysyłanie na serwery Etiudy…",
+    /* Publishing, one dot a computer (the designer's words): under the field on the Overview's team card. */
     "{K} of {N} computers have it": "Komputery, które mają tę wersję: {K} z {N}",
     "{K} of 1 computer has it": "Komputer z tą wersją: {K} z 1",
     "All {N} computers have it": "Tę wersję mają wszystkie komputery ({N})",
     "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.":
       "Zapisano na tym komputerze. Studio wyśle wersję przy najbliższym połączeniu, chyba że wcześniej nową opublikuje inny komputer.",
     "The team's one computer has it": "Jedyny komputer w zespole ma tę wersję",
-    "Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.": "Wersja jest gotowa na serwerach Etiudy. Etiuda Desk zaproponuje ją na każdym komputerze, który dołączy do zespołu.",
-    "Written to {FOLDER}.": "Zapisano w folderze {FOLDER}.",
     "{DESK}: rev {N}, the newest": "{DESK}: wersja {N}, najnowsza",
     "{DESK}: rev {N}, an older one": "{DESK}: wersja {N}, starsza",
     "catalogs: {N}": "katalogi: {N}",
@@ -5503,12 +5389,93 @@
     "Kept in {DIR}": "Folder: {DIR}",
     "This catalog is empty.": "Ten katalog jest pusty.",
     "Write the first reply, or bring in replies written elsewhere.": "Można napisać pierwszą odpowiedź albo zaimportować gotowe.",
+    /* The publish window (ui/publish-window.js): the designer's words, a counted one with its few form below. */
+    "Publish ##window": "Publikacja",
+    "Changes": "Zmiany",
+    "Checks": "Kontrola",
+    "First revision": "Pierwsza wersja",
+    "Nothing new": "Bez zmian",
+    "New ##publish": "Nowe",
+    "Retired ##publish": "Wycofane",
+    "Other changes": "Inne zmiany",
+    "rev {REV} ##publish": "wersja {REV}",
+    "{N} computer ##publish": "{N} komputer",
+    "{N} computers ##publish": "{N} komputerów",
+    "{N} person": "{N} osoba",
+    "{N} people": "{N} osób",
+    "{N} team ##publish": "{N} zespół",
+    "{N} teams ##publish": "{N} zespołów",
+    "Since rev {REV}, published {DATE}.": "Od wersji {REV}, opublikowanej {DATE}.",
+    "Nothing has changed since rev {REV}, published {DATE}.": "Od wersji {REV}, opublikowanej {DATE}, nic się nie zmieniło.",
+    "The first revision holds the whole catalog.": "Pierwsza wersja zawiera cały katalog.",
+    "One editor has unsaved changes. They are not published.": "W jednym edytorze są niezapisane zmiany. Nie zostaną opublikowane.",
+    "{N} editors have unsaved changes. They are not published.": "W {N} edytorach są niezapisane zmiany. Nie zostaną opublikowane.",
+    "Show the editor": "Pokaż edytor",
+    "Each agent sees it when the revision loads. It is optional.": "Konsultanci zobaczą ją po wczytaniu wersji. Nie jest wymagana.",
+    "What the agents should know": "Co konsultanci powinni wiedzieć",
+    "Not written": "Bez notatki",
+    "Written: {LANGS}": "Gotowa: {LANGS}",
+    "Nothing to mend": "Bez uwag",
+    "{N} stops publishing": "Blokuje publikację:\u00a0{N}",
+    "{N} stop publishing": "Blokują publikację:\u00a0{N}",
+    "{N} worth a look": "Do sprawdzenia: {N}",
+    "Stops publishing": "Blokuje publikację",
+    "Errors": "Błędy",
+    "Worth a look": "Do sprawdzenia",
+    "In this revision": "W tej wersji",
+    "Of the draft as it is now.": "Dotyczy bieżącego szkicu.",
+    "Reason for publishing with these errors": "Powód publikacji mimo tych błędów",
+    "Kept in the Archive with the revision.": "Zapisywany w Archiwum razem z wersją.",
+    "{LANG} is still missing in {N} reply": "Brakuje tekstu ({LANG}):\u00a0{N}",
+    "{LANG} is still missing in {N} replies": "Brakuje tekstu ({LANG}):\u00a0{N}",
+    "Not on a team yet": "Jeszcze bez zespołu",
+    "Choose the team that gets this catalog.": "Należy wybrać zespół, który otrzyma ten katalog.",
+    "A catalog is published to a team, and there is no team yet.": "Katalog publikuje się dla zespołu, a żadnego jeszcze nie ma.",
+    "Choose": "Wybierz",
+    "led by {PERSON} ##publish": "prowadzi {PERSON}",
+    "Every computer loads the revision by itself, between conversations.": "Każdy komputer wczytuje wersję samodzielnie, między rozmowami.",
+    "Each computer asks before it loads the revision.": "Każdy komputer pyta przed wczytaniem wersji.",
+    "Sending rev {N}… ##publish": "Wysyłanie wersji {N}…",
+    "{A} of {N} computer has rev {REV}": "Wersję {REV} ma {A} z {N} komputera",
+    "{A} of {N} computers have rev {REV}": "Wersję {REV} ma {A} z {N} komputerów",
+    "The team's computer has rev {REV}": "Komputer zespołu ma wersję {REV}",
+    "All {N} computers have rev {REV}": "Wszystkie komputery ({N}) mają wersję {REV}",
+    "Nobody has joined this team yet. Etiuda Desk offers the revision to each person who does.": "Nikt jeszcze nie dołączył do tego zespołu. Etiuda Desk zaproponuje wersję każdej osobie, która dołączy.",
+    "Without this revision: {WHO}": "Bez tej wersji: {WHO}",
+    "{A} of {B} loaded": "Wczytano: {A} z {B}",
+    "Rev {N} is published": "Opublikowano wersję {N}",
+    "Nothing was published": "Nic nie opublikowano",
+    "The catalog changed just now, so nothing was published. This is how it stands.": "Katalog właśnie się zmienił, więc nic nie opublikowano. Tak wygląda teraz.",
+    "Back to publishing": "Wróć do publikacji",
+    "Back to publishing: {STATE}": "Wróć do publikacji: {STATE}",
+    "Minimise": "Minimalizuj",
+    "Publishing needs a licence": "Publikacja wymaga licencji",
+    "This computer cannot sign the revision": "Ten komputer nie może podpisać wersji",
+    "Earlier revisions were signed, so an unsigned one is not published.": "Wcześniejsze wersje były podpisane, więc niepodpisana nie zostanie opublikowana.",
+    "The revision goes out unsigned": "Wersja zostanie wysłana bez podpisu",
+    "The team already has rev {REV} from another computer": "Zespół ma już wersję {REV} z innego komputera",
+    "Publishing this draft removes what changed there.": "Publikacja tego szkicu usunie tamte zmiany.",
+    "To keep it, restore it from the Archive first.": "Aby je zachować, należy najpierw przywrócić je z Archiwum.",
+    "The catalog's file is damaged": "Plik katalogu jest uszkodzony",
+    "Restore a revision from the Archive, or open the file again.": "Należy przywrócić wersję z Archiwum albo otworzyć plik ponownie.",
+    "Open again": "Otwórz ponownie",
+    "Studio made a mistake in this draft": "Studio popełniło błąd w tym szkicu",
+    "Nothing was changed. Copy the details to report it, or restore a revision from the Archive.": "Niczego nie zmieniono. Można skopiować szczegóły i zgłosić błąd albo przywrócić wersję z Archiwum.",
+    "The practice catalog has no team, so <b>Team</b> asks for one. With a team, <b>Publish</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Close</b>.": "Katalog do ćwiczeń nie ma zespołu, więc sekcja <b>Zespół</b> prosi o jego wybór. Gdy zespół jest, <b>Publikuj</b> wysyła wersję wszystkim jego członkom. Pierwsza wersja pyta przed wczytaniem; kolejne wczytują się same, między rozmowami. Proszę kliknąć <b>Zamknij</b>.",
   };
 
   /* THE FEW FORM, for 2 to 4 and not 12 to 14, keyed by the English plural it belongs to. A noun
      whose few and many forms are the same word still has a row here, so that every counted noun
      is read the same way. */
   const PL_FEW = {
+    "{N} computers ##publish": "{N} komputery",
+    "{N} people": "{N} osoby",
+    "{N} teams ##publish": "{N} zespoły",
+    "{N} editors have unsaved changes. They are not published.": "W {N} edytorach są niezapisane zmiany. Nie zostaną opublikowane.",
+    "{N} stop publishing": "Blokują publikację:\u00a0{N}",
+    "{LANG} is still missing in {N} replies": "Brakuje tekstu ({LANG}):\u00a0{N}",
+    "{A} of {N} computers have rev {REV}": "Wersję {REV} ma {A} z {N} komputerów",
+    "All {N} computers have rev {REV}": "Wszystkie komputery ({N}) mają wersję {REV}",
     "{N} revisions": "{N} wersje",
     "{N} wordings": "{N} treści",
     "{N} revisions selected": "Zaznaczone wersje: {N}",
@@ -5559,20 +5526,7 @@
     "{N} findings": "{N} uwagi",
     /* Since the last edition (board 862). */
     "{N} words": "{N} słowa",
-    /* the press */
-    "{N} replies changed": "{N} odpowiedzi zmienione",
-    "{N} replies retired": "{N} odpowiedzi wycofane",
-    "{N} replies as in rev {REV}": "{N} odpowiedzi jak w wer. {REV}",
-    "{N} replies go out in rev {REV}": "{N} odpowiedzi wychodzą w wer. {REV}",
-    "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
     "{N} more are named and not admitted yet.": "Oczekujące na przyjęcie: {N}.",
-    "people, on {M} computers": "osoby, komputery: {M}",
-    /* the same Polish as the many form: the count is said with no word to agree with it ("z {M} komputerów", "komputery: {N}") */
-    "computers": "komputery",
-    "{N} computers": "komputery: {N}",
-    "{N} replies went out in {REV}": "Odpowiedzi w {REV}: {N}",
-    "of {M} computers have revision {REV}": "z {M} komputerów ma już wersję {REV}",
-    "Not yet loaded on {N} computers": "Jeszcze bez wersji {REV}, komputery: {N}",
   };
 
   /* WHAT STILL HAS NO POLISH, AND WHICH SCREEN EACH ONE THEREFORE KEEPS IN ENGLISH.
@@ -5637,7 +5591,7 @@
     queue: [],
 
 
-    /* The publish cover. Its last words - the awaiting sentence in both shapes, and the span's
+    /* The publish window. Its last words - the awaiting sentence in both shapes, and the span's
        two labels, which went to the Statistics section with the row that holds them (board 560)
        - were the copywriter's to write rather than the engine's to lend, since the engine names
        no period anywhere and prints what a draft awaits on the command line. They landed in her
@@ -5827,7 +5781,7 @@
     },
 
     C(n, one, many) {
-      return String(countForm(n, one, many)).replace("{N} ", String(n) + NB)
+      return String(countForm(n, one, many)).replace(CTX, "").replace("{N} ", String(n) + NB)
         .replace("{N}", String(n));
     },
 

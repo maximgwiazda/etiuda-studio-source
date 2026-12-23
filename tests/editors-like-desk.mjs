@@ -31,7 +31,7 @@
  *         clear); and, the last window closed, a copy of it fades on the dismiss tier; the blur is the desk's; under reduced motion the
  *         dim comes and goes at once
  *   eld19 with an editor open the corner's actions (Publish, Import, New reply) are visible and are what a press at their centre lands
- *         on; Publish pressed with typing in the window sends the editors to the button, the typing kept, and goes on
+ *         on; Publish pressed with typing in the window opens its own beside it, the typing kept and the editor in sight
  *   eldE  no page error
  *   plant ed-fly-out (eld11) and ed-showx-drop (eld14), each swapped into ui/app.js as the page is served, turn their leg red
  *   eld0  every leg ran
@@ -521,6 +521,7 @@ async function discsRun(browser) {
   await sleep(800);
   r.after = await page.evaluate((q) => ({ rest: document.getElementById("eds").classList.contains("rest"),
     value: (document.querySelector(q) || {}).value, count: (document.querySelector("#discEds .eb") || {}).textContent || "",
+    beside: ["publish", "card"].every((k) => ((e) => !!e && e.getClientRects().length > 0)(document.querySelector('.edw[data-kind="' + k + '"]:not([hidden])'))),
     }), title);
   r.after.planAsked = page.__calls.indexOf("publishPlan") >= 0;
   r.errors = page.__errs;
@@ -551,8 +552,8 @@ function dimLegs(D, M, Q, K) {
     detail: { desk: g, moving: { open: [mid(M.open), M.open.filter((f) => f.an.length).slice(0, 1)], back: [mid(M.back)], rest: [mid(M.rest), shown(M.rest).slice(0, 2)],
       gone: goneOf(M.close).slice(0, 2), blur: shown(M.open).slice(0, 1) }, reduced: { open: mid(Q.open), rest: mid(Q.rest), back: mid(Q.back), gone: goneOf(Q.close).length } } },
     eld19: { ok: K.discs.length === 3 && K.discs.every((d) => d.shown && d.hit) && / extra$/.test(K.typed || "")
-      && K.after.rest === true && / extra$/.test(K.after.value || "") && K.after.count === "1" && K.after.planAsked === true,
-    line: "with an editor open Publish, Import and New reply are visible and take a press at their centre; Publish sends the editors to the button, the typing kept, and goes on",
+      && K.after.rest === false && K.after.beside && / extra$/.test(K.after.value || "") && K.after.planAsked === true,
+    line: "with an editor open Publish, Import and New reply are visible and take a press at their centre; Publish opens its window beside the editor, whose typing is kept and stays in sight",
     detail: K } };
 }
 

@@ -860,8 +860,6 @@ try {
       "table + full button": (x) => "<table><tr><td>" + x + "</td><td>" + big + "</td></tr></table>",
       computers: (x) => '<div class="ac-g c4">' + x + "<span>b</span><span>c</span><span>d</span></div>",
       "computers + button": (x) => '<div class="ac-g c4">' + x + "<span>b</span><span>c</span>" + btn + "</div>",
-      changes: (x) => '<div class="pwc-chg"><b>' + x + "</b><span>b</span><span>c</span><span>d</span><span>e</span></div>",
-      "changes + button": (x) => '<div class="pwc-chg"><b>' + x + "</b><span>b</span><span>c</span><span>d</span>" + big + "</div>",
       "catalogs on a team": (x) => '<div class="clines"><div class="cline"><span></span>' + x + "<span>c</span></div></div>",
       "catalogs on a team + button": (x) => '<div class="clines"><div class="cline"><span></span>' + x + big + "</div></div>",
       "team people": (x) => '<div class="wrow">' + x + "</div>",
@@ -889,7 +887,7 @@ try {
         main.appendChild(host);
         const tall = (el) => Math.round(el.getBoundingClientRect().height * 10) / 10;
         for (const k of Object.keys(html)) {
-          const make = (h) => { host.innerHTML = h; return host.querySelector("tr, .ac-g, .pwc-chg, .cline, .wrow, .mt-row"); };
+          const make = (h) => { host.innerHTML = h; return host.querySelector("tr, .ac-g, .cline, .wrow, .mt-row"); };
           const a = make(html[k].one), h1 = a ? tall(a) : 0;
           const b = make(html[k].two), h2 = b ? tall(b) : 0, cell = b && b.tagName === "TR" ? b.querySelector("td") : b;
           out[k] = { one: h1, two: h2, padTwo: cell ? parseFloat(getComputedStyle(cell).paddingTop) : -1 };

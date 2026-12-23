@@ -273,9 +273,9 @@ async function walkEverything(page, projectDir) {
   }
 
   await press('[data-act="publish"]', 800);
-  await settleOn(page, '!document.querySelector("#scrim").hidden', { bound: 30000 });
+  await settleOn(page, '!!document.querySelector(\'.edw[data-kind="publish"]\')', { bound: 30000 });
   await grab("cover-publish");
-  await press('[data-act="cover-close"]', 300);
+  await press('.edw[data-kind="publish"] .foot [data-act="ed-x"]', 300);
 
   return seen;
 }
@@ -598,7 +598,7 @@ async function main(argv) {
   fs.copyFileSync(pile("intake-en", 66, 14, []), pileEn);
 
   /* Published once from the command line, so that the project list has a date to print in Last
-     publish, the Archive section has a row, and the publish cover has a previous revision to
+     publish, the Archive section has a row, and the publish window has a previous revision to
      name - three strings that are otherwise never painted. */
   const pub = spawnSync(process.execPath, ["tools/publish.mjs", clean, "--notes", "Zubynt."],
     { cwd: ROOT, encoding: "utf8" });
@@ -638,7 +638,7 @@ async function main(argv) {
         window.STUDIO_T.force("pl");
         return o;
       })(),
-      /* The publish cover's awaiting line, built through the same door with the same arguments
+      /* The publish window's awaiting line, built through the same door with the same arguments
          ui/app.js gives it. {LANG} IS THE CODE IN CAPITALS SINCE 2026-09-19 (boards 532 and
          549): it was langName(), T("Polish"), and it was ruled that a language is named by its
          code in both products. The frame is unchanged and so is the copywriter's Polish for it - the
@@ -690,7 +690,7 @@ async function main(argv) {
       + ["odpowiedź", "odpowiedzi", "odpowiedzi", "odpowiedzi"][i] + ".");
     const badAwait = T.await1.filter((s, i) => s !== wantAwait[i]);
     check(badAwait.length === 0 && T.await0 === "PL: tekst jeszcze do uzupełnienia.",
-      "1b2 the publish cover's awaiting line reads as written at every form of the count - "
+      "1b2 the publish window's awaiting line reads as written at every form of the count - "
       + T.await1.map(JSON.stringify).join(", ") + " - and without one "
       + JSON.stringify(T.await0));
     const few1 = fewFormsHeld(T.table.few, T.table.plain.length);
@@ -1099,9 +1099,9 @@ async function main(argv) {
       await grab(s === "proposals" ? "queue" : s, "#main");
     }
     await press('[data-act="publish"]', 800);
-    await settleOn(page, '!document.querySelector("#scrim").hidden', { bound: 30000 });
-    await grab("publish", "#dlg");
-    await press('[data-act="cover-close"]', 300);
+    await settleOn(page, '!!document.querySelector(\'.edw[data-kind="publish"]\')', { bound: 30000 });
+    await grab("publish", '.edw[data-kind="publish"]');
+    await press('.edw[data-kind="publish"] .foot [data-act="ed-x"]', 300);
 
     /* A REFUSAL, DRIVEN ON THE SAME POLISH DESK (board 523). The forty-one refusals live in the
        node half and the page paints what it is handed, so nothing in the table scan can show

@@ -63,7 +63,7 @@ body{background:#20242c;color:var(--ink);font:15px/1.5 var(--sans)}
    person may want to copy still selects: fields, and the paths, identifiers, prints and readings set in the mono face.
    A folder chip is not in that face, and selects by .path-chip. */
 body{user-select:none;-webkit-user-select:none}
-input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,kbd,.fp,.pw-path,.vr-tok,.vr-code,.path-chip{
+input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,kbd,.fp,.vr-tok,.vr-code,.path-chip{
   user-select:text;-webkit-user-select:text}
 
 /* ---- One screen = one maximised frameless window filling the shot. The app is
@@ -204,7 +204,7 @@ th{text-align:left;font:600 11.5px var(--sans);letter-spacing:.6px;text-transfor
 :root{--sel-tint:color-mix(in srgb,var(--mark) 18%,var(--panel))}
 :root[data-density="compact"],:root.density-compact{--row-h:33px;--row-py:5px;--row-slim:0px}
 td{padding:var(--row-py) 14px;height:var(--row-h);border-bottom:1px solid var(--line);vertical-align:middle}
-td:has(.btn),.pwc-chg:has(.btn),.cline:has(.btn),.ac-g:has(.btn),.mt-row:has(.btn){padding-top:var(--row-slim);padding-bottom:var(--row-slim)}
+td:has(.btn),.cline:has(.btn),.ac-g:has(.btn),.mt-row:has(.btn){padding-top:var(--row-slim);padding-bottom:var(--row-slim)}
 :root[data-density="compact"] th,:root.density-compact th{padding:5px 14px}
 tr:last-child td{border-bottom:0}
 tr.sel td{background:var(--sel-tint)}
@@ -613,7 +613,7 @@ body.s-backdrop .band *:focus-visible{outline-color:var(--band-ink)}
 :root[data-theme=dark]{--glyph-accent:var(--mark);--glyph-gold:#e0b84a}
 .ic-a{color:var(--glyph-accent)}
 .ic-g{--glyph-accent:var(--glyph-gold)}
-:is(.btn.go,.seg span.on,.pw-seg span.on,.stk-k.yes,.bub,.band) .ic-a{color:inherit}
+:is(.btn.go,.seg span.on,.stk-k.yes,.bub,.band) .ic-a{color:inherit}
 /* A RAIL ROW'S GLYPH AND NAME TRAVEL TOGETHER, so the count stays at the far end: the row is a
    flex with its two ends pushed apart, and the name is the end that may be cut. */
 .rail a .rl{display:inline-flex;align-items:center;gap:8px;min-width:0;overflow:hidden;
@@ -1022,7 +1022,7 @@ body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.
 
 /* THE REVIEW QUEUE'S SHAPES (board 539: the queue frame E). Every one of them is a shape the canvas
    already draws somewhere else, given a name here because the queue is the screen the canvas never
-   drew: .facts is the publish cover's .kv laid side by side, .after is the cards screen's .strip with
+   drew: .facts is the publish window's .kv laid side by side, .after is the cards screen's .strip with
    a solid ground instead of a dashed one, and the stacked change is two lines of the same table cell.
    Nothing below invents a colour or a radius. Its two doors went with board 1016 item 7. */
 
@@ -2830,9 +2830,6 @@ body[data-discs="6"]{--disc-room:348px}
 body[data-discs] #main .newcat{padding-right:var(--disc-room)} body[data-discs] #main .sx-page{padding-right:max(var(--app-pad),var(--disc-room,0px))} /* plant:ce-gutter */
 /* The Archive's revisions end in their buttons, under the corner at a narrow window: its page ends the corner's height lower, so
    the last row scrolls clear of it and nothing is made narrower. */
-/* ---- THE PUBLISHING WINDOW: the press (the designer's sheet, ui/app.js coverHtml). A mode of the whole window under the band,
-   carried by the cover's host: violet is the edition, every neutral the sheet's, every length a tier. ---- */
-.scrim.press{top:var(--band-h);padding:0;display:block;background:var(--bg)}
 /* THE TEST SERVICE BAND (app.js testServiceBand): in flow above the screen, which gives up its height, and the scrim that covers the
    window starts under it. It paints above every layer and drags the window as the band below it does. */
 #sTestBand{position:fixed;right:10px;bottom:6px;z-index:2147483645;height:auto;padding:0;background:none;color:var(--muted,#888);
@@ -2840,185 +2837,8 @@ body[data-discs] #main .newcat{padding-right:var(--disc-room)} body[data-discs] 
 body.s-test-service{--s-tb-h:0px}
 body.s-test-service section.screen{height:calc(100vh - var(--s-tb-h))}
 body.s-test-service .scrim{top:var(--s-tb-h)}
-body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
-:root:has(#scrim.press:not([hidden])) #tabs,
-:root:has(#scrim.press:not([hidden])) #btnMenu{pointer-events:none}
-.dlg.press{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none;border:0;background:var(--bg)}
-:root[data-theme=dark] .dlg.press{border:0}
-.pwc{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
-.pwc .n{font-size:12.5px;color:var(--dim)}
-.pwc .mono{font:12.5px var(--mono)}
-.pwc-top{display:flex;align-items:flex-end;gap:16px;padding:14px 22px 10px;background:var(--chrome);border-bottom:1px solid var(--line)}
-.dlg.press .pwc-top h2{margin:0;padding:0;font:350 25px/1.15 var(--sans-display);min-width:0}
-.pwc-title{min-width:0}
-.pwc-title .pwc-line{margin:4px 0 0;max-width:46em;font-size:13px;line-height:1.4;color:var(--dim)}
-.pwc-top .sp{flex:1}
-.pwc-top .facts{display:flex;gap:22px;align-items:flex-end}
-.pwc-top .facts>div{display:grid;gap:1px}
-.pwc-top .facts .k{font:600 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.pwc-top .facts .big{display:inline-flex;align-items:center;gap:4px;font:350 21px/1.15 var(--sans-display);white-space:nowrap}
-.pwc-top .facts .big .ic{width:16px;height:16px;color:var(--dim)}
-.pwc-top .facts .big.mono{font:500 17px var(--mono)}
-.pwc-top .facts .big.dim{color:var(--dim)}
-.pwc-top .facts .big .was{color:var(--dim);font-size:15px}
-.pwc-strip{padding:14px 22px 10px;background:var(--chrome);border-bottom:1px solid var(--line);position:relative}
-.pwc-bars{position:relative;display:flex;align-items:flex-end;gap:9px;height:62px;transform-origin:50% 100%}
-.pwc-cat{display:flex;align-items:flex-end;gap:2px;height:100%;min-width:0;flex:0 0 auto}
-.pwc-bar{width:var(--bw,3px);height:38px;border-radius:1.5px;background:var(--line-strong);flex:0 0 auto}
-.pwc-bar.c{background:color-mix(in srgb,var(--mark) 60%,var(--panel));height:50px}
-.pwc-bar.n{background:var(--mark);height:62px}
-.pwc-bar.r{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);height:24px}
-/* two rows of labels, each from its group's first bar with a tick to it, rows chosen so the most show whole (stripRows) */
-.pwc-labels{position:relative;height:34px;margin-top:4px}
-.pwc-labels>span{position:absolute;white-space:nowrap;overflow:hidden;font-size:11.5px;color:var(--dim);padding-left:5px;
-  border-left:1px solid var(--line-strong);line-height:15px}
-.pwc-labels>span.r0{top:0;height:15px}
-.pwc-labels>span.r1{top:0;height:32px;padding-top:17px}
-/* a label that would not fit whole is left out; its tick stays, short, and the category's name is on the pointer's rest */
-.pwc-labels>span.bare>span{display:none}
 /* a person's computer, numbered where the person is listed more than once: after the name, in the dim ink */
 .pc-n{color:var(--dim);font-weight:400}
-.pwc-legend{display:flex;gap:18px;align-items:center;margin-top:6px;font-size:12.5px;color:var(--dim);flex-wrap:wrap}
-.pwc-legend b{color:var(--ink);font-weight:600}
-.pwc-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--line-strong)}
-.pwc-legend i.n{background:var(--mark)}
-.pwc-legend i.c{background:color-mix(in srgb,var(--mark) 60%,var(--panel))}
-.pwc-legend i.r{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong)}
-.pwc-legend .pwc-out{margin-left:auto;color:var(--ink)}
-/* THE COUNTS ARE BUTTONS; each opens its changes in place under them, on the surface tier, scrolling in its own box (the designer's values). */
-.pwc-legend{gap:22px}
-.pwc-cnt{display:inline-flex;align-items:center;margin:-4px -8px;padding:3px 6px 3px 8px;border:1px solid transparent;border-radius:999px;background:none;color:var(--dim);font:12.5px var(--sans);gap:3px}
-.pwc-cnt .ic{width:14px;height:14px;color:var(--dim);transition:transform var(--m-tone)}
-.pwc-cnt:hover,.pwc-cnt:focus-visible{color:var(--ink);border-color:var(--line-strong)}
-.pwc-cnt.on{color:var(--ink);border-color:var(--mark);background:color-mix(in srgb,var(--mark) 9%,var(--panel))}
-.pwc-cnt.on .ic{transform:rotate(180deg);color:var(--mark)}
-.pwc-list{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);max-height:max(172px,calc(100vh - 560px));overflow:auto;scrollbar-width:thin}
-.pwc-list .chg-note{margin:8px 14px;font-size:12.5px}
-.pwc-chg{display:grid;grid-template-columns:minmax(130px,190px) 72px minmax(0,1fr) 46px 78px;gap:0 14px;align-items:center;min-height:var(--row-h);padding:var(--row-py) 10px var(--row-py) 14px;border-top:1px solid var(--line);font-size:13.5px}
-.pwc-chg:first-child,.pwc-chg.more{border-top:0}
-.pwc-chg b{font-weight:600;overflow-wrap:anywhere}
-.pwc-chg .w,.pwc-chg .tm{color:var(--dim);font-size:12.5px}
-.pwc-chg .fl{min-width:0;overflow-wrap:anywhere}
-.pwc-chg .btn{justify-self:end}
-.pwc-chg del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
-.pwc-chg ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;background:#e4f4ea;border-radius:3px;padding:0 2px}
-:root[data-theme=dark] .pwc-chg del{color:#f1a79d;background:#3a1f1c}
-:root[data-theme=dark] .pwc-chg ins{color:#8fd6a8;background:#16301f}
-.pwc-chg.off .fl{color:var(--dim)}
-.pwc-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:8px 10px 10px 14px;border-top:1px dashed var(--line);background:color-mix(in srgb,var(--mark) 6%,var(--panel))}
-.pwc-ask h3{margin:0;font:600 13px var(--sans)}
-.pwc-ask .n{grid-column:1;margin:0}
-.pwc-ask .acts{grid-column:2;grid-row:1/3;display:flex;gap:8px}
-.pwc-nt{margin:16px 0 0;padding:12px 0 14px;border-top:1px solid var(--line)}
-.pwc-nt h3{margin:0 0 6px;font:600 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.pwc-nt .pwc-bars,.pwc-nt .pwc-labels,.pwc-nt .pwc-out{display:none}
-.pwc-nt .pwc-chg{grid-template-columns:120px minmax(0,1fr) 78px}
-.pwc-nt .pwc-chg .w,.pwc-nt .pwc-chg .tm{display:none}
-/* The no-team counts in a fixed grid of two columns, "as in rev" on its own line under them (the designer's values). */
-.pwc-nt .pwc-legend{display:grid;grid-template-columns:repeat(2,max-content);column-gap:28px;row-gap:10px;align-items:center;justify-items:start}
-.pwc-nt .pwc-as{grid-column:1/-1}
-.pwc-cols{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:14px 22px;min-height:0;overflow:hidden}
-.pwc-pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0;display:flex;flex-direction:column;min-height:0;
-  text-wrap:balance}
-.pwc-pane>h3{margin:0;padding:10px 14px;border-bottom:1px solid var(--line);font:600 14px var(--sans);display:flex;align-items:center;gap:8px}
-.pwc-pane>h3 .n{margin-left:auto;font:12px var(--mono);color:var(--dim);font-weight:400}
-.pwc-pane .in{padding:4px 14px 10px;display:grid;gap:10px;align-content:start;min-height:0;overflow:auto;scrollbar-width:thin}
-.pwc-pane.write .in{padding-top:10px}
-.pwc-pane .blk{display:grid;gap:5px}
-.pwc-pane .blk .top{display:flex;align-items:center;gap:10px}
-.pwc-pane .blk .top .tt{font:600 13.5px var(--sans)}
-.pwc-pane .blk .top .pw-seg{margin-left:auto}
-.pwc-pane .ta{min-height:58px}
-/* what the publish leaves out, above the checks and not one of them */
-.pwc-left{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12.5px;line-height:1.4;color:var(--ink)}
-.pwc-left .ic{flex:0 0 auto;width:14px;height:14px;color:var(--dim)}
-.pwc-left .btn{flex:0 0 auto;margin-left:auto}
-.pwc-gate{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:10px;align-items:start;padding:5px 0;border-top:1px solid var(--line)}
-.pwc-gate:first-child,.pw-refuse+.pwc-gate{border-top:0}
-.pwc-gate .g{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-  border:1px solid var(--line-strong);color:var(--dim);background:var(--panel);margin-top:1px}
-.pwc-gate .g .ic{width:12px;height:12px}
-.pwc-gate .g.ok{border-color:var(--mark);color:var(--mark)}
-.pwc-gate .g.warn{border-color:var(--warn);color:var(--warn)}
-.pwc-gate .g.stop{border-color:var(--ink);color:var(--ink);border-width:1.5px}
-.pwc-gate .t{font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0;min-height:22px}
-.pwc-gate .t .key{font-weight:400;font-size:12px;color:var(--dim);margin-left:auto;white-space:nowrap}
-.pwc-gate .d{grid-column:2;display:grid;gap:4px;font-size:12.5px;color:var(--dim);min-width:0;line-height:1.4}
-.pwc-gate .d .mono{font-size:12px;color:var(--ink)}
-/* The edition switch is a choice like any other and wears .seg's face; its dot (a note written, or none) turns white on the fill. */
-.pw-seg{display:inline-flex;border:1px solid transparent;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--ink) 5%,transparent);padding:0;gap:0;flex:0 0 auto}
-.pw-seg span{padding:3px 12px;border-radius:0;font-size:12.5px;font-weight:600;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
-.pw-seg span:first-child{border-radius:calc(var(--radius-sm) - 1px) 0 0 calc(var(--radius-sm) - 1px)}
-.pw-seg span:last-child{border-radius:0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0}
-.pw-seg span.on{background:var(--mark-fill);color:#fff}
-.pw-seg span:not(.on):hover{color:var(--mark)}
-.pw-seg span i{width:6px;height:6px;border-radius:50%;background:var(--mark)}
-.pw-seg span i.no{background:transparent;border:1px solid var(--line-strong)}
-.pw-seg span.on i{background:#fff}
-.pw-seg span.on i.no{background:transparent;border-color:rgba(255,255,255,.75)}
-.pw-refuse{border:1px dashed var(--line-strong);border-radius:var(--radius-sm);padding:8px 10px;font-size:12.5px;
-  color:var(--ink);background:var(--chrome);display:flex;gap:8px;align-items:flex-start;margin-top:6px}
-.pw-refuse .ic{margin-top:1px;flex:0 0 auto}
-.pw-path{display:flex;justify-content:flex-end;min-width:0;overflow:hidden;white-space:nowrap}
-.pw-path>span{flex:0 0 auto}
-/* WHERE IT GOES: the team and who leads it, the people counted in the display face, a face a person, and how the revision reaches them at
-   the foot over a hairline. A long team or lead name fades (CUT_SEL). */
-.pwc-dest{display:flex;flex-direction:column;padding:20px 20px 16px;flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin}
-.pwd-team{margin:0;font:600 16px/1.35 var(--sans);white-space:nowrap;overflow:hidden}
-.pwd-lead{margin:1px 0 0;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden}
-.pwd-big{margin:20px 0 0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.pwd-big b{font:300 44px/1 var(--sans-display);letter-spacing:-.02em;color:var(--ink)}
-.pwd-big span{color:var(--dim);font-size:14.5px}
-.pwd-faces{display:flex;margin:16px 0 0;padding-left:6px;min-width:0;overflow:hidden}
-.pwd-faces .pf{flex:none;width:32px;height:32px;margin-left:-6px;border-radius:50%;border:2px solid var(--panel);display:grid;place-items:center;
-  font:600 11.5px var(--sans);font-style:normal;color:var(--mark);background:color-mix(in srgb,var(--mark) 13%,var(--panel))}
-.pwd-faces .pf.more{width:auto;padding:0 10px;border-radius:16px;color:var(--dim);background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
-.pwd-faces .pf[hidden]{display:none}
-/* after the press: the count, a bar, and the computers still without the revision */
-.pwd-bar{height:6px;border-radius:3px;margin:14px 0 0;background:color-mix(in srgb,var(--mark) 13%,var(--panel));overflow:hidden;flex:none}
-.pwd-bar i{display:block;height:100%;border-radius:3px;background:var(--mark)}
-.pwd-yet{margin:18px 0 0;font-size:13.5px;color:var(--dim)}
-.pwd-yet b{color:var(--ink);font-weight:600}
-.pwd-yet a{color:var(--mark);font-weight:600;text-decoration:none;white-space:nowrap}
-.pwd-yet a:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:3px}
-/* two columns where each holds 160 px, else one; a name wraps rather than being cut */
-.pwd-list{margin:10px 0 0;padding:0;list-style:none;columns:160px 2;column-gap:20px;font-size:13.5px}
-.pwd-list.long{overflow:auto;min-height:0;scrollbar-width:thin;flex:0 1 auto}
-.pwd-list li{padding:3px 0;break-inside:avoid;display:flex;gap:8px;align-items:baseline;min-width:0}
-.pwd-list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--mark);align-self:center}
-.pwd-list li>span:first-child{min-width:0;overflow-wrap:anywhere}
-.pwd-list .two{flex:none;color:var(--dim)}
-.pwd-done{display:flex;gap:9px;align-items:center;margin:20px 0 0;color:var(--mark);font-weight:600}
-.pwd-done .ic{width:18px;height:18px;flex:none}
-.pwd-say{margin:20px 0 0;font-size:13.5px;line-height:1.45;color:var(--dim)}
-/* after the press the other panes stand as they were, and take nothing */
-.pwc-cols.pd-on .pwc-pane:not(.dest){pointer-events:none}
-/* the teams the revision goes to, before the press and after it (the designer's values) */
-.pwt-list{margin:16px 0 0;padding:0;list-style:none;font-size:13.5px;min-height:0;overflow:auto;scrollbar-width:thin;flex:0 1 auto}
-.pwt-list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:7px 2px;border-top:1px solid var(--line)}
-.pwt-list li:first-child{border-top:0}
-.pwt-list li.plain{grid-template-columns:minmax(0,1fr) auto}
-.pwt-list .nm{min-width:0;overflow-wrap:anywhere}
-.pwt-list .c{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pwt-list .ic{width:16px;height:16px;color:var(--mark)}
-.pwt-list .ring{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--mark);margin-left:3px}
-.pwt-list .why{grid-column:2/-1;font-size:12.5px;line-height:1.4;color:var(--dim)}
-.pwt-list li.late .nm{font-weight:600}
-.pwc-cols.ct-after{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.pwc-cols.ct-after.ct-quiet{grid-template-columns:minmax(0,1fr)}
-.pwc-cols.ct-after .pwc-pane.gates,.pwc-cols.ct-after.ct-quiet .pwc-pane.write{display:none}
-.pwc-cols.ct-after .pwc-pane.dest{display:flex;order:-1}
-.pwc-cols.ct-after:not(.ct-quiet) .pwc-pane.write{display:flex;pointer-events:auto}
-/* The columns stand inside what scrolls: columns held to a height set the names past it to the right, out of sight. */
-.pwt-scroll{margin:16px 0 0;min-height:min(116px,100%);overflow:auto;scrollbar-width:thin;flex:0 1 auto}
-.ct-after .pwt-list.many{columns:260px 3;column-gap:32px;margin:0;overflow:visible}
-.ct-after .pwt-list.many li{break-inside:avoid;border-top:0;border-bottom:1px solid var(--line)}
-.ct-after .pwt-list.lateonly{margin-top:18px;flex:none}
-.ct-note{margin:0;padding:12px 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-.ct-note+.ct-note{border-top:1px solid var(--line)}
-.ct-before .pwc-dest>*,.ct-after .pwc-dest>*{flex:none}
-.pwc-dest>.pwt-list:not(.lateonly){min-height:min(116px,100%)}
-.ct-before .pwc-dest>.pwt-list,.ct-after .pwc-dest>.pwt-list:not(.lateonly),.ct-after .pwc-dest>.pwd-list.long,.ct-after .pwc-dest>.pwt-scroll{flex:0 1 auto}
 /* Catalog details' Teams row, and the bubble that adds one */
 .ct-list{display:grid;margin:2px 0 6px}
 .ct-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:38px;padding:4px 0;border-top:1px solid var(--line)}
@@ -3038,14 +2858,66 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ct-pick label span{min-width:0;overflow-wrap:anywhere}
 .ct-pick input{flex:none;accent-color:#5729a6;width:15px;height:15px;margin:0}
 .scrim.bubbled>.dlg.bub:has(.ct-pick){width:380px;max-width:calc(100vw - 24px)}
-.pwc-pane.pwc-gone,.dlg.press .foot.pwc-foot .btn.pwc-none{visibility:hidden}
-.dlg.press .foot.pwc-foot{display:flex;align-items:center;gap:10px;padding:10px 22px;background:var(--chrome);border-top:1px solid var(--line);border-radius:0}
-.pwc-foot .say{font-size:12.5px;color:var(--dim);display:inline-flex;gap:7px;align-items:center}
-.btn.solid#prGo{position:relative;overflow:hidden;transition:transform var(--m-tone) var(--m-ease)}
-.btn.solid#prGo.pw-pressed{transform:scale(.97)}
-#prGo .pw-prog{position:absolute;left:0;bottom:0;height:2px;background:rgba(255,255,255,.75);width:0}
-.pw-roll{display:inline-grid;overflow:hidden;vertical-align:bottom;height:1.25em;line-height:1.25em}
-.pw-roll>span{grid-area:1/1}
+/* ---- THE PUBLISH WINDOW (ui/publish-window.js), in the editors' frame: everything of the panel is the panel's own; these are the rows it
+   alone has (the designer's values). ---- */
+.pb-rev{display:inline-flex;align-items:center;gap:5px;margin-right:6px;font-size:13px;color:var(--ink);white-space:nowrap}
+.pb-rev .was{color:var(--dim)}.pb-rev .ic{width:13px;height:13px;color:var(--dim)}
+.edw[data-kind=publish] .edp-in{gap:16px}
+.edw[data-kind=publish] section{min-width:0}
+.edp .pb-h{display:flex;gap:7px;margin:0 0 4px;font-size:13px;color:var(--edp-in)}
+.pb-h span{font-weight:400;color:var(--edp-di)}
+.pb-rows,.pb-cs{list-style:none;margin:0;padding:0}
+.pb-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:7px 4px 7px 0;border-bottom:1px solid var(--edp-ln)}
+.pb-row:last-child,.pb-c:last-child{border-bottom:0}
+.pb-m{flex:1;min-width:0;display:grid;gap:1px}
+.pb-m b{font-weight:600;overflow-wrap:anywhere}.pb-row.one .pb-m b{font-weight:400}
+.pb-s,.pb-t,.pb-by{font-size:13px;color:var(--edp-di)}
+.pb-s{text-wrap:pretty}
+.pb-t{flex:none;max-width:60%;text-align:right}
+.pb-t.mono{font:12.5px var(--mono)}
+.pb-row .btn{flex:none}.pb-row>.ic{width:18px;height:18px;flex:none;color:var(--mark)}
+.pb-row.err>.ic,.pb-row.err .pb-m b{color:var(--edp-rd)}.pb-row.warn>.ic{color:var(--edp-am)}
+.pb-old{margin:8px 0 0}
+.pb-c{padding:9px 4px 10px 0;border-bottom:1px solid var(--edp-ln)}
+.pb-ct{display:flex;align-items:center;gap:10px;min-height:27px}
+.pb-ct>b{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.pb-u{display:inline-flex;gap:6px}
+.pb-w{display:flex;gap:10px;align-items:baseline;margin-top:3px}
+.pb-k{flex:0 0 78px;font-size:12.5px;color:var(--edp-di);overflow-wrap:anywhere}
+.pb-x{flex:1;min-width:0;font-size:13.5px;line-height:1.5}
+.pb-x .fl{min-width:0;overflow-wrap:anywhere}
+.pb-x del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
+.pb-x ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;background:#e4f4ea;border-radius:3px;padding:0 2px}
+:root[data-theme=dark] .pb-x del{color:#f1a79d;background:#3a1f1c}
+:root[data-theme=dark] .pb-x ins{color:#8fd6a8;background:#16301f}
+.pb-w.off .fl{color:var(--edp-di)}
+.pb-all{padding:8px 0 0}
+.pb-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;margin-top:8px;padding:8px 10px 10px 14px;border:1px dashed var(--edp-ln);border-radius:8px;background:color-mix(in srgb,var(--mark) 6%,var(--edp-card))}
+.pb-ask h3{margin:0;font:600 13px var(--sans)}
+.pb-ask .n{grid-column:1;margin:0;font-size:12.5px;color:var(--edp-di)}
+.pb-ask .acts{grid-column:2;grid-row:1/3;display:flex;gap:8px}
+.pb-say{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--edp-am) 9%,var(--edp-card));font-size:13.5px}
+.pb-say .ic{width:16px;height:16px;flex:none;color:var(--edp-am)}.pb-say span{flex:1;text-wrap:pretty}.pb-say .btn{flex:none}
+.pb-f{display:grid;gap:5px}.pb-f>b{font-size:13px;font-weight:600}.pb-f>small{font-size:12.5px;color:var(--edp-di)}
+.pb-f .ta{width:100%;resize:vertical;font-size:14px;line-height:1.5;padding:8px 10px}
+.pb-over{margin-top:12px}
+.pb-faces{display:flex;flex-wrap:wrap;gap:6px}
+.edw[data-kind=publish] .edp-s>.ic{width:18px;height:18px;flex:none;color:var(--edp-di)}.edw[data-kind=publish] .edp-s.edp-on>.ic{color:var(--edp-act)}
+.pb-x u{text-underline-offset:3px;text-decoration-color:var(--edp-di)}
+.pb-faces .pf{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 11.5px var(--sans);margin:0;transition:background-color .3s,color .3s,border-color .3s;background:color-mix(in srgb,var(--mark) 14%,var(--edp-card));color:var(--ink);border:1px solid color-mix(in srgb,var(--mark) 45%,transparent);box-shadow:none}
+.pb-faces .pf.yet{background:transparent;color:var(--edp-di);border:1.5px dashed color-mix(in srgb,var(--edp-di) 65%,transparent)}
+.pb-big{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.pb-big .ic{width:18px;height:18px;color:var(--mark)}
+.pb-bar{height:6px;border-radius:3px;margin:-6px 0 0;background:color-mix(in srgb,var(--mark) 13%,var(--edp-card));overflow:hidden}
+.pb-bar i{display:block;height:100%;border-radius:3px;background:var(--mark);transition:width .3s}
+.pb-yet{display:grid;gap:3px;justify-items:start}.pb-yet b{font-size:13px}.pb-yet p{font-size:13.5px;color:var(--edp-di);text-wrap:pretty}
+/* the round button: a dot while the window is put away, as Import has while a file waits; amber where nothing went out; it turns while the revision is on its way */
+#discPublish.pb-held{position:relative}
+#discPublish.pb-held::before{content:"";position:absolute;top:0;right:0;width:11px;height:11px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px var(--panel)}
+#discPublish.pb-warn::before{background:var(--warn)}
+#discPublish.pb-sends::before{background:var(--panel);border:2px solid var(--mark);border-top-color:transparent;box-sizing:border-box;animation:imspin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){#discPublish.pb-sends::before{animation:none}.pb-faces .pf,.pb-bar i{transition:none}}
+@media (max-width:700px){.pb-rev .was,.pb-rev .ic{display:none}.pb-k{flex-basis:48px}}
 
 /* PUBLISHING, ONE DOT A COMPUTER. The field is 224 by 56 px at every size (ui/app.js fieldHtml), on the Overview's team card. Three dots: grey (not on the
    servers), light violet (the servers hold it) and full violet (its person has accepted it), which differ in lightness as well as hue. */
@@ -3213,38 +3085,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .teams-screen .pane>table th,.teams-screen .pane>table td{padding-left:8px;padding-right:8px} /* plant:teams-wrap */
 .teams-screen .pane>table td{overflow-wrap:break-word}
 
-/* the bubble under the tab once the edition is out, the arrival bubble's family */
-#pressed{width:340px;z-index:8}
-#pressed h3{margin:0 0 3px;font:700 14px var(--sans-display)}
-#pressed p{margin:0;font-size:12.5px;line-height:1.45;color:var(--bub-dim);text-wrap:balance}
-#pressed .tour-actions{margin-top:9px}
-
-/* BELOW 1100, as Studio's other narrow rules, down to the 900 by 560 minimum: the press keeps the strip and two columns, and the
-   map still opens over both columns when the file goes out; the strip's labels give way */
-@media (max-width:1099px){
-  .pwc-cols{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 14px;gap:12px}
-  .pwc-top{padding:10px 14px 6px}
-  .dlg.press .pwc-top h2{font-size:21px}
-  .pwc-top .facts{gap:14px}
-  .pwc-top .facts .big{font-size:17px}
-  .pwc-top .facts .big.mono{font-size:14.5px}
-  .pwc-strip{padding:10px 14px 8px}
-  .pwc-bars{height:44px;gap:6px}
-  .pwc-bar{height:26px}.pwc-bar.c{height:35px}.pwc-bar.n{height:44px}.pwc-bar.r{height:16px}
-  .pwc-labels{display:none}
-  .pwc-legend{gap:12px}
-  /* Where it goes stands under the note, the checks beside both */
-  .pwc-cols.ct-before{grid-template-rows:auto minmax(0,1fr)}
-  .pwc-cols.ct-before .gates{grid-row:1/3}
-  .pwc-cols.ct-before .pwd-big{margin-top:12px}
-  .pwc-cols.ct-before .pwc-dest{padding:14px 16px}
-  .dlg.press .foot.pwc-foot{padding:8px 14px}
-}
-@media (max-height:600px){
-  .pwc-pane .in{gap:8px}
-  .pwc-gate{padding:4px 0}
-  .pwc-pane .ta{min-height:48px}
-}
 /* ---- SETTINGS, A SCREEN TAB OF SECTIONS (board 965, S1). The designer's Settings B (option B), her
    sheet's rules on this page's tokens with --mark as the accent: the section list on the left with its search, the section's
    page beside it, the whole work area its own (the rail and the chrome row stand down while a screen tab is in front). */
@@ -3768,8 +3608,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* A list of members or of desks asking scrolls inside its own box past about two thirds of the window, its head kept in sight, so the
    rest of the Team page never sits a long list below it (no fixed number caps a team). */
 #main .desks-list{max-height:max(320px,66vh);overflow:auto}
-/* The no-team publish step's list of teams scrolls in its own box past about a third of the window, as the roster does. */
-#dlg .pr-teams{max-height:max(180px,36vh);overflow:auto}
 #main .desks-list table.desks th{position:sticky;top:0;z-index:1;background:var(--panel)}
 /* THE SMALL QUESTIONS ARE THE DESK'S BUBBLE (app.js coverBubble): the scrim dims nothing and takes no press, #dlg wears the
    pinned .bub, and inside it the desk's ask type (its .bub-ask) and its buttons on the fill (its .tour-actions). */
@@ -3825,12 +3663,12 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* Dark floating surfaces: Menu and Variables pick up 10px corners and dialog shadow; all five carry the quiet 1px rim and #1d1f24 raised ground. */
 :root[data-theme=dark] .menu-list,
 :root[data-theme=dark] .vr-menu{border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,.28)}
-:root[data-theme=dark] .dlg:not(.bub):not(.press),
+:root[data-theme=dark] .dlg:not(.bub),
 :root[data-theme=dark] .menu-list,
 :root[data-theme=dark] .vr-menu,
 :root[data-theme=dark] .pm-panel{border-color:var(--line);background-color:var(--win-raised)}
 @supports (background-clip:border-area){
-  :root[data-theme=dark] .dlg:not(.bub):not(.press),
+  :root[data-theme=dark] .dlg:not(.bub),
   :root[data-theme=dark] .menu-list,
   :root[data-theme=dark] .vr-menu,
   :root[data-theme=dark] .pm-panel{
@@ -3859,14 +3697,13 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root:not([data-theme=dark]) .mt-h{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* THE SAME RIM ON THE OTHER GROUP SURFACES (dark): the panes wherever one stands (the cards table's frame, Team, Checks, Changes, Archive,
    Statistics, Catalog details), the Statistics counting period, the team screen's box, the list of people who
-   signed in and the publish cover's panes, by the construction above. Each surface is its own selector line. Not here: the
+   signed in, by the construction above. Each surface is its own selector line. Not here: the
    Overview's cards and the stack's cards, which are items; rows, fields and a table's inner lines. */
 @supports (background-clip:border-area){
   :root[data-theme=dark] .pane,
   :root[data-theme=dark] section.sp,
   :root[data-theme=dark] .teams-screen .sec-box,
-  :root[data-theme=dark] .si-people,
-  :root[data-theme=dark] .pwc-pane{
+  :root[data-theme=dark] .si-people{
     border-color:transparent;
     background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
     background-origin:border-box,border-box,padding-box;
@@ -3874,8 +3711,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 }
 /* IN LIGHT a pane keeps its drop shadow, which is the reply's (.pane, above), and the counting period its own; the rest gain the reply's. */
 :root:not([data-theme=dark]) .teams-screen .sec-box,
-:root:not([data-theme=dark]) .si-people,
-:root:not([data-theme=dark]) .pwc-pane{box-shadow:0 1px 2px rgba(15,23,42,.05)}
+:root:not([data-theme=dark]) .si-people{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* BORDERED GROUPS THAT STACK keep one space (--group-gap; Settings sets its own groups closer, .sx-group): a pane that follows a pane,
    or the grid of panes that follows one (the Team page's receives pane and its roster sat flush), no longer touches or sits closer.
    The panes' own margins come from markup (inline), so this overrules them, and only for children of the page itself that follow one
@@ -4542,16 +4378,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
       <button type="button" class="btn sm primary" id="arriveReview" data-act="arrive-review"></button>
     </div>
   </div>
-  <!-- THE BUBBLE AFTER A PUBLISH (the press's landing), the arrival bubble's family: it hangs under the open tab and
-       ui/app.js prLanded() fills it. -->
-  <div id="pressed" class="bub" hidden role="dialog" aria-labelledby="pressedTitle" data-side="below">
-    <i class="bub-tip"></i>
-    <h3 id="pressedTitle"></h3>
-    <p id="pressedBody"></p>
-    <div class="tour-actions">
-      <button type="button" class="btn sm primary" id="pressedArchive" data-act="pressed-archive"></button>
-    </div>
-  </div>
   <div class="topline" id="topline">
     <div class="chrome" id="chrome"></div>
     <div class="tbtns" id="tbtns">
@@ -4684,5 +4510,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="import-page.js"></script>
 <script src="page-table.js"></script>
 <script src="archive-page.js"></script>
+<script src="publish-window.js"></script>
 <script src="app.js"></script>
 </body></html>

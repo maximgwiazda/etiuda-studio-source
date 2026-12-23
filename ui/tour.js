@@ -131,8 +131,8 @@
     const agent = items.find((b) => b.getAttribute("data-v") === "AGENT");
     return agent || items.find((b) => !/^(GENDER|DAYPART)$/.test(b.getAttribute("data-v")) && text.indexOf("{" + b.getAttribute("data-v") + "}") < 0) || items[0] || null;
   };
-  const noticeOpen = () => S.cover === "pr-noteam" || S.cover === "publish";
-  const undoButton = () => { const e = changeOf(); return e ? first('#dlg [data-act="pr-undo"][data-n="' + e.n + '"]') : null; };
+  const noticeOpen = () => !!first('.edw[data-kind="publish"]');
+  const undoButton = () => { const e = changeOf(); return e ? first('.edw[data-kind="publish"] [data-act="pr-undo"][data-n="' + e.n + '"]') : null; };
   /** The Mark as a commitment button of Review's card in hand, where that card is a possible commitment. */
   const decisionButton = () => {
     const c = first(".rvw-row.hand");
@@ -280,20 +280,19 @@
       on: () => noticeOpen() && !!changeOf(),
       comes: changeComes,
       stand: async () => {
-        for (const k of ["n", "c", "r", "o"]) {
-          if (undoButton()) break;
-          const b = first('#dlg .pwc-cnt[data-k="' + k + '"]');
-          if (b && b.getAttribute("aria-expanded") !== "true") { b.click(); await waitFor(() => undoButton(), 700); }
-        }
+        const row = first('.edw[data-kind="publish"] .edp-s[data-sec="changes"]');
+        if (row) row.click();
+        const more = undoButton() ? null : first('.edw[data-kind="publish"] [data-page="changes"] [data-act="pb-all"]');
+        if (more) more.click();
       },
       ring: () => undoButton(),
       landed: () => !undoButton() },
-    { id: "cancel", title: "With a team", body: "The practice catalog has no team, so the window asks for one. With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.", at: "practice", ask: "click", over: true,
+    { id: "cancel", title: "With a team", body: "The practice catalog has no team, so <b>Team</b> asks for one. With a team, <b>Publish</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Close</b>.", at: "practice", ask: "click", over: true,
       on: () => noticeOpen(),
       comes: (i) => i <= at("publish") || noticeOpen(),
-      words: () => (S.cover === "publish" ? { title: "With a team", body: "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>." } : null),
-      ring: () => first('#dlg [data-act="cover-close"]'),
-      landed: () => !S.cover },
+      stand: () => { const row = first('.edw[data-kind="publish"] .edp-s[data-sec="team"]'); if (row) row.click(); },
+      ring: () => first('.edw[data-kind="publish"] .foot [data-act="ed-x"]'),
+      landed: () => !noticeOpen() },
     { id: "archive", title: "Archive", body: "Keeps every published revision, to compare two or bring one back to the draft. It is empty until the first publish. Click <b>Archive</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("archive"), landed: () => S.section === "archive" },
     { id: "stats", title: "Statistics", body: "Once a team uses the catalog: which replies are sent, which never are, and who has the newest revision. Click <b>Statistics</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("stats"), landed: () => S.section === "stats" },
     { id: "overview", title: "Overview", body: "Shows open catalogs on the left, teams on the right, and a line from each catalog to the team it is published to. A dashed line means edits not yet published. Click <b>Repertoire</b>.", ask: "click", prefer: "below",
@@ -617,7 +616,7 @@
     if (run.moving) return;
     /* Nor with nobody signed in, nor while an account switch holds the page. */
     if (core.studioDoorState(S).state !== "none" || S.soBusy) return;
-    if (S.cover) { S.cover = null; S.plan = null; paint(); }
+    if (S.cover) { S.cover = null; paint(); }
     const st = tourState();
     run.settingsMine = false; run.win = ""; run.before = null; run.had = false;
     run.trail = Array.isArray(st.trail) ? st.trail.slice() : [];
@@ -697,7 +696,7 @@
     count: STEPS.length,
     keys: STEPS.map((s) => s.id),
     asks: STEPS.map((s) => s.ask),
-    strings: STEPS.map((s) => s.title).concat(STEPS.map((s) => s.body), [BACK.title, BACK.body, REAL_WELCOME, INVITE, "Catalogs", "Every catalog this Studio holds, with the state of its draft and its findings. The tour needs the practice catalog. Click <b>Add the practice catalog</b>.", "With a team", "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.", "Add the practice catalog", "Close the practice catalog"]),
+    strings: STEPS.map((s) => s.title).concat(STEPS.map((s) => s.body), [BACK.title, BACK.body, REAL_WELCOME, INVITE, "Catalogs", "Every catalog this Studio holds, with the state of its draft and its findings. The tour needs the practice catalog. Click <b>Add the practice catalog</b>.", "Add the practice catalog", "Close the practice catalog"]),
   };
 
   return { TOUR: STEPS, TOUR_ACTS, tourState, tourAway, tourClose, tourInvitePaint, tourRepaint, tourResume, tourRun, tourSet };

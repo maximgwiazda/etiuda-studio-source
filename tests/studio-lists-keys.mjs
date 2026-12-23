@@ -593,25 +593,22 @@ try {
   /* ---- the publish window's list of changes: one row a change; its Undo is its menu ---- */
   await leg("ch", async () => {
     PUB = true;
+    const rows = '.edw[data-kind="publish"] .pb-cs > .pb-c';
     try {
       const mk = async () => {
         const p = await boot(browser, { dir: cd, name: "Chandlery" });
         await p.evaluate(() => document.querySelector("#discPublish").click());
-        await p.waitForSelector('#dlg [data-act="do-publish"]', { timeout: 8000 });
-        await sleep(400);
-        await p.evaluate(() => document.querySelector('#dlg .pwc-cnt[data-k="c"]').click());
-        await p.waitForSelector("#dlg .pwc-list .pwc-chg", { timeout: 8000 });
-        await sleep(300);
+        await p.waitForSelector(rows, { timeout: 8000 });
+        await sleep(700);
         return p;
       };
-      const rows = "#dlg .pwc-list .pwc-chg";
       let page = await mk();
       const a = await walk(page, rows);
       check("ch.a", held(a), "Changes: the rows are one Tab stop and the arrows, Home and End walk them", a);
       CALLS.length = 0;
       await focusRow(page, rows, 1);
       await page.keyboard.press("Enter"); await sleep(400);
-      const still = await page.evaluate(() => !!document.querySelector('#dlg [data-act="do-publish"]'));
+      const still = await page.evaluate(() => !!document.querySelector('.edw[data-kind="publish"]:not([hidden]) [data-act="do-publish"]'));
       check("ch.e", still && calls("publish").length === 0 && calls("undoChange").length === 0, "Changes: Enter on a row does what a click on it does, nothing: it publishes and undoes nothing", { c: CALLS.map((c) => c[0]) });
       const m = await menus(page, rows, 0, null, "Undo");
       const w = m.seen.mouse ? m.seen.mouse.words : [];

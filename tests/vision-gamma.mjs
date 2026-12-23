@@ -10,7 +10,7 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { DRAFT_FILE, archivedCatalog, editionsIn } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 
 import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +57,7 @@ async function main(argv) {
     card[k] = (await S.addCard(dir, shelf[sh], title, body)).card.id;
 
   const calls = [];
-  const api = {};
+  const api = { teams: async () => ({ error: null, teams: [] }) };
   for (const k of VERBS) api[k] = (...a) => { calls.push(k); return wire(S[k](...a)); };
   const home = loadPage({ api, uiLang: "en" });
   const P = home.page;
@@ -313,17 +313,18 @@ async function main(argv) {
   const H = loadPage({ api, uiLang: "en" });
   H.doc.absent = new Set(["#main .after, #dlg .after"]);
   const V = H.page;
-  /* The publish window over the catalog as it now stands, on a team, its counts and its list read from it. */
+  /* The publish window over the catalog as it now stands, on a team, its list of changes read from it. */
   const pw = async (Vp, d) => {
     Object.assign(Vp.S, { open: await wire(S.openProject(d)), screen: "project", section: "cards", lang: "en", cover: null, err: null });
     Vp.S.open.project.teams = [{ team: "t-0123456789abcdef" }];
     await Vp.ACTS.publish();
   };
-  const dlg = () => H.node("#dlg").innerHTML;
-  const keysOf = (h) => [...String(h).matchAll(/data-act="pr-count" data-k="([a-z])"/g)].map(m => m[1]).join("");
+  const changesOf = (Vp) => publishWindow(Vp).sec("changes"), dlg = () => changesOf(V);
+  const HEADS = { New: "n", Nowe: "n", Changed: "c", Zmienione: "c", Retired: "r", Wycofane: "r", "Other changes": "o", "Inne zmiany": "o" };
+  const keysOf = (h) => [...String(h).matchAll(/<h4 class="edp-sub pb-h">([^<]*?) ?<span>/g)].map(m => HEADS[m[1]] || "?" + m[1]).join("");
   await pw(V, dir5);
-  check(V.S.cover === "publish" && keysOf(dlg()) === "" && V.S.chg.list.length === 0 && !/data-v="changes"/.test(H.node("#rail").innerHTML),
-    "g5a after a publish the publish window's counts open no list, the draft being the edition, and the catalog's list has no Changes row");
+  check(V.S.cover === null && !!V.__get("CORE").pbWin() && keysOf(dlg()) === "" && V.S.chg.list.length === 0 && !/data-v="changes"/.test(H.node("#rail").innerHTML),
+    "g5a after a publish the publish window's Changes hold no list, the draft being the edition, and the catalog's list has no Changes row");
 
   await S.saveCard(dir5, c5.c, { body: { en: "We are open until seven." } });
   await S.saveCard(dir5, c5.c, { body: { en: "We are open until seven on weekdays." } });
@@ -335,29 +336,27 @@ async function main(argv) {
   check(JSON.stringify(lines()) === JSON.stringify(["Moved to “Returns”:\u00a01\u00a0reply.", "Replaced “parcel” with “package” | 4\u00a0places in\u00a02\u00a0replies",
           "Edited the English of “Parcel today” | 3\u00a0words", "Edited the English of “Opening hours” | 3\u00a0words"])
         && V.S.open.changes === 4 && keysOf(dlg()) === "c",
-    "g5b the window's list holds four changes newest first, two saves of one card's text as one, each with its size, under its count"
+    "g5b the window's list holds four changes newest first, two saves of one card's text as one, each with its size, under the heading"
     + " of replies changed: " + JSON.stringify(lines()));
 
   const nOf = (re) => (V.S.chg.list.find(e => re.test(V.chgLine(e).line)) || {}).n;
   await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/Opening hours/)) }));
   const d5 = draftOf(dir5), byId = (d, id) => d.cards.find(c => c.id === id);
   check(byId(d5, c5.c).body.en === "We are open until six." && byId(d5, c5.b).shelf === s5b && /package/.test(byId(d5, c5.b).body.en)
-        && V.S.chg.list.length === 3 && /^Undone: Edited the English of “Opening hours”$/.test(H.node("#said").textContent) && V.S.cover === "publish",
+        && V.S.chg.list.length === 3 && /^Undone: Edited the English of “Opening hours”$/.test(H.node("#said").textContent) && !!V.__get("CORE").pbWin(),
     "g5c the oldest change undone on its own from the window: its card's text is back and every newer change stands: " + H.node("#said").textContent);
   const before5 = bytes(dir5);
   await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/Parcel today/)) }));
-  check(Buffer.compare(bytes(dir5), before5) === 0 && /has changed since/.test(V.errText ? V.errText() : String(V.S.err)),
-    "g5d CONTROL: a change whose card has changed since is refused, the file as it was: " + (V.errText ? V.errText() : ""));
-  V.S.err = null;
+  check(Buffer.compare(bytes(dir5), before5) === 0 && /data-err>[^<]*has changed since/.test(dlg().replace(/\u00a0/g, " ")),
+    "g5d CONTROL: a change whose card has changed since is refused in the window, the file as it was: " + text((/<p class="edp-missing"[^]*?<\/p>/.exec(dlg()) || [""])[0]));
 
   const nRep = nOf(/^Replaced/);
-  V.ACTS["pr-count"](el({ "data-k": "c" }));
   check(count(dlg(), 'data-act="pr-spot"') === 4 && /<del>parcel<\/del><ins>package<\/ins>/.test(dlg()),
     "g5e the replace's places stand in the list, each struck and written, each with Undo here");
   await V.ACTS["pr-spot"](el({ "data-n": String(nRep), "data-i": "1" }));
   const d5b = draftOf(dir5);
   check(/The parcel goes today/.test(byId(d5b, c5.a).body.en) && byId(d5b, c5.a).title.en === "package today" && /package/.test(byId(d5b, c5.b).body.en)
-        && count(dlg(), 'data-act="pr-spot"') === 3 && /<span class="tm">undone<\/span>/.test(dlg()),
+        && count(dlg(), 'data-act="pr-spot"') === 3 && /<span class="pb-t">undone<\/span>/.test(dlg()),
     "g5f Undo here puts back that one place and leaves the other three: " + byId(d5b, c5.a).title.en + " / " + byId(d5b, c5.a).body.en);
 
   const raw = JSON.parse(bytes(dir5).toString("utf8"));
@@ -382,10 +381,9 @@ async function main(argv) {
   const HP = loadPage({ api, uiLang: "pl" });
   HP.doc.absent = new Set(["#main .after, #dlg .after"]);
   await pw(HP.page, dir5);
-  HP.page.ACTS["pr-count"](el({ "data-k": "c" }));
-  const hpl = HP.node("#dlg").innerHTML;
+  const hpl = changesOf(HP.page);
   check(keysOf(hpl) === "c" && /package today/.test(hpl) && /Cofnij<\/button>/.test(hpl) && !/reply changed|>Undo</.test(hpl),
-    "g5k in Polish the window's count and its list are the copywriter's: " + text(HP.node("#pwcLegend").innerHTML).slice(0, 120));
+    "g5k in Polish the window's list is the copywriter's: " + text(hpl).slice(0, 120));
 
   /* a journal that cannot be written: its file's place taken by a folder */
   const jAt = path.join(dir5, "changes.json");
@@ -422,11 +420,10 @@ async function main(argv) {
   const renamed7 = await S.renameTag(dir7, s7, { en: "Shipping", pl: "Wysyłka" });
   await pw(V, dir7);
   const said7 = [keysOf(dlg()), JSON.stringify(V.S.chg.list.map(e => V.chgLine(e).line)), renamed7.changes, V.S.open.changes];
-  V.ACTS["pr-count"](el({ "data-k": "o" }));
   const o7 = dlg();
   await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/^Changed the categories$/)) }));
   check(said7[0] === "o" && said7[1] === JSON.stringify(["Changed the categories"]) && said7[2] === 1 && said7[3] === 1
-        && /<del>Delivery<\/del><ins>Shipping<\/ins>/.test(o7) && /1 other change/.test(text(o7))
+        && /<del>Delivery<\/del><ins>Shipping<\/ins>/.test(o7) && /Other changes 1/.test(text(o7))
         && JSON.stringify(draftOf(dir7).tags) === tags7 && keysOf(dlg()) === "" && V.S.open.changes === 0,
     "g5n a category renamed after a publish is a change, counted as another change and listed, and undone on its own the draft's"
     + " categories are the edition's again: " + JSON.stringify(said7));
@@ -467,13 +464,13 @@ async function main(argv) {
   check(wrong8.length === 0, "g5p three places in one body, by a longer and a shorter word, each undone on its own in three"
     + " orders, each step putting back its own place: " + (wrong8.length ? JSON.stringify(wrong8.slice(0, 3)) : "6 of 6 runs right"));
 
-  /* EVERY ROW OF THE PUBLISH WINDOW'S LIST says what changed: one change put in the list, the count it belongs to opened. */
+  /* EVERY ROW OF THE PUBLISH WINDOW'S LIST says what changed: one change put in the list, read under its own heading. */
   const DP = loadPage({ api, uiLang: "en" }).page;
   Object.assign(DP.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards" });
   const listFor = (e, k) => {
     DP.S.chg = { dir: DP.S.open.dir, list: [Object.assign({ n: 1, at: "2026-12-01T10:00:00.000Z", hash: "x" }, e)] };
-    DP.S.prList = k;
-    return String(DP.__get("prListHtml")(""));
+    const h = publishWindow(DP, { rev: 1 }).sec("changes");
+    return keysOf(h) === k ? h : "under " + keysOf(h) + " " + h;
   };
   const gift = { id: "c-gift", shelf: shelf.del, title: { en: "Gift cards" }, body: { en: "They do not expire." }, k: "voucher", bodyShape: "steps" };
   const added = listFor({ cards: [{ id: "c-gift", at: 0, was: null, now: gift }] }, "n");

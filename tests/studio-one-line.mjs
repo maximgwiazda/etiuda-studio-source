@@ -4,7 +4,7 @@
  *      (was: .si-pop too; the account button's panel is the blue bubble now, and carries no rim, like every .bub).
  *   2. Missing 1/5 bottom fade (footRatio > 0.25) or wrong ground colour (must be rgb(29, 31, 36)).
  *   3. Any change to bounding box size, overflow-x/y, resize, scrolling, or light-theme borders/grounds/shadows compared with main.
- *   4. Missing corners/shadow parity for .menu-list and .vr-menu (10px radius, dlg shadow) or accidental rim on excluded surfaces (.bub, .dlg.press, .sp, .pane).
+ *   4. Missing corners/shadow parity for .menu-list and .vr-menu (10px radius, dlg shadow) or accidental rim on excluded surfaces (.bub, .sp, .pane).
  *   5. Root color-scheme failing to match Studio's theme under opposite OS prefers-color-scheme.
  *   6. Plant proofs (skipped cleanly with "NOT RUN" when ETIUDA_PLANTS=off).
  */
@@ -446,26 +446,26 @@ function groupFails(reads, theme, dpr, fails) {
 
 /* THE GROUP BORDERS, SECOND PIECE. The same rim lies over the hairline of the panes (.pane wherever it stands: the cards table's frame,
    Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
-   (section.sp), the team screen's box (.teams-screen .sec-box), the list of people who signed in
-   (.si-people) and the publish cover's panes (.pwc-pane). The read is computed style, as above. The panes are read on the pages this
-   leg's stub reaches; the other four live on pages it cannot reach, so each is read on a node of its own class laid in the page.
+   (section.sp), the team screen's box (.teams-screen .sec-box) and the list of people who signed in
+   (.si-people). The read is computed style, as above. The panes are read on the pages this
+   leg's stub reaches; the other three live on pages it cannot reach, so each is read on a node of its own class laid in the page.
    Light: a pane keeps its drop shadow (the reply's, 0 1px 2px at .05, as a filter), the counting period keeps its own, the rest gain the
    reply's box shadow. The controls are three plants (the pane's dark rule, the people list's dark rule and its light rule). */
 const PANE_FILTER = /drop-shadow\(rgba\(15, 23, 42, 0\.05\) 0px 1px 2px\)/;
 const PROBES = [["sp", '<section class="sp"></section>'], ["sec-box", '<div class="teams-screen"><div class="sec-box"></div></div>'], 
-  ["si-people", '<div class="si-people"></div>'], ["pwc-pane", '<section class="pwc-pane"></section>']];
+  ["si-people", '<div class="si-people"></div>']];
 async function paneReads(browser, url, theme) {
   const page = await openCatalogPage(browser, url, theme, 1);
   try {
     const read = (probe) => page.evaluate((probe) => [...document.querySelectorAll(probe ? "[data-probe] *" : ".pane")].filter((e) => {
-      if (probe && !e.matches("section.sp,.sec-box,.si-people,.pwc-pane")) return false;
+      if (probe && !e.matches("section.sp,.sec-box,.si-people")) return false;
       const q = e.getBoundingClientRect();
       if (q.width < 4 || q.height < 4) return false;
       for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") return false; }
       return parseFloat(getComputedStyle(e).borderTopWidth) >= 1;
     }).map((e) => {
       const cs = getComputedStyle(e);
-      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|si-people|pwc-pane)$/.test(c)),
+      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|si-people)$/.test(c)),
         bg: cs.backgroundImage, shadow: cs.boxShadow, filter: cs.filter, btc: cs.borderTopColor };
     }), probe);
     const press = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
@@ -480,7 +480,7 @@ async function paneReads(browser, url, theme) {
     }
     await page.evaluate((probes) => { const h = document.createElement("div"); h.setAttribute("data-probe", ""); h.style.cssText = "position:fixed;left:8px;top:8px;width:240px;z-index:99";
       h.innerHTML = probes.map(([, html]) => html).join(""); document.body.appendChild(h);
-      for (const e of h.querySelectorAll("section.sp,.sec-box,.si-people,.pwc-pane")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
+      for (const e of h.querySelectorAll("section.sp,.sec-box,.si-people")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
     const probed = await read(true);
     return { seen, probed, missed };
   } finally {
@@ -586,18 +586,11 @@ async function runSuiteOnPage(browser, url, dpr) {
     const csDark = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
     if (csDark !== "dark") fails.push(`dark (${dpr}x): root color-scheme ${csDark} != dark`);
 
-    // Exclusions: pane / sp / bub / dlg.press in dark must NOT get #1d1f24 or rim
+    // Exclusions: pane / sp / bub in dark must NOT get #1d1f24 or rim
     const exCheck = await page.evaluate(() => {
       const pane = document.querySelector(".pane");
       const sp = document.querySelector(".sbar .sp");
       const bub = document.querySelector("#tourInvite.bub");
-      const probePress = document.createElement("div");
-      probePress.className = "dlg press";
-      probePress.hidden = true;
-      document.body.appendChild(probePress);
-      const pressBg = getComputedStyle(probePress).backgroundColor;
-      const pressImg = getComputedStyle(probePress).backgroundImage;
-      probePress.remove();
       const probeBub = document.createElement("div");
       probeBub.className = "dlg bub";
       probeBub.hidden = true;
@@ -611,8 +604,6 @@ async function runSuiteOnPage(browser, url, dpr) {
         paneImg: pane ? getComputedStyle(pane).backgroundImage : null,
         spBg: sp ? getComputedStyle(sp).backgroundColor : null,
         bubImg: bub ? getComputedStyle(bub).backgroundImage : null,
-        pressBg,
-        pressImg,
         dlgBubImg,
         acctImg,
         acctBub,
@@ -623,7 +614,6 @@ async function runSuiteOnPage(browser, url, dpr) {
     if (exCheck.paneImg && exCheck.paneImg !== "none" && !exCheck.paneImg.includes(RIM_GROUP)) fails.push(`.pane carried backgroundImage=${exCheck.paneImg}`);
     if (exCheck.spBg === "rgb(29, 31, 36)") fails.push(`.sp got #1d1f24 instead of --panel-raised`);
     if (exCheck.bubImg && exCheck.bubImg !== "none") fails.push(`.bub carried backgroundImage=${exCheck.bubImg}`);
-    if (exCheck.pressImg !== "none" || exCheck.pressBg === "rgb(29, 31, 36)") fails.push(`.dlg.press leaked rim or #1d1f24`);
     if (exCheck.dlgBubImg !== "none") fails.push(`.dlg.bub carried backgroundImage=${exCheck.dlgBubImg}`);
     if (!exCheck.acctBub || exCheck.acctImg !== "none") fails.push(`the account panel is not the plain .bub (bub=${exCheck.acctBub}, backgroundImage=${exCheck.acctImg})`);
 
@@ -634,7 +624,7 @@ async function runSuiteOnPage(browser, url, dpr) {
     const menuCap = await captureSurface(page, "menu", "#menuList", "dark", dpr);
     checkDarkEdge("menu", menuCap, dpr, {}, fails);
 
-    // 2. .dlg (a plain cover, not .bub, not .press: the new language's, pressed through the page's own door. MOVED (About in
+    // 2. .dlg (a plain cover, not .bub: the new language's, pressed through the page's own door. MOVED (About in
     //    Settings): was the About cover, which is now a page of Settings' About section.)
     await page.keyboard.press("Escape");
     await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "lang-new"); document.body.appendChild(b); b.click(); b.remove(); });

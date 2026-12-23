@@ -32,7 +32,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { dayWords } from "./date-words.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 import * as S from "../src/studio.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -112,6 +112,7 @@ async function s5UndoHold() {
       (v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))),
       (e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
     const api = {};
+    api.teams = async () => ({ error: null, teams: [] });
     for (const k of ["saveCard", "saveFacts", "changesSince", "undoChange", "publishPlan"])
       api[k] = async (...a) => { const r = await wire(S[k](...a)); calls.push([k, r.error || r.refused || "wrote"]); return r; };
     const home = loadPage({ api, uiLang: "en" });
@@ -119,36 +120,32 @@ async function s5UndoHold() {
     const el = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : String(attrs[k])) });
     const plain = (html) => String(html || "").replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'")
       .replace(/&amp;/g, "&").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-    const dlg = () => plain(home.node("#dlg").innerHTML);
+    const list = () => plain(publishWindow(P).sec("changes")), roll_ = () => P.__get("CORE").pbWin().roll;
     const bodyEn = () => {
       const d = JSON.parse(fs.readFileSync(at, "utf8"));
       const c = (d.cards || []).find((x) => x.id === card.card.id);
       return ((c && c.body) || {}).en || "";
     };
     const undos = () => calls.filter(([k, did]) => k === "undoChange" && did === "wrote").length;
-    /* The publish window over the catalog on a team, the count holding the restore's row opened. */
+    /* The publish window over the catalog on a team, and the restore's row in its list. */
     const pw = async () => {
       Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", err: null, undo: null,
         cover: null, sent: "" });
       P.S.open.project.teams = [{ team: "t-0123456789abcdef" }];
       await P.ACTS.publish();
-      const r = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
-      const rows = P.__get("prRows")();
-      P.S.prList = ["n", "c", "r", "o"].find((k) => rows[k].some((x) => r && x.e.n === r.n)) || null;
-      P.__get("prRepaint")();
-      return r;
+      return (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
     };
     await S.restoreEdition(dir, eds[0]);
     const roll = await pw();
     P.queueSave(card.card.id, { body: { en: "Body typed after the restore." } });
     await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
-    const asked = dlg();
+    const asked = list();
     /* The bubble's question, its line and its two presses, read from the table (Confirm answers the question). */
     const tEn = (k, v) => home.sandbox.STUDIO_T.T(k, v);
     const undoLine = plain(tEn("The changes made after it are dropped too: {N}.", { N: 1 }));
     const sinceAsk = await S.changesSince(dir);
     const laterAsk = sinceAsk.list.filter((e) => roll && e.n > roll.n && e.n > 0);
-    checkU(P.S.cover === "publish" && !!P.S.prRoll && P.S.prRoll.n === roll.n
+    checkU(P.S.cover === null && !!roll_() && roll_().n === roll.n
       && asked.indexOf(tEn("Undo this restore?")) >= 0 && asked.indexOf(undoLine) >= 0
       && asked.indexOf(tEn("Confirm")) >= 0 && asked.indexOf(tEn("Cancel")) >= 0
       && undos() === 0 && calls.some((c) => c.join() === "undoChange,later")
@@ -160,13 +157,13 @@ async function s5UndoHold() {
     if (typeof keep === "function") await keep();
     const sinceNo = await S.changesSince(dir);
     const laterNo = sinceNo.list.filter((e) => roll && e.n > roll.n && e.n > 0);
-    checkU(P.S.cover === "publish" && !P.S.prRoll && dlg().indexOf(undoLine) < 0
+    checkU(!roll_() && list().indexOf(undoLine) < 0
       && undos() === 0
       && bodyEn() === "Body typed after the restore."
       && laterNo.length === 1,
       "s5ub answered no, the later edit and its row stand");
     await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
-    checkU(undos() === 0 && dlg().indexOf(undoLine) >= 0
+    checkU(undos() === 0 && list().indexOf(undoLine) >= 0
       && bodyEn() === "Body typed after the restore.",
       "s5uc the confirm is asked again, and still nothing is dropped");
     const go = P.ACTS["undo-restore-go"];
@@ -184,11 +181,10 @@ async function s5UndoHold() {
     const roll2 = await pw();
     const undosAt = undos();
     await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll2 && roll2.n) }));
-    checkU(!P.S.prRoll && dlg().indexOf(undoLine) < 0
+    checkU(!roll_() && list().indexOf(undoLine) < 0
       && undos() === undosAt + 1
       && bodyEn() === "Body typed before the restore.",
-      "s5ue with no later edit, Undo acts at once and the draft is back: " + bodyEn()
-      + " / cover " + P.S.cover);
+      "s5ue with no later edit, Undo acts at once and the draft is back: " + bodyEn());
     /* The Polish bubble: its question, its line and its two presses are the table's Polish, painted in that language, Cancel then
        Confirm, and never the familiar form. */
     const Tbl = home.sandbox.STUDIO_T;
@@ -198,8 +194,7 @@ async function s5UndoHold() {
     const nb = (t) => String(t).replace(/\u00a0/g, " ");
     const plSentence = nb(Tbl.T("The changes made after it are dropped too: {N}.", { N: 1 }));
     const plYes = Tbl.T("Confirm"), plNo = Tbl.T("Cancel"), plAsks = Tbl.T("Undo this restore?");
-    P.S.prRoll = { n: 1, later: 1 };
-    const plBubble = String(P.__get("undoRestoreCoverHtml")());
+    const plBubble = String(P.__get("undoRestoreHtml")({ n: 1, later: 1 }));
     Tbl.force("en");
     const plPresses = Array.from(plBubble.matchAll(/<button[^>]*>([^]*?)<\/button>/g), (m) => plain(m[1]));
     checkU(plSentence === nb(want.sentence.pl) && plYes === want.yes.pl && plNo === want.no.pl && plAsks === want.asks.pl
@@ -327,11 +322,8 @@ async function main(argv) {
   const wayRoll = waySince.list.find((e) => e.did && e.did.kind === "rollback");
   wayP.S.chg = Object.assign({}, waySince, { dir: wayDir });
   wayP.S.open = await wayWire(S.openProject(wayDir));
-  const wayRows = wayP.__get("prRows")();
-  const wayK = ["n", "c", "r", "o"].find((k) => wayRows[k].some((x) => wayRoll && x.e.n === wayRoll.n));
-  wayP.S.prList = wayK || null;
-  const wayChanges = String(wayP.__get("prListHtml")(""));
-  checkS5(!!wayRoll && !!wayK && wayChanges.indexOf('data-act="pr-undo" data-n="' + wayRoll.n + '"') >= 0,
+  const wayChanges = publishWindow(wayP, await wayWire(S.publishPlan(wayDir))).sec("changes");
+  checkS5(!!wayRoll && wayChanges.indexOf('data-act="pr-undo" data-n="' + wayRoll.n + '"') >= 0,
     "s5d the publish window's list still shows Undo on the restore's row after that later edit");
   let wayUndone = null, wayUndoErr = "", wayAsked = null, wayStood = false;
   try {

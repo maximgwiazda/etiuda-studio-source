@@ -14,8 +14,8 @@
  *   rd4  short labels carry the rev alone and the date in their title: the tab's chip, the open-projects list, the
  *        publish button (MOVED: "a place's caption says both in words" left with the places' overlay; rd8 holds the canvas)
  *   rd5  Statistics says the newest edition by its rev and date, in a sentence and beside its figure
- *   rd6  the publish cover says each rev once, with no date beside it, and Confirm's title carries the next rev with the
- *        edition it will be stamped with
+ *   rd6  the publish window says the rev it replaces and the next one by their numbers alone, with no edition beside either, and the day
+ *        the last one was published once, in its Changes
  *   rd7  the node half on a real archive (three publishes on a fixed clock): a desk's in-use row carries its rev and date,
  *        restoring from a rev that lacks the card is refused by the rev and date, the audit names every edition's rev and
  *        the rev a card has stood since, its pack's README and diff name both, the archive's notes name both, and a review
@@ -25,7 +25,7 @@
  *        receives" row carry the rev alone with its date in the title (rd8, MOVED: the places' overlay it read is gone; was "a
  *        place's caption and its label say the rev and its date (SP2, SP20)"); the review queue's rev cell and the
  *        proposal's "Revision" row (rd9); the audit screen's chooser, heading and unchanged row (rd10); both command lines'
- *        first line, the earlier edition by its rev (rd11); Where it goes, after the press, names
+ *        first line, the earlier edition by its rev (rd11); the publish window's Team section, after the press, names
  *        the rev alone (rd12); Project Settings' Last published and the Archive table's Rev column first
  *        (rd13)
  *
@@ -40,7 +40,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { plantHolder, plantText } from "./plant-copy.mjs";
 import { fileURLToPath } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishAnswered, publishWindow } from "./page-stand-in.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { dayWords } from "./date-words.mjs";
@@ -124,18 +124,16 @@ async function checkRd6() {
   const { home, P } = page("en");
   const dir = "C:\\harbour";
   const plan = { dir, name: "Harbour tide", rev: 14, next: 15, edition: "2026-10-16a", after: "2026-10-16b", was: "2026-10-15a",
-    folder: "C:\\share", fileName: "harbour-tide.ec", editions: 14, published: null, langs: ["en"],
+    folder: "C:\\share", fileName: "harbour-tide.ec", editions: 14, published: "2026-10-15T09:00:00.000Z", langs: ["en"],
     counts: { cards: 2 }, lint: { errors: 0, warnings: 0, rows: [] }, awaiting: [], strip: { first: false, groups: [{ label: { en: "Tides" }, cards: ["u", "c"] }] },
     licence: null, signing: { keyId: "", print: "", opens: false } };
   P.S.open = { dir, name: "Harbour tide", project: { rev: 14, edition: "2026-10-15a", folder: "C:\\share" }, editions: [], draft: { cards: [], langs: [{ code: "en" }] } };
-  P.S.screen = "project"; P.S.section = "cards"; P.S.plan = plan; P.S.cover = "publish";
+  P.S.screen = "project"; P.S.section = "cards";
   let html = "";
-  try { html = P.coverHtml(); } catch (e) { return no("rd6", "coverHtml threw " + (e && e.message)); }
-  const t = textOf(html);
-  /* The window's visible words say the rev alone; Confirm's title carries its date. */
-  const ok = /1 reply as in rev 14(?! \()/.test(t) && /2 replies go out in rev 15(?! \()/.test(t)
-    && !/data-stamp/.test(html) && !/catalog's archive/.test(t)
-    && html.split(NB).join(" ").replace(/&nbsp;/g, " ").includes('id="prGo" title="rev 15 (' + ed("2026-10-16a") + ')"');
+  try { html = publishWindow(P, plan).html; } catch (e) { return no("rd6", "the window threw " + (e && e.message)); }
+  const t = textOf(html), days = t.split(ed("2026-10-15a")).length - 1;
+  const ok = /rev 14 *rev 15(?! \()/.test(t) && days === 1 && t.includes("Since rev 14, published " + ed("2026-10-15a") + ".")
+    && !t.includes(ed("2026-10-16a")) && !/2026-10/.test(html);
   if (!ok) return no("rd6", JSON.stringify({ text: t.slice(0, 600) }));
   return true;
 }
@@ -277,19 +275,14 @@ async function checkRd11() {
   return true;
 }
 
-/* rd12: Where it goes, from the press on, names the rev alone (condition 6) */
+/* rd12: the publish window's Team section names the rev alone once it is out (condition 6) */
 async function checkRd12() {
   const { P } = page("en");
-  P.S.plan = { dir: "C:\\harbour", name: "Harbour tide", rev: 14, next: 15, edition: "2026-10-16a", was: "2026-10-15a",
-    folder: "C:\\share", fileName: "harbour-tide.ec" };
-  P.S.planDesks = null;
-  P.S.planDesks = { team: { id: "t-1", roster: [{ id: "k-1", name: "Ola", admitted: true }] } };
-  P.S.teams = [{ id: "t-1", teammates: [{ id: "k-1", admitted: true, catalog: { rev: 15 } }] }];
-  const live = P.__get("pdStart")();
-  if (live) { live.state = "written"; P.__get("pdSay")(live); }
-  const pane = live ? flat(live.frame.innerHTML) : "";
-  if (live) P.__get("pdDrop")();
-  const ok = /revision 15/i.test(pane) && pane.indexOf("2026-10") < 0;
+  Object.assign(P.S, { screen: "project", section: "cards", lang: "en", open: { dir: "C:\\harbour", name: "Harbour tide", project: { rev: 14, edition: "2026-10-15a" }, draft: { cards: [], tags: [], langs: [{ code: "en" }] } },
+    teams: [{ id: "t-1", name: "Quay", sealed: true, relay: true, teammates: [{ id: "k-1", name: "Ola", admitted: true, catalog: { rev: 15 } }, { id: "k-2", name: "Jan", admitted: true, catalog: { rev: 14 } }] }] });
+  const team = await publishAnswered(P, { rev: 14, next: 15, edition: "2026-10-16a", was: "2026-10-15a" }, { rev: 15, edition: "2026-10-16a", held: true, teams: [{ team: "t-1", state: "sent" }] });
+  const pane = textOf(team.sec("team"));
+  const ok = /1 of 2 computers have rev 15/.test(pane) && pane.indexOf("2026-10") < 0 && pane.indexOf(ed("2026-10-16a")) < 0;
   if (!ok) return no("rd12", JSON.stringify({ pane: pane.slice(0, 200) }));
   return true;
 }
@@ -319,7 +312,7 @@ const PLANTS = [
   ["rd3", "ui/app.js", "const said = !h ? \"\" : h.retiredIn && hasRev(h.retiredRev)", "const said = !h ? \"\" : h.retiredIn && false"],
   ["rd4", "ui/app.js", "const revTitle = (rev, dated) => (dated ?", "const revTitle = (rev, dated) => (false ?"],
   ["rd5", "ui/app.js", 'smFig(T("rev {REV}", { REV: rel.rev })) + (rel.edition ? " (" + edDay(rel.edition) + ")" : "")', 'smFig(T("rev {REV}", { REV: rel.rev }))'],
-  ["rd6", "ui/app.js", "\"{N} replies go out in rev {REV}\"), p.next));", "\"{N} replies go out in rev {REV}\"), revText(p.next, p.edition)));"],
+  ["rd6", "ui/publish-window.js", "I(\"forward\") + esc(rev(p.next))", "I(\"forward\") + esc(rev(p.next) + \" (\" + edDay(p.edition) + \")\")"],
   ["rd7", "src/studio.mjs", "if (!was && keptRev !== null) throw", "if (false) throw"],
   ["rd7", "src/audit.mjs", "      sinceRev: how === HOW.unchanged ? revAt(steps, origin.edition) : null,\n", ""],
   ["rd7", "src/audit.mjs", "  rule(pack.name + \", \" + (pack.rev == null ? pack.edition : T(\"rev {REV}\", { REV: pack.rev }) + \" (\" + pack.edition + \")\"));", "  rule(pack.name + \", edition \" + pack.edition + (pack.rev == null ? \"\" : \", rev \" + pack.rev));"],
@@ -342,7 +335,7 @@ const PLANTS = [
   ["rd10", "ui/app.js", "esc(hasRev(c.sinceRev) ? T(\"unchanged since rev {R}\"", "esc(false ? T(\"unchanged since rev {R}\""],
   ["rd11", "tools/audit.mjs", "\", after \" + (pack.previousRev == null ? pack.previous :", "\", after \" + (true ? pack.previous :"],
   ["rd11", "tools/publish.mjs", "\", after \" + (prevRev == null ? prev :", "\", after \" + (true ? prev :"],
-  ["rd12", "ui/app.js", "const was = big ? revText(p.rev, p.was) : p.rev, next = big ? revText(p.next, p.edition) : p.next;", "const was = p.rev, next = p.next;"],
+  ["rd12", "ui/publish-window.js", "bigLine(W.have(n, all, p.rev))", "bigLine(W.have(n, all, p.rev) + \" (\" + edDay(p.edition) + \")\")"],
   ["rd13", "ui/app.js", "'<span class=\"mono\">' + esc(edPlain(p.project.rev, last)) + \"</span>\"", "'<span class=\"mono\">' + esc(last) + \"</span>\""],
 ];
 

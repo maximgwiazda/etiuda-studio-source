@@ -12,7 +12,7 @@ import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -60,23 +60,24 @@ check(!/keyHtml|signature\.keyId/.test(codeOnly(auditFn))
   "kp3 key prints are gone from the edition audit view and Maintenance's readings and report");
 
 const h = loadPage({ api: {}, uiLang: "en" }), P = h.page;
-P.S.open = { dir: "C:\\p", name: "Cat", langs: ["en"], cards: [], rev: 1, edition: "2026-12-01" };
-P.S.plan = {
+Object.assign(P.S, { screen: "project", section: "cards", lang: "en",
+  open: { dir: "C:\\p", name: "Cat", project: { rev: 1, edition: "2026-12-01" }, draft: { cards: [], tags: [], langs: [{ code: "en" }] } } });
+const plan = {
   dir: "C:\\p", name: "Cat", langs: ["en"], fileName: "cat.ec", fileFixed: true,
   rev: 1, next: 2, edition: "2026-12-02", editions: 1, folder: "C:\\relay\\ab",
   lint: { errors: 0, warnings: 0, rows: [] }, awaiting: [],
   signing: { keyId: "studio-9a3a782d7f8ff25b", print: "9a3a782d7f8ff25b", opens: true },
 };
-P.S.planDesks = { team: { id: "t-1", sealed: true, leadPrint: "9a3a782d7f8ff25b", roster: [] } };
-const pubSigned = P.coverHtml();
-P.S.plan.signing = { keyId: "", print: "", opens: false, restore: "9a3a782d7f8ff25b" };
-const pubMissing = P.coverHtml();
-P.S.plan.signedBefore = true;
-const pubRefused = P.coverHtml();
-check(!/data-gate="sign"/.test(pubSigned) && !/9a3a 782d/.test(pubSigned)
-  && pubMissing.indexOf(tableSaid("Sign in again to restore signing").en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")) >= 0 && !/9a3a 782d|Unsigned|key-settings/.test(pubMissing)
-  && /data-gate="sign"><span class="g stop"/.test(pubRefused) && !/Restore the key from the Menu|Unsigned/.test(pubRefused),
-  "kp4 Publish hides the key row and seal print when signed, shows the table's sign-in line when missing, and stops plainly when unsigned after signed");
+const desks = { team: { id: "t-1", sealed: true, leadPrint: "9a3a782d7f8ff25b", roster: [] } };
+const pubSigned = publishWindow(P, plan, desks).html;
+plan.signing = { keyId: "", print: "", opens: false, restore: "9a3a782d7f8ff25b" };
+const pubMissing = publishWindow(P, plan, desks).html;
+plan.signedBefore = true;
+const refused = publishWindow(P, plan, desks), pubRefused = refused.html;
+check(!/unsigned|cannot sign/i.test(pubSigned) && !/9a3a 782d/.test(pubSigned)
+  && pubMissing.indexOf(tableSaid("Sign in again to restore signing").en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")) >= 0 && !/9a3a 782d|key-settings/.test(pubMissing)
+  && refused.sec("checks").indexOf("This computer cannot sign the revision") > 0 && refused.says.checks.warn && !/Restore the key from the Menu|9a3a 782d/.test(pubRefused),
+  "kp4 Publish says nothing of the key when signed, shows the table's sign-in line when missing, and stops plainly when unsigned after signed");
 
 const teamBanner = P.teamBannersHtml ? "" : appSrc.slice(appSrc.indexOf("function teamBannersHtml("), appSrc.indexOf("function paintTeams("));
 check(!/The team trusts the signing key \{KEY\}/.test(appCode) && !/Restore the key from the Menu/.test(pubSrc + appCode)

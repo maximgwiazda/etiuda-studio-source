@@ -12,14 +12,15 @@
  *   cp3   a team behind says its revision and why, "the folder" of a team in a folder alone
  *   cp4   Remove says the other teams keep the catalog, and of the last team that it then publishes nowhere
  *   cp13  and how many undecided proposals and flags of that team go with it, where there are any
- *   cp5   Publish before the press names every team with its computers, in a narrow window too
- *   cp6   after it, a team that has not got it stands first with its reason, the title counts, and Close stands where Confirm stood
- *   cp7   a team told of later moves up by itself, and with every team sent the title says so
- *   cp8   one team keeps its name, its count and the names of the computers waiting, under the same title
+ *   cp5   the publish window's Teams name every team with its computers, in a narrow window too
+ *   cp6   after the press a team that has not got the revision says so with its reason, the section with it, and Close stands where Publish stood;
+ *         of more than seven teams it comes first
+ *   cp7   a team told of later changes its row by itself, and with every team sent the window says the revision is published
+ *   cp8   one team keeps its name and its count, and names the people whose computers wait
  *   cp9   the Overview shows the catalog on each of its teams, and none of them says it holds no catalog
  *   cp10  no line of the new parts is cut, in either language, at 1440 and 900 wide
  *   cp14  a team of another leader: offered from the same bubble, its row says waiting, the revision it is on or how it ended, each with one act;
- *         Publish names it beside the leader's own, and after the press it is one more row with its own outcome
+ *         the publish window names it beside the leader's own, and after the press it is one more row with its own outcome
  *   cp15  the leader of such a team reads the offer on the Overview and the Team page, says yes there, and stops the author with one press that names
  *         what goes back; an administrator stops the catalog on every team in Settings
  *   cp16  that leader makes a copy of their own from the row, no catalog open, and it opens; the row then opens that copy; there is none to make
@@ -140,6 +141,9 @@ async function open(w, o) {
         window.CALLS.push(["publish", o]);
         if (window.HOLD) await window.HOLD;
         w.opened.project.rev = w.plan.next;
+        const how = (t) => Object.assign({ state: "sent", why: "" }, (w.said || {})[t.team]), put = (t) => { const h = how(t); t.owed = h.state !== "sent"; t.why = h.why; if (!t.owed) t.rev = w.plan.next; };
+        w.projects[0].teams.concat(w.projects[0].others || []).forEach(put);
+        Object.assign(w.plan, { rev: w.plan.next, unchanged: true, teams: w.projects[0].teams, others: (w.projects[0].others || []).filter((x) => x.state === "on"), strip: Object.assign({}, w.plan.strip, { groups: [] }) });
         return { error: null, rev: w.plan.next, edition: w.plan.edition, folder: w.plan.folder, teams: w.projects[0].teams.map((t) => Object.assign({ team: t.team, written: true, why: "", state: "sent" }, (w.said || {})[t.team])), others: (w.plan.others || []).map((t) => Object.assign({}, t, { state: "sent", why: "" }, (w.said || {})[t.team])), held: !w.said };
       },
       ...(w.offers ? Object.fromEntries(["offers", "offerMake", "offerAlso", "offerAnswer", "offerStop", "offerStopAll", "authorStop"].map((k) => [k, async (...a) => {
@@ -151,7 +155,7 @@ async function open(w, o) {
       inviteDecline: async (id) => { window.CALLS.push(["inviteDecline", id]);
         if (w.inviteNo) { if (w.inviteOver) w.offers.waiting = []; return { error: w.inviteNo }; }
         Object.assign(w.offers, (w.next || {}).offers || {}); return Object.assign({ error: null }, copy(w.offers)); },
-      onPublishSent: (fn) => { window.SENT = (v) => { const t = find(v.team); if (t && v.sent !== false) { t.owed = false; t.why = ""; t.rev = w.plan.next; } fn(v); }; },
+      onPublishSent: (fn) => { window.SENT = (v) => { const t = find(v.team); if (t && v.sent !== false) { t.owed = false; t.why = ""; t.rev = w.plan.next; } else if (t) { t.owed = true; t.why = v.why || t.why; } fn(v); }; },
     }, { get: (t, k) => (k in t ? t[k] : typeof k !== "string" || k === "then" ? undefined : /^on[A-Z]/.test(k) ? () => {} : async () => ({ error: null })) });
   }, w, at.lang || "en");
   await page.goto(at.served ? "http://127.0.0.1:" + server.address().port + "/ui/index.html" : "file:///" + path.join(ROOT, "ui", "index.html").replace(/\\/g, "/"), { waitUntil: "load" });
@@ -170,10 +174,16 @@ const press = (page, sel) => page.evaluate((s) => document.querySelector(s).clic
 const waitFor = (page, sel) => page.waitForSelector(sel, { timeout: 8000 });
 const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(r, 450)));
 async function details(w, o) { const p = await open(w, o); await press(p, '#rail a[data-v="settings"]'); await waitFor(p, "[data-teams]"); return p; }
-async function window_(w, o) { const p = await open(w, o); await press(p, '[data-act="publish"]'); await waitFor(p, "#dlg.press #prCols"); await settle(p); return p; }
-async function pressed(w, o) { const p = await window_(w, o); if (o && o.note) await p.evaluate((n) => { document.querySelector("#dlg textarea[data-lead]").value = n; }, o.note); await settle(p); await settle(p); await press(p, "#prGo"); await waitFor(p, "#prCols.ct-after"); return p; }
+const PW = '.edw[data-kind="publish"] ', TEAM = PW + '[data-page="team"]', ROWS = TEAM + " .pb-row";
+async function window_(w, o) { const p = await open(w, Object.assign({ served: true }, o)); /* its sections are drawn by the engine's own module */ await press(p, '[data-act="publish"]'); await waitFor(p, PW); await press(p, PW + '.edp-s[data-sec="team"]'); await settle(p); return p; }
+async function pressed(w, o) {
+  const p = await window_(w, o);
+  if (o && o.note) await p.evaluate((q, n) => { const t = document.querySelector(q); t.value = n; t.dispatchEvent(new Event("input", { bubbles: true })); }, PW + "#pbNote-en", o.note);
+  await settle(p); await settle(p); await press(p, PW + "#pbGo");
+  await p.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, PW + "#pbGo"); await settle(p); return p; /* nothing being new, Publish goes */
+}
 /** What of the new parts is cut: wider than its box, or past the window. */
-const cut = (page) => page.evaluate(() => Array.from(document.querySelectorAll("[data-teams] *, .dlg.bub *, .pwc-top *, .pwc-dest, .pwc-dest *")).filter((e) => e.clientWidth && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1))
+const cut = (page) => page.evaluate(() => Array.from(document.querySelectorAll("[data-teams] *, .dlg.bub *, .edw[data-kind=\"publish\"] .edp-page:not([hidden]) *, .edw[data-kind=\"publish\"] .edp-nav *")).filter((e) => e.clientWidth && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1))
   .map((e) => e.className + ":" + e.textContent.slice(0, 50)).slice(0, 5));
 async function leg(name, fn) {
   if (ONLY && name !== ONLY) return;
@@ -249,44 +259,45 @@ await leg("cp13", async () => {
 await leg("cp5", async () => {
   for (const width of [1440, 900]) {
     const p = await window_(world([row(0), row(1), row(2)], 3), { width, height: width === 900 ? 640 : 900 });
-    const goes = await list(p, ".pwt-list li"), big = await said(p, ".pwd-big"), lead = await said(p, ".pwd-lead"), line = await said(p, ".pwc-line");
-    const seen = await p.evaluate(() => { const r = document.querySelector(".pwc-pane.dest").getBoundingClientRect(); return r.width > 100 && r.height > 100 && r.bottom <= innerHeight; });
-    check(goes.join("|") === "Harbour team 12 computers|Evening team 9 computers|Weekend team 6 computers" && big === "27 computers" && lead === "led by Iga Northfield" && seen
-      && line === "Every computer on the 3 teams loads this revision by itself, between conversations.", "cp5 Publish names every team with its computers, " + width + " wide", [goes, big, lead, line, seen]);
+    const goes = await list(p, ROWS), head = await said(p, TEAM), nav = await said(p, PW + '.edp-s[data-sec="team"]');
+    const seen = await p.evaluate((q) => Array.from(document.querySelectorAll(q)).every((e) => { const r = e.getBoundingClientRect(); return r.width > 100 && r.height > 20 && r.bottom <= innerHeight; }), ROWS);
+    check(goes.join("|") === "Harbour team 12 computers|Evening team 9 computers|Weekend team 6 computers" && /^3 teams Every computer loads the revision by itself, between conversations\. All 27 computers have rev 1/.test(head)
+      && /^Teams 3 teams$/.test(nav) && seen, "cp5 the window's Teams name every team with its computers, " + width + " wide", [goes, head, nav, seen]);
     await p.close();
   }
 });
 
 await leg("cp6", async () => {
-  const w = world([row(0), row(1, { relay: false }), row(2)], 3, { said: { [id(1)]: { written: false, why: "folder", state: "kept" } } });
-  const p = await window_(w, {}), before = await p.$eval("#prGo", (b) => { const r = b.getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom)]; });
-  await p.evaluate(() => { document.querySelector("#dlg textarea[data-lead]").value = "The reply on broken glass is new."; });
-  await settle(p); await settle(p); await press(p, "#prGo"); await waitFor(p, "#prCols.ct-after");
-  const title = await said(p, ".pwc-title h2"), line = await said(p, ".pwc-line"), went = await list(p, ".pwt-list li"), note = await said(p, ".ct-note"), out = await said(p, ".pwc-out"), head = await said(p, "#pwcDestH");
-  const tab = await said(p, "#tabs .tab.on .rev"), after = await p.$eval("#prGo", (b) => { const r = b.getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom), b.innerText.trim()]; });
-  const place = await p.evaluate(() => window.CALLS.find((c) => c[0] === "publish")[1].coverFolder), cancel = await p.$eval("#prCancel", (b) => b.hidden);
-  check(title === "Revision " + NEXT + " is published to 2 of 3 teams" && line === "Studio sends it to the remaining team by itself. This window can be closed." && head === "Where it went"
-    && went[0] === "Evening team not sent yet The folder cannot be reached just now. Studio tries again by itself." && went[2] === "Harbour team 12 of 12", "cp6 the team without it first, with its reason, and the title counts", [title, line, head, went]);
-  /* The date above has a width of its own each day, so an edge may round to the next pixel. */
-  check(Math.abs(after[0] - before[0]) <= 1 && Math.abs(after[1] - before[1]) <= 1 && after[2] === "Close" && cancel && note === "The reply on broken glass is new." && tab === "rev " + NEXT && new RegExp("^12 replies went out in rev " + NEXT).test(out) && place === "the place",
-    "cp6 Close stands where Confirm stood, the note beside it as text, the tab on the new revision", [before, after, cancel, note, tab, out, place]);
+  const late = { [id(1)]: { written: false, why: "folder", state: "kept" } }, edge = (p, sel) => p.$eval(PW + sel, (b) => { const r = b.getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom)]; });
+  const p = await window_(world([row(0), row(1, { relay: false }), row(2)], 3, { said: late })), before = await edge(p, "#pbGo");
+  await p.evaluate((q) => { const t = document.querySelector(q); t.value = "The reply on broken glass is new."; t.dispatchEvent(new Event("input", { bubbles: true })); }, PW + "#pbNote-en");
+  await settle(p); await settle(p); await press(p, PW + "#pbGo"); await p.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, PW + "#pbGo"); await settle(p);
+  const went = await list(p, ROWS), nav = await said(p, PW + '.edp-s[data-sec="team"]'), tab = await said(p, "#tabs .tab.on .rev"), after = await edge(p, '.foot [data-act="ed-x"]');
+  const sent = await p.evaluate(() => window.CALLS.find((c) => c[0] === "publish")[1]), note = await p.$eval(PW + "#pbNote-en", (e) => e.value);
+  check(went[0] === "Harbour team 12 computers" && went[1] === "Evening team The folder cannot be reached just now. Studio tries again by itself. not sent yet" && /not sent yet/i.test(nav),
+    "cp6 the team without it says so with its reason, and the section with it", [went, nav]);
+  check(before.join() === after.join() && note === "" && tab === "rev " + NEXT && sent.coverFolder === "the place" && JSON.stringify(sent.leadNotes || {}).includes("The reply on broken glass is new."),
+    "cp6 Close stands where Publish stood, the note gone with the revision, the tab on the new one", [before, after, note, tab, sent]);
   await p.close();
+  const q = await pressed(world(NAMES.map((_, i) => row(i, i === 1 ? { relay: false } : {})), 25, { said: late })), all = await list(q, ROWS);
+  check(all.length === 25 && /^Evening team .*not sent yet$/.test(all[0]) && /^Harbour team/.test(all[1]), "cp6 of many teams the one without it comes first", all.slice(0, 3));
+  await q.close();
 });
 
 await leg("cp7", async () => {
   const p = await pressed(world([row(0), row(1), row(2)], 3, { said: { [id(1)]: { state: "waiting" }, [id(2)]: { state: "waiting" } } }));
-  const one = [await said(p, ".pwc-title h2"), (await list(p, ".pwt-list li .c")).join("|")];
-  const tell = (i, sent) => p.evaluate((t, s) => window.SENT({ dir: window.W.projects[0].dir, team: t, edition: window.W.plan.edition, ...(s ? {} : { sent: false }) }), id(i), sent);
+  const foot = () => said(p, PW + ".edp-status"), one = [await foot(), (await list(p, ROWS)).join("|")];
+  const tell = (i, sent, why) => p.evaluate((t, s, why) => window.SENT({ dir: window.W.projects[0].dir, team: t, edition: window.W.plan.edition, ...(s ? {} : { sent: false }), ...(why ? { why } : {}) }), id(i), sent, why || "");
   await tell(1, true); await tell(2, false); await settle(p);
-  const two = [await said(p, ".pwc-title h2"), await said(p, ".pwt-list li")];
-  await p.evaluate((t) => window.SENT({ dir: window.W.projects[0].dir, team: t, edition: window.W.plan.edition, sent: false, why: "other" }), id(2)); await settle(p);
-  const beaten = [await said(p, ".pwc-line"), await said(p, ".pwt-list li .why")];
-  check(beaten[0] === "Publish again to give everyone the same revision." && beaten[1] === "This team has a different revision, published from another computer. Publish again to give everyone the same revision.",
-    "cp7 a team found to have another computer's revision says so, and the window no longer says that Studio sends it", beaten);
+  const two = (await list(p, ROWS)).join("|");
+  await tell(2, false, "other"); await settle(p);
+  const beaten = (await list(p, ROWS))[2];
+  check(/^Weekend team This team has a different revision, published from another computer\. Publish again to give everyone the same revision\. not sent yet$/.test(beaten), "cp7 a team found to have another computer's revision says so", beaten);
   await tell(2, true); await settle(p);
-  const three = [await said(p, ".pwc-title h2"), await said(p, ".pwc-line"), await p.$$eval(".pwt-list .late", (l) => l.length)];
-  check(one[0] === "Revision " + NEXT + " is published to 1 of 3 teams" && one[1].startsWith("Sending rev " + NEXT + "…|Sending rev") && two[0] === "Revision " + NEXT + " is published to 2 of 3 teams" && /^Weekend team not sent yet .*servers/.test(two[1])
-    && three.join("|") === "Revision " + NEXT + " is published|Each computer loads it by itself, between conversations.|0", "cp7 each team's own word moves its row and the title, to every team having it", [one, two, three]);
+  const three = [await foot(), (await list(p, ROWS)).join("|")];
+  check(one[0] === "Sending rev " + NEXT + "…" && one[1] === "Harbour team 12 computers|Evening team Sending rev " + NEXT + "…|Weekend team Sending rev " + NEXT + "…"
+    && /^Harbour team 12 computers\|Evening team 6 of 9\|Weekend team .*servers.* not sent yet$/.test(two) && three[0] === "Rev " + NEXT + " is published" && three[1] === "Harbour team 12 computers|Evening team 6 of 9|Weekend team 4 of 6",
+    "cp7 each team's own word changes its row, and with every team sent the window says the revision is published", [one, two, three]);
   await p.close();
 });
 
@@ -294,8 +305,9 @@ await leg("cp8", async () => {
   const w = world([row(0)], 1), roster = w.teams[0].teammates.map((m) => ({ id: m.id, name: m.name, admitted: true }));
   w.teams[0].teammates.slice(0, 2).forEach((m) => { m.catalog.rev = REV; });
   w.desks = { error: null, folder: row(0).folder, team: { id: id(0), name: NAMES[0], led: true, roster } };
-  const p = await pressed(w), pane = await said(p, "#pwcDest"), quiet = await p.$eval("#prCols", (e) => e.classList.contains("ct-quiet"));
-  check(await said(p, ".pwc-title h2") === "Revision " + NEXT + " is published" && /^Harbour team led by Iga Northfield 10 of 12 computers have revision/.test(pane) && /Ada Birch Ben Quay/.test(pane) && quiet, "cp8 one team keeps its name and the names still waiting, over the full width with no note", pane);
+  const p = await pressed(w), pane = await said(p, TEAM);
+  check(await said(p, PW + ".edp-status") === "Rev " + NEXT + " is published" && /^Harbour team Led by Iga Northfield\. 12 people\. /.test(pane) && pane.includes("10 of 12 computers have rev " + NEXT) && /Without this revision: 2 people Ada Birch, Ben Quay$/.test(pane),
+    "cp8 one team keeps its name and names the people still without the revision", pane);
   await p.close();
 });
 
@@ -394,12 +406,12 @@ await leg("cp14", async () => {
     if (en) check(new Set(lines).size === lines.length && lines.filter((x) => /cannot be reached/.test(x)).length === 1 && lines.filter((x) => /Studio tries again by itself/.test(x)).length === 7,
       "cp14 what keeps a revision back is said as it is, and only what Studio tries again by itself says so", lines);
     const on = other("on", { rev: REV }), g = await window_(elsewhere([on]), { lang }); await settle(g); await shoot(g, "other-publish-" + lang); some.push(...await cut(g));
-    if (en) check(/2 teams/.test(await said(g, "#pwcDest")) && /Lighthouse team led by Marta Quill/.test(await said(g, "#pwcDest")), "cp14 Publish names it beside the leader's own", await said(g, "#pwcDest"));
+    if (en) check(/^2 teams/.test(await said(g, TEAM)) && /Lighthouse team led by Marta Quill/.test(await said(g, TEAM)), "cp14 the publish window names it beside the leader's own", await said(g, TEAM));
     await g.close();
     const a = await pressed(elsewhere([on], { said: { [OT]: { state: "kept", why: "other" } } }), { lang }); await settle(a); await shoot(a, "other-after-" + lang); some.push(...await cut(a));
-    const w0 = await said(a, "#pwcDest");
+    const w0 = await said(a, TEAM);
     await a.evaluate((t) => window.SENT({ dir: window.W.projects[0].dir, team: t, other: true, edition: window.W.plan.edition }), OT); await settle(a);
-    if (en) check(/Lighthouse team not sent yet This team has a different revision/.test(w0) && /Lighthouse team sent/.test(await said(a, "#pwcDest")), "cp14 after the press it is one more row with its own outcome, which moves up once it is sent", [w0, await said(a, "#pwcDest")]);
+    if (en) check(/Lighthouse team led by Marta Quill This team has a different revision.* not sent yet/.test(w0) && /Lighthouse team led by Marta Quill sent/.test(await said(a, TEAM)), "cp14 after the press it is one more row with its own outcome, which changes once it is sent", [w0, await said(a, TEAM)]);
     await a.close();
   }
   if (some.length) check(false, "cp14 nothing is cut", some);
@@ -641,7 +653,7 @@ await leg("cp12", async () => {
 
 await browser.close(); server.close();
 if (errors.length) check(false, "the page threw nothing", errors.slice(0, 3)); else check(true, "the page threw nothing");
-const EXPECTED = 86;
+const EXPECTED = 87;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

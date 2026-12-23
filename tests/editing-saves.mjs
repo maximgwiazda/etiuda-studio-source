@@ -29,7 +29,7 @@
  *   esv10 a write the disk takes only half of leaves the file as it was, or lands it whole
  *   esv11 a card another Studio saves while a publish writes the edition's dates into the draft survives the publish
  *   esv13 a title typed after a replace survives undoing one place of the replace and then the whole replace
- *   esv14 Publish pressed while a card's save stands refused opens no cover, and the refusal stays said
+ *   esv14 Publish pressed while a card's save stands refused opens no window, and the refusal stays said
  *   esv15 a sentence typed into the replaced field after a replace survives undoing one place and then the whole replace,
  *         or the whole undo is refused
  *   esv16 the same for words typed into the quick facts: one place undone, then the whole undo refused, the words still there
@@ -659,7 +659,7 @@ async function main(argv) {
   }
 
   {
-    /* Publish pressed while a card's save stands refused: the cover does not open over a draft without the edit, and the refusal stays said. */
+    /* Publish pressed while a card's save stands refused: the window does not open over a draft without the edit, and the refusal stays said. */
     const pr = await mk("Publish after a refusal");
     const page = pageOver(root, { card: () => wire(Promise.resolve(refusedDisk)) });
     const { P } = page;
@@ -670,9 +670,9 @@ async function main(argv) {
     P.S.open.project.teams = [{ team: "t-stand-in" }];
     await P.ACTS.publish();
     const unsaved = P.__get("unsaved").size;
-    check(P.S.cover !== "publish" && !!P.S.err && cardText(pr.dir, pr.card) === "First body.",
-      "esv14 Publish pressed while a card's save stands refused opens no cover over the draft without it, and the refusal stays on the screen: "
-      + J({ cover: P.S.cover, err: P.S.err, unsaved, card: cardText(pr.dir, pr.card) }));
+    check(!P.__get("CORE").pbWin() && !!P.S.err && cardText(pr.dir, pr.card) === "First body.",
+      "esv14 Publish pressed while a card's save stands refused opens no window over the draft without it, and the refusal stays on the screen: "
+      + J({ window: !!P.__get("CORE").pbWin(), err: P.S.err, unsaved, card: cardText(pr.dir, pr.card) }));
   }
 
   {
@@ -757,7 +757,7 @@ async function main(argv) {
       { mark: "esv-own-page", leg: "esv18", rel: "ui/app.js", line: "      const keep = job.patch;" },
       { mark: "esv-own-order", leg: "esv18", rel: "ui/app.js", line: "        else unsaved.set(key, { dir: job.dir, id: job.id, patch: mergePatch(keep, had) });" },
       { mark: "esv-spot-facts", leg: "esv16", rel: "src/studio.mjs", line: "      if (!one.id && kept.facts) kept.facts.now = after;" },
-      { mark: "esv-publish-flush", leg: "esv14", rel: "ui/app.js", line: "      await flush(); await flushTag(); await flushFacts();" },
+      { mark: "esv-publish-flush", leg: "esv14", rel: "ui/publish-window.js", line: "      await flush(); await flushTag(); await flushFacts();" },
     ],
   });
 

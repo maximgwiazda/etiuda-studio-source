@@ -19,7 +19,7 @@ import { makeKeyFile, verifySignature } from "../src/sign.mjs";
 import { newTeam, withChannel, admit, writeTeam } from "../src/team.mjs";
 import { countWaiting } from "../src/waiting.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishAnswered } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { createRequire } from "node:module";
 
@@ -1065,15 +1065,15 @@ async function main(argv) {
     fs.mkdirSync(storeAt);
     let pub = null, threw = null;
     try { pub = await publishAt(S, p.dir, p.share, { notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS }); } catch (e) { threw = e; }
-    const bodyIn = (lang) => {
+    const bodyIn = async (lang) => {
       const L = loadPage({ api: {}, uiLang: lang });
       if (lang === "pl") L.sandbox.STUDIO_T.set("pl");
-      L.page.S.open = opened;
-      L.page.__get("prLanded")(Object.assign({}, pub, { ec: "x.ec", folder: p.share }), {}, "");
-      return String(L.node("#pressedBody").textContent).replace(/\s+/g, " ");
+      Object.assign(L.page.S, { open: JSON.parse(JSON.stringify(opened)), screen: "project", section: "cards", lang: "en" });
+      const win = await publishAnswered(L.page, { rev: pub.rev - 1, next: pub.rev }, Object.assign({}, pub, { ec: "x.ec", folder: p.share }));
+      return win.sec("team").replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\u00a0/g, " ").replace(/\s+/g, " ");
     };
     const opened = await S.openProject(p.dir);
-    const en = pub ? bodyIn("en") : "", pl = pub ? bodyIn("pl") : "";
+    const en = pub ? await bodyIn("en") : "", pl = pub ? await bodyIn("pl") : "";
     const ok = !threw && !!pub && pub.answersUnread === storeAt
       && en.indexOf("The team leaders' answers could not be read, so this revision went out without them. They return with the next publish once " + storeAt + " can be read again.") >= 0
       && pl.indexOf("Wrócą przy następnej publikacji, gdy plik " + storeAt + " znów da się odczytać.") >= 0;

@@ -1,17 +1,17 @@
-/* THE PUBLISH WINDOW'S KEYS WITH ITS LIST OF CHANGES, IN A REAL LAYOUT: focus and keys, which the stand-in cannot hold.
+/* THE PUBLISH WINDOW'S KEYS AND ITS LIST OF CHANGES, IN A REAL LAYOUT: focus, keys and scrolling, which the stand-in cannot hold.
  *
  *     node tests/publish-keys.mjs
  *
  * Headless Chrome on ui/index.html and ui/app.js, a stub window.STUDIO whose catalog verbs are the real ones (src/studio.mjs)
  * on an invented catalog in scratch, published once and then changed. Publish itself is recorded and refused, so nothing goes out.
- *   kb1  a mouse press on a count, and on an Undo in its list, leaves the focus where it was, and Enter then publishes
- *   kb2  a count reached by the keyboard takes Enter for itself: its list shuts, and nothing is published
- *   kb3  Escape shuts the open list first, then the window
- *   kb4  after an Undo the note being written is kept and the counts are read again
- *   kb5  a catalog on no team: its counts stand in a grid of two columns, two rows of counts, and "as in rev" alone under them,
- *        in English and in Polish
- *   kb6  the list of changes scrolls inside its own box, with no cap on its rows
- *   kb7  a change of 5,000 replies: its count pressed paints every row within a bound, and the list scrolls inside its box
+ *   kb1  opened by its round button the window has the keyboard; Enter in its first second publishes nothing, and after it publishes once
+ *   kb2  an Undo reached by the keyboard takes Enter for itself: its change goes, nothing is published and the keyboard stays in the window
+ *   kb3  in the note Enter is a new line, and Ctrl+Enter publishes with the note
+ *   kb4  after an Undo the note being written is kept and the changes are counted again
+ *   kb5  Escape closes the window, and opened again it still holds the note
+ *   kb6  what does not fit scrolls inside the window, whose foot stays in sight
+ *   kb7  a change of 5,000 replies opens with six and the press that shows all; that press paints every row within a bound, and the
+ *        list scrolls inside the window
  *
  * PUBLISH_KEYS_HTML=<a copy of ui/index.html beside its scripts> runs the legs on another page.
  *
@@ -115,27 +115,27 @@ async function bigCatalog(root) {
   return dir;
 }
 
-async function boot(browser, root, dir, how) {
-  const team = !how || how.team !== false, lang = (how && how.lang) || "en";
+async function boot(browser, root, dir) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1366, height: 900 });
   await page.exposeFunction("__real", async (name, args) => {
-    if (name === "open") return wire(S.openProject(args[0]).then((o) => { if (team) o.project.teams = [{ team: "t-0123456789abcdef" }]; return o; }));
+    if (name === "open") return wire(S.openProject(args[0]).then((o) => { o.project.teams = [{ team: "t-0123456789abcdef" }]; return o; }));
     if (name === "projects") return wire(S.listProjects(root));
+    if (name === "publishPlan") return wire(S.publishPlan(args[0]).then((p) => Object.assign(p, { licence: null, teams: [{ team: "t-0123456789abcdef", relay: true }] })));
     return wire(S[name](...args));
   });
-  await page.evaluateOnNewDocument((dir, team, lang) => {
+  await page.evaluateOnNewDocument((dir) => {
     window.__inflight = 0;
     window.__published = [];
     const real = (name) => async (...args) => { window.__inflight++; try { return await window.__real(name, args); } finally { window.__inflight--; } };
     const base = {
-      host: async () => ({ version: "0.1.0", uiLang: lang, tour: { offered: true, taken: true, at: 0 }, lang: lang === "en" ? "" : lang }),
+      host: async () => ({ version: "0.1.0", uiLang: "en", tour: { offered: true, taken: true, at: 0 }, lang: "" }),
       projects: real("projects"),
       open: real("open"),
       publishPlan: real("publishPlan"),
       changesSince: real("changesSince"),
       undoChange: real("undoChange"),
-      teams: async () => ({ teams: [{ id: "t-0123456789abcdef", name: "North quay", projects: team ? [{ id: "harbour", dir, name: "Harbour lamps" }] : [], teammates: [] }] }),
+      teams: async () => ({ teams: [{ id: "t-0123456789abcdef", name: "North quay", projects: [{ id: "harbour", dir, name: "Harbour lamps" }], teammates: [] }] }),
       desks: async () => ({ error: null, desks: [] }),
       publish: async (d, o) => { window.__published.push(o || {}); return { error: "Held by the leg: nothing is published." }; },
       onMaximized: () => {}, onTrayGo: () => {}, onOpenDir: () => {}, onTask: () => {},
@@ -148,7 +148,7 @@ async function boot(browser, root, dir, how) {
         return /^on[A-Z]/.test(k) ? () => {} : async () => ({ error: null });
       },
     });
-  }, dir, team, lang);
+  }, dir);
   page.on("pageerror", (e) => { if (process.env.PUBLISH_KEYS_DEBUG) process.stderr.write("pageerror " + e.message + "\n"); });
   await page.goto("file:///" + HTML_FILE.replace(/\\/g, "/"), { waitUntil: "load" });
   await page.waitForSelector("#rail a", { timeout: WAIT_MS });
@@ -160,24 +160,26 @@ async function boot(browser, root, dir, how) {
   await idle(page);
   return page;
 }
-/** The publish window, opened by its disc. */
-async function openPublish(page) {
+const PW = '.edw[data-kind="publish"]';
+/** The publish window, opened by its round button; `soon` leaves the button's first second to the leg. */
+async function openPublish(page, soon) {
   await page.evaluate(() => document.querySelector("#discPublish").click());
-  await until(page, () => !!document.querySelector('#dlg [data-act="do-publish"]'), "the publish window");
+  await until(page, (q) => { const e = document.querySelector(q + ' [data-act="do-publish"]'); return !!e && e.getClientRects().length > 0; }, "the publish window", PW);
   await idle(page);
-  await new Promise((r) => setTimeout(r, 1100)); /* Confirm takes no press for the window's first second */
+  if (!soon) await new Promise((r) => setTimeout(r, 1100));
 }
-const look = (page) => page.evaluate(() => {
-  const a = document.activeElement;
+async function section(page, name) {
+  await page.click(PW + ' .edp-s[data-sec="' + name + '"]');
+  await idle(page);
+}
+const look = (page) => page.evaluate((q) => {
+  const a = document.activeElement, w = document.querySelector(q), up = !!w && w.getClientRects().length > 0;
   return {
-    active: a ? (a.id || a.getAttribute("data-act") || a.tagName) : "",
-    cover: !!document.querySelector("#dlg [data-act=\"do-publish\"]"),
-    list: !!document.querySelector("#pwcList"),
-    open: Array.from(document.querySelectorAll("#dlg .pwc-cnt")).filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.getAttribute("data-k")),
-    counts: Array.from(document.querySelectorAll("#dlg .pwc-cnt")).map((b) => b.getAttribute("data-k") + ":" + b.textContent.replace(/\s+/g, " ").trim()),
+    up, inside: up && w.contains(a), changes: up ? w.querySelectorAll(".pb-c").length : -1,
+    says: up ? (w.querySelector('.edp-s[data-sec="changes"]') || w).textContent.replace(/\s+/g, " ").trim() : "",
     published: window.__published.length,
   };
-});
+}, PW);
 
 async function main() {
   clearScratch(SCRATCH);
@@ -191,101 +193,63 @@ async function main() {
     let page = await boot(browser, root, dir);
 
     /* ---- kb1 ---- */
-    await openPublish(page);
-    const before = await look(page);
-    await page.click('#dlg .pwc-cnt[data-k="c"]');
-    await idle(page);
-    const opened = await look(page);
-    await page.hover('#dlg .pwc-list [data-act="pr-undo"]');
-    await page.mouse.down();
-    const held = await look(page);
-    await page.mouse.up();
-    await page.mouse.move(2, 2);
+    await openPublish(page, true);
+    const k0 = await look(page);
     await page.keyboard.press("Enter");
     await idle(page);
-    const after = await look(page);
-    check(opened.list && opened.open.join() === "c" && opened.active === before.active && held.active === before.active && after.published === 1,
-      "kb1 a mouse press on a count, and on an Undo in its list, leaves the focus where it was, and Enter then publishes",
-      { before: before.active, opened, held: held.active, published: after.published });
-    await page.close();
-
-    /* ---- kb2 and kb3 ---- */
-    page = await boot(browser, root, dir);
-    await openPublish(page);
-    await page.focus('#dlg .pwc-cnt[data-k="c"]');
+    const early = await look(page);
+    await new Promise((r) => setTimeout(r, 1100));
     await page.keyboard.press("Enter");
+    await until(page, () => window.__published.length > 0, "the press");
     await idle(page);
     const k1 = await look(page);
-    await page.focus('#dlg .pwc-cnt[data-k="c"]');
-    await page.keyboard.press("Enter");
-    await idle(page);
-    const k2 = await look(page);
-    check(k1.open.join() === "c" && k1.list && k2.open.length === 0 && !k2.list && k2.published === 0 && k2.cover,
-      "kb2 a count reached by the keyboard takes Enter for itself: its list opens and shuts, and nothing is published", { k1, k2 });
-    await page.click('#dlg .pwc-cnt[data-k="c"]');
-    await idle(page);
-    await page.keyboard.press("Escape");
-    await idle(page);
-    const e1 = await look(page);
-    await page.keyboard.press("Escape");
-    await idle(page);
-    const e2 = await look(page);
-    check(e1.cover && !e1.list && e1.open.length === 0 && !e2.cover,
-      "kb3 Escape shuts the open list first, then the window", { e1, e2 });
+    check(k0.inside && early.published === 0 && k1.published === 1 && k1.up,
+      "kb1 the window opened by its round button has the keyboard; Enter in its first second publishes nothing, and after it publishes once", { k0, early, k1 });
     await page.close();
 
-    /* ---- kb4 ---- */
+    /* ---- kb2 ---- */
     page = await boot(browser, root, dir);
     await openPublish(page);
-    const note = "The courier price rose.";
-    await page.focus("#dlg textarea[data-lead]");
-    await page.keyboard.type(note);
-    await page.click('#dlg .pwc-cnt[data-k="c"]');
-    await idle(page);
     const u0 = await look(page);
-    await page.click('#dlg .pwc-list [data-act="pr-undo"]');
+    await page.focus(PW + ' [data-act="pr-undo"]');
+    await page.keyboard.press("Enter");
+    await until(page, (n) => document.querySelectorAll('.edw[data-kind="publish"] .pb-c').length < n, "the change to go", u0.changes);
     await idle(page);
     const u1 = await look(page);
-    const kept = await page.evaluate(() => (document.querySelector("#dlg textarea[data-lead]") || {}).value || "");
-    check(kept === note && u0.counts.join() !== u1.counts.join() && u1.cover && u1.published === 0,
-      "kb4 after an Undo the note being written is kept and the counts are read again", { kept, u0: u0.counts, u1: u1.counts });
-    /* ---- kb6 ---- */
-    await page.click('#dlg .pwc-cnt[data-k="o"]');
-    await idle(page);
-    const box = await page.evaluate(() => {
-      const l = document.querySelector("#pwcList"), s = l && getComputedStyle(l);
-      return l ? { overflowY: s.overflowY, maxHeight: s.maxHeight } : null;
-    });
-    check(!!box && (box.overflowY === "auto" || box.overflowY === "scroll") && box.maxHeight !== "none",
-      "kb6 the list of changes scrolls inside its own box, with no cap on its rows", box);
-    await page.close();
+    check(u0.changes > 1 && u1.changes === u0.changes - 1 && u1.published === 0 && u1.inside,
+      "kb2 an Undo reached by the keyboard takes Enter for itself: its change goes, nothing is published, and the keyboard stays in the window", { u0, u1 });
 
-    /* ---- kb5 ---- */
-    const grids = {};
-    for (const lang of ["en", "pl"]) {
-      page = await boot(browser, root, dir, { team: false, lang });
-      await page.evaluate(() => document.querySelector("#discPublish").click());
-      await until(page, () => !!document.querySelector("#dlg [data-pr-draft] .pwc-legend"), "the no-team window's counts");
-      await idle(page);
-      grids[lang] = await page.evaluate(() => Array.from(document.querySelectorAll("#dlg [data-pr-draft] .pwc-legend > *"))
-        .map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0)
-        /* where the words start, not the box: a count that is a button sits out by its own padding */
-        .map(({ e, r }) => { const g = document.createRange(); g.selectNodeContents(e); return { e, r, x: g.getBoundingClientRect().left }; })
-        .map(({ e, r, x }) => ({ as: e.classList.contains("pwc-as"), text: e.textContent.trim(), l: Math.round(x), y: Math.round((r.top + r.bottom) / 2),
-          t: Math.round(r.top), b: Math.round(r.bottom) })));
-      await page.close();
-    }
-    const near = (x, y, d) => Math.abs(x - y) <= d;
-    const gridOk = (g) => {
-      const c = g.filter((x) => !x.as), as = g.filter((x) => x.as);
-      return c.length === 4 && as.length === 1 && g[g.length - 1].as
-        && near(c[0].y, c[1].y, 4) && near(c[2].y, c[3].y, 4) && c[2].y > c[0].y + 8
-        && near(c[0].l, c[2].l, 2) && near(c[1].l, c[3].l, 2) && c[1].l > c[0].l + 20
-        && as[0].t >= Math.max(...c.map((x) => x.b)) - 4 && near(as[0].l, c[0].l, 10);
-    };
-    check(gridOk(grids.en) && gridOk(grids.pl),
-      "kb5 a catalog on no team: its counts stand in a grid of two columns, two rows of counts, and \"as in rev\" alone under them,"
-      + " in English and in Polish", grids);
+    /* ---- kb3, kb4 and kb5 ---- */
+    const note = "The courier price rose.", BOX = PW + ' textarea[data-pb-note="en"]';
+    await section(page, "note");
+    await page.focus(BOX);
+    await page.keyboard.type(note);
+    await section(page, "changes");
+    const n0 = await look(page);
+    await page.click(PW + ' [data-act="pr-undo"]');
+    await until(page, (n) => document.querySelectorAll('.edw[data-kind="publish"] .pb-c').length < n, "the second change to go", n0.changes);
+    await idle(page);
+    const n1 = await look(page), valueOf = () => page.evaluate((q) => (document.querySelector(q) || {}).value || "", BOX);
+    check(await valueOf() === note && n0.says !== n1.says && n1.published === 0,
+      "kb4 after an Undo the note being written is kept and the changes are counted again", { value: await valueOf(), before: n0.says, after: n1.says });
+    await page.keyboard.press("Escape");
+    await idle(page);
+    const shut = await look(page);
+    await openPublish(page);
+    check(!shut.up && await valueOf() === note, "kb5 Escape closes the window, and opened again it still holds the note", { shut, value: await valueOf() });
+    await section(page, "note");
+    await page.focus(BOX);
+    await page.keyboard.down("Control"); await page.keyboard.press("End"); await page.keyboard.up("Control");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Twice.");
+    const typed = await look(page);
+    await page.keyboard.down("Control"); await page.keyboard.press("Enter"); await page.keyboard.up("Control");
+    await until(page, () => window.__published.length > 0, "the press from the note");
+    await idle(page);
+    const sent = await page.evaluate(() => window.__published[0]);
+    check(typed.published === 0 && !!sent.leadNotes && sent.leadNotes.en === note + "\nTwice.",
+      "kb3 in the note Enter is a new line, and Ctrl+Enter publishes with the note", { typed: typed.published, sent });
+    await page.close();
 
     /* ---- kb7 ---- */
     const bigRoot = path.join(SCRATCH, "big");
@@ -293,19 +257,22 @@ async function main() {
     const bigDir = await bigCatalog(bigRoot);
     page = await boot(browser, bigRoot, bigDir);
     await openPublish(page);
-    const big = await page.evaluate(async () => {
-      const b = document.querySelector('#dlg .pwc-cnt[data-k="r"]');
+    const few = await look(page);
+    const big = await page.evaluate(async (q) => {
+      const b = document.querySelector(q + ' [data-act="pb-all"]');
       if (!b) return null;
       const t0 = performance.now();
       b.click();
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const ms = performance.now() - t0;
-      const l = document.querySelector("#pwcList");
-      return { ms: Math.round(ms), rows: l ? l.querySelectorAll(".pwc-chg").length : 0, scrolls: !!l && l.scrollHeight > l.clientHeight,
-        box: l ? Math.round(l.clientHeight) : 0, view: innerHeight };
-    });
-    check(!!big && big.rows === BIG && big.ms <= BIG_MS && big.scrolls && big.box < big.view,
-      "kb7 a change of " + BIG + " replies: its count pressed paints every row within " + BIG_MS + " ms, and the list scrolls inside its box", big);
+      let l = document.querySelector(q + " .pb-cs"), rows = l ? l.querySelectorAll(".pb-c").length : 0;
+      while (l && !l.matches(q) && !(l.scrollHeight > l.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(l).overflowY))) l = l.parentElement;
+      const w = document.querySelector(q), foot = w.querySelector(".foot").getBoundingClientRect();
+      return { ms: Math.round(ms), rows, scrolls: !!l && !l.matches(q), box: l ? Math.round(l.clientHeight) : 0, foot: Math.round(foot.bottom), view: innerHeight };
+    }, PW);
+    check(!!big && big.scrolls && big.box < big.view && big.foot <= big.view, "kb6 what does not fit scrolls inside the window, whose foot stays in sight", big);
+    check(!!big && few.changes === 6 && big.rows === BIG && big.ms <= BIG_MS,
+      "kb7 a change of " + BIG + " replies opens with six; the press that shows all paints every row within " + BIG_MS + " ms", { few: few.changes, big });
     await page.close();
     ranAll = true;
   } catch (e) {

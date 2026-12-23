@@ -4,8 +4,8 @@
  *
  * The designer's notes and sheets (sections 1 and 2) with the owner's corrections: a likely commitment and a number changed in
  * another reply are ordinary Review cards in the Findings category, one finding a card; the commitment's answers are Mark as a
- * commitment (A), Not a commitment (R), Correct the reply (E) and Later (S), with no press that answers the rest; each change opens in
- * place inside the publish window from its counts, with its own Undo, and the window asks for nothing more; a path's end is no
+ * commitment (A), Not a commitment (R), Correct the reply (E) and Later (S), with no press that answers the rest; each change stands
+ * in the publish window's Changes, with its own Undo, and the window asks for nothing more; a path's end is no
  * longer a finding anywhere.
  *
  * The page's own code runs on tests/page-stand-in.mjs over the real verbs of src/studio.mjs on a scratch catalog: markup, state and
@@ -41,16 +41,15 @@
  *        through anyway is refused as before
  *   rv18 a finding that belongs to no reply, a scenario's, cannot be left: sent through it is refused at the write, so it is not offered either
  *   rv19 the rail's count of replies follows Accept all and its Undo, with no other page opened
- *   pw1  the publish window's counts are buttons that say whether their list is open; a count of nought and "as in rev" are plain;
- *        "1 other change" counts a category renamed
- *   pw2  a count pressed opens its changes in place under the counts, one row a change: the reply, the language, before and after,
- *        the time and one Undo for a change made in two languages; pressed again it shuts, and another count takes its place
- *   pw3  a new reply is shown whole, a retired one struck, a category renamed under "other change"
- *   pw4  Undo undoes that change: the row leaves, the counts and the checks are read again, and Confirm then sends the new draft's
- *        print
- *   pw5  a catalog on no team: the same counts under the teams, headed "In the draft", opening the same rows with the same Undo
- *   pw6  the list asks for nothing: no confirm or "seen" press anywhere in the window, open or shut
- *   The keys (a mouse press keeps the focus, Enter, Escape, the note kept after an Undo) are tests/publish-keys.mjs, in a real
+ *   pw1  the publish window's Changes stand under New, Changed, Retired and Other changes, each counted; a category renamed is another change
+ *   pw2  a changed reply is one row: its name and time, each language's words before and after, and one Undo for a change made in two
+ *        languages
+ *   pw3  a new reply is shown whole, a retired one struck, a category renamed under Other changes
+ *   pw4  Undo undoes that change: the row leaves, the changes and the checks are read again, and Publish then sends the new draft's print
+ *   pw5  a catalog on no team opens the same window with the same changes and Undo, its Team section saying there is none
+ *   pw6  the changes ask for nothing: no confirm or "seen" press anywhere in the window
+ *   pw7  a draft restored to the last revision still lists the restore, with its Undo
+ *   The keys (Enter, Escape, the note kept after an Undo) are tests/publish-keys.mjs, in a real
  *   page in headless Chrome, since the stand-in has no focus.
  * THE PLANTS (tests/plant-copy.mjs pageLine, in memory): each marked line of ui/app.js replaced turns its leg red. Off under
  * ETIUDA_PLANTS=off, each then counted as skipped.
@@ -65,7 +64,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage, engineVars } from "./page-stand-in.mjs";
+import { loadPage, engineVars, publishWindow } from "./page-stand-in.mjs";
 import { pageLine } from "./plant-copy.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { LINT_FRAMES } from "../src/lint-said.mjs";
@@ -146,6 +145,7 @@ function pageOn(root, uiLang, extra, src) {
     desks: () => Promise.resolve({ error: null, desks: [] }),
     tabs: () => Promise.resolve({ error: null }),
     publishPlan: (d) => wire(S.publishPlan(d)),
+    teams: () => Promise.resolve({ error: null, teams: [] }),
   };
   /* The page's verbs as the shell serves them: an answer's writes go through the named exports, and its Undo through answerUndo. */
   for (const k of VERBS) api[k] = (...a) => wire(S[k](...a));
@@ -268,10 +268,8 @@ async function review(root) {
   Object.assign(P.S, { open: opened12, screen: "project", section: "cards", sel: null, cover: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
   const mark12 = (P.S.chg && P.S.chg.list || []).find((e) => (e.cards || []).some((c) => c && c.id === id["Broken shade"] && c.now && c.now.commits));
-  const rows12 = get(P, "prRows")(), k12 = ["n", "c", "r", "o"].find((k) => rows12[k].some((x) => mark12 && x.e.n === mark12.n));
-  P.S.prList = k12 || null;
-  const list12 = k12 ? String(get(P, "prListHtml")("")) : "";
-  const row12 = rowsOf(list12).find((r) => /Broken shade/.test(said(r))) || "";
+  const g12 = groupsOf(publishWindow(P).sec("changes")).find((g) => g.rows.some((r) => /Broken shade/.test(said(r)))), k12 = g12 && g12.k;
+  const row12 = g12 ? g12.rows.find((r) => /Broken shade/.test(said(r))) : "";
   if (mark12 && P.ACTS["pr-undo"]) await P.ACTS["pr-undo"](el({ "data-n": String(mark12.n) }));
   await sleep(30);
   const back12 = await S.openProject(dir), shade12 = back12.draft.cards.find((c) => c.id === id["Broken shade"]);
@@ -279,7 +277,6 @@ async function review(root) {
       && !!shade12 && !shade12.commits && back12.lint.rows.some((r) => r.kind === "commitment" && r.card === id["Broken shade"]),
     "rv12 the mark the answer wrote is a row of the publish window's list under the replies changed, and its Undo there takes the mark"
     + " back, the commitment found again", { n: mark12 && mark12.n, k12, row: said(row12), commits: shade12 && shade12.commits });
-  P.S.cover = null; P.S.prList = null;
 
   /* ---- rv6: E and the number's A open the editor at the words, on a catalog of its own, its findings not yet answered ---- */
   const { dir: dir6 } = await catalog(root);
@@ -659,11 +656,11 @@ async function mends(root, src) {
 }
 
 /* ---- pw: the publish window ---- */
-const legendOf = (h) => (/id="pwcLegend">([\s\S]*?)<\/div>/.exec(h) || [])[1] || "";
-const countButtons = (h) => [...legendOf(h).matchAll(/<button type="button" class="pwc-cnt([^"]*)" aria-expanded="(true|false)" data-act="pr-count" data-k="([a-z])"[^>]*>([\s\S]*?)<\/button>/g)]
-  .map((m) => ({ on: /\bon\b/.test(m[1]), open: m[2] === "true", k: m[3], said: said(m[4]) }));
-const listOf = (h) => (/<div class="pwc-list" id="pwcList"[^>]*>([\s\S]*?)<\/div><!--pwcList-->/.exec(h) || [])[1] || "";
-const rowsOf = (h) => [...listOf(h).matchAll(/<div class="pwc-chg[^"]*"[^>]*>([\s\S]*?)<\/div>(?=<div class="pwc-chg|$)/g)].map((m) => m[1]);
+/** The window's Changes: each heading's letter (n, c, r, o), its count and the changes under it. */
+const groupsOf = (h) => [...h.matchAll(/<section><h4 class="edp-sub pb-h">([^<]*?) ?<span>(\d+)<\/span><\/h4>([\s\S]*?)<\/section>/g)]
+  .map((m) => ({ k: { New: "n", Changed: "c", Retired: "r", "Other changes": "o" }[m[1]] || m[1], n: +m[2],
+    rows: [...m[3].matchAll(/<li class="pb-c"[^>]*>([\s\S]*?)<\/li>/g)].map((x) => x[1]) }));
+const rowsOf = (h, k) => (groupsOf(h).find((g) => g.k === k) || { rows: [] }).rows;
 
 async function publish(root) {
   const { dir, id } = await catalog(root);
@@ -674,67 +671,45 @@ async function publish(root) {
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null,
     tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
-  const dlg = () => R.node("#dlg").innerHTML;
-  const h = dlg(), btns = countButtons(h), lg = said(legendOf(h));
+  const changes = () => publishWindow(P).sec("changes"), says = () => said(publishWindow(P).says.changes.text);
+  const h = changes(), gs = groupsOf(h), k = gs.map((g) => g.k).join("");
 
   /* ---- pw1 ---- */
-  const k = btns.map((b) => b.k).join("");
-  check(P.S.cover === "publish" && k === "ncro" && btns.every((b) => !b.open && !b.on)
-      && btns.find((b) => b.k === "o").said === "1 other change" && /\d+ replies as in rev 1/.test(lg)
-      && !/<button[^>]*>[^<]*as in rev/.test(legendOf(h)),
-    "pw1 the counts are buttons saying whether their list is open, \"as in rev\" stays plain, and a category renamed is \"1 other change\"",
-    { k, btns, lg });
+  check(P.S.cover == null && k === "ncro" && gs.every((g) => g.n === g.rows.length) && gs.find((g) => g.k === "o").n === 1
+      && says() === gs.reduce((n, g) => n + g.n, 0) + " changes" && /^Since rev 1, published /.test(said((/<p class="edp-hint">([\s\S]*?)<\/p>/.exec(h) || [])[1] || said(h).slice(said(h).indexOf("Since")))),
+    "pw1 the window's Changes stand under New, Changed, Retired and Other changes, each counted, and the section says how many since rev 1",
+    { k, says: says(), counts: gs.map((g) => [g.k, g.n, g.rows.length]), head: said(h).slice(0, 80) });
 
-  /* ---- pw2: a count opens its rows in place ---- */
-  const press = (k2) => P.ACTS["pr-count"] && P.ACTS["pr-count"](el({ "data-k": k2 }));
-  press("c");
-  const hc = dlg(), rc = rowsOf(hc), cb = countButtons(hc).find((b) => b.k === "c");
-  const courier = rc.filter((r) => said(r).indexOf("Courier costs") >= 0 || r.indexOf('class="pwc-chg more"') >= 0);
-  const row1 = rc.find((r) => said(r).indexOf("Courier costs") >= 0) || "";
-  const undos = (s) => (s.match(/data-act="pr-undo"/g) || []).length;
-  const courierRows = rc.slice(rc.indexOf(row1), rc.indexOf(row1) + 2);
-  check(P.S.prList === "c" && !!cb && cb.open && cb.on && courierRows.length === 2
-      && /English/.test(said(courierRows[0])) && /Polski|Polish/.test(said(courierRows[1]))
-      && /<del>18<\/del>/.test(courierRows[0]) && /<ins>22<\/ins>/.test(courierRows[0]) && /\d\d:\d\d/.test(said(courierRows[0]))
-      && undos(courierRows[0]) === 1 && undos(courierRows[1]) === 0,
-    "pw2 a count pressed opens its changes in place: the reply, the language, before and after, the time, and one Undo for a change"
-    + " made in two languages", { list: P.S.prList, cb, rows: courierRows.map(said) });
-  press("c");
-  const shut = P.S.prList == null || P.S.prList === "";
-  press("n");
-  const hn = dlg();
-  press("r");
-  const hr = dlg();
-  press("o");
-  const ho = dlg();
-  const nRows = rowsOf(hn), rRows = rowsOf(hr), oRows = rowsOf(ho);
-  check(shut && countButtons(ho).filter((b) => b.open).length === 1
-      && nRows.length >= 1 && /Spare bulbs/.test(said(nRows[0])) && /<ins>[^<]*E27/.test(nRows.join(""))
+  /* ---- pw2: a changed reply ---- */
+  const undos = (t) => (t.match(/data-act="pr-undo"/g) || []).length;
+  const courier = rowsOf(h, "c").filter((r) => said(r).indexOf("Courier costs") >= 0), row = courier[0] || "";
+  const lines = [...row.matchAll(/<div class="pb-w[^"]*">([\s\S]*?<\/div>)<\/div>/g)].map((m) => m[1]);
+  check(courier.length === 1 && lines.length === 2 && /English/.test(said(lines[0])) && /Polski|Polish/.test(said(lines[1]))
+      && /<del>18<\/del>/.test(lines[0]) && /<ins>22<\/ins>/.test(lines[0]) && /\d\d:\d\d/.test(said(row)) && undos(row) === 1,
+    "pw2 a changed reply is one row: its name and time, each language's words before and after, and one Undo for a change made in two languages", { rows: courier.map(said), lines: lines.map(said) });
+  const nRows = rowsOf(h, "n"), rRows = rowsOf(h, "r"), oRows = rowsOf(h, "o");
+  check(nRows.length >= 1 && /Spare bulbs/.test(said(nRows[0])) && /<ins>[^<]*E27/.test(nRows.join(""))
       && rRows.length >= 1 && /Return by courier/.test(said(rRows.join(""))) && /<del>/.test(rRows.join(""))
-      && oRows.length === 2 && undos(oRows[0]) === 1 && undos(oRows[1]) === 0 && /Payments/.test(said(oRows[0])) && /invoices/.test(said(oRows[0]))
-      && /Polish/.test(said(oRows[1])) && /faktury/.test(said(oRows[1])),
-    "pw3 pressed again a count shuts; one list is open at a time; a new reply shows whole, a retired one struck, a category renamed"
-    + " under \"other change\"", { shut, n: nRows.map(said), r: rRows.map(said), o: oRows.map(said) });
+      && oRows.length === 1 && undos(oRows[0]) === 1 && /Payments/.test(said(oRows[0])) && /invoices/.test(said(oRows[0])) && /Polish/.test(said(oRows[0])) && /faktury/.test(said(oRows[0])),
+    "pw3 a new reply shows whole, a retired one struck, a category renamed under Other changes with both languages and one Undo", { n: nRows.map(said), r: rRows.map(said), o: oRows.map(said) });
 
   /* ---- pw4: Undo ---- */
-  press("c");
-  const before = countButtons(dlg()).find((b) => b.k === "c");
-  const n4 = +((/data-act="pr-undo" data-n="(-?\d+)"/.exec(rowsOf(dlg()).find((r) => /Courier costs/.test(said(r))) || "") || [])[1]);
+  const before = says();
+  const n4 = +((/data-act="pr-undo" data-n="(-?\d+)"/.exec(row) || [])[1]);
   if (P.ACTS["pr-undo"] && n4) await P.ACTS["pr-undo"](el({ "data-n": String(n4) }));
   await sleep(30);
-  const h4 = dlg(), after = countButtons(h4).find((b) => b.k === "c");
+  const h4 = changes(), after = says(), plan = publishWindow(P).w.plan;
   const fresh = await S.publishPlan(dir);
   const disk = await S.openProject(dir), cc = disk.draft.cards.find((c) => c.id === id["Courier costs"]);
   check(!!n4 && cc.body.en.indexOf("18 PLN") >= 0 && cc.body.pl.indexOf("18 PLN") >= 0
-      && !rowsOf(h4).some((r) => /Courier costs/.test(said(r))) && !!before && !!after && after.said !== before.said
-      && P.S.plan && P.S.plan.print === fresh.print && P.S.cover === "publish" && !/catalog changed while this was open/.test(h4),
-    "pw4 Undo undoes that change: its rows leave, the counts are read again, and Confirm sends the new draft's print",
-    { n4, en: cc.body.en, before: before && before.said, after: after && after.said, print: P.S.plan && P.S.plan.print === fresh.print });
+      && !rowsOf(h4, "c").some((r) => /Courier costs/.test(said(r))) && after !== before && plan.print === fresh.print && !/changed just now/.test(h4),
+    "pw4 Undo undoes that change: its row leaves, the changes are counted again, and Publish sends the new draft's print",
+    { n4, en: cc.body.en, before, after, print: plan.print === fresh.print });
 
-  /* ---- pw6: the list asks for nothing ---- */
-  const words = said(h + hc + hn + hr + ho + h4);
-  check(!/\bseen\b|Mark as read|Confirm these|Confirm the changes/i.test(words) && (h4.match(/data-act="do-publish"/g) || []).length === 1,
-    "pw6 the list asks for nothing: no seen or confirm press of its own, and one Confirm in the window, open or shut");
+  /* ---- pw6: the window asks for nothing ---- */
+  const whole = publishWindow(P).html;
+  check(!/\bseen\b|Mark as read|Confirm/i.test(said(whole)) && (whole.match(/data-act="do-publish"/g) || []).length === 1,
+    "pw6 the changes ask for nothing: no seen or confirm press of their own, and one Publish in the window");
 }
 
 async function noTeam(root) {
@@ -745,14 +720,11 @@ async function noTeam(root) {
   delete opened.project.teams;
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
-  const h = R.node("#dlg").innerHTML;
-  const draft = (/<div class="pwc-nt"[^>]*>([\s\S]*)$/.exec(h) || [])[1] || "";
-  if (P.ACTS["pr-count"]) P.ACTS["pr-count"](el({ "data-k": "c" }));
-  const hc = R.node("#dlg").innerHTML, rows = rowsOf(hc);
-  check(P.S.cover === "pr-noteam" && /<h3>In the draft<\/h3>/.test(draft) && countButtons(h).map((b) => b.k).join("") === "ncro"
+  const win = publishWindow(P), h = win.sec("changes"), rows = rowsOf(h, "c");
+  check(P.S.cover == null && win.says.team.text === "Not on a team yet" && groupsOf(h).map((g) => g.k).join("") === "ncro"
       && rows.some((r) => /Courier costs/.test(said(r)) && /data-act="pr-undo"/.test(r)),
-    "pw5 a catalog on no team: the same counts under the teams, headed \"In the draft\", open the same rows with the same Undo",
-    { cover: P.S.cover, draft: said(draft).slice(0, 160), rows: rows.length });
+    "pw5 a catalog on no team opens the same window: the same changes with the same Undo, its Team section saying there is none",
+    { cover: P.S.cover, says: win.says, rows: rows.length });
 }
 
 /* ---- pw7: a draft restored to the last edition counts nought, and its list still holds the restore ---- */
@@ -767,14 +739,11 @@ async function afterRestore(root) {
   opened.project.teams = [{ team: "t-0123456789abcdef" }];
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
-  const btns = countButtons(R.node("#dlg").innerHTML);
   const held = (P.S.chg && P.S.chg.list || []).some((e) => e.did && e.did.kind === "rollback");
-  const k = btns.find((b) => b.k === "c");
-  if (k) P.ACTS["pr-count"](el({ "data-k": "c" }));
-  const undo = rowsOf(R.node("#dlg").innerHTML).some((r) => /data-act="pr-undo"/.test(r));
-  check(held && !!k && undo,
-    "pw7 a draft restored to the last edition counts nought changed, and its changes still open from the count that holds the restore, with its Undo",
-    { held, buttons: btns.map((b) => b.k + ":" + b.said), undo });
+  const win = publishWindow(P), undo = groupsOf(win.sec("changes")).some((g) => g.rows.some((r) => /data-act="pr-undo"/.test(r)));
+  check(held && undo,
+    "pw7 a draft restored to the last edition still lists the restore, with its Undo",
+    { held, says: win.says.changes.text, undo });
 }
 
 /* ---- rv16: the answers of a catalog's Review, undone after another catalog was looked at ---- */

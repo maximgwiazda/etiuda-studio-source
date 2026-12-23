@@ -98,11 +98,11 @@ const LICENCE_KIND = "etiuda-studio-license";
 /* THE TRIAL'S LICENCE: its own kind and its own format, read only by a copy that knows it ends. */
 const TRIAL_KIND = "etiuda-studio-trial-license";
 const TRIAL_FORMAT = 1;
-/* THE ONE CALM SENTENCE after a trial's end, a frame the page says in either language (ui/lang.js): the publish cover's line,
+/* THE ONE CALM SENTENCE after a trial's end, a frame the page says in either language (ui/lang.js): the publish window's line,
    publishing's refusal, and the shell's for statistics and proposals are all this one. */
 const TRIAL_PAUSED = "The trial ended on {DATE}. Publishing, statistics and proposals are paused until a licence is"
   + " bought; editing, checks and export stay open. Signing in then brings the licence here.";
-/* THE SENTENCE WHEN THE LICENCE FILE IS HELD OPEN, on the licence line and the publish cover. Publishing stays open.
+/* THE SENTENCE WHEN THE LICENCE FILE IS HELD OPEN, on the licence line and the publish window. Publishing stays open.
    It is not the pause above. */
 const HELD_SAID = "The licence file could not be read just now, perhaps because another program has it open."
   + " Publishing goes on as normal, and Studio tries again at its next look.";

@@ -521,7 +521,7 @@ function writeProject(dir, project) {
 
 /* WHAT A DRAFT IS AWAITING, AND WHICH CARDS - THE ONE DOOR TO IT IN THIS FILE (board 548).
  *
- * The state was reachable from the publish cover alone: `publishPlan` asked the classifier and
+ * The state was reachable from the publish window alone: `publishPlan` asked the classifier and
  * `openProject` did not, so the cards table, the card editor and the lint list could not say
  * anything about it and the rail counted two findings while eight cards waited. Three readers
  * ask this now - the open, the save and the cover - so a screen and the cover it opens cannot
@@ -6766,7 +6766,7 @@ async function setStatsSpan(dir, span, o) {
   return { folder: ours[0], span: written.span, days: written.days, file: "stats-span.json" };
 }
 
-/* ---- the publish cover ------------------------------------------------------------------------
+/* ---- the publish window ------------------------------------------------------------------------
  *
  * What the cover shows before anything is written, and every line of it is computed the way the
  * publisher will compute it rather than described: the revision by the same increment, the

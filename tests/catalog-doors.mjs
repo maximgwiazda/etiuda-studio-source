@@ -24,7 +24,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import * as Engine from "../src/engine.mjs";
 import * as Studio from "../src/studio.mjs";
 import { diskRefusal } from "../src/refusal.mjs";
@@ -325,7 +325,7 @@ function movedHeld(source, lang, id) {
     && html.indexOf(said) >= 0 && point === !!id;
 }
 /* A real catalog whose list of changes was damaged (set aside on the next change) or cannot be read at all (a folder where the file
-   is), then changed for real: the publish window's count opens the list, and the quiet line heads it; a set-aside list still lists the
+   is), then changed for real: the quiet line heads the publish window's Changes; a set-aside list still lists the
    change made since, whose Undo takes it back with the line still there. */
 const wireUp = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))),
   (e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
@@ -349,25 +349,22 @@ async function noteHeld(source, lang, kind) {
   try { await G.page.ACTS.publish(); } catch (e) { return false; }
   const note = S.chg && S.chg.note;
   if (!note || note.kind !== kind) return false;
-  const dlg = () => String(G.node("#dlg").innerHTML);
-  const count = (/data-act="pr-count" data-k="([a-z])"/.exec(dlg()) || [])[1];
-  if (!count) return false;
-  G.page.ACTS["pr-count"]({ getAttribute: (k) => (k === "data-k" ? count : null) });
+  const changes = () => publishWindow(G.page).sec("changes").split("\u00a0").join(" ");
   const words = {
     en: { "set-aside": tableSaid("The earlier list of changes could not be read.", { FILE: note.file }).en,
           unread: "The list of changes could not be read, nor a copy of it written, so changes to this catalog are not being listed here and cannot be undone. The catalog itself saves as usual." },
     pl: { "set-aside": tableSaid("The earlier list of changes could not be read.", { FILE: note.file }).pl,
           unread: "Nie udało się odczytać listy zmian ani zapisać jej kopii, więc zmiany w tym katalogu nie trafiają teraz na tę listę i nie można ich cofnąć. Sam katalog zapisuje się jak zwykle." },
   };
-  const line = '<p class="lede chg-note" data-note="' + kind + '">' + words[lang][kind].replace(/&/g, "&amp;");
-  const h1 = dlg();
-  if (h1.indexOf('<div class="pwc-list" id="pwcList"') < 0 || h1.indexOf(line) < 0) return false;
+  const line = '<p class="lede chg-note" data-note="' + kind + '">' + words[lang][kind].replace(/&/g, "&amp;").split("\u00a0").join(" ");
+  const h1 = changes();
+  if (h1.indexOf(line) < 0) return false;
   if (kind === "unread") return !/data-act="pr-undo"/.test(h1);
   const n = +((/data-act="pr-undo" data-n="(\d+)"/.exec(h1) || [])[1] || 0);
   if (!n) return false;
   await G.page.ACTS["pr-undo"]({ getAttribute: (k) => (k === "data-n" ? String(n) : null) });
   const back = (await Studio.openProject(dir)).draft.cards.find((c) => c.id === card.id);
-  const h2 = dlg();
+  const h2 = changes();
   return !!back && back.body.en === "Lit at dusk." && h2.indexOf(line) >= 0 && h2.indexOf('data-n="' + n + '"') < 0;
 }
 {
@@ -378,7 +375,7 @@ async function noteHeld(source, lang, kind) {
   const notes7 = [];
   for (const l of ["en", "pl"]) for (const k of ["set-aside", "unread"]) notes7.push(await noteHeld(APP, l, k));
   check(notes7.every(Boolean),
-    "7 a real change made after the list of changes was damaged or became unreadable: the publish window's count opens the list, which says in one quiet line, in English and in Polish, that the earlier list was set aside as a copy (the copy's path) or could not be read, and that the catalog itself saves as usual; a change listed since the copy is undone there, the line staying: " + JSON.stringify(notes7));
+    "7 a real change made after the list of changes was damaged or became unreadable: the publish window's Changes say in one quiet line, in English and in Polish, that the earlier list was set aside as a copy (the copy's path) or could not be read, and that the catalog itself saves as usual; a change listed since the copy is undone there, the line staying: " + JSON.stringify(notes7));
 }
 
 /* ---- the plants: each turns its check red on a copy of the page's text ---- */

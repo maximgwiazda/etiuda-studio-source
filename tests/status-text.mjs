@@ -273,12 +273,10 @@ async function eventShown(page, within) {
 async function problemShown(page) {
   await page.waitForFunction(() => { const e = document.querySelector("#sbProblem"); return e && !e.hidden; }, { timeout: 3000 }).catch(() => {});
 }
-/* The publish window opened by its disc, and its count of retired replies pressed: the list with the change's Undo. */
+/* The publish window opened by its round button: its Changes hold the retired reply with its Undo. */
 async function publishList(page) {
   await page.evaluate(() => document.querySelector("#discPublish").click());
-  await page.waitForSelector('#dlg [data-act="pr-count"][data-k="r"]', { timeout: 6000 });
-  await page.click('#dlg [data-act="pr-count"][data-k="r"]');
-  await page.waitForSelector('#dlg [data-act="pr-undo"]', { timeout: 6000 });
+  await page.waitForSelector('.edw[data-kind="publish"] [data-act="pr-undo"]', { timeout: 6000 });
 }
 const ev = (page) => page.evaluate(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden ? null : e.textContent; });
 const pr = (page) => page.evaluate(() => { const e = document.querySelector("#sbProblem"); return !e || e.hidden ? null : e.textContent; });
@@ -452,7 +450,7 @@ async function main() {
     await sleep(400);
     await publishList(p2);
     await sample(p2);
-    await p2.click('#dlg [data-act="pr-undo"]');
+    await p2.click('.edw[data-kind="publish"] [data-act="pr-undo"]');
     await sleep(900);
     const now = await ev(p2);
     const seen2 = await seenOf(p2);
@@ -466,9 +464,9 @@ async function main() {
   legs.push(guard("st7 (a problem)", withBrowser(async (browser) => {
     if (!["st7"].some(want)) return;
     const page = await boot(browser);
-    /* the changes read once, by the publish window, before a write is refused: Publish stays shut while one is */
+    /* the changes read once, by the publish window, before a write is refused, and the window then put away */
     await publishList(page);
-    await page.evaluate(() => document.querySelector('#dlg [data-act="cover-close"]').click());
+    await page.evaluate(() => document.querySelector('.edw[data-kind="publish"] [data-act="ed-min"]').click());
     await sleep(300);
     await factsInPage(page, "Open at eight.", "disk");
     await problemShown(page);
@@ -478,7 +476,7 @@ async function main() {
     await sleep(7000);
     const stays = await pr(page);
     /* an event while it stands takes the line above it */
-    /* Publish stays shut while a write is refused, so the list's Undo is pressed as the page's own act, on a stand-in of its button */
+    /* the window is put away while a write is refused, so its Undo is pressed as the page's own act, on a stand-in of its button */
     await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "pr-undo"); b.setAttribute("data-n", "1"); document.body.appendChild(b); b.click(); b.remove(); });
     await eventShown(page);
     const rows = await page.evaluate(() => { const e = document.querySelector("#sbEvent").getBoundingClientRect(), p = document.querySelector("#sbProblem").getBoundingClientRect();

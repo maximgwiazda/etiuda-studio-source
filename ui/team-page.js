@@ -7,7 +7,7 @@
     $, ACTS, API, I, S, SELECTS, T, acctWhen, addressShaped, bubbleModule, chooseTeams, chosenAll, chosenDrop, chosenOf, chosenPaint, chosenPrune,
     ctxCopy, ctxStub, edsUp, emptyIcon, errOf, errBoxHtml, errText,
     esc, fullNamed, hasRev, joinedSaid, knownName, personLine, lapseSaid, loadProjects, localDay, motionOff, newComputerHtml, newerOut, onRelay, onScreen, onTeamDir, onlyOf,
-    openHomeTeam, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, rowHeld, saidText, samePath,
+    openHomeTeam, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, refreshHeld, rowHeld, saidText, samePath,
     saveTeamTyped, searchFold, seg, selectedSaid, sentLine, signDay, signInBeside, signedIn, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell,
     tierMs
   } = core;
@@ -1796,7 +1796,7 @@
         S.prMake = "";
         let c = null;
         try { c = API.teamChoose ? await API.teamChoose(d, r.team.id) : null; } catch (e) { c = null; }
-        if (c && !c.error) { await prBackTo(d, r.team.id); return; } /* plant:pr-make-back */
+        if (c && !c.error) { await core.prBackTo(d); return; } /* plant:pr-make-back */
         S.err = errOf(c);
       }
       await loadProjects();

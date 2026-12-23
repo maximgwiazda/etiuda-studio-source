@@ -26,7 +26,7 @@
  * WHO CALLS IT: the page's editors' host in ui/app.js, which ui/index.html loads this file before. It asks layout() after every
  * open, close, minimise, restore, key and resize, and draws what comes back.
  *
- * THE STATE is one plain object from create(kinds): wins (one record per window, {key, kind, id, seq, min, dirty}), hist (most
+ * THE STATE is one plain object from create(kinds, aside): wins (one record per window, {key, kind, id, seq, min, dirty}), hist (most
  * recently in front last), active (the record in hand), rest (the desk in front, every editor minimised), show (the showcase is
  * up), showAt (the ringed thumbnail) and seq. A function that acts changes the state and returns true where it acted, as the
  * desk's do.
@@ -38,16 +38,17 @@
 (function (root) {
   const CARD_W = 760, BAND = 36, EDGE = 8, GAP = 24, HEAD = 34, SHOW_S = 0.5, SHOW_GAP = 28, BACK_STEP = 0.03;
 
-  /* `kinds`, the host's own list of kinds of editor: a key of another kind opens nothing. */
-  function create(kinds) {
-    return { kinds: (kinds || []).slice(), wins: [], hist: [], active: null, rest: false, show: false, showAt: 0, seq: 0 };
+  /* `kinds`, the host's own list of kinds of editor: a key of another kind opens nothing. `aside`, those of them that are no editor (the
+     publish window): placed, stacked and minimised with the rest, and never counted, shown or brought back as one of the editors. */
+  function create(kinds, aside) {
+    return { kinds: (kinds || []).slice(), aside: (aside || []).slice(), wins: [], hist: [], active: null, rest: false, show: false, showAt: 0, seq: 0 };
   }
   const kindOf = (key) => String(key || "").replace(/-[0-9]+$/, "");
   const byKey = (st, key) => st.wins.filter((r) => r.key === key)[0] || null;
   /* The window of a kind that shows an entry, or null. */
   const find = (st, kind, id) => st.wins.filter((r) => r.kind === kind && r.id === id)[0] || null;
   const showing = (st) => st.wins.filter((r) => !r.min).sort((a, b) => a.seq - b.seq);
-  const minimised = (st) => st.wins.filter((r) => r.min).sort((a, b) => a.seq - b.seq);
+  const minimised = (st) => st.wins.filter((r) => r.min && (st.aside || []).indexOf(r.kind) < 0).sort((a, b) => a.seq - b.seq);
   const toFrontOfHist = (st, rec) => { st.hist = st.hist.filter((r) => r !== rec); st.hist.push(rec); };
   const last = (list) => list[list.length - 1];
 
@@ -228,7 +229,7 @@
   function openShow(st) {
     const list = minimised(st);
     if (list.length < 2) return false;
-    st.showAt = Math.max(0, list.indexOf(last(st.hist.filter((r) => r.min))));
+    st.showAt = Math.max(0, list.indexOf(last(st.hist.filter((r) => list.indexOf(r) >= 0))));
     st.show = true;
     return true;
   }

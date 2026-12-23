@@ -5,7 +5,7 @@
  * A likely commitment becomes a row of Studio's lint, in the copywriter's words; a path that ends is none.
  * What src/studio.mjs's findings() answers at the open, a save, a
  * dismissal and the publish plan; that the engine's errors and warnings are counted exactly as before; that a publish
- * with suggestions and no errors asks for no note; and the publish cover and the editor's Dismiss as
+ * with suggestions and no errors asks for no note; and the publish window and the editor's Dismiss as
  * tests/page-stand-in.mjs paints them. A finding as a Review card is tests/review-publish.mjs's. Markup and files only.
  * Section 6: a finding left as it is (the review door's "Leave as it is", project.json's findingsLeft), with its plants.
  */
@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { DRAFT_FILE, json } from "../src/publish.mjs";
 import * as Engine from "../src/engine.mjs";
 import crypto from "node:crypto";
@@ -148,17 +148,13 @@ async function main(argv) {
     const P = home.page;
     open = await wire(S.openProject(dir));
     Object.assign(P.S, { open, screen: "project", section: "cards", lang: "en", sel: null });
-    P.S.plan = await wire(S.publishPlan(dir, lic));
-    P.S.cover = "publish";
-    const cover = P.coverHtml();
-    check(/<span class="t">1 finding<\/span>/.test(cover.replace(NB, " ")) && /None stops publishing\./.test(cover) && cover.indexOf('id="override"') < 0,
-      "ls3f the publish cover counts the suggestion as a finding, says None stops publishing. and asks for no note: "
-      + ((/<span class="t">([^<]*)</.exec(cover) || [])[1] || "").replace(NB, " "));
-    const ticked = Object.assign({}, P.S.plan, { lint: Object.assign({}, P.S.plan.lint, { suggestions: 0 }) });
-    P.S.plan = ticked;
-    /* the press's lint gate: its title is the line */
-    check(/<span class="t">No findings<\/span>/.test(P.coverHtml().replace(NB, " ")) && !/None stops publishing/.test(P.coverHtml()),
-      "ls3g CONTROL: with none, the cover's line says No findings and nothing about stopping");
+    const shown = await wire(S.publishPlan(dir, lic));
+    const win = publishWindow(P, Object.assign({}, shown, { licence: null })), said = win.says.checks;
+    check(said.text.replace(NB, " ") === "1 worth a look" && said.warn === false && win.sec("checks").indexOf("Worth a look") >= 0 && win.sec("checks").indexOf('id="pbOver"') < 0,
+      "ls3f the publish window counts the suggestion as worth a look, not as a stop, and asks for no reason: " + JSON.stringify(said));
+    const none = publishWindow(P, Object.assign({}, shown, { licence: null, lint: Object.assign({}, shown.lint, { suggestions: 0, rows: [] }) }));
+    check(none.says.checks.text === "Nothing to mend" && none.sec("checks").indexOf("Worth a look") < 0,
+      "ls3g CONTROL: with none, the section says Nothing to mend: " + JSON.stringify(none.says.checks));
     P.S.section = "cards"; P.S.sel = id.p;
     await P.ACTS["commits-dismiss"]();
     check(calls.some(x => x[0] === "dismissLikely") && !sugFor(P.S.open.lint, id.p, "commitment")

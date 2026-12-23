@@ -16,7 +16,7 @@
  *   lp6  a key made again is said, and signing in again moves the licence; Check now asks the shell, and its refusal is said in
  *        the cover with nothing else changed
  *   lp7  in Polish every word of the cover is the table's pair, the screen is ready, and a seat is "miejsce", never a desk's word
- *   lp8  the publish cover's licence line says why a revoked licence is not used, a trial and its end,
+ *   lp8  the publish window's licence line says why a revoked licence is not used, a trial and its end,
  *        a file that could not be read, and, with no licence or after its end, that and where to go;
  *        a build released after a licence's updates reads as any licence does, with no mark, in English and in Polish
  *   lp9  plants: each line of the cover a careless edit would break, changed in a copy of the page, turns its leg red
@@ -91,7 +91,7 @@ async function legs(source, ck) {
     await w.P.ACTS.licence();
     const h = text(w.dlg());
     ck(h.indexOf("Kappa Tools, seats: 2, devices per seat: 3, updates until " + dayWords("2027-11-02", false)) >= 0,
-      "lp2a the licence row is the publish cover's own line: " + JSON.stringify(h.slice(0, 160)));
+      "lp2a the licence row is the publish window's own line: " + JSON.stringify(h.slice(0, 160)));
     ck(h.indexOf("Until " + dayWords("2026-12-09", false)) >= 0 && h.indexOf("for the trial") < 0
       && h.indexOf("Renewed automatically while the licence is paid.") >= 0,
       "lp2b the relay row names the grant's end, the day the lead would otherwise not see");
@@ -186,7 +186,7 @@ async function legs(source, ck) {
     const w = pageWith(source, {});
     const said = w.P.licenceSaid({ status: "none", file: "C:/x/etiuda-studio-license.js", unusable: { reason: "revoked" } });
     ck(text(said.where).indexOf("was not used: the key that signed it was withdrawn by Etiuda") >= 0,
-      "lp8a the publish cover says a revoked licence was not used and why: " + JSON.stringify(text(said.where)));
+      "lp8a the publish window says a revoked licence was not used and why: " + JSON.stringify(text(said.where)));
     /* A trial is a signed licence (src/licence.mjs TRIAL_KIND): a licence until its end, then the one calm sentence. */
     const trial = { until: "2026-11-08", ends: Date.UTC(2026, 10, 8, 13), signed: true };
     const live = w.P.licenceSaid({ status: "trial", canPublish: true, file: "C:/x/etiuda-studio-license.js", trial: Object.assign({ over: false }, trial) });
@@ -194,7 +194,7 @@ async function legs(source, ck) {
       trial: Object.assign({ over: true }, trial) });
     ck(text(live.v) === "Trial licence until " + dayWords("2026-11-08", false) && text(ended.v) === "The trial ended on " + dayWords("2026-11-08", false) + ". Publishing, statistics and"
       + " proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here." && !/Evaluation/.test(text(live.v) + text(ended.v)),
-      "lp8b the publish cover says a trial's licence and its end, and after the end the one calm sentence, never evaluation: "
+      "lp8b the publish window says a trial's licence and its end, and after the end the one calm sentence, never evaluation: "
       + JSON.stringify([text(live.v), text(ended.v)]));
     const pl = pageWith(source, {}, "pl");
     await pl.P.ACTS.licence();
@@ -227,7 +227,7 @@ async function legs(source, ck) {
       file: "C:/x/etiuda-studio-license.js", trial: null, unusable: null });
     ck(text(cover.dlg()).indexOf(HELD_EN) >= 0 && text(saidHeld.v) === HELD_EN
       && text(saidHeld.v).indexOf("evaluation period ended") < 0,
-      "lp8i the licence line and the publish cover say the file could not be read, and neither is the pause: "
+      "lp8i the licence line and the publish window say the file could not be read, and neither is the pause: "
       + JSON.stringify(text(saidHeld.v)));
     const coverPl = pageWith(source, { licence: heldAnswer }, "pl");
     await coverPl.P.ACTS.licence();

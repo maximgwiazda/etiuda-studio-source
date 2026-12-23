@@ -19,11 +19,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
-/* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
-const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
+import { loadPage, publishAnswered } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { dayWords } from "./date-words.mjs";
 import * as Studio from "../src/studio.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -228,23 +225,16 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
 const openAt = async (dir, rev) => { const o = await wire(Studio.openProject(MADE)); o.dir = dir; o.project.rev = rev; return o; };
 async function publishOnce(o) {
   const DIR = "C:\\Projects\\Mirabelka", OTHER = "C:\\Projects\\Ogrod";
-  const api = {
-    publish: async () => (o.refuse ? { error: null, refused: true, said: "moved" } : { error: null, rev: 8, edition: "2026-10-16a", ec: DIR + "\\out\\m.ec",
-      folder: DIR + "\\out" }),
-    open: (dir) => openAt(dir, o.refuse ? 7 : 8),
-    projects: async () => ({ error: null, root: "C:\\Projects", projects: [] }),
-    tour: async () => ({ error: null }),
-  };
-  const { home, P } = page({ api, uiLang: o.lang });
-  P.__set("prGo", async () => {});
+  const { home, P } = page({ api: { tour: async () => ({ error: null }) }, uiLang: o.lang });
   P.S.screen = "project";
   P.S.open = await openAt(DIR, 7);
   P.S.tabs = [{ dir: DIR, name: "Mirabelka", rev: 7 }];
-  P.S.cover = "publish";
-  P.S.plan = { dir: DIR, next: 8, lint: { errors: 0 }, langs: ["en"] };
   P.paintStatus();   /* the project is open and has been painted, as it is when the press is made */
   const before = home.node("#sbEvent").innerHTML;
-  try { await pressClosed(P); } catch (e) { thrown.push("do-publish: " + String(e && e.stack || e).slice(0, 300)); }
+  try {
+    await publishAnswered(P, { rev: 7, next: 8, teams: [{ team: "t-1" }] }, o.refuse ? { refused: true, said: "moved" }
+      : { rev: 8, edition: "2026-10-16a", ec: DIR + "\\out\\m.ec", folder: DIR + "\\out" }, null, !o.inSight);
+  } catch (e) { thrown.push("do-publish: " + String(e && e.stack || e).slice(0, 300)); }
   await settle(30);
   const after = home.node("#sbEvent").innerHTML;
   const out = { before, after, P, home, DIR, OTHER };
@@ -252,12 +242,11 @@ async function publishOnce(o) {
 }
 const stateOf = (html) => (/<span class="sb-st" data-state="(\w+)">([^<]*)<\/span>/.exec(html) || []).slice(1).join(" ");
 
-/* MOVED (the status bar went, board 1081): the bar said "draft saved" before the press and the rev after it; the status text says nothing
-   before the press and the rev that went out as an event after it. */
-const landed = await publishOnce({});
-check(landed.before === "" && stateOf(landed.after) === "saved published rev" + NB + "8 (" + dayWords("2026-10-16", false, true) + ")",
-  "5a after the press lands the status text says the rev that went out: before " + JSON.stringify(stateOf(landed.before))
-  + ", after " + JSON.stringify(stateOf(landed.after)));
+/* The publish window says its own end; put away while the revision goes, that end is said once at the foot of Studio. */
+const lineOf = (html) => String(html).replace(/<[^>]*>/g, "").split(NB).join(" ").trim();
+const landed = await publishOnce({}), inSight = await publishOnce({ inSight: true });
+check(landed.before === "" && lineOf(landed.after) === "Rev 8 is published" && inSight.after === "",
+  "5a a revision that went out with its window put away is said at the foot of Studio, and one whose window is in sight is not: " + JSON.stringify([lineOf(landed.before), lineOf(landed.after), lineOf(inSight.after)]));
 {
   const P = landed.P;
   const was = P.S.open;
@@ -271,11 +260,10 @@ check(landed.before === "" && stateOf(landed.after) === "saved published rev" + 
   check(edited === "saved draft saved", "5c the next save makes it the draft's again: " + JSON.stringify(edited));
 }
 const refused = await publishOnce({ refuse: true });
-check(refused.after === "",
-  "5D CONTROL: a publish the folder refused says nothing: " + JSON.stringify(stateOf(refused.after)));
+check(lineOf(refused.after) === "Nothing was published. moved",
+  "5D CONTROL: a publish refused with its window put away is said as not published, with why: " + JSON.stringify(lineOf(refused.after)));
 const pl = await publishOnce({ lang: "pl" });
-check(stateOf(pl.after) === "saved wersja" + NB + "8 (" + dayWords("2026-10-16", true, true) + ") opublikowana",
-  "5e in Polish: " + JSON.stringify(stateOf(pl.after)));
+check(lineOf(pl.after) === "Opublikowano wersję 8", "5e in Polish: " + JSON.stringify(lineOf(pl.after)));
 
 dropScratch(SCRATCH, "tests/follow-desk.mjs");
 check(thrown.length === 0, "6 nothing the page ran threw on the stand-in" + (thrown.length ? ": " + thrown.join(" | ") : ""));

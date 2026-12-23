@@ -1,6 +1,6 @@
 "use strict";
 /* THE AUTHORING SCREEN. Built to the designer's canvas A, the chosen variant:
- * the rail of sections at the left, the project list, the lint list, the publish cover.
+ * the rail of sections at the left, the project list, the lint list, the publish window.
  *
  * TWO RULES GOVERN EVERY LINE OF THIS FILE.
  *
@@ -152,7 +152,7 @@
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
   const CUT_SEL = ".reg .cfx[data-give] .cf-n,.reg.pt-archive .cf-n,.pt-archive .w-b del,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
     + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
-    + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.stk-dt," /* plant:stk-cut */
+    + ".stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.edp-says,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,"
@@ -427,7 +427,7 @@
   const S = {
     host: null, root: "", rootMissing: false, projects: [], tabs: [], open: null,
     screen: "projects", home: "overview", section: "cards", pfilter: "all",
-    lang: "en", q: "", sel: null, cover: null, plan: null, planDesks: null, leadOn: "", theme: "system", uiLang: "en",
+    lang: "en", q: "", sel: null, cover: null, theme: "system", uiLang: "en",
     prefs: Object.assign({}, PREF_DEFAULTS),
     recentCleared: null, clearedMemory: false,
     trayNotes: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
@@ -8318,8 +8318,18 @@
       status: (w) => veStatus(w),
       shown: (w, sec) => { if (sec !== "where") w.kept = false; },
     },
+    /* PUBLISHING (ui/publish-window.js), one a catalog: it holds no entry and nothing unsaved, and is `aside`: not among the editors their
+       button counts, shows and brings back (ui/editor-stack.js). Put away it goes to its own round button, `fab`. */
+    publish: {
+      of: "publish", aside: true, fab: "#discPublish",
+      first: () => "changes", caretAsNew: (at) => at, asNew: () => null, goneSaid: () => "",
+      staged: () => false, saved: () => true, entry: () => pbMark(), rebase: () => {}, entering: () => {}, bind: () => {}, leave: () => {},
+      html: (key, w) => pbHtml(key, w), title: () => T("Publish ##window"), newWord: () => T("Publish ##window"), onScreen: "publish",
+      focusHeld: () => null, typedIn: () => ({}), drawn: () => {}, redrawsOnChange: true, said: () => {}, gone: () => {}, tabAct: "",
+      ownEscape: () => false, step: () => {}, says: (w) => pbSays(w), dirtySecs: () => ({}), status: (w) => pbStatus(w), shown: (w, sec) => pbShown(w, sec),
+    },
   };
-  const ED_KINDS = Object.keys(ED_KIND);
+  const ED_KINDS = Object.keys(ED_KIND), ED_ASIDE = ED_KINDS.filter((k) => ED_KIND[k].aside);
   /** The kind of editor a window state belongs to. */
   const edKindFor = (w) => ED_KINDS.find((k) => ED_KIND[k].of === w.kind);
   const ED_OF_TAG = Object.fromEntries(ED_KINDS.map((k) => [ED_KIND[k].of, k]));
@@ -8343,7 +8353,7 @@
   }
   function edsMake() {
     if (!EDS || !S.open) return null;
-    if (!edsHere()) S.eds = { dir: S.open.dir, st: EDS.create(ED_KINDS), win: {}, heights: {} };
+    if (!edsHere()) S.eds = { dir: S.open.dir, st: EDS.create(ED_KINDS, ED_ASIDE), win: {}, heights: {} };
     /* the catalog these editors write in, kept with their typing: a folder can come to hold another */
     if (!S.eds.st.wins.length) S.eds.cat = edCatalog();
     return S.eds;
@@ -8603,7 +8613,7 @@
   }
   /** EVERY ACT ON A WHOLE CATALOG, OR ON ALL OF STUDIO, SETTLES THE HELD EDITORS HERE FIRST and goes on only where this answers true.
    *  A catalog's (`dir`): an editor of it holding changes, or its new variable not yet named, comes forward and says why ("close" in its own
-   *  words), and the act is not done. Publish alone is not one: it sends the draft as saved, says what it leaves out (prLeftHtml) and touches no editor.
+   *  words), and the act is not done. Publish alone is not one: it sends the draft as saved, says what it leaves out (ui/publish-window.js) and touches no editor.
    *  All of Studio's (`dir` null): one question over every catalog's, whose Confirm goes on (studio-close-go). */
   function edsClear(dir, how, from) {
     if (dir == null) {
@@ -8928,19 +8938,20 @@
       + step(1, "chevron-down", req ? T("Next scenario") : T("Next category")) : "";
     return edFrame(key, req ? "intent" : "categories", { title: p.title, name: p.name, note: p.note, body: p.body, foot: p.foot, nav });
   }
-  /** A scenario's, a category's and a variable's window: its head, {title, name, nav}, its body under the line about a change made elsewhere
-   *  (`note`), and its foot. */
+  /** A window's head, {title, name, nav}, its body under the line about a change made elsewhere (`note`), and its foot; `min` and `shut` name
+   *  its two buttons where it is no editor. */
   function edFrame(key, icon, p) {
+    const min = p.min || T("Minimise this editor"), shut = p.shut || T("Close this editor");
     return '<div class="edw-head"><span class="edw-i">' + I(icon) + "</span>"
       + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(p.title) + "</h2>"
       + '<span class="edw-name">' + esc(p.name) + "</span>"
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>" /* plant:edh-ch-word */
       + '<span class="edw-sp"></span>' + (p.nav || "")
-      + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
-      + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
+      + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(min)
+      + '" aria-label="' + esc(min) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
-      + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button></div>"
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(shut)
+      + '" aria-label="' + esc(shut) + '">' + I("close") + "</button></div>"
       + '<div class="body tw edp-body">' + p.note + p.body + '</div><div class="foot edp-foot">' + p.foot + "</div>" + edShowX(key);
   }
   /** What is typed in a window's fields, by id, to put back over a redraw of the same entry. */
@@ -9084,8 +9095,10 @@
   const edMs = (name, ms) => { const v = tier(name, ms); return document.documentElement.classList.contains("e-still") ? 0 : v; };
   const edRectOf = (key) => { const el = key ? edEl(key) : null;
     return el && !el.hidden && el.getClientRects && el.getClientRects().length && el.getBoundingClientRect ? el.getBoundingClientRect() : null; };
-  function edFabRect() {
-    const fab = $("#discEds"), r = fab && fab.getClientRects && fab.getClientRects().length ? fab.getBoundingClientRect() : null;
+  /** The round button a window of a kind goes to: the editors' own, or the one its kind names. */
+  const edFab = (kind) => $((ED_KIND[kind] || {}).fab || "#discEds");
+  function edFabRect(kind) {
+    const fab = edFab(kind), r = fab && fab.getClientRects && fab.getClientRects().length ? fab.getBoundingClientRect() : null;
     return r && r.width > 0 ? r : null;
   }
   /** The pose that puts a box of rect b on target's centre, shrunk to fit it, from its top left. */
@@ -9093,8 +9106,8 @@
     const s = Math.min(target.width / b.width, target.height / b.height);
     return "translate(" + (target.left + (target.width - b.width * s) / 2 - b.left) + "px," + (target.top + (target.height - b.height * s) / 2 - b.top) + "px) scale(" + s + ")";
   }
-  function edRing() {
-    const fab = $("#discEds");
+  function edRing(kind) {
+    const fab = edFab(kind);
     if (!fab || typeof fab.animate !== "function") return;
     fab.animate([{ boxShadow: "0 0 0 0 color-mix(in srgb,var(--mark) 55%,transparent)" }, { boxShadow: "0 0 0 6px color-mix(in srgb,var(--mark) 0%,transparent)" }],
       { duration: edMs("celebrate", 420), easing: M_EASE });
@@ -9119,9 +9132,11 @@
     if (!ghosts.length) return;
     /* the button is said after the stack is placed (paintDiscs), so the flight starts once this task has drawn it */
     Promise.resolve().then(() => {
-      const to = edFabRect(), quiet = still();
-      if (!to) return;
+      const quiet = still(), kinds = [];
       ghosts.forEach(({ g, b }) => {
+        const kind = g.getAttribute("data-kind"), to = edFabRect(kind);
+        if (!to) return;
+        if (!kinds.some((k) => edFab(k) === edFab(kind))) kinds.push(kind);
         document.body.appendChild(g);
         if (typeof g.animate !== "function") { g.remove(); return; }
         const run = quiet ? g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "forwards" })
@@ -9131,12 +9146,12 @@
         run.onfinish = done; run.oncancel = done;
         setTimeout(done, 1000);
       });
-      setTimeout(edRing, quiet ? edMs("reveal", 120) : edMs("fly", 240)); /* plant:ed-fly-ring */
+      setTimeout(() => kinds.forEach(edRing), quiet ? edMs("reveal", 120) : edMs("fly", 240)); /* plant:ed-fly-ring */
     });
   }
   function edFlyIn(el) {
-    const from = edFabRect();
-    if (!el || !from || typeof el.animate !== "function") return;
+    const from = el ? edFabRect(el.getAttribute("data-kind")) : null;
+    if (!from || typeof el.animate !== "function") return;
     const b = el.getBoundingClientRect();
     if (!(b.width > 0)) return;
     if (still()) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "backwards" }); return; }
@@ -9508,9 +9523,10 @@
   }
 
   /* THE STACK'S KEYS, taken before the page's own: F6 walks the editors and the desk; Esc held closes every editor; the
-     showcase takes every key while it is up; a short Esc is the X of the editor in hand. Not under a cover or the tour. */
+     showcase takes every key while it is up; a short Esc is the X of the editor in hand. Not under a cover or the tour,
+     nor under an object's menu, whose keys are its own. */
   document.addEventListener("keydown", (ev) => {
-    if (!EDS || !edsUp() || S.cover || S.tour != null || ev.isComposing) return;
+    if (!EDS || !edsUp() || S.cover || S.ctx || S.tour != null || ev.isComposing) return;
     const e = edsHere(), st = e.st;
     const take = () => { if (ev.preventDefault) ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); };
     if (ev.key === "F6" && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) {
@@ -9566,11 +9582,11 @@
   document.addEventListener("pointerdown", edPressIn, true);
   document.addEventListener("focusin", edPressIn);
   /* THE CORNER'S ACTIONS STAND OVER THE EDITORS' DIM, as the desk's action buttons do (src/modules/dialog.js, wireEditorRest). One that is
-     not the editors' own (their button, and New reply, which opens another) sends the editors to the button first, what was typed kept,
+     not the editors' own (their button, New reply, which opens another, and Publish, whose window stands beside them) sends the editors to the button first, what was typed kept,
      and then goes on: the capture phase runs before the disc's own press. */
   document.addEventListener("click", (ev) => {
     const b = ev.target && ev.target.closest ? ev.target.closest("#discs .disc") : null;
-    if (!b || b.id === "discEds" || b.id === "discNew" || !EDS || !edsModal()) return;
+    if (!b || b.id === "discEds" || b.id === "discNew" || b.id === "discPublish" || !EDS || !edsModal()) return;
     const e = edsHere();
     if (e.st.show) EDS.endShow(e.st);
     if (EDS.toDesk(e.st)) { paintEds(); paintDiscs(); }
@@ -10985,11 +11001,10 @@
   }
   /** What the next publish of the catalog on screen makes: past its last published revision, and past every one the Archive holds. */
   const nextRevHere = () => (S.open && S.open.project ? Math.max((S.open.project.rev | 0) + 1, S.open.next | 0) : 1);
-  /* UNDOING A RESTORE THAT LATER EDITS SIT AFTER, asked under its row of the publish window's list. The count is the journal
+  /* UNDOING A RESTORE THAT LATER EDITS SIT AFTER, asked under its row of the publish window's Changes. The count is the journal
      entries after the rollback, which the undo drops. Nothing is written until the yes. With none, Undo acts at once. */
-  function undoRestoreCoverHtml() {
-    const { later, unlisted } = S.prRoll || {};
-    return '<div class="pwc-ask" role="group" aria-label="' + esc(T("Undo this restore?")) + '"><h3>' + esc(T("Undo this restore?")) + "</h3>"
+  function undoRestoreHtml({ later, unlisted }) {
+    return '<div class="pb-ask" role="group" aria-label="' + esc(T("Undo this restore?")) + '"><h3>' + esc(T("Undo this restore?")) + "</h3>"
       /* the count is of the listed changes alone, so it is not said where the draft holds others */
       + '<p class="n">' + esc(unlisted ? T("The draft goes back to how it was before the restore, so every later change is dropped, whether or not it is on this list.")
         : T("The changes made after it are dropped too: {N}.", { N: later | 0 })) + "</p>"
@@ -11365,7 +11380,7 @@
     }
     return out;
   }
-  /** THE CHANGES BY THE PUBLISH WINDOW'S COUNTS: `n` new replies, `c` changed, `r` retired or deleted, `o` the rest of the catalog
+  /** THE CHANGES AS THE PUBLISH WINDOW GROUPS THEM: `n` new replies, `c` changed, `r` retired or deleted, `o` the rest of the catalog
    *  (categories, scenarios, variables, quick facts, languages). A row is a reply and a language (or a field), {e, t, what, run}, and a
    *  replace's place carries `spot`; a reply new in this draft keeps every change of it under `n`. Rows of one reply sit together. */
   function prRows() {
@@ -11467,19 +11482,13 @@
     });
     return keyed;
   }
-  /** How many each count says: the strip's replies for `n`, `c` and `r`, the changes listed for `o`. */
+  /** How many of each: the plan's replies for `n`, `c` and `r`, the changes listed for `o`. */
   function prTally(p) {
     const st = (p && p.strip) || { first: true, groups: [] }, tally = { u: 0, c: 0, n: 0, r: 0 };
     st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
     if (st.first) { tally.n = tally.u + tally.c + tally.n; tally.c = 0; tally.r = 0; }
     tally.o = new Set(prRows().o.map((x) => x.e)).size;
     return tally;
-  }
-  /** Whether the list holds a change of the count's kind, whatever the strip counts: the rows `k` opens, a first edition's replies
-   *  changed with its new ones. */
-  function prListed(p, k) {
-    const all = prRows(), first = !!(p && p.strip && p.strip.first);
-    return ((k === "n" && first ? all.n.concat(all.c) : all[k]) || []).length > 0;
   }
   /** What one change's Undo takes back, said by the count that is honest for it: the replies of a change, the categories or scenarios
    *  deleted together, or the whole of a change with no single count (a find and replace, a sheet, a revision brought back). */
@@ -11488,28 +11497,6 @@
     if (d.kind === "tags-delete" && d.tags > 1) return d.of === "request" ? T("Restore {N} scenarios", { N: d.tags }) : T("Restore {N} categories", { N: d.tags });
     if (d.kind === "replace" || d.kind === "rollback") return T("Undo the whole change");
     return n > 1 ? T("Undo for all {N} replies", { N: n }) : T("Undo");
-  }
-  /** The open count's changes, in place under the counts: a row a change, its reply named once, before and after, the time and one
-   *  Undo on its first row (a replace's places each their own Undo here); the list asks for nothing, open or shut. */
-  function prListHtml(said) {
-    const k = S.prList;
-    if (!k) return "";
-    const all = prRows(), first = !!(S.plan && S.plan.strip && S.plan.strip.first);
-    /* a first edition counts every reply as new, so its one count opens the replies changed too */
-    const rows = (k === "n" && first ? all.n.concat(all.c) : all[k]) || [], g = S.chg && S.open && samePath(S.chg.dir, S.open.dir) ? S.chg : null;
-    let last = null;
-    const seen = new Set();
-    return '<div class="pwc-list" id="pwcList" role="region" aria-label="' + esc(said || "") + '">' + chgNoteHtml(g) + rows.map((r) => {
-      const t = r.t === last ? "" : r.t, first = !seen.has(r.e) && r.spot == null;
-      last = r.t; seen.add(r.e);
-      const btn = r.spot != null ? (r.off ? '<span class="tm">' + esc(T("undone")) + "</span>"
-        : '<button type="button" class="btn sm" data-act="pr-spot" data-n="' + r.e.n + '" data-i="' + r.spot + '">' + esc(T("Undo here")) + "</button>")
-        : first ? '<button type="button" class="btn sm" data-act="pr-undo" data-n="' + r.e.n + (r.alone ? '" data-part="order' : "") + '">' + I("undo")
-          + esc(r.alone ? T("Undo") : prUndoWords(r.e)) + "</button>" : "<span></span>";
-      return '<div class="pwc-chg' + (t ? "" : " more") + (r.off ? " off" : "") + '" data-ctx="change" data-n="' + r.e.n + '"><b>' + esc(t) + '</b><span class="w">' + esc(r.what) + "</span>" + r.run
-        + '<span class="tm mono">' + (first && !r.e.elsewhere ? esc(hhmm(r.e.at)) : "") + "</span>" + btn + "</div>"
-        + (first && S.prRoll && S.prRoll.n === r.e.n ? undoRestoreCoverHtml() : "");
-    }).join("") + "</div><!--pwcList-->";
   }
   /* ONE QUIET LINE ABOUT THE LIST ITSELF: a damaged list set aside as a copy, or one that cannot be read and
      was left as it is, at the top of the opened list. No dialog. The clauses on undo are
@@ -11557,24 +11544,22 @@
     const was = e.other && e.other.keys.indexOf("tags") >= 0 ? ((e.other.was || {}).tags || []).map((t) => t.id) : null;
     return held.some((id) => id && ((e.cards || []).some((c) => c.id === id && !c.was) || (was && tags().some((t) => t.id === id) && was.indexOf(id) < 0)));
   }
-  /** A change, or one place of a replace, undone from the publish window's list: the draft taken as the answer has it, the list
-   *  and the window's counts, strip and checks read again (prReread), the note being written kept. Undoing a restore that later
-   *  changes sit after asks first, in the list under its row (S.prRoll), since those changes are dropped too. */
-  async function chgUndo(n, spot) {
+  /** A change, or one place of a replace, undone from the publish window's list: the draft taken as the answer has it, the list read again.
+   *  Answers {} where it was, {err} where not, and {roll} where a restore that later changes sit after must be asked about first, since
+   *  those are dropped too; `sure` is the yes to that question. */
+  async function chgUndo(n, spot, sure) {
     const dir = S.open.dir, e = S.chg && S.chg.list.find((x) => x.n === n);
-    if (!e) return;
-    if (spot == null && chgEndsEditor(e, dir)) { S.err = T("An editor of this catalog has unsaved changes. Save or cancel them first."); paintCover(); return; }
+    if (!e) return {};
+    if (spot == null && chgEndsEditor(e, dir)) return { err: T("An editor of this catalog has unsaved changes. Save or cancel them first.") };
     const line = spot === "order" ? T("Order of replies changed") : chgLine(e).line;
     await flush(); await flushFacts();
-    const sure = S.rollYes;
-    S.rollYes = S.prRoll = null;
     const r = await API.undoChange(dir, n, spot, sure);
     /* a mending's second name is a variable in use, so an editor's own uses of it stay */
     if (spot == null && e.did && e.did.renamed && !e.did.mended && r && !r.error && !r.refused) edRenameHeld(dir, e.did.renamed[1], e.did.renamed[0]);
-    if (!onDir(dir)) return;
-    if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-    if (r.refused === "later") { await chgRead(dir); S.prRoll = { n, later: r.later | 0, unlisted: !!r.unlisted }; S.err = null; prRepaint(); return; }
-    if (r.refused) return;
+    if (!onDir(dir)) return {};
+    if (!r || r.error) return { err: errOf(r) };
+    if (r.refused === "later") { await chgRead(dir); return { roll: { n, later: r.later | 0, unlisted: !!r.unlisted } }; }
+    if (r.refused) return {};
     const snap = mlSnap();
     S.open.draft = r.draft;
     mlRebaseChanged(snap); /* plant:ml-wire-chg */
@@ -11584,9 +11569,9 @@
     listedTook(r);
     S.err = null; S.undo = null; paintUndo(); touchRail();
     await chgRead(dir);
-    await prReread(dir);
     tell(T("Undone: {LINE}", { LINE: line }));
     statusEvent(T("Undone: {LINE}", { LINE: line }));
+    return {};
   }
 
   /* THE FOURTH KIND, A SUGGESTION (board 814, S3e): a likely commitment or a number changed elsewhere, src/studio.mjs's,
@@ -11791,10 +11776,8 @@
 
   /* ---- the project's settings, and the languages it declares (board 579) --------------------
    *
-   * A RAIL SECTION RATHER THAN A COVER, which is the designer's S2 and was measured rather than
-   * preferred: the publish cover reaches 952 of 952 px and starts scrolling the moment the three
-   * read-only facts go in it, and this screen needs room for a sentence UNDER a row as well as
-   * on it. Both things it needs that room for are below.
+   * A RAIL SECTION RATHER THAN A COVER, which is the designer's S2: this screen needs room for a
+   * sentence UNDER a row as well as on it. Both things it needs that room for are below.
    *
    * THE ROW SAYS WHAT THE DESK WILL DO WITH THE LANGUAGE, not what we hope it will do. A build
    * of the engine has columns for a closed set of languages and a catalog declares an open one
@@ -13910,7 +13893,7 @@
     dropTake(f);
   });
 
-  /* ---- the publish cover ---------------------------------------------------------------------- */
+  /* ---- the publish window ---------------------------------------------------------------------- */
 
   /* THE LICENCE PUBLISHING WILL ACT ON, and the file it is read from, which is named nowhere
      else. A file that cannot be used is no licence and the note says which and why (board
@@ -13951,147 +13934,13 @@
     return { v, where };
   }
 
-  /* ---- the Publishing window: the press -------------------------------
-   * A mode of the whole window under the band: the strip of every card coloured by what changed since the last edition,
-   * what the edition passes, what is written with it and where it goes. On Publish the window draws the edition going out,
-   * one dot a computer (pdStart, pdAnswer), from the moment of Confirm. The cover machinery
-   * still carries it (S.cover "publish", #dlg), so Escape, the inert screen and the typed boxes behave as every cover's.
-   * What a computer holds is said only from what that computer wrote back. */
-  const prTeam = () => (S.planDesks && S.planDesks.team) || null;
-  const prRoster = () => (prTeam() && Array.isArray(prTeam().roster) ? prTeam().roster : []);
-  const prAdmitted = () => prRoster().filter((r) => r && r.admitted).length;
+  /* ---- what the publish window (ui/publish-window.js) shares with the rest of the page --------------------------- */
   /** Whether a team's computers load this revision by themselves: a revision of this catalog reached the team before, and this one is signed
    *  here under the key that signed it. Where it is unsigned, signed with another key, or follows a catalog sent only as a file or to another
    *  team, each computer asks, as it does for a first one. */
   const prLater = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.toTeamBefore && p.lastKeyId && sg.opens && sg.keyId && sg.keyId === p.lastKeyId); };
   const prLeaf = (f) => { const parts = String(f || "").split(/[\\/]+/).filter(Boolean); return parts.length ? parts[parts.length - 1] : ""; };
-  /** A counted phrase with its leading figure in bold. */
-  const prFig = (said) => esc(said).replace(/^(\d+)/, "<b>$1</b>");
-  /** The rev put into a counted line, bound to the word before it (bindTo), so a line never ends on "rev" (tests/polish.mjs 8). */
-  const prRev = (said, rev) => bindTo(String(said).split("{REV}").join(String(rev)), String(rev));
-  /* WHERE IT GOES, the pane beside the note: the team and who leads it, its people and their computers counted, a face for each person
-     as many as fit. Each person counts once however many computers they have, in the order they
-     joined; an admitted computer whose person is not known stands for one person. */
-  function prPeople() {
-    const seats = (S.planDesks && S.planDesks.seats && S.planDesks.seats.desks) || {};
-    const rows = prRoster().filter((r) => r && r.admitted);
-    const personOf = (r) => (r.id && seats[r.id] && typeof seats[r.id].person === "string" ? seats[r.id].person : "");
-    const by = new Map();
-    rows.forEach((r, i) => {
-      const k = personOf(r) ? "p:" + personOf(r) : "d:" + (r.id || "#" + i);
-      if (!by.has(k)) by.set(k, { name: knownName(r.name) || "", rows: [] });
-      by.get(k).rows.push(r);
-    });
-    return { people: Array.from(by.values()), rows, nth: computerNumbers(rows.map((r) => ({ id: r.id, person: personOf(r) }))) };
-  }
-  const PR_FACES = 60;
   const prInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase() || "?";
-  /** The pane's head, before the press and after it: the team and who leads it. */
-  function prTeamHtml() {
-    const t = prTeam() || {}, row = (S.teams || []).find((x) => x && t.id && x.id === t.id) || null;
-    const name = row ? teamName(row) : teamOwnName(Object.assign({ led: true }, t)) || T("Team");
-    const lead = fullNameOf(S.lic && S.lic.accountName);
-    return '<p class="pwd-team">' + esc(name) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "");
-  }
-  function prDestHtml(p) {
-    if (prSeveral()) return ctGoesHtml(fullNameOf(S.lic && S.lic.accountName), "");
-    const { people, rows } = prPeople(), n = people.length, m = rows.length;
-    const said = n === 1 && m === 1 ? T("person, on 1 computer") : C(n, "person, on {M} computers", "people, on {M} computers").split("{M}").join(String(m));
-    const shown = people.slice(0, PR_FACES);
-    const faces = shown.map((x) => '<i class="pf" title="' + esc(x.name) + '">' + esc(prInitials(x.name)) + "</i>").join("")
-      + (n > shown.length || n > 0 ? '<i class="pf more"' + (n > shown.length ? "" : " hidden") + ">+" + (n - shown.length) + "</i>" : "");
-    return prTeamHtml()
-      + '<p class="pwd-big"><b>' + n + "</b><span>" + esc(said) + "</span></p>"
-      + (n ? '<div class="pwd-faces" id="pwcFaces" aria-hidden="true" data-n="' + n + '">' + faces + "</div>" : "");
-  }
-  /** As many faces as the pane's width holds, each 26 px past the first's 32 as they overlap, and the rest counted in the last chip. */
-  function prFitFaces() {
-    const box = $("#pwcFaces");
-    if (!box || !box.clientWidth) return;
-    const all = Array.from(box.querySelectorAll(".pf:not(.more)")), more = box.querySelector(".pf.more"), n = +box.getAttribute("data-n") || all.length;
-    if (more) { more.hidden = false; more.textContent = "+" + n; }
-    const mw = more ? more.getBoundingClientRect().width : 0, w = box.clientWidth;
-    let k = Math.min(all.length, Math.floor((w - 6) / 26));
-    if (k < n) k = Math.max(0, Math.min(k, Math.floor((w - 6 - (mw - 6)) / 26)));
-    all.forEach((f, i) => { f.hidden = i >= k; });
-    if (more) { more.hidden = k >= n; more.textContent = "+" + (n - k); }
-  }
-  /** The computers on the team, said in the bubble after a publish; the line under the map says the same with what each one does. */
-  function prDeskLine() {
-    if (prSeveral()) return ctOnSaid() + ".";
-    return T("Computers on the team: {N}", { N: prAdmitted() }) + "." + prNamedLine();
-  }
-  function prNamedLine() {
-    const named = prRoster().length - prAdmitted();
-    return (named ? " " + C(named, "{N} more is named and not admitted yet.", "{N} more are named and not admitted yet.") : "");
-  }
-
-  /* THE STRIP: one bar a card, grouped by category, new tallest and violet, changed paler, retired an outline, the rest
-     quiet; after the publish every bar is the new edition's baseline. src/studio.mjs stripFor reads it against the last
-     edition. */
-  function prStripHtml(p, after) {
-    const st = p.strip || { first: true, groups: [] }, went = after === "went";
-    const shade = (k) => (after && !went ? "" : st.first ? " c" : k === "u" ? "" : " " + k);
-    const catName = (g) => firstText(g.label, shown().concat(langs())) || "";
-    const bars = st.groups.map((g) => '<div class="pwc-cat" title="' + esc(catName(g)) + '">' + g.cards.filter((k) => !after || went || k !== "r")
-      .map((k) => '<i class="pwc-bar' + shade(k) + '"></i>').join("") + "</div>").join("");
-    const labels = st.groups.map((g, i) => '<span class="r' + (i % 2) + '" title="' + esc(catName(g)) + '"><span>' + esc(catName(g)) + "</span></span>").join("");
-    const lg = prLegend(p, after);
-    return '<div class="pwc-bars" id="pwcBars">' + bars + '</div><div class="pwc-labels" aria-hidden="true">' + labels
-      + '</div><div class="pwc-legend" id="pwcLegend">' + lg.html + "</div>" + (after ? "" : prListHtml(lg.open));
-  }
-  /** The strip's counts, {html, open}: `open` the words of the count whose list is open, else "". */
-  function prLegend(p, after) {
-    const st = p.strip || { first: true, groups: [] }, went = after === "went";
-    const tally = { u: 0, c: 0, n: 0, r: 0 };
-    st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
-    const out = tally.u + tally.c + tally.n, others = after && !went ? 0 : prTally(p).o;
-    /* A COUNT IS A BUTTON where it has changes to show, by its number or by the list (none at nought with an empty list, nor "as in rev"):
-       a draft put back to the last edition counts nought and its list still holds the restore. Pressed, its list opens under the counts
-       and pressed again it shuts (the designer's values). */
-    let open = "";
-    const key = (cls, said, k, n) => {
-      const dot = cls == null ? "" : "<i" + (cls ? ' class="' + cls + '"' : "") + "></i>";
-      if (!k || after || !(n || prListed(p, k))) return "<span" + (cls === "" ? ' class="pwc-as"' : "") + ">" + dot + prFig(said) + "</span>";
-      if (S.prList === k) open = said;
-      return '<button type="button" class="pwc-cnt' + (S.prList === k ? " on" : "") + '" aria-expanded="' + (S.prList === k) + '" data-act="pr-count" data-k="' + k + '">'
-        + dot + prFig(said) + I("chevron-down") + "</button>";
-    };
-    const far = (said) => '<span class="pwc-out">' + esc(said) + "</span>";
-    const gone = () => far(C(out, "{N} reply went out in {REV}", "{N} replies went out in {REV}").split("{REV}").join(T("rev {REV}", { REV: revText(p.next, p.edition) })));
-    const legend = after && !went
-      ? key("", prRev(C(out, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), p.next))
-      : st.first
-        ? key("c", C(out, "{N} reply, new", "{N} replies, every one new"), "n", out) + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
-          + (went ? gone() : far(T("The first revision of {name}", { name: p.name })))
-        : key("n", C(tally.n, "{N} new reply", "{N} new replies"), "n", tally.n) + key("c", C(tally.c, "{N} reply changed", "{N} replies changed"), "c", tally.c)
-          + key("r", C(tally.r, "{N} reply retired", "{N} replies retired"), "r", tally.r)
-          + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
-          + key("", prRev(C(tally.u, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), p.rev))
-          + (went ? gone() : far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), p.next))); /* plant:txrd-rd6 */
-    return { html: legend, open };
-  }
-  /** The window painted again where it stands, its notes kept: after a count is pressed, or a restore's undo is asked or put away. */
-  function prRepaint() {
-    if (S.cover !== "publish" && S.cover !== "pr-noteam") return;
-    const kept = {};
-    document.querySelectorAll("#dlg textarea[id]").forEach((b) => { kept[b.id] = b.value; });
-    paintCoverOnly();
-    Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
-    if (S.cover === "publish") prLayout();
-  }
-  /** After an Undo from the list: the plan read again, so the counts, the strip and the checks are the draft's as it is now and
-   *  Confirm sends that draft's print; the note being written is kept, and a count with nothing left to show shuts its list. */
-  async function prReread(dir) {
-    if (!API || typeof API.publishPlan !== "function" || (S.cover !== "publish" && S.cover !== "pr-noteam")) return;
-    const r = await API.publishPlan(dir);
-    if (!onDir(dir) || (S.cover !== "publish" && S.cover !== "pr-noteam")) return;
-    if (!r || r.error) { S.err = errOf(r); prRepaint(); return; }
-    S.plan = Object.assign({}, r, S.plan && S.plan.reopened ? { reopened: true } : {});
-    if (S.prList && !(prTally(S.plan)[S.prList] > 0) && !prListed(S.plan, S.prList)) S.prList = null;
-    prRepaint();
-  }
-
   /* THE EMPTY DISCS (board 976, item 8). Not in the icon set: the team is two people, the
      inbox is a tray. The kind is the caller's, not the heading's text, so Polish "Zespół"
      takes the people and Statistics takes the tray. */
@@ -14107,61 +13956,18 @@
       + '<span class="empty-t">' + esc(T("Statistics counts what team members' desks report through the team. Once the catalog is on a team, the counting period appears here, and the figures with the first answers.")) + "</span>"
       + '<button class="btn sm" data-act="to-team">' + esc(T("Team")) + "</button></div>";
   }
-  /** WHAT A PUBLISH LEAVES OUT, each line only above nought: the catalog's unsaved editors and new variables. Information, never a
-   *  check: it stops nothing and is in no count of them. */
-  function prLeftHtml() {
-    const dir = S.open.dir, eds = edHeldIn(dir).length;
-    const line = (said, act, label) => '<div class="pwc-left">' + I("info") + "<span>" + esc(said) + '</span><button type="button" class="btn sm" data-act="' + act + '">' + esc(label) + "</button></div>";
-    return eds ? line(T("Editors with unsaved changes: {N}. Those changes are not published.", { N: eds }), "pr-eds", T("Show the editors")) : "";
-  }
-  /** THE TEAM HOLDS A REVISION THIS DRAFT WAS NOT MADE FROM (src/publish.mjs newerHeld), said before the press and never a stop. The designer's words. */
-  function prNewerHtml(p) {
-    const n = p.newer;
-    if (!n) return "";
-    return prGate("newer", "warning", "warn", esc(T("The team has another revision")), esc((n.unsent ? unsentSaid({ rev: n.unsent, next: p.next, theirs: n.rev, opens: n.opens })
-      : [n.from > 0
-        ? T("The team already has revision {NEW}, published from another computer. This draft was made from revision {OLD}, so publishing it removes any changes made since then that were not restored.", { NEW: n.rev, OLD: n.from })
-        : T("The team already has revision {NEW}, published from another computer. Publishing this draft replaces it and removes any of its changes that were not restored.", { NEW: n.rev }),
-      n.opens ? T("To keep them, restore them from revision {NEW} in the Archive first.", { NEW: n.rev }) : newerShutSaid(n.rev)]).join(" ")));
-  }
   const newerShutSaid = (rev) => T("Revision {NEW} cannot be opened on this computer yet, so its changes cannot be brought into this draft for now.", { NEW: rev });
   /** This computer's revision that never went out because another computer's of its number came first: what happened, where both are and what a
    *  publish leaves out; and, after it, that the team's newest does not open here yet. One text for the window and the notice; the designer's words. */
   function unsentSaid(x) {
     return [T("Revision {N} from this computer was not sent, because the team already had a revision {N} from another computer. Both are in the Archive: this computer's is marked “Not sent to the team”, the other's “Published from another computer”. Publishing the draft makes revision {NEXT} with what the draft holds now, so anything in either revision that is not in the draft will not reach the team. To keep it, restore it from the Archive first.", { N: x.rev, NEXT: x.next })].concat(x.opens ? [] : [newerShutSaid(x.theirs)]);
   }
-  function prGate(name, icon, state, title, desc, extra) {
-    return '<div class="pwc-gate" data-gate="' + name + '"><span class="g ' + state + '" aria-hidden="true">' + I(icon) + '</span><span class="t">'
-      + title + '</span><div class="d">' + (desc || "") + (extra || "") + "</div></div>";
-  }
-
-  /* A DAMAGED CATALOG FILE IS THE CATALOG'S STATE, NOT A FINDING (src/studio.mjs findings, `damaged`): in place of the publish
-     window, and on opening Review, the designer's one sentence and three buttons, Close holding the focus. No list, and nothing
-     here writes. */
+  /* A DAMAGED CATALOG FILE IS THE CATALOG'S STATE, NOT A FINDING (src/studio.mjs findings, `damaged`): the publish window's Checks say so,
+     with the ways on, and opening Review opens it there. */
   const damagedNow = () => !!(S.open && S.open.lint && S.open.lint.damaged);
-  /** Opens the state's window where the catalog on screen is damaged, or the plan just read says so; answers whether it did.
-   *  `quiet` sets it for the next paint without painting (an entry to Review paints on its own). */
-  function damagedAsk(plan, quiet) {
-    if (plan && plan.damaged && S.open) S.open.lint = Object.assign({}, S.open.lint || {}, { damaged: true });
-    if (!damagedNow()) return false;
-    S.cover = "pr-damaged"; S.plan = null; S.err = null;
-    if (!quiet) paint();
-    return true;
-  }
-  function prDamagedCoverHtml() {
-    onScreen("publish");
-    const words = T("This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.");
-    const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(words) || [null, words, ""];
-    return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-damaged>' + (m[2] ? '<p class="lede">' + esc(m[2]) + "</p>" : "") + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>"
-      + '<button class="btn" data-act="dmg-reopen">' + esc(T("Open the file again")) + "</button>"
-      + '<button class="btn solid" data-act="cover-close" id="dmgClose">' + esc(T("Close")) + "</button></div>";
-  }
 
   /* STUDIO'S OWN FAULT STOPS THE PUBLISH, AND SAYS SO (src/studio.mjs findings `studioFault`): an error the publish refuses that Review
-     hides as Studio's own bug. In place of the publish window, the designer's sentence and Copy the details, Open the Archive and Close,
-     Close holding the focus; nothing here writes. The status text's line stays, by catalog, until a publish goes through. */
+     hides as Studio's own bug, in the publish window's Checks and on the status text, by catalog, until a publish goes through. */
   const faultSeen = {};
   /** The fault of the catalog on screen: the one its lint names now, else the one a plan named since its last publish. */
   function faultOf() {
@@ -14169,14 +13975,6 @@
     const now = S.open.lint && S.open.lint.studioFault;
     if (now && now.length) faultSeen[S.open.dir] = { id: S.open.draft && S.open.draft.id, rev: S.open.draft && S.open.draft.rev, lines: now };
     return faultSeen[S.open.dir] || null;
-  }
-  /** Opens the fault's window where the plan just read names one; answers whether it did. */
-  function faultAsk(plan) {
-    if (!plan || !plan.studioFault || !S.open) return false;
-    faultSeen[S.open.dir] = plan.studioFault;
-    S.cover = "pr-fault"; S.plan = null; S.err = null;
-    paint();
-    return true;
   }
   /** What Copy the details puts on the clipboard: Studio's version, the catalog's id and rev, and each line as the plan cut it. */
   function faultText(f) {
@@ -14186,71 +13984,8 @@
   }
   /** Copy the details, which reads "Details copied" a moment after a copy, at its own width (signInCopyBtn, copiedOn). */
   const faultCopyBtn = (cls, type) => signInCopyBtn("fault-copy", { cls, type, icon: false, label: T("Copy the details"), done: T("Details copied") });
-  function prFaultCoverHtml() {
-    onScreen("publish");
-    const words = T("This catalog's draft is damaged, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.");
-    const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(words) || [null, words, ""];
-    return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-fault>' + (m[2] ? '<p class="lede">' + esc(m[2]) + "</p>" : "")
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + faultCopyBtn("btn", false)
-      + '<button class="btn" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>"
-      + '<button class="btn solid" data-act="cover-close" id="faultClose">' + esc(T("Close")) + "</button></div>";
-  }
-
-  /* THE PUBLISH STEP OF A CATALOG ON NO TEAM: what publishing does, named for this catalog, and the ways onto a team; the copywriter's words
-     of 2026-11-30. "Add to a team…" opens the teams this Studio leads in place, each with the press the Team page gives it. */
-  function prNoTeamCoverHtml() {
-    onScreen("publish");
-    const x = S.prNoTeam || {};
-    const p = S.open && samePath(S.open.dir, x.dir) ? S.open : (S.projects || []).find((q) => q && samePath(q.dir, x.dir)) || {};
-    const name = p.name || (p.project && p.project.title) || "";
-    const mine = chooseTeams();
-    /* The teams this Studio leads, listed at once, each with the Team page's own press; many scroll in their own box (.pr-teams). */
-    const rows = mine.map((m) => '<div class="row2" data-pr-team><span class="v spacer">' + esc(teamName(m)) + "</span>"
-      + '<button class="btn sm" data-act="pr-team-pick" data-team="' + esc(m.id) + '"' + (S.teamAddBusy ? " disabled" : "") + ">" + esc(T("Add to this team")) + "</button></div>").join("");
-    const rowsShown = rows; /* plant:pr-rows-at-once */
-    return "<h2>" + esc(T("{CATALOG} is not assigned to a team", { CATALOG: name })) + "</h2>"
-      + '<div class="body"><p class="lede" data-pr-noteam>' + esc(mine.length
-        ? T("Publishing sends a catalog to a team. Assign it to an existing team or create a new one.")
-        : T("Publishing sends a catalog to a team.")) + "</p>"
-      + (rowsShown ? '<div class="kv pr-teams" data-team-add>' + rowsShown + "</div>" : "")
-      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
-      + prDraftHtml(x)
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn' + (mine.length ? "" : " solid") + '" data-act="pr-team-new">' + I("add") + esc(T("New team…")) + "</button></div>"; /* plant:pr-noteam-make */
-  }
-  /** IN THE DRAFT: a catalog on no team still reaches its changes, under the same counts as the publish window's, opening the same
-   *  rows with the same Undo (the designer's values). Nothing while the plan is not this catalog's or nothing has changed. */
-  function prDraftHtml(x) {
-    if (!S.plan || !S.open || !samePath(S.plan.dir || S.open.dir, x.dir) || !samePath(S.open.dir, x.dir)) return "";
-    const t = prTally(S.plan);
-    if (!(t.n + t.c + t.r + t.o)) return "";
-    const lg = prLegend(S.plan, false);
-    return '<div class="pwc-nt" data-pr-draft><h3>' + esc(T("In the draft")) + '</h3><div class="pwc-legend" id="pwcLegend">' + lg.html + "</div>"
-      + prListHtml(lg.open) + "</div>";
-  }
-  /** The catalog at dir is on team now: the Library and the catalog read again, and Publish pressed once more, its step saying so. */
-  async function prBackTo(dir, team) {
-    S.prNoTeam = null; S.cover = null; S.err = null;
-    await loadProjects();
-    if (S.open && samePath(S.open.dir, dir) && API && API.open) {
-      try { const o = await API.open(dir); if (o && !o.error) S.open = o; } catch (e) { /* the press below says what is wrong */ }
-    }
-    const t = (S.teams || []).find((m) => m && m.id === team) || { id: team };
-    const name = (S.open && (S.open.name || (S.open.project && S.open.project.title))) || "";
-    S.prBackNext = { dir, line: T("{CATALOG} is assigned to {TEAM} and ready to publish.", { CATALOG: name, TEAM: teamName(t) }) };
-    await ACTS.publish();
-  }
-  /** The language whose note box the publish window shows. */
-  function prLeadOn() {
-    const codes = (S.plan && S.plan.langs) || [];
-    return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
-  }
   /** What an error list holding a former spelling says in place of the note's sentence: where to mend it, a scenario's forms, a variable's
-   *  words, else its reply; null where none is such (rename review 15). The Checks list and the publish cover say the same. */
+   *  words, else its reply; null where none is such (rename review 15). */
   function notelessSaid(rows) {
     const un = (rows || []).filter((r) => r && r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
     if (!un.length) return null;
@@ -14268,7 +14003,7 @@
         { VAR: "{" + named + "}" })
       : T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in its reply first.");
   }
-  /** One refused line under the publish cover, as the Checks list says it. */
+  /** One refused line, as the engine has it. */
   function refuseLine(r) {
     return r.whySaid ? saidText(goneSaid(r.whySaid)) : r.why;
   }
@@ -14302,246 +14037,10 @@
     return cap(lead ? lead + ":" + NB + stop(text) : stop(text));
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
-  /** WHETHER CONFIRM IS OFFERED: never over an old variable among the errors, nor where nothing would change for anyone (src/publish.mjs
-   *  nothingNew), unless a key other than the team's last would sign the revision. */
+  /** Whether nothing would change for anyone (src/publish.mjs nothingNew), so that nothing is offered to publish: never where a key other
+   *  than the team's last would sign the revision. */
   const prNothing = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.unchanged) && !(sg.opens && sg.keyId && sg.keyId !== p.lastKeyId); };
-  const prOffered = (p) => !prNothing(p) && !((p.lint && p.lint.rows) || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
   const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$)/;
-  function coverHtml() {
-    onScreen("publish");
-    const p = S.plan;
-    if (!p) return "";
-    const f = p.lint;
-    const errs = f.errors > 0;
-    /* A former scenario token or a held marker line among them is fixed, never published over, so no note is asked for (src/placeholders.mjs noteless). */
-    const unnotedRows = (f.rows || []).filter((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
-    const unnoted = unnotedRows.length > 0, mendSaid = notelessSaid(f.rows);
-    const nothing = prNothing(p), offered = prOffered(p);
-    /* Every one in a scenario's forms (src/placeholders.mjs tokensMet names them "tag ..."): the line sends it there; any in a reply keeps the reply's. */
-    const inScenario = unnoted && unnotedRows.every((r) => /^tag /.test(String(r.why || "")));
-    /* The canvas printed "0 errors, 7 warnings, 3 notes" and never printed a one. Both nouns
-       are hers; only the singular is this build's, and it is the same word. The two counts are
-       nouns and the comma between them is a frame of its own, so a language that would join or
-       order them differently has one place to say so. */
-    /* A SUGGESTION IS COUNTED AND ASKS NOTHING (S3e, the copywriter's builder's note 2): a third clause only when there
-       is one, and the note below does not read it. A warning is counted and asks nothing either. */
-    /* ONE WORD FOR ONE THING: the findings Review holds, errors, warnings and suggestions together, in the Library's words. Where
-       none is an error, none stops the publish. */
-    const found = (f.errors | 0) + (f.warnings | 0) + (f.suggestions | 0);
-    const checked = !found ? T("No findings") : found === 1 ? T("{COUNT} finding ##cell", { COUNT: 1 }) : T("{COUNT} findings ##cell", { COUNT: found });
-    /* WHAT THE DRAFT IS STILL WAITING FOR, COUNTED PER LANGUAGE (board 510: a one-language draft publishes, so this is a
-       state the press reports and not a question it asks), by its code and not its name (boards 532 and 549). */
-    const awaits = (p.awaiting || []).map((a) => esc(a.cards == null
-      ? T("Awaiting its {LANG} text.", { LANG: langCode(a.lang) })
-      : T("Awaiting its {LANG} text on {CARDS}.", { LANG: langCode(a.lang), CARDS: C(a.cards, "{N} reply", "{N} replies") })));
-    const lic = p.licence ? licenceSaid(p.licence) : null;
-    const locked = !!(p.licence && p.licence.canPublish === false);
-    const team = prTeam();
-    const lintGate = prGate("lint", "lint", errs ? "stop" : "ok", esc(checked),
-      esc(T("The checks ran on the draft as it is now.")),
-      (!errs && found ? '<span class="n">' + esc(T("None stops publishing.")) + "</span>" : "")
-      + (p.reopened ? '<span class="n" data-pr-changed><b>' + esc(T("The catalog changed while this was open, so nothing was published."
-        + " The counts show it as it is now, and Confirm publishes it as it stands.")) + "</b></span>" : "")
-      + (errs
-        /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: each error as a sentence a person reads
-           (findingLine, the designer's ruling); the archive keeps the engine's own lines beside the note (src/publish.mjs). */
-        ? (mendSaid || !nothing ? '<span class="n">' + esc(mendSaid || T("Errors must be fixed, or explained in a note, before publishing.")) + "</span>" : "")
-          + (f.rows || []).filter((r) => r.severity === "error")
-            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(findingLine(r, true)) + "</span></div>").join("")
-          + (!offered ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
-        : "")); /* plant:pw-no-tick */
-    /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
-       so this edition goes out without them, and the gate stays as it is. */
-    const drafted = aiSet() ? aiDrafts().length : 0;
-    const langGate = prGate("langs", "translate", "ok", esc((p.langs || []).map(langCode).join(", ")),
-      (awaits.length ? awaits.join(" ") + " " + esc(T("The catalog can be published without it.")) : esc(T("Every reply has its text in each language.")))
-      + (drafted ? ' <span data-ai-waiting>' + esc(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted })) + "</span>" : ""));
-    /* THE FIRST PUBLISH NAMES THE FILE FROM THE CATALOG'S TITLE (publishPlan's suggestion), and nothing is typed here;
-       Settings renames it afterwards. */
-    const fileGate = prGate("file", "file", "ok", '<span class="mono">' + esc(p.fileName) + "</span>", /* plant:pf-title-name */
-      esc(p.fileFixed ? T("The name every desk lists it under.")
-        : T("Every desk will list the catalog under this name.")));
-    const licGate = lic ? prGate("licence", "licence", locked ? "stop" : "ok", esc(lic.v), lic.where) : "";
-    /* THE SIGNATURE: hidden when signing works; when it cannot sign, a single plain line says why or asks to sign in again. */
-    const sg = p.signing || {};
-    const none = !sg.opens && !sg.keyId && !sg.unreadable;
-    const restore = none && /^[0-9a-f]{16}$/.test(String(sg.restore || ""));
-    /* AFTER SIGNED EDITIONS AN UNSIGNED ONE DOES NOT GO: the publisher refuses it, since every desk that trusts the key would refuse the file. */
-    const unsignedRefused = !sg.opens && p.signedBefore === true; /* plant:s1-cover */
-    /* The copywriter's words: placeholder for Publish signing failure lines. */
-    const signGate = sg.opens ? "" : prGate("sign", "key", unsignedRefused ? "stop" : "ok",
-      esc(restore && !unsignedRefused ? T("Sign in again to restore signing")
-        : unsignedRefused ? T("Cannot sign this revision")
-        : T("Signing unavailable")),
-      unsignedRefused ? esc(T("Earlier revisions of this catalog were signed. This computer cannot sign now, so this revision cannot be published."))
-        : restore ? ""
-        : esc(T("This computer could not sign, so the revision is published unsigned.")));
-    /* No row for the seal or the archive copy: neither can fail, so neither is a check. */
-    const gates = [lintGate, langGate, fileGate, signGate, licGate].filter(Boolean);
-    const passing = gates.length - (errs ? 1 : 0) - (locked ? 1 : 0) - (unsignedRefused ? 1 : 0);
-    const codes = p.langs || [];
-    const leadOn = prLeadOn();
-    /* ONE NOTE FOR THIS EDITION, one box per language the catalog declares, one shown at a time: it is written into the
-       edition itself (src/publish.mjs, leadNotes), which is what a desk's offer shows, and into the archive's notes, which
-       the publish makes of the same table (leadNoteText). Blank throughout publishes with no note. */
-    const write = codes.length ? '<div class="blk lead">' + (codes.length > 1 ? '<div class="top"><span class="pw-seg" role="radiogroup" aria-label="'
-        + esc(T("Note for this revision")) + '">' + codes.map((code) => "<span" + saidOn("radio", code === leadOn) + ' data-act="pr-lead" data-v="' + esc(code)
-          + '" tabindex="0"><i class="no" data-dot="' + esc(code) + '"></i>' + esc(langCode(code)) + "</span>").join("")
-        + "</span></div>" : "")
-      + codes.map((code) => '<textarea class="ta" id="leadNote-' + esc(code) + '" data-lead="' + esc(code) + '" placeholder="'
-        + esc(T("What the agents should know about this revision")) + '" aria-label="' + esc(T("Note for this revision")
-        + " " + langCode(code)) + '"' + (code === leadOn ? "" : " hidden") + "></textarea>").join("")
-      + '<span class="n">' + esc(T("Shown to each agent when the revision loads, in their language where there is one, and kept in the archive."))
-      + "</span></div>" : "";
-    const last = p.published ? String(p.published).slice(0, 10) : "";
-    /* A first publish has no revision before it to name. */
-    const firstRev = !p.rev;
-    return '<div class="pwc" id="press">'
-      + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(p.owed ? ctOwedTitle(p) || prTitle("offline", p.rev) : T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
-      + esc(nothing ? T("Since rev {REV}: nothing yet", { REV: revText(p.rev, p.was) })
-        : prSeveral()
-        ? (prLater(p) ? T("Every computer on the {N} teams loads this revision by itself, between conversations.", { N: ctAll(p).length })
-          : T("Computers that already use this catalog load this revision by themselves, between conversations. The others ask first."))
-        : onRelay(p.folder)
-        ? (prLater(p) ? T("Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.")
-          : T("Every computer on the team is offered this revision, and nothing changes for anyone until they accept it."))
-        : (prLater(p) ? T("Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.")
-          : T("Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.")))
-      + "</p>" + (S.prBack && S.prBack.line ? '<p class="pwc-line" data-pr-back><b>' + esc(S.prBack.line) + "</b></p>" : "") + '</div><span class="sp"></span><div class="facts">'
-      + '<div><span class="k">' + esc(T("Rev")) + "</span>"
-      + (nothing || firstRev ? '<span class="big">' + esc(T("rev {REV}", { REV: nothing ? p.rev : p.next })) + "</span>"
-        : '<span class="big" role="img" aria-label="' + esc(T("rev {a} becomes rev {b}", { a: p.rev, b: p.next })) + '"><span class="was">'
-          + esc(T("rev {REV}", { REV: p.rev })) + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span>")
-      + "</div>"
-      + (last ? '<div><span class="k">' + esc(T("Last published")) + '</span><span class="big mono dim">' + esc(edDay(last)) + "</span></div>" : "")
-      + "</div></div>"
-      + '<div class="pwc-strip' + ((p.strip || {}).first ? " first" : "") + '">'
-      + prStripHtml(nothing ? Object.assign({}, p, { next: p.rev, edition: p.was }) : p, nothing) + "</div>"
-      + '<div class="pwc-cols ct-before" id="prCols">'
-      + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Before publishing")) + '<span class="n">'
-        + esc(T("{A} of {B}", { A: passing, B: gates.length })) + '</span></h3><div class="in" id="prGates">'
-        + (S.err ? '<div class="pw-refuse" data-err>' + I("error") + "<span>" + esc(errText()) + signInBeside() + "</span></div>" : "")
-        + prNewerHtml(p) + prLeftHtml() + gates.join("") + "</div></section>"
-      + '<section class="pwc-pane write' + (nothing ? " pwc-gone" : "") + '"><h3>' + I("note") + esc(T("Note for this revision")) + '</h3><div class="in">' + write
-        + "</div></section>"
-      + '<section class="pwc-pane dest"><h3 id="pwcDestH">' + I("folder") + esc(T("Where it goes")) + '</h3><div class="pwc-dest" id="pwcDest">'
-        + prDestHtml(p) + "</div></section>"
-      + "</div>"
-      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(!offered ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
-      + "</span>"
-      + '<span class="spacer"></span>'
-      + '<button class="btn" id="prCancel" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      /* Where Confirm is not offered it keeps its place, unseen and pressed by nothing, so Cancel stays where it was. */
-      + '<button class="btn solid' + (offered ? '" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) : ' pwc-none" disabled aria-hidden="true"')
-      + ">" + I("publish") + '<span class="lbl">' + esc(T("Confirm")) + '</span><span class="pw-prog"></span></button></div></div>';
-  }
-
-  /* ---- laying the press out once it is on the screen ---- */
-  /** THE STRIP'S LABELS: A LABEL SHOWS ONLY WHOLE, AND A TICK NEVER CROSSES ONE. A label in the row by the bars (0) has its tick in that
-   *  row alone, and one in the row below (1) has a tick through both, so a label in row 0 ends before the next label's tick, whatever its
-   *  row, and one in row 1 before the next tick in row 1. The rows are chosen so the most labels show; one that fits nowhere is left out,
-   *  its tick kept, short, in row 0, with the category's name on the pointer's rest. `lefts` each label's left, `wide` its words' width,
-   *  `end` the right edge: [{row, room, shown}] in the labels' order. */
-  function stripRows(lefts, wide, end, gap) {
-    const n = lefts.length, at = (j) => (j < n ? lefts[j] : end);
-    const near = (i) => wide[i] <= at(i + 1) - lefts[i] - gap;
-    /* best[i]: the most labels shown from i on with i whole in row 1 (-1 where it cannot be); next[i] the following row-1 label, n for none */
-    const best = new Array(n + 1).fill(-1), next = new Array(n + 1).fill(n);
-    for (let i = n - 1; i >= 0; i--) {
-      let between = 0;
-      for (let j = i + 1; j <= n; j++) {
-        const rest = j < n ? best[j] : 0;
-        if (wide[i] <= at(j) - lefts[i] - gap && rest >= 0 && 1 + between + rest > best[i]) { best[i] = 1 + between + rest; next[i] = j; }
-        if (j < n && near(j)) between++;
-      }
-    }
-    let first = n, top = -1, before = 0;
-    for (let j = 0; j <= n; j++) {
-      const rest = j < n ? best[j] : 0;
-      if (rest >= 0 && before + rest > top) { top = before + rest; first = j; }
-      if (j < n && near(j)) before++;
-    }
-    const far = new Array(n).fill(false);
-    for (let j = first; j < n; j = next[j]) far[j] = true;
-    return far.map((f, i) => (f ? { row: 1, room: at(next[i]) - lefts[i] - gap, shown: true }
-      : { row: 0, room: at(i + 1) - lefts[i] - gap, shown: near(i) }));
-  }
-  /** The strip's bars share the width they have, and each label takes its row and room by stripRows. */
-  function prFitStrip() {
-    const bars = $("#pwcBars"), box = $("#dlg .pwc-labels");
-    if (!bars || !bars.clientWidth) return;
-    const all = bars.querySelectorAll(".pwc-bar").length, cats = bars.querySelectorAll(".pwc-cat").length;
-    const gap = parseFloat(getComputedStyle(bars).columnGap) || 9;
-    const W = bars.clientWidth - gap * Math.max(0, cats - 1) - 2 * Math.max(0, all - cats);
-    bars.style.setProperty("--bw", Math.max(1, Math.min(6, W / Math.max(1, all))).toFixed(3) + "px");
-    if (!box) return;
-    const lefts = Array.from(bars.querySelectorAll(".pwc-cat")).map((c) => c.offsetLeft), labels = Array.from(box.children);
-    /* the words' own width with the label's padding before them, read before any is moved, and with every label's words
-       laid out again: one left out at the last width has none to measure */
-    labels.forEach((l) => l.classList.remove("bare"));
-    const wide = labels.map((l) => Math.ceil(l.firstElementChild ? l.firstElementChild.getBoundingClientRect().width : 0) + 6);
-    const plan = stripRows(lefts, wide, box.clientWidth + 2, 5);
-    labels.forEach((l, i) => {
-      l.style.left = lefts[i] + "px";
-      l.classList.toggle("r0", plan[i].row === 0); l.classList.toggle("r1", plan[i].row === 1);
-      l.classList.toggle("bare", !plan[i].shown);
-      l.style.maxWidth = Math.max(10, plan[i].room) + "px";
-    });
-  }
-  /** The team at the project's folder as the Desks screen reads it, or nothing where it cannot be read. */
-  async function prDesksRead(dir) {
-    if (!API || typeof API.desks !== "function") return null;
-    try { const d = await API.desks(dir); return d && !d.error ? d : null; } catch (_) { return null; }
-  }
-  function prLayout() {
-    if (S.cover !== "publish" || !S.plan || prBusy) return;
-    prFitStrip();
-    prFitFaces();
-    prLeadDots();
-    cutSoon();
-  }
-  /** Each language's dot on the note's switch is filled where its box holds words. */
-  function prLeadDots() {
-    document.querySelectorAll("#dlg [data-dot]").forEach((i) => {
-      const box = document.getElementById("leadNote-" + i.getAttribute("data-dot"));
-      i.classList.toggle("no", !(box && String(box.value || "").trim()));
-    });
-  }
-  addEventListener("resize", () => { if (S.cover === "publish") requestAnimationFrame(prLayout); });
-  document.addEventListener("input", (e) => { if (e.target && e.target.hasAttribute && e.target.hasAttribute("data-lead")) prLeadDots(); });
-
-
-  /* ---- the press's motions ----
-   * Every length is one of Studio's tiers, so html.e-still and reduced motion stop it; a press or Escape finishes it where it was going. */
-  let prBusy = false, prSkipped = false, prAnims = [], prWake = null, prShutAsked = false, prShutNow = null;
-  const prT = (name, x) => (prSkipped ? 0 : mTier(name) * (x || 1));
-  function prAnim(el, frames, ms, o) {
-    if (!el) return Promise.resolve();
-    if (!ms || prSkipped || typeof el.animate !== "function") {
-      const last = frames[frames.length - 1];
-      Object.keys(last).forEach((k) => { if (k !== "offset" && k !== "easing") el.style[k] = last[k]; });
-      return Promise.resolve();
-    }
-    const a = el.animate(frames, { duration: ms, delay: (o && o.delay) || 0, easing: (o && o.easing) || M_EASE, fill: "forwards" });
-    prAnims.push(a);
-    return a.finished.catch(() => {});
-  }
-  const prSleep = (ms) => (prSkipped || !ms ? Promise.resolve()
-    : new Promise((f) => { const t = setTimeout(f, ms); prWake = () => { clearTimeout(t); f(); }; }));
-  function prSkip() {
-    prSkipped = true;
-    const was = prAnims;
-    prAnims = [];
-    was.forEach((a) => { try { a.finish(); } catch (_) { /* a cancelled one has nothing to finish */ } });
-    if (prWake) { const w = prWake; prWake = null; w(); }
-  }
-  /* AFTER THE PRESS THE WINDOW STAYS until Close (or Escape) is pressed, so the pane's count and names can be read; a Close asked
-     while the press is still out closes it once the answer is in. */
-  function prShut() {
-    prShutAsked = true;
-    if (prShutNow) { const f = prShutNow; prShutNow = null; f(); }
-  }
-  const prUntilShut = () => (prShutAsked ? Promise.resolve() : new Promise((f) => { prShutNow = f; }));
 
   /* ---- PUBLISHING, ONE DOT A COMPUTER -----------------------------------------------------------------------------------------
    * The Overview's team card. A computer has its own dot: grey while the servers do not hold the
@@ -14583,299 +14082,17 @@
     if (w.all > 1 || w.rows.some((t) => t.other)) return w.sent === w.all ? "held" : w.way ? "way" : "offline"; /* plant:ct-state-each */
     return r && r.held ? "held" : r && r.syncFailed ? "offline" : "way";
   };
-  /** The title over a publish, in the window and in the bubble after it, by that state. */
-  const prTitle = (state, n) => (state === "held" ? T("Revision {N} is published.", { N: n }) : state === "offline" ? T("Revision {N} is saved, not yet sent.", { N: n })
-    : T("Revision {N} is being sent.", { N: n }));
-  /** The pane's one line while the press has not shown who holds the revision: sending, still on its way, could not connect, or a folder
-   *  that reports nothing back about who has loaded it. */
-  function pdWords(o) {
-    if (o.state === "written") return prRev(o.later ? T("Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations.")
-      : T("Revision {REV} is in the folder. Each computer offers it, and its user decides."), o.rev);
-    if (!o.dots) return "";
-    if (o.state === "sending" || o.state === "way") return T("Sending to Etiuda's servers…");
-    if (o.state === "offline") return ctBeaten(o.r) || prOwedSaid();
-    return "";
-  }
-  /** Each admitted computer of the team, in the roster's order, and whether it has reported this revision `rev` or a later one, matched by
-   *  its id against the teams as Studio last read them: {r, has, heard}. `heard` is whether that computer has reported a catalog at all. */
-  function pdComputers(rev) {
-    const id = prTeam() && prTeam().id;
-    const t = id ? (S.teams || []).find((x) => x && x.id === id) : null;
-    const mates = (t && t.teammates) || [];
-    return prRoster().filter((r) => r && r.admitted).map((r) => {
-      const m = r.id ? mates.find((x) => x && x.id === r.id) : null, c = m && m.catalog;
-      return { r, heard: !!c, has: !!(c && !c.foreign && Number(c.rev) >= Number(rev)) }; /* plant:pd-has */
-    });
-  }
-  /** What the window is drawing in the pane after the press, or nothing: { frame, dots, n, state, have, rev, later }. */
-  let pdLive = null;
-  const PD_NAMES = 12;
-  /** WHERE IT GOES, AFTER THE PRESS: the same team line, then how many computers have the revision, a bar, and the ones that have not, by
-   *  name. A computer counts as having it only from its own report of this revision or a later one; a folder whose computers have reported
-   *  nothing shows no count (none would be true), only that the revision is there. */
-  function pdHtml(live) {
-    const lead = fullNameOf(S.lic && S.lic.accountName);
-    if (prSeveral()) return live.state === "sending" ? ctGoesHtml(lead, live.dots ? T("Sending to Etiuda's servers…") : "") : ctWentHtml(live, lead);
-    const head = prTeamHtml(), list = pdComputers(live.rev), m = list.length, have = list.filter((x) => x.has).length;
-    const counted = live.state === "held" || (live.state === "written" && list.some((x) => x.heard)); /* plant:pd-folder-quiet */
-    if (!counted || !m) {
-      const w = !counted ? pdWords(live) : T("Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.");
-      return head + (w ? '<p class="pwd-say" aria-live="polite">' + esc(w) + "</p>" : "");
-    }
-    const bar = '<div class="pwd-bar" role="img" aria-label="' + esc(fieldCount(m, have)) + '"><i style="width:'
-      + (100 * have / m).toFixed(1) + '%"></i></div>';
-    if (have >= m) return head + '<p class="pwd-done" aria-live="polite">' + I("accept") + "<span>"
-      + esc(prRev(m === 1 ? T("Revision {REV} is on the team's only computer.") : T("All {M} computers have revision {REV}").split("{M}").join(String(m)), live.rev))
-      + "</span></p>" + bar;
-    const of = prRev(m === 1 ? T("of 1 computer has revision {REV}")
-      : C(have, "of {M} computers has revision {REV}", "of {M} computers have revision {REV}").split("{M}").join(String(m)), live.rev);
-    const nth = prPeople().nth, yet = list.filter((x) => !x.has), k = yet.length;
-    /* the clause before the count is in the ink, the rest dim: up to the English " on " or the Polish comma */
-    const yetSaid = prRev(C(k, "Not yet loaded on {N} computer", "Not yet loaded on {N} computers"), live.rev);
-    const cut = [yetSaid.indexOf(" on "), yetSaid.indexOf(",")].filter((x) => x > 0).sort((a, b) => a - b)[0] || 0;
-    /* the count is bound to the word before it ("on 45", "komputery: 45"), so a narrow pane never breaks between them */
-    const at = yetSaid.lastIndexOf(" " + k), yetHeld = at < 0 ? yetSaid : yetSaid.slice(0, at) + NB + yetSaid.slice(at + 1);
-    const names = yet.map((x) => ({ name: knownName(x.r.name) || T("Name not known"), n: nth.get(String(x.r.id)) || 0 }))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.n - b.n);
-    const open = k <= PD_NAMES || S.prNames === true;
-    return head + '<p class="pwd-big" aria-live="polite"><b>' + have + "</b><span>" + esc(of) + "</span></p>" + bar
-      + '<p class="pwd-yet"><b>' + esc(yetHeld.slice(0, cut)) + "</b>" + esc(yetHeld.slice(cut))
-      + (open ? "" : ' · <a href="#" data-act="pr-names">' + esc(T("Show the names")) + "</a>") + "</p>"
-      + (open ? '<ul class="pwd-list' + (k > PD_NAMES ? " long" : "") + '">' + names.map((x) => "<li><span>" + esc(x.name) + "</span>"
-        + (x.n ? '<span class="two">(' + esc(T("computer {N}", { N: x.n })) + ")</span>" : "") + "</li>").join("") + "</ul>" : "");
-  }
-  /** At Confirm, before the press answers: the pane says the revision is on its way, and holds nothing. */
-  function pdStart() {
-    const p = S.plan, cols = $("#prCols"), pane = $("#pwcDest");
-    if (!p || !cols || !pane) return null;
-    const live = { frame: pane, dots: prSeveral() ? ctAll(p).some((t) => t.relay) : onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
-    S.prNames = false;
-    cols.classList.add("pd-on");
-    cols.querySelectorAll("textarea").forEach((box) => { box.readOnly = true; }); /* the note was read at the press */
-    pdLive = live;
-    pdSay(live);
-    return live;
-  }
-  /** The press has answered: the servers hold the revision only where they said so, or the folder has the file. */
-  function pdAnswer(live, r) {
-    if (!live || !live.frame) return;
-    live.state = !live.dots ? "written" : prStateOf(r);
-    live.r = r;
-    if (r && r.rev != null) live.rev = r.rev;
-    pdSay(live);
-    prKnown();
-    prAfter(live);
-  }
-  /** THE WINDOW AFTER THE PRESS says what happened: the title and the rev, no checks and no note, the strip as the new revision's.
-   *  Each part keeps the room it had, so Close stays where Confirm was. */
-  function prAfter(live) {
-    const at = (s) => $("#dlg " + s), title = at(".pwc-title h2"), facts = at(".pwc-top .facts"), strip = at(".pwc-strip");
-    if (!title) return;
-    const keep = (el) => { if (el.offsetHeight) el.style.minHeight = el.offsetHeight + "px"; };
-    const several = ctAfterSaid(live.r, live.rev), out = live.state === "held" || live.state === "written" || !!(several && several.title);
-    title.textContent = (several && several.title) || (out ? T("Revision {N} is published", { N: live.rev }) : prTitle(live.state, live.rev));
-    const line = at(".pwc-title .pwc-line"), back = at(".pwc-title [data-pr-back]"), said = several && several.line ? several.line : !out ? ""
-      : live.later ? T("Each computer loads it by itself, between conversations.") : T("Each computer asks before it loads this revision.");
-    if (back) back.style.visibility = "hidden";
-    if (line) { line.textContent = said; line.style.visibility = said ? "" : "hidden"; }
-    prNoteSaid();
-    const tab = $("#tabs .tab.on .rev");
-    if (tab) tab.textContent = T("rev {REV}", { REV: live.rev });
-    const dest = $("#pwcDestH");
-    if (dest && dest.lastChild) dest.lastChild.textContent = T("Where it went");
-    if (facts) {
-      keep(facts);
-      facts.innerHTML = '<div><span class="k">' + esc(T("Rev")) + '</span><span class="big">' + esc(T("rev {REV}", { REV: live.rev })) + "</span></div>";
-    }
-    if (strip) {
-      keep(strip);
-      strip.innerHTML = prStripHtml(Object.assign({}, S.plan, { next: live.rev, edition: (live.r && live.r.edition) || S.plan.edition }), "went");
-      prFitStrip();
-    }
-  }
-  /** The checks go and where it went takes their room, the note beside it as text; with none written it takes the whole width. */
-  function prNoteSaid() {
-    const cols = $("#prCols"), box = $("#dlg .pwc-pane.write .in");
-    if (!cols || !box || cols.classList.contains("ct-after")) return;
-    const notes = Array.from(box.querySelectorAll("textarea[data-lead]")).map((b) => ({ code: b.getAttribute("data-lead"), said: String(b.value || "").trim() })).filter((x) => x.said);
-    cols.classList.remove("ct-before");
-    cols.classList.add("ct-after");
-    cols.classList.toggle("ct-quiet", !notes.length);
-    box.innerHTML = notes.map((x) => '<p class="ct-note" lang="' + esc(x.code) + '">' + esc(x.said) + "</p>").join("");
-  }
-  /** The answer is in: nothing is left to cancel, and the press's button closes the window. */
-  function prKnown() {
-    const go = $("#prGo"), cancel = $("#prCancel"), say = $("#dlg .pwc-foot .say");
-    if (cancel) cancel.hidden = true;
-    if (say) say.style.visibility = "hidden";
-    if (!go || go.getAttribute("data-act") === "cover-close") return;
-    go.setAttribute("data-act", "cover-close");
-    go.removeAttribute("aria-busy");
-    go.removeAttribute("title");
-    go.innerHTML = '<span class="lbl">' + esc(T("Close")) + "</span>";
-    if (typeof go.focus === "function") go.focus({ preventScroll: true });
-  }
-  /** The pane as the state and the reports stand. */
-  function pdSay(live) {
-    if (!live || !live.frame) return;
-    live.have = pdComputers(live.rev).filter((x) => x.has).length;
-    live.frame.innerHTML = pdHtml(live);
-  }
-  /** A report that comes while the window is open is counted, where the revision is out. */
-  function pdRefill() {
-    const live = pdLive;
-    if (!live || (live.state !== "held" && live.state !== "written") || !live.frame || !live.frame.isConnected) return;
-    pdSay(live);
-  }
-  /** The window lets go of the drawing; the panes as they were. */
-  function pdDrop() {
-    pdLive = null;
-    const cols = $("#prCols");
-    if (cols) cols.classList.remove("pd-on");
-  }
-  async function prGo(r) {
-    const skip = () => prSkip();
-    document.addEventListener("pointerdown", skip, true);
-    try {
-      const live = pdLive;
-      if (!live) return;
-      pdAnswer(live, r);
-      /* the reports as Studio has them now, which fill dots only for a computer that has reported this revision */
-      if (live.dots && API && API.teams) API.teams().then((tr) => { if (tr && Array.isArray(tr.teams)) { S.teams = tr.teams; pdRefill(); } }, () => {});
-      await prSleep(mStill() ? 0 : 600);
-      await prUntilShut();
-      await prAnim($("#dlg"), [{ opacity: 1 }, { opacity: 0 }], prT("surface", 1.5));
-    } finally {
-      document.removeEventListener("pointerdown", skip, true);
-      pdDrop();
-    }
-  }
-  /** THE CATALOG CHANGED WHILE THE COVER WAS OPEN (src/publish.mjs coverOutdated): nothing went out, so the cover is read again
-   *  over the draft as it is now, its counts and its list of changes fresh and one line saying why, with the notes already typed kept in their boxes. */
-  async function prAgain() {
-    const dir = S.plan && S.plan.dir;
-    if (!dir) return;
-    const kept = {};
-    document.querySelectorAll("#dlg textarea[id]").forEach((b) => { kept[b.id] = b.value; });
-    const [r, desks] = await Promise.all([API.publishPlan(dir), prDesksRead(dir), chgRead(dir)]);
-    if (!S.plan || !samePath(S.plan.dir, dir) || S.cover !== "publish") return;
-    if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-    S.plan = Object.assign({}, r, { reopened: true }); S.planDesks = desks; S.err = null;
-    paintCover();
-    coverShownAt = performance.now(); /* these counts are new to the reader, so Confirm's first second starts again */
-    Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
-  }
-  /** After the press has closed: its motions let go, so the next cover is not born faded. */
-  function prClean() {
-    const was = prAnims;
-    prAnims = []; prSkipped = false; prWake = null; prShutAsked = false; prShutNow = null;
-    pdDrop();
-    was.forEach((a) => { try { a.cancel(); } catch (_) { /* gone with its element */ } });
-    const d = $("#dlg");
-    if (d && d.style) d.style.opacity = "";
-  }
-  /** The press's own button, pressed: it sinks and says the edition is going out while the file is written. */
-  function prPressing(next) {
-    const go = $("#prGo");
-    if (!go) return;
-    go.classList.add("pw-pressed");
-    setTimeout(() => go.classList.remove("pw-pressed"), 90);
-    const lbl = go.querySelector(".lbl");
-    if (lbl) lbl.textContent = T("Publishing rev {n}", { n: next });
-    go.setAttribute("aria-busy", "true");
-    prAnim(go.querySelector(".pw-prog"), [{ width: "0%" }, { width: "100%" }], prT("wash"));
-  }
-
-  /* ---- the landing: the window says the new rev where it shows one, and a bubble under the tab says where it went ---- */
-  function prRoll(el, from) {
-    if (!el || from == null || from === el.textContent || !mTier("roll")) return;
-    const to = el.textContent;
-    el.innerHTML = '<span class="pw-roll"><span>' + esc(from) + "</span><span>" + esc(to) + "</span></span>";
-    const two = el.querySelectorAll(".pw-roll>span");
-    mPlay(two[0], [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-100%)", opacity: 0 }], mTier("roll"), { fill: "forwards" });
-    const a = mPlay(two[1], [{ transform: "translateY(100%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], mTier("roll"));
-    const done = () => { if (el.querySelector(".pw-roll")) el.textContent = to; };
-    if (a && a.finished) a.finished.then(done, done); else done();
-  }
-  const prMarks = () => ({ tab: $("#tabs .tab.on .rev"), arch: $('#rail a[data-v="archive"] .num') });
-  /* What the bubble says, kept while it may stand: {dir, r, line}. `prTold` the last of what the shell said a later sync has sent to a team,
-     or could not: {dir, team, edition, sent, why}. */
-  let prShown = null, prTold = [];
-  const prToldOf = (v, dir, r) => !!(v && r && v.edition === r.edition && dir && samePath(v.dir, dir));
-  /** One team's word, taken into the answer to the press: the team has the revision, or a sync ended without it. */
-  function prTakes(r, v) {
-    const sent = v.sent !== false, all = (r.teams || []).concat(r.others || []), t = ((v.other ? r.others : r.teams) || []).find((x) => x && x.team === v.team), several = all.length > 1 || !!v.other;
-    if (t) t.state = sent ? "sent" : v.why && v.why !== "server" && v.why !== "leader" ? "kept" : "failed";
-    if (t && v.why && v.other) t.why = v.why;
-    if (t && t.state === "kept") t.why = v.why;
-    if (!several) { if (sent) r.held = true; else r.syncFailed = true; }
-    else if (all.every((x) => x.state === "sent")) r.held = true;
-  }
-  /** A later sync has sent a revision, or the sync the press did not wait for has ended without it (studio:publish-sent, sent false):
-   *  the window, or the bubble after it, says published or saved and not yet sent from then on. */
+  const prSavedSaid = (n) => T("Revision {N} is saved, not yet sent.", { N: n });
+  /** A later sync has sent a revision, or the sync the press did not wait for has ended without it (studio:publish-sent, sent false): the
+   *  window and the status text say published, or saved and not yet sent, from then on. */
   function pressSent(v) {
     if (!v || !v.dir) return;
-    const sent = v.sent !== false;
-    prTold = prTold.concat([v]).slice(-200);
-    const mark = (x) => prTakes(x, v); /* plant:late-said */
     ctHeard(v.dir);
-    const live = pdLive, box = $("#pressed");
-    if (live && live.r && S.plan && prToldOf(v, S.plan.dir, live.r)) { mark(live.r); pdAnswer(live, live.r); return; }
-    /* A window reopened while the send ran still offers it: with the send done its plan is read again, or Confirm sends it twice. */
-    if (sent && !live && S.cover === "publish" && S.plan && S.plan.owed && samePath(S.plan.dir, v.dir)) prReread(S.plan.dir); /* plant:late-reread */
-    /* The bubble and the status text hold the one answer. */
-    const r = [prShown, S.published].filter((x) => x && prToldOf(v, x.dir, x.r)).map((x) => x.r)
-      .find((x) => prStateOf(x) !== "held" && (sent || v.why || prStateOf(x) === "way"));
-    if (!r) return;
-    mark(r);
-    if (box && !box.hidden && prShown && prShown.r === r) prLandedSay();
+    pbSent(v);
     paintStatus();
   }
-  function prLanded(r, was, line) {
-    const now = prMarks();
-    Object.keys(now).forEach((k) => prRoll(now[k], was[k]));
-    const box = $("#pressed");
-    if (!box || !S.open) return;
-    onScreen("publish");
-    prShown = { dir: S.open.dir, r, line };
-    prLandedSay();
-    $("#pressedArchive").innerHTML = I("archive") + esc(T("Open the archive"));
-    box.hidden = false;
-    const tab = $("#tabs .tab.on"), at = tab && tab.getBoundingClientRect ? tab.getBoundingClientRect() : null;
-    const place = at && at.width ? tourPlace(box, { top: at.top, left: at.left, width: at.width, height: at.height },
-      { width: 340, prefer: "below" }) : null;
-    Promise.resolve(place).catch(() => {}).then(() => {
-      glide(box, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], "reveal");
-    });
-  }
-  /** The bubble's words, and the same told to a screen reader, as the publish stands now. */
-  function prLandedSay() {
-    const { r, line } = prShown, w = ctWent(r), several = w.all > 1 || w.rows.some((t) => t.other), relay = several || onRelay(r.folder), state = relay ? prStateOf(r) : "written";
-    const title = (n) => (several && w.sent && w.sent < w.all ? T("Revision {N} is published to {A} of {B} teams", { N: n, A: w.sent, B: w.all }) + "." : relay ? prTitle(state, n) : T("Written to {FOLDER}.", { FOLDER: prLeaf(r.folder) }));
-    $("#pressedTitle").textContent = title(r.rev);
-    /* The folder held a newer edition of this catalog than this project knew of, and this one went above it. */
-    const above = r && r.folderNewer ? " " + T("The folder already held revision {N} of this catalog, newer than the one here, so this one was given a higher number.", { N: r.folderNewer }) : ""; /* plant:r2-press */
-    $("#pressedBody").textContent = T("Revision {EDITION}.", { EDITION: edDay(r.edition) }) + above + " " + line
-      + (state === "offline"
-        ? " " + (ctBeaten(r) || prOwedSaid()) /* plant:w2-sync-failed */
-        : "")
-      /* The edition is out but the catalog's own record lags (src/publish.mjs recordFault); the next publish puts it right. */
-      + (r && r.recordFault ? " " + T("The catalog's own record could not be updated, so Studio still shows the previous revision and date."
-        + " Desks receive this one as usual, nothing is lost, and the next publish puts the record right.") : "") /* plant:pl2-bubble */
-      /* The designer's: the flag store could not be read, so the edition carries no answers (src/flags.mjs answeredForCatalog). */
-      + (r && r.answersUnread ? " " + T("The team leaders' answers could not be read, so this revision went out without them. They return with the next"
-        + " publish once {FILE} can be read again.", { FILE: r.answersUnread }) : "");
-    tell(title(revText(r.rev, r.edition)));
-  }
-  function prLandedHide() { const box = $("#pressed"); if (box) box.hidden = true; }
-  document.addEventListener("pointerdown", (e) => {
-    const box = $("#pressed");
-    if (box && !box.hidden && !(e.target && e.target.closest && e.target.closest("#pressed"))) prLandedHide();
-  }, true);
-  document.addEventListener("keydown", (e) => {
-    const box = $("#pressed");
-    if (e.key === "Escape" && box && !box.hidden) prLandedHide();
-  });
+  /** What the window has said of the catalog's publish is not said again by the event at the foot of Studio. */
+  function publishQuiet(dir) { if (onDir(dir) && S.published && S.published.dir === dir) stxPub = stxPubKey(dir); }
 
   /* THE NEW CATALOG PAGE, in its own tab: one card of two rows, the name and the languages, and under it the folder it is kept
      in. What is typed is held in S.newName and S.newLangs, so a repaint by the language row or a refusal keeps it. */
@@ -15120,8 +14337,8 @@
 
   /* A REPAINT OF THE SAME ASKING COVER KEEPS WHAT WAS TYPED. A language added, a language
      removed or a refusal rebuilds the cover's HTML, and each field would come back empty with
-     the press that follows doing nothing; on Publish that was the release notes. */
-  const HOLDS = ["new", "lang", "publish", "upgrade", "team"];
+     the press that follows doing nothing. */
+  const HOLDS = ["new", "lang", "upgrade", "team"];
   let coverHeld = null;
   /* WHAT WAS TYPED IN THE NEW CARD FORM WAITS BEHIND A SITUATION'S DRAFT (a lead who typed a title and then asked the situation box
      once lost it). In the window it is staged as it is typed
@@ -15176,11 +14393,11 @@
       + "][data-cat=" + cssq(S.teamLeave && S.teamLeave.catId) + "]",
     "team-letgo": () => '[data-act="team-letgo-ask"]',
     "team-add": () => '[data-act="team-add-ask"]',
-    /* The team head's asks and a removal; the team's other covers stay covers, and so does New team from the publish
-       step, whose button the cover took away. */
+    /* The team head's asks and a removal; the team's other covers stay covers. New team hangs from the button pressed, the publish
+       window's or the page's. */
     "team": () => S.teamWant === "rename" ? '[data-act="team-rename"]'
       : S.teamWant === "end" ? '[data-act="team-end"][data-team=' + cssq(S.teamEnding) + "]"
-      : S.teamWant === "new" && !S.prMake ? '[data-act="team-new"]'
+      : S.teamWant === "new" ? (S.prMake ? '#eds [data-act="pr-team-new"]' : '[data-act="team-new"]')
       : S.teamWant === "add" ? '[data-act="team-add"]'
       /* A removal asks at what was pressed: the row's own button, or the bar's for several. */
       : S.teamWant === "remove" ? (S.membersGoing ? '#bulk [data-act="sel-act"]' : '#main [data-act="member-remove"][data-id=' + cssq(S.memberGoing) + "]") : "",
@@ -15203,12 +14420,11 @@
   function coverCancel() {
     S.fg = null;
     if (S.cover === "relay-lapse") relayLapseSeen();
-    unsentTold();
     const asked = S.cover === "studio-close" ? edCloseHow : "";
     if (asked === "switch") switchStay(); /* plant:sw-stay-told */
     const lapseNext = S.lapseDue && S.lapseDue.length ? "relay-lapse" : null;
-    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = S.teamAdd = null;
-    S.prNoTeam = null; S.prMake = ""; S.prBack = null;
+    S.cover = lapseNext; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = S.teamAdd = null;
+    S.prMake = "";
     S.teamWant = ""; S.teamEnding = "";
     /* a close's question that took the place of the switch's gives it back */
     if (asked && asked !== "switch" && switchWaits()) { edCloseHow = edCloseFrom = "switch"; edAsked = edUnsavedMark(); S.cover = "studio-close"; }
@@ -15354,20 +14570,13 @@
     if (S.cover && coverBack) Object.assign(typed, coverBack);
     coverBack = null;
     const had = document.activeElement && document.activeElement.id;
-    if (prBusy && S.cover === "publish") return;
     if (S.cover !== coverHeld) coverShownAt = performance.now();
     coverHeld = S.cover;
-    const press = S.cover === "publish";
-    scrim.classList.toggle("press", press);
-    $("#dlg").classList.toggle("press", press);
     if (!S.cover) { bubbleAt = null; coverBubble(false); scrim.hidden = true; $("#dlg").innerHTML = ""; return; }
     const draw = () => newerOut(S.cover === "lang" ? langCoverHtml()
       : S.cover === "tag-link" ? linkCoverHtml()
       : S.cover === "upgrade" ? upgradeCoverHtml()
       : S.cover === "team" ? teamCoverHtml()
-      : S.cover === "pr-noteam" ? prNoTeamCoverHtml()
-      : S.cover === "pr-damaged" ? prDamagedCoverHtml()
-      : S.cover === "pr-fault" ? prFaultCoverHtml()
       : S.cover === "team-add" ? teamAddCoverHtml()
       : S.cover === "team-leave" ? teamLeaveCoverHtml()
       : S.cover === "team-letgo" ? teamLetGoCoverHtml()
@@ -15379,7 +14588,7 @@
       : S.cover === "keys-replace" ? keysReplaceCoverHtml()
       : S.cover === "editors-many" ? editorsManyCoverHtml()
       : S.cover === "studio-close" ? studioCloseCoverHtml()
-      : S.cover === "undo-restore" ? undoAskHtml() : coverHtml());
+      : S.cover === "undo-restore" ? undoAskHtml() : "");
     /* a question hung as the blue bubble binds its Polish one-letter words; a cover of another kind is a dialog, not a bubble */
     const dlgHtml = coverHangs() ? plBound(draw) : draw(); /* plant:pl-bind-cover */
     $("#dlg").innerHTML = dlgHtml;
@@ -15389,14 +14598,11 @@
     if (!coverHangs() || BUBBLE_STAYS.indexOf(S.cover) >= 0) bubbleAt = null;
     else if (!bubbleAt || bubbleAt.kind !== bubbleKind()) bubbleAt = { kind: bubbleKind(), at: coverContext() };
     Object.keys(typed).forEach((id) => { const e = document.getElementById(id); if (e) e.value = typed[id]; });
-    if (press) prLayout();
     const back = had && typed[had] != null ? document.getElementById(had) : null;
     const first = back || $("#newName") || $("#upName") || $("#newLang")
       || (S.cover === "studio-close" ? $("#scStay") : null)
       || (S.cover === "keys-replace" ? $("#keysStay") : null)
-      || (S.cover === "pr-damaged" ? $("#dmgClose") : null) /* plant:dmg-close-focus */
-      || (S.cover === "pr-fault" ? $("#faultClose") : null)
-      || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
+      || $("#inviteName");
     if (first) first.focus(); else nameInHand();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
        the fold and the press read as doing nothing. */
@@ -15763,12 +14969,10 @@
   /* THE THREE WAYS IN. A right-click on an object opens its menu where the pointer is; the Menu key and Shift+F10 open
      the menu of the object the hand is on, under it. Either inside a field is the field's own edit menu, which the shell
      builds; inside the menu itself nothing opens again. Not under a cover or the tour, whose own keys hold. */
-  /** A cover holds the object menus back, but for a change in the publish window's open list. */
-  const ctxCovered = (t) => !!S.cover && !(S.cover === "publish" && t && t.closest && !!t.closest("#dlg .pwc-list"));
   function ctxMouse(e) {
     const t = e && e.target;
     if (t && t.closest && t.closest("#ctxMenu")) { if (e.preventDefault) e.preventDefault(); return "inside"; }
-    const el = ctxCovered(t) || S.tour != null || inField(t) ? null : ctxAt(t); /* plant:txom-om5 */
+    const el = S.cover || S.tour != null || inField(t) ? null : ctxAt(t); /* plant:txom-om5 */
     if (!el) { if (S.ctx) ctxShow(false); return ""; }
     if (e.preventDefault) e.preventDefault();
     return ctxOpen(el, { x: e.clientX | 0, y: e.clientY | 0 }, false) ? "open" : "";
@@ -15778,7 +14982,7 @@
     const menuKey = e && (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey)); /* plant:txom-om2 */
     if (!menuKey) return "";
     if (t && t.closest && t.closest("#ctxMenu")) { if (e.preventDefault) e.preventDefault(); return "inside"; }
-    if (ctxCovered(t) || S.tour != null || inField(t)) return "";
+    if (S.cover || S.tour != null || inField(t)) return "";
     const el = ctxAt(t);
     if (!el) return "";
     if (e.preventDefault) e.preventDefault();
@@ -16020,7 +15224,7 @@
   async function removeGo(was) {
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
-    if (gone) imForget(was.dir);
+    if (gone) { imForget(was.dir); pbForget(was.dir); }
     const listed = await API.projects();
     if (listed && !listed.error) {
       S.projects = listed.projects || [];
@@ -16261,6 +15465,8 @@
     menuDot();
     if (S.menu) paintMenu();
   }
+  /** A publish of the catalog on screen as one mark, whose change is an event of the line; "" where there was none. */
+  const stxPubKey = (dir) => (S.published && S.published.dir === dir ? dir + "|" + S.published.rev + "|" + (S.published.edition || "") + "|" + stxSent() : "");
   function paintStatus() {
     onScreen("chrome");
     aiLinesCheck();
@@ -16268,7 +15474,7 @@
     const inProject = S.screen === "project" && !!S.open;
     const st = inProject ? saveState() : "saved";
     const dir = inProject ? S.open.dir : null;
-    const pubKey = inProject && S.published && S.published.dir === dir ? dir + "|" + S.published.rev + "|" + (S.published.edition || "") + "|" + stxSent() : "";
+    const pubKey = inProject ? stxPubKey(dir) : "";
     /* THE EVENTS: a save that landed after something waited, a publish that went out. Opening a project, or coming back to
        one, says nothing: nothing happened. */
     if (dir !== stxDir) { stxDir = dir; stxPrev = dir ? st : null; stxPub = pubKey; if (!stxSig) stxEnd(true); }
@@ -18027,6 +17233,7 @@
     imDisc();
     const nextRev = nextRevHere();
     discBtn($("#discPublish"), I("publish"), T("Publish") + ", " + T("rev {REV}", { REV: nextRev }), true); /* plant:u1-publish-btn */
+    if ($("#discPublish")) pbDisc($("#discPublish"));
     /* A3: THE AUTHORING SPACE IS A CARD OPEN IN THE EDITOR, which is the cards section with one
        picked and nowhere else - not the cards table with nothing picked, and not the intents or
        the archive with a card still remembered. The engine's own door reacts to the room a
@@ -18122,7 +17329,7 @@
     if (S.acctPop) acctPopShow(false);
     S.tpMenu = false;
     if (S.tour != null) tourAway();
-    arriveHide(); prLandedHide();
+    arriveHide();
     signedOutCover(); /* plant:so-door-cover */
   }
   /* THE KEYS OF THE SCREENS BEHIND THE DOOR ARE HELD AT THE WINDOW, before any of the page's own listeners: every chord but the window's
@@ -18545,6 +17752,7 @@
       const out = [], here = edsHere(), all = [here].concat(S.tabs.map((t) => t.place && t.place.eds)).filter((e, i, a) => e && a.indexOf(e) === i);
       all.forEach((e) => e.st.wins.forEach((r) => { const w = e.win[r.key]; if (w && edStaged(w)) out.push({ dir: e.dir, cat: e.cat, w: plain(w) }); }));
       imKept().forEach((x) => out.push(plain(x)));   /* a pasted text waiting on the Import page is typing too */
+      pbKept().forEach((x) => out.push(plain(x)));   /* and so are a revision's note and its reason for errors */ /* plant:pb-aside */
       return out;
     } catch { return null; }
   }
@@ -18574,13 +17782,14 @@
      answer or a stop part way, is told to the shell by its place in the list, which keeps it for a later start. The person ends where the start put them. */
   async function editorsBack(list) {
     const handed = Array.isArray(list) ? list : [];
-    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.im && typeof x.im.text === "string")));
+    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.im && typeof x.im.text === "string") || (x.pb && typeof x.pb === "object")));
     if (!handed.length) { edDuePlaces = null; edKept.go([]); return; }
     edDuePlaces = () => due.map((x) => handed.indexOf(x));
     edKept.go([]);
     if (due.some((x) => x.w && x.w.kind === "variable")) await varsLoad();   /* what it is laid over is read by the engine's module */
     const was = S.screen === "project" && S.open ? S.open.dir : "";
     try {
+      for (const x of due.filter((y) => y.pb)) { if (pbGiveBack(x)) due = due.filter((y) => y !== x); }   /* kept by catalog, whose window reads it: no tab */
       for (const x of due.filter((y) => !y.dir && y.im)) { if (imGiveBack(x)) due = due.filter((y) => y !== x); }   /* for a new catalog: no tab */
       for (const dir of [...new Set(due.map((x) => x.dir))]) {
         if (!S.tabs.some((t) => t.dir === dir)) { const r = await API.open(dir); if (r && !r.error) landOn(r); }
@@ -18632,7 +17841,6 @@
   async function catalogMended(dir) {
     if (S.screen === "unopened" && S.unopened && samePath(S.unopened.dir, dir)) await openDir(S.unopened.dir);
     else if (S.screen === "project" && S.open && samePath(S.open.dir, dir)) {
-      if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
       await readAgain();
     } else if (S.screen === "projects" && !S.cover) { S.err = null; await loadProjects(); paint(); }
   }
@@ -18847,7 +18055,7 @@
        the walks below (nameEnd, openDir) go round the two names for ever and the window stops answering. */
     movedDirs.delete(to);
     movedDirs.set(from, to);
-    imMoved(from, to);
+    imMoved(from, to); pbMoved(from, to);
     if (listMissed[from]) { delete listMissed[from]; listMissed[to] = true; }
     S.projects.forEach((x) => { if (x.dir === from) x.dir = to; });
     S.tabs.forEach((x) => { if (x.dir === from) x.dir = to; });
@@ -19128,7 +18336,7 @@
     try {
       if (API && API.teams) {
         const tr = await API.teams();
-        if (tr && !tr.error && Array.isArray(tr.teams)) { S.teams = tr.teams; pdRefill(); }
+        if (tr && !tr.error && Array.isArray(tr.teams)) { S.teams = tr.teams; }
       }
     } catch {}
   }
@@ -19159,7 +18367,7 @@
     if (S.screen === "project" && S.open) {
       nameDrop();
       S.section = sec;
-      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); S.stkPick = pick || ""; }
+      if (sec === "proposals") { S.arrived = false; arriveHide(); if (damagedNow()) ACTS.publish(); S.stkPick = pick || ""; }
       S.q = ""; S.langPrimary = null; S.err = null; S.find = null;
       const reading = readOnEntry(sec);
       if (reading) return;
@@ -19468,7 +18676,7 @@
     /* Administration's key opens its tab, as the Menu's row does, for one who may open it. */
     const isAdmin = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "administration") : false;
     if (isAdmin && adminOn()) {
-      if (prBusy || S.cover || edsModal()) return "";
+      if (S.cover || edsModal()) return "";
       if (S.tour != null) tourClose(false);
       e.preventDefault();
       ACTS["to-admin"]();
@@ -19476,7 +18684,6 @@
     }
     const isMaint = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "maintenance") : (e.ctrlKey && e.shiftKey && (e.key === "M" || e.key === "m" || e.code === "KeyM"));
     if (isMaint) {
-      if (prBusy) return "";
       if (S.tour != null) tourClose(false);
       e.preventDefault();
       screenOpen("maintenance");
@@ -19663,7 +18870,7 @@
       if (S.screen !== "projects" && v === "proposals" && S.section !== "proposals") S.stackFrom = S.section;
       if (S.screen === "projects") S.pfilter = v; else S.section = v;
       if (v === "proposals") { S.arrived = false; arriveHide(); }
-      if (v === "proposals" && S.screen !== "projects") damagedAsk(null, true);
+      if (v === "proposals" && S.screen !== "projects" && damagedNow()) ACTS.publish();
       if (S.screen !== "projects") S.q = "";
       S.langPrimary = null; S.err = null; S.find = null; S.stkBack = null;
       const reading = S.screen !== "projects" ? readOnEntry(v) : null;
@@ -20016,24 +19223,6 @@
     /* ---- retire, restore, undo and a card's history (board 834, step 6, C07) ----
        A pending save goes first in each, as in Duplicate and Delete: the verb reads the draft on disk. */
     "card-view": (el) => { S.cardView = el.getAttribute("data-v"); S.err = null; paint(); },
-    /* THE PUBLISH WINDOW'S COUNTS AND THEIR LIST: a count opens its changes in place and shuts them again, one open at a time; a
-       change undone, or one place of a replace (chgUndo); a restore's undo answered under its row. */
-    "pr-count": (el) => {
-      const k = el.getAttribute("data-k");
-      if (prBusy || ["n", "c", "r", "o"].indexOf(k) < 0) return;
-      S.prList = S.prList === k ? null : k;
-      S.prRoll = null;
-      prRepaint();
-    },
-    "pr-undo": (el) => chgUndo(+el.getAttribute("data-n"), el.getAttribute("data-part") === "order" ? "order" : null),
-    "pr-spot": (el) => chgUndo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
-    "undo-restore-keep": () => { S.prRoll = null; S.rollYes = null; prRepaint(); },
-    "undo-restore-go": async () => {
-      const { n, later, unlisted } = S.prRoll || {};
-      if (n == null || !S.open) return;
-      S.rollYes = { later, unlisted };
-      await chgUndo(n, null);
-    },
     /* In the margin: the editor's own tick and its own Dismiss, said from the bubble, which then folds (mgFold). */
     "mg-mark": () => {
       const c = cardById(S.sel), box = c ? mlQ(c.id, '.ce-stamp[data-act="commits"]') : null; /* plant:zk-mg-mark */
@@ -20898,93 +20087,6 @@
       if (S.stack) S.stack.stale = true;
       await stkLoad();
     },
-    publish: async () => {
-      if (S.screen === "projects" && S.home === "team") {
-        const dir = teamTargetDir();
-        if (!dir) return;
-        if (!S.open || !samePath(S.open.dir, dir)) {
-          await openDir(dir);
-          if (!S.open || !samePath(S.open.dir, dir)) return;
-        }
-      }
-      /* Every waiting save lands first: a save refused leaves Publish shut and its refusal on the screen, never a cover over a
-         draft without the edit. */
-      if (!(await flush()) || !(await flushTag()) || !(await flushFacts())) return; /* plant:esv-publish-flush */
-      /* PUBLISH EXPLAINS ITSELF WHEN A CATALOG HAS NO TEAM (the owner's ruling, first-hour finding 10): the step stays the
-         publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
-         (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
-      S.prList = null; S.prRoll = null;
-      if (damagedAsk()) return;
-      if (!ctAll(S.open).length) { /* plant:u1-publish-place */
-        const dir = S.open.dir;
-        const [p] = await Promise.all([API.publishPlan ? API.publishPlan(dir) : null, chgRead(dir)]);
-        if (p && p.damaged) { damagedAsk(p); return; }
-        if (faultAsk(p)) return;
-        S.plan = p && !p.error ? Object.assign({ dir }, p) : null;
-        S.prNoTeam = { dir }; S.cover = "pr-noteam"; S.err = null; paint();
-        return;
-      }
-      /* The computers of several teams are counted from the teams as they stand now. */
-      if (ctAll(S.open).length > 1 && API.teams) { const tr = await API.teams().catch(() => null); if (tr && Array.isArray(tr.teams)) S.teams = tr.teams; }
-      const back = S.prBackNext && samePath(S.prBackNext.dir, S.open.dir) ? S.prBackNext : null;
-      S.prBackNext = null;
-      const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir), chgRead(S.open.dir)]);
-      if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      if (r.damaged) { damagedAsk(r); return; }
-      if (faultAsk(r)) return;
-      S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
-      S.err = null; prLandedHide(); paint();
-    },
-    /* The no-team step's two ways on: the teams this Studio leads, listed at once, each with its press; or New team…, whose own cover
-       comes back here once the team is made (do-team-new reads S.prMake). */
-    "pr-team-pick": async (el) => {
-      const x = S.prNoTeam, team = el.getAttribute("data-team") || "";
-      if (!x || !team || S.teamAddBusy || !API || !API.teamChoose) return;
-      S.teamAddBusy = true; S.err = null; paintCover();
-      let r = null;
-      try { r = await API.teamChoose(x.dir, team); } catch (e) { r = null; }
-      S.teamAddBusy = false;
-      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      await prBackTo(x.dir, team); /* plant:pr-pick-back */
-    },
-    "pr-team-new": async () => {
-      const x = S.prNoTeam;
-      if (!x) return;
-      S.prMake = x.dir; S.prNoTeam = null;
-      await ACTS["team-new"]();
-    },
-    /* The two ways out of the window to what it leaves out (prLeftHtml): the window goes away, as its Cancel puts it away. */
-    "pr-eds": () => {
-      if (prBusy) return;
-      const dir = S.open.dir, e = edsHere(), held = edHeldIn(dir);
-      coverCancel();
-      if (!held.length) return;
-      if (e.st.show) EDS.endShow(e.st);
-      held.slice().reverse().forEach((k) => EDS.bringUp(e.st, k));
-      paint();
-      edMoved(held[0]);
-    },
-    /* The note's language switch shows that language's box and keeps every box's words: nothing is repainted. */
-    /* Where it goes, after the press: more than twelve computers still without the revision are listed only on asking, scrolling in the pane. */
-    "pr-names": () => { S.prNames = true; if (pdLive) pdSay(pdLive); },
-    "pr-lead": (el) => {
-      const code = el.getAttribute("data-v");
-      S.leadOn = code;
-      document.querySelectorAll("#dlg [data-act=\"pr-lead\"]").forEach((x) => saidOnIn(x, "radio", x === el));
-      document.querySelectorAll("#dlg [data-lead]").forEach((box) => { box.hidden = box.getAttribute("data-lead") !== code; });
-      const box = document.getElementById("leadNote-" + code);
-      if (box) box.focus();
-    },
-    "pressed-archive": () => {
-      prLandedHide();
-      ACTS.section({ getAttribute: () => "archive" });
-    },
-    /* A damaged file's two ways on, from its window and from the status text: the Archive, where a revision is restored; the
-       catalog read again from its folder, which lifts the state once the file reads whole. */
-    "dmg-archive": () => {
-      if (S.cover === "pr-damaged" || S.cover === "pr-fault") { S.cover = null; paintCover(); }
-      ACTS.section({ getAttribute: () => "archive" });
-    },
     /* Studio's own fault's details to the clipboard, from its window or its status line; the pressed button reads "Details copied" a
        moment, as every copy button does (copiedOn), so nothing in the window or the line moves. */
     "fault-copy": async (el) => {
@@ -20992,10 +20094,6 @@
       if (!f || !API || !API.copy) return;
       const r = await API.copy(faultText(f));
       if (!copiedOn(el, r)) tell(T("Nothing was copied."));
-    },
-    "dmg-reopen": async () => {
-      if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
-      if (S.open) await openDir(S.open.dir); else paint();
     },
     "stats-more": (el) => {
       const k = el.getAttribute("data-v");
@@ -21079,7 +20177,6 @@
       else asked.ids.filter((id) => cardById(id)).forEach((id) => cardOpen(id));
     },
     "cover-close": () => {
-      if (prBusy) { prSkip(); prShut(); return; }
       /* The unfinished reset stays until Try again or Stop the reset. Closing it would hide the choice. */
       if (S.cover === "reset-unfinished") return;
       coverCancel();
@@ -21087,68 +20184,6 @@
     },
     /* The notice's way to renew: the Licence cover, the notice let go. */
     "lapse-licence": () => { relayLapseSeen(); return ACTS.licence(); },
-    "do-publish": async () => {
-      const over = $("#override") ? $("#override").value.trim() : "";
-      if (prBusy) return;
-      /* Where the cover offers no Confirm, no other way in publishes. */
-      if (!prOffered(S.plan)) return;
-      if (S.plan.lint.errors && !over) {            /* the note is the gate, not a warning */
-        /* THE GATE IS BROUGHT INTO VIEW, NOT ONLY THE BOX: the sentences above the box are why the
-           press did nothing, and a box scrolled to the top of the view hid them. */
-        const box = $("#override");
-        const row = box && box.closest(".pwc-gate");
-        const body = $("#prGates");
-        if (row && body && row.offsetHeight <= body.clientHeight) row.scrollIntoView({ block: "nearest" });
-        else if (box) box.scrollIntoView({ block: "nearest" });
-        if (box) box.focus({ preventScroll: true });
-        return;
-      }
-      /* The one note, read off the boxes the cover painted: a table of text by language code, blank boxes left out. Only the
-         table is sent; the publish writes the archive's note from it by its own rule. Nothing written publishes with no note. */
-      const leadNotes = {};
-      (S.plan.langs || []).forEach((code) => {
-        const box = $("#leadNote-" + code);
-        const v = box ? String(box.value || "").trim() : "";
-        if (v) leadNotes[code] = v;
-      });
-      const sent = Object.keys(leadNotes).length ? leadNotes : undefined; /* plant:pn-one-note */
-      prBusy = true; prSkipped = false; prShutAsked = false;
-      let r = null;
-      try {
-        prPressing(S.plan.next);
-        pdStart();
-        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent, coverShowed: S.plan.print || null, coverFolder: S.plan.place || "", coverNewer: S.plan.newer ? S.plan.newer.rev : 0 });
-      } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; pdDrop(); } }
-      /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
-      if (r && r.signing && S.host) S.host.signing = r.signing;
-      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      if (r.refused === "changed") { await prAgain(); return; } /* plant:pl1-cover-again */
-      if (r.refused) { S.err = r.said || r.message; paintCover(); return; }
-      prTold.filter((v) => prToldOf(v, S.plan.dir, r)).forEach((v) => prTakes(r, v)); /* told before the answer was in */
-      /* THE DRAWING IS NOT THE PUBLISH: the file is written by now, and whatever the drawing meets, the window lands */
-      try { await prGo(r); } catch (_) { /* nothing to undo: the edition is out */ }
-      pdDrop();
-      prBusy = false;
-      const was = {};
-      const marks = prMarks();
-      Object.keys(marks).forEach((k) => { was[k] = marks[k] ? marks[k].textContent : null; });
-      const line = prDeskLine();
-      unsentTold();
-      S.cover = null; S.plan = null; S.planDesks = null; S.err = null;
-      S.hist = null; S.arch = null;       /* a new edition is a new row in every card's history, and in the Archive */
-      if (S.undo && S.undo.n) S.undo = null; /* the list of changes begins again, and its numbers with it */
-      const again = await API.open(S.open.dir);
-      if (again && !again.error) S.open = again;
-      S.published = { dir: S.open.dir, rev: r.rev, edition: r.edition || "", r };
-      delete faultSeen[S.open.dir];        /* Studio's own fault's line goes once a publish has gone through */
-      if (r.unlisted !== true) delete listMissed[S.open.dir]; else listedTook(r);
-      const at = S.tabs.findIndex((t) => t.dir === S.open.dir);
-      if (at >= 0) S.tabs[at].rev = S.open.project.rev | 0;
-      await loadProjects();
-      paint();
-      prClean();
-      try { prLanded(r, was, line); } catch (_) { /* the bubble is a courtesy; the record above is the landing */ }
-    },
     /* TWO STOPS, NEVER THREE, and the flip is read off the document rather than off the choice.
        when it was ruled that this button cycles light and dark only and that
        system is reachable through Settings alone, as in Etiuda, where the same button is the
@@ -21165,9 +20200,8 @@
       applyTheme(S.theme);
       if (API) API.theme(S.theme);
       /* THE BUTTON AND THE SETTINGS CONTROL FOLLOW, AND NOTHING ELSE IS REPAINTED. A full
-         paint() would rebuild the publish cover, and the note somebody is writing into it lives
-         in the textarea rather than in S, so a press of this button mid-note would have taken
-         the note with it. The theme is the stylesheet's business; the two things on a screen
+         paint() would rebuild a cover, and what somebody is writing into it lives in its field
+         rather than in S, so a press of this button would take the words with it. The theme is the stylesheet's business; the two things on a screen
          that say which theme is in force are this button's own glyph and the segmented control
          on Settings. */
       paintBand();
@@ -21183,7 +20217,6 @@
     /* SETTINGS IS A TAB OF ITS OWN (board 965, S1): the Menu's row and the Library's rail open it, or front it
        where it is open; the signing key is read again on the way in, as the cover read it. */
     settings: async () => {
-      if (prBusy) return;
       screenOpen("settings");
       S.sx.said = null;
       if (S.cover) { S.cover = null; coverHeld = null; paint(); }
@@ -21494,7 +20527,7 @@
   /* A CONFIRM THAT SENDS TO THE TEAM OR CANNOT BE UNDONE takes no press for its window's first second, where the second click of a
      slow double click on the button that opened it lands. Every press, by pointer, touch or key, comes through run(). */
   const LATE_CONFIRMS = ["do-publish", "do-member-remove", "keys-replace-go"];
-  const tooSoon = (act) => LATE_CONFIRMS.indexOf(act) >= 0 && performance.now() - coverShownAt < 1000; /* plant:late-confirm */
+  const tooSoon = (act) => LATE_CONFIRMS.indexOf(act) >= 0 && (act === "do-publish" ? pbSoon() : performance.now() - coverShownAt < 1000); /* plant:late-confirm */
 
   function run(el) {
     const act = el.getAttribute("data-act");
@@ -21782,8 +20815,6 @@
      start the platform's scroll. */
   document.addEventListener("mousedown", (e) => {
     if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]')) e.preventDefault();
-    /* A mouse press on a publish count or on its list's buttons leaves the focus where it was, so Enter still publishes. */
-    if (e.button === 0 && e.target.closest && e.target.closest("#dlg .pwc-cnt, #dlg .pwc-list button, #dlg .pwc-list .pwc-chg")) e.preventDefault();
   });
   document.addEventListener("auxclick", (e) => {
     const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]') : null;
@@ -21847,9 +20878,9 @@
           const all = window.StudioRows.buttons(r, '[data-a="no"]'), src = (a) => (a.el.getAttribute("data-act") === "stk-src" ? 1 : 0);
           return { copy: CTX_KINDS.finding(r).copy, acts: all.slice().sort((a, b) => src(a) - src(b)) };
         } } },
-    /* The publish window's open list of changes: its rows are walked, and a row's own Undo is its menu. */
-    { rows: "#dlg .pwc-list .pwc-chg", box: rowIn(".pwc-list"),
-      spec: { name: "changes", rows: "#dlg .pwc-list .pwc-chg", key: (r) => r.getAttribute("data-n") + ":" + Array.prototype.indexOf.call(r.parentNode.children, r), main: () => null } },
+    /* The publish window's changes: its rows are walked, and a row's own Undo is its menu. */
+    { rows: "#eds .pb-cs > .pb-c", box: rowIn(".edp-page"),
+      spec: { name: "changes", rows: "#eds .pb-cs > .pb-c", key: (r) => r.getAttribute("data-n") + ":" + Array.prototype.indexOf.call(r.parentNode.children, r), main: () => null } },
     { rows: '#main tr[data-ctx="proposal"], #main tr[data-ctx="draft"]', box: rowIn("table"),
       spec: { name: "proposals", rows: '#main tr[data-ctx="proposal"], #main tr[data-ctx="draft"]',
         key: (r) => r.getAttribute("data-file") || r.getAttribute("data-ai-draft"),
@@ -21919,7 +20950,7 @@
      Enter is its button. A project name, a card's own fields and the
      pickers keep the Enter they already had. Publish used to be the only cover that listened.
      WITH THE FOCUS ON NO FIELD (the test architect's condition 2 on this batch), Enter
-     presses the cover's solid button too, as the publish cover's foot says it does: a click on a
+     presses the cover's solid button: a click on a
      cover's words leaves the focus on nothing, and that is where somebody reads "Enter publishes"
      and presses it. A control keeps its own Enter: a button, a link, anything with an act. A cover
      with no field is a confirmation (Remove, Hand over, Move the team, Discard, the team's Seal and
@@ -21952,7 +20983,7 @@
     const tag = String(t.tagName || "").toUpperCase();
     if (tag !== "INPUT" && tag !== "SELECT" && tag !== "TEXTAREA") {
       /* AN EDITOR WINDOW ANSWERS ENTER AS A COVER DOES (board 1018, G): from nothing, the window in hand's solid button. */
-      if (e.ctrlKey || e.shiftKey || e.defaultPrevented || (!S.cover && !edsModal()) || prBusy) return "";
+      if (e.ctrlKey || e.shiftKey || e.defaultPrevented || (!S.cover && !edsModal())) return "";
       const nowhere = t === document.body || t === document.documentElement;
       const box = S.cover ? (nowhere ? $("#dlg") : t.closest && t.closest("#dlg")) : nowhere ? edFrontEl() : t.closest && t.closest(".edw");
       if (!box || !box.querySelector) return "";
@@ -21962,11 +20993,7 @@
     }
     if (t.disabled || t.readOnly) return "";
     const area = tag === "TEXTAREA";
-    /* AN EMPTY NOTE ON THE PUBLISH WINDOW KEEPS THE FOOT'S PROMISE: Enter publishes, as no note is needed. Once a word is
-       written, Enter is a new line and Ctrl+Enter publishes. */
-    const noNote = area && S.cover === "publish" && !e.ctrlKey && !e.shiftKey && t.getAttribute && t.getAttribute("data-lead") != null
-      && !String(t.value || "").trim(); /* plant:pn-empty-enter */
-    if (area && !noNote) { if (!e.ctrlKey || e.shiftKey) return ""; }
+    if (area) { if (!e.ctrlKey || e.shiftKey) return ""; }
     else if (e.ctrlKey || e.shiftKey) return "";
     if (t.closest && t.closest("button")) return "";
     const attr = (n) => t.getAttribute && t.getAttribute(n);
@@ -21988,15 +21015,11 @@
       const own = row && row.querySelector ? row.querySelector("button[data-act]:not([disabled])") : null;
       if (own) return press(own);
     }
-    if (prBusy) return "";
     return press(dlg.querySelector(".foot button.btn.solid:not([disabled])"));
   }
   document.addEventListener("keydown", confirmKey);
   document.addEventListener("keydown", (e) => {
-    /* The publish window's open list, and a restore's undo asked in it, shut before the window does. */
-    if (e.key === "Escape" && (S.cover === "publish" || S.cover === "pr-noteam") && (S.prRoll || S.prList)) {
-      if (S.prRoll) ACTS["undo-restore-keep"](); else { S.prList = null; prRepaint(); }
-    } else if (e.key === "Escape" && S.cover) ACTS["cover-close"]();
+    if (e.key === "Escape" && S.cover) ACTS["cover-close"]();
     else if (e.key === "Escape" && S.find && S.tour == null) ACTS["find-close"]();
     /* Last: a standing Undo is put away only where nothing above, and nothing else that took this press, wanted it. */
     else if (e.key === "Escape" && !e.defaultPrevented && S.tour == null && !S.menu && !S.ctx && !S.acctPop && !S.mkOn
@@ -22506,7 +21529,7 @@
     if (API.onPeopleOrders) API.onPeopleOrders(() => { ordersAsk(); });
     if (API.onPublishSent) API.onPublishSent(pressSent);
     if (API.onOffersHeard) { API.onOffersHeard(() => { offersRead(); }); offersRead(); }
-    if (API.onRelaySyncNote) API.onRelaySyncNote(() => { if (S.screen === "projects" && S.home === "team" && !S.cover) desksLoad(); });
+    if (API.onRelaySyncNote) API.onRelaySyncNote(() => { pbHeard(); if (S.screen === "projects" && S.home === "team" && !S.cover) desksLoad(); });
     if (API.onLicenceChanged) API.onLicenceChanged(licenceChanged); /* plant:licence-heard */
     relayLapseAsk();
     ordersAsk();
@@ -22521,14 +21544,17 @@
     bubbleModule, ceKeyOf, chooseTeams, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, edsUp, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, fullNamed, hasRev, joinedSaid, knownName, personLine,
     chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxCopy, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldBase, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
-    openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,
+    openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, projectsMark, proxyAskHang,
     fieldCount, fieldHtml, refreshHeld, revTitle, saidOn, saidOnIn, saidText, samePath, saveTeamTyped, sayOnly, screenOpen, searchFold, seg, sentLine,
     actedIds, cardById, cardEditMany, commitSaid, ctxStub, cutHtml, diffField, diffPhrase, dotOf, edHoldsReply, flushFacts, flushProject, flushTag, hitHtml, hueName, iconName,
     namedHtml, namedIn, pageErrHtml, pathObject, plBound, rowWalked, run, savedCard, shown, tags, text, tkTokens,
     aiJobHtml, cards, edsClear, editHtml, flush, label, langName, langSaid, langs, paintUndo, shelves, stkLoad, tookBulk, undoAway,
     handLetGo, onDir, openDir, worded, typingSoon: () => edKept.soon(), replyCardHtml, varPlain,
     signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
-    updateSeeHtml, CUT_EPS
+    updateSeeHtml, CUT_EPS,
+    EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
+    faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
+    prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen
   };
   /* The table of the catalog's pages (ui/page-table.js). */
   const {
@@ -22567,7 +21593,7 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
   const {
-    CT_ACTS, ctAfterSaid, ctAll, ctAsked, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, invitePaint, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml
+    CT_ACTS, ctAll, ctAsked, ctBesides, ctDetailsHtml, ctFrom, ctHeard, ctLeftSaid, ctOthers, ctRead, ctRows, ctWent, invitePaint, offersRead, teamAddCoverHtml, teamLeaveCoverHtml
   } = Object.assign(CORE, window.STUDIO_SCREENS.catalogTeams(CORE));
   Object.assign(ACTS, CT_ACTS);
   const { adminOn } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));
@@ -22581,6 +21607,11 @@
     IM_ACTS, imBack, imClear, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imMoved, imOn, imPaint, imStart, imUndo, imWhy
   } = Object.assign(CORE, window.STUDIO_SCREENS.importing(CORE));
   Object.assign(ACTS, IM_ACTS);
+  /* The publish window (ui/publish-window.js), on the teams' names of ui/catalog-teams.js. */
+  const {
+    PB_ACTS, pbDisc, pbForget, pbGiveBack, pbHeard, pbHtml, pbKept, pbMark, pbMoved, pbSays, pbSent, pbShown, pbSoon, pbStatus
+  } = Object.assign(CORE, window.STUDIO_SCREENS.publishing(CORE));
+  Object.assign(ACTS, PB_ACTS);
   /* Last of the page's listeners, so each has kept what was typed before a job's line is held to it. */
   ["input", "change"].forEach((type) => document.addEventListener(type, aiLinesCheck));
 

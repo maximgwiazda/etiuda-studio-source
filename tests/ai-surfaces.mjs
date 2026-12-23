@@ -56,7 +56,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { copyPlants, pageLine } from "./plant-copy.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { dropScratch } from "./scratch.mjs";
@@ -796,14 +796,14 @@ await block(async () => {
 
 await block(async () => {
   const { S, P } = cardPage(SET);
-  S.plan = { dir: "D", next: 2, lint: { errors: 0, warnings: 0, rows: [] }, langs: ["en", "pl"] };
-  const none = P.page.__get("coverHtml")();
+  S.screen = "project";
+  const plan = { dir: "D", next: 2, lint: { errors: 0, warnings: 0, rows: [] }, langs: ["en", "pl"], signing: { opens: true } };
+  const none = publishWindow(P.page, plan);
   S.aiDrafts = { dir: "D", drafts: [{ id: "d-1", job: "language", card: "c1", lang: "pl", fields: {} }, { id: "d-2", job: "situation", fields: {} }] };
-  const two = P.page.__get("coverHtml")();
-  const gates = (h) => Array.from(h.matchAll(/data-gate="([^"]*)"><span class="g (\w+)"/g), (m) => m[1] + ":" + m[2]).join(",");
-  check(!/data-ai-waiting/.test(none) && /Drafts waiting to be accepted, not in this revision: 2/.test(textOf(two))
-    && gates(two) === gates(none) && /langs:ok/.test(gates(two)),
-  "as20 Publishing says the drafts waiting as information, two here, and every gate stands as it did without them: " + gates(two));
+  const two = publishWindow(P.page, plan), waits = /Drafts waiting to be accepted, not in this revision: 2/;
+  check(!/Drafts waiting/.test(textOf(none.html)) && waits.test(textOf(two.sec("checks"))) && JSON.stringify(two.says) === JSON.stringify(none.says)
+    && two.says.checks.warn === false && /data-act="do-publish"/.test(two.foot),
+  "as20 the publish window says the drafts waiting as information, two here, and every section's word stands as it did without them: " + JSON.stringify(two.says));
 });
 
 const JOB1 = [

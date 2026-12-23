@@ -165,7 +165,7 @@ async function main(argv) {
   });
 
   /* ---- 2. the page (RETIRED sk2a-sk2d and sk2j with Settings key row & prints, Item 1 key out of sight) ----------------- */
-  const { loadPage } = await import("./page-stand-in.mjs");
+  const { loadPage, publishWindow } = await import("./page-stand-in.mjs");
   const api = {};
   const home = loadPage({ api, uiLang: "en" }), P = home.page;
   Object.assign(P.S, { open: JSON.parse(JSON.stringify(await S.openProject(proj))), screen: "project", section: "cards", lang: "en" });
@@ -339,21 +339,20 @@ async function main(argv) {
      Settings for the desks to see their own lead's editions as updates. The shell's half is tests/shell-guards.mjs 19. */
   const plan0 = JSON.parse(JSON.stringify(await S.publishPlan(proj)));
   const planWith = (signing) => Object.assign({}, plan0, { lint: Object.assign({}, plan0.lint, { errors: 0, warnings: 0, rows: [] }), signing });
-  const signGate = (Q, signing) => { Q.S.plan = planWith(signing); Q.S.planDesks = null;
-    return (/data-gate="sign">([^]*?)<\/div><\/div>/.exec(Q.coverHtml()) || [])[1] || ""; };
+  const signGate = (Q, signing) => publishWindow(Q, planWith(signing)).sec("checks");
   /* MOVED 2026-11-26 (the pass over the retired folder mechanics: the press no longer makes a key of its own accord, since a team is made on the relay
      over a key and a catalog on no team publishes nowhere). Was: with no key and nothing at the folder trusting another, Signed and that publishing makes the
      key; where the folder's team trusts another, Unsigned, that key in fours and Restore first. Now the first line is gone: a plan that still said `makes`
      reads as the residual no-key case, Unsigned, with the line that Settings makes the key. */
-  await leg("sk4a the cover's signature: where the folder's team trusts another key, Sign in again to bring the team's key here with no print or Settings button; with no key and no team, Signing unavailable", async () => {
+  await leg("sk4a the publish window's Checks: with no key the revision goes out unsigned, and where the folder's team trusts another key, Sign in again to bring it here, with no print or Settings button", async () => {
     P.S.host = { signing: { keyId: "", problem: null } };
     const stale = signGate(P, { keyId: "", print: "", opens: false, unreadable: false, makes: true });
     const theirs = signGate(P, { keyId: "", print: "", opens: false, unreadable: false, restore: "9a3a782d7f8ff25b" });
     const none = signGate(P, { keyId: "", print: "", opens: false, unreadable: false });
-    return /Signing unavailable/.test(text(stale)) && !/Publishing makes this Studio's signing key/.test(text(stale)) && text(stale) === text(none)
-      && text(theirs).includes(tableSaid("Sign in again to restore signing").en) && !/Unsigned|9a3a 782d/.test(text(theirs))
+    return /The revision goes out unsigned/.test(text(stale)) && !/Publishing makes this Studio's signing key/.test(text(stale)) && text(stale) === text(none)
+      && text(theirs).includes(tableSaid("Sign in again to restore signing").en) && !/9a3a 782d/.test(text(theirs)) && !text(none).includes(tableSaid("Sign in again to restore signing").en)
       && !/data-act="key-restore"|data-act="key-make"|data-act="key-settings"/.test(theirs)
-      && /Signing unavailable/.test(text(none)) && !/There is no signing key yet/.test(text(none));
+      && !/There is no signing key yet/.test(text(none));
   });
   /* RETIRED 2026-11-26 with the key the first publish made (the pass over the retired folder mechanics): sk4b, the landing after the publish that made the
      key says "Studio made its signing key, and signs every edition with it from now on. A backup copy brings it to another computer." in the bubble and offers
