@@ -6478,17 +6478,18 @@ function ownPersonNow() {
 /* THE SENTENCE A STUDIO THAT DOES NOT WORK ANSWERS A CLOSED CHANNEL WITH, marked as a stop so the page can show the door (the
    words are the copywriter's to settle; the page reads the mark, not the sentence). */
 const STOPPED_SAID = "Studio works after signing in with a trial or a licence, so nothing was done.";
-async function stoppedAnswer() {
+async function stoppedRefusal() {
   const stopped = (await refusal()).refuse(STOPPED_SAID);
   stopped.said.why = "stopped";
-  return bad(stopped);
+  return stopped;
 }
+async function stoppedAnswer() { return bad(await stoppedRefusal()); }
 /* DOES THIS STUDIO WORK, ASKED AT AN ACT'S OWN TURN (the gate; review xi: it rests on the sign-in's seat certificate alone): on this
    Studio's own seat certificate, which the licence service signs for this Studio's key at each sign-in and renewal and which runs at
    most thirty days (seatedNow). A sign-in's state alone, an administrator (no seat) and an ended trial do not. Every channel the table
    closes, publishing among them, and each background act Studio starts (the team watch, the catalog watches, the relay's sync, the
    waiting check), asks it when it runs, never once at launch; a failure to judge is a Studio that does not work. No act below the
-   gate judges it again: a publish goes out on this answer alone.
+   gate judges it again but a publish, which waits for the server and the teams' locks first.
    The first time it turns from not working to working, the background acts the stopped Studio let go are started (resumeBackground). */
 let worksWas = null;
 async function worksNow() {
@@ -10970,6 +10971,8 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
      runs outside them. */
   const on = teamsNamed(projectDir(dir));
   const r = await underTeams(on.length ? on : [await teamKeyFor(projectDir(dir))], async () => { /* plant:publish-team-act */
+    /* Asked again after the waits above: a sign-out or the certificate's end in them stops the publish before a revision is numbered. */
+    if (!(await worksNow())) throw await stoppedRefusal();
     const out = await thread.call("publishProject", projectDir(dir), {
       notes: asked.notes, leadNotes: asked.leadNotes, override: asked.override, fileName: asked.fileName,
       /* Who publishes, kept in the revision's report for the Archive; nothing the desks receive says it. */

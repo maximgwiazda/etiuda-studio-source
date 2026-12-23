@@ -120,7 +120,8 @@ async function netLogArm(who, opts, logAt) {
   fs.mkdirSync(opts.userDataDir, { recursive: true });
   fs.writeFileSync(path.join(opts.userDataDir, "studio.json"),
     JSON.stringify({ format: 1, writtenBy: "0.1.0", quitOnClose: true }), "utf8");
-  const s = await openStudio(who, opts);
+  /* The shipped start, with nobody signed in: a seated profile asks the licence service about its key as it opens. */
+  const s = await openStudio(who, Object.assign({ seat: false }, opts));
   let exitedAlone = false;
   try {
     await sleep(IDLE_MS);
