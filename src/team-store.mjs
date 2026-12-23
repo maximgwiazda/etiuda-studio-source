@@ -95,6 +95,27 @@ function keepTeamKey(file, vault, team, epoch, key) {
   putTeams(file, doc);
 }
 
+/** When a team was made and the sign-in address it was made under, by what is known: {at, by}, either left out, or null where neither
+ *  is. It is the leader's own record: never in the team file, and it travels only in the copy kept with their account. */
+function madeOf(m) {
+  if (!m || typeof m !== "object") return null;
+  const out = {};
+  if (Number.isSafeInteger(m.at) && m.at > 0) out.at = m.at;
+  if (typeof m.by === "string" && m.by.length <= 254 && /^[^\s@<>]+@[^\s@<>]+$/.test(m.by)) out.by = m.by;
+  return Object.keys(out).length ? out : null;
+}
+/** Records `made` for a team that has no such record; one kept already stands. */
+function keepMade(file, team, made) {
+  const m = madeOf(made);
+  if (!m) return false;
+  const doc = readTeams(file, true);
+  const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  if (!e || madeOf(e.made)) return false;
+  e.made = m;
+  putTeams(file, doc);
+  return true;
+}
+
 /** Take a team out of the file whole: only for one that was never written to a mirror. */
 function forgetTeam(file, team) {
   const doc = readTeams(file, true);
@@ -342,7 +363,7 @@ function keptTeam(file, team) {
   if (!e) return null;
   return { sealed: e.sealed === true ? true : e.sealed === false ? false : null, folder: e.folder || null,
            epochs: Object.keys(e.keys || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b), file: e.file || null,
-           relay: relayIn(e) ? { rt: e.relay.rt, url: e.relay.url } : null };
+           relay: relayIn(e) ? { rt: e.relay.rt, url: e.relay.url } : null, made: madeOf(e.made) };
 }
 
 /** Whether this Studio holds the team a project names, from teams.json alone: "held" where a row is kept for the team (by its id, or by
@@ -969,7 +990,7 @@ function studioTeammates(file, opts) {
   };
 }
 
-export { teamsReadable, teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
+export { teamsReadable, teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, madeOf, keepMade, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
   relayMirror, folderHere, placesOf, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
   addRemovals, removalsOf, dropRemoval, setAsideTeamKey, openOne };

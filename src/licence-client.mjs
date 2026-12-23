@@ -327,7 +327,8 @@ function whoOf(jwt) {
 /* ---- THE ACCOUNT'S PICTURE AND NAME ------------------------------------------------------------------------------------------
  * Where Studio stands for the person signed in (the band's account button, its panel, Settings' Account) it draws that account's
  * picture where there is one, else its initial, and on the card its full name, as the desk does. Both come from the provider alone: the name
- * from the ID token's own claims, kept in licence-service.json as signinName beside a hash standing for the account (signinPerson); the
+ * from the ID token's own claims, kept in licence-service.json as signinName beside a hash standing for the account (signinPerson), with
+ * the address sealed (signinAddress) for the record of each team this Studio makes; the
  * picture fetched by the shell's one door (src/wire.cjs identityPicture), its bytes kept in account-picture.json for that account. A small
  * copy of what a look has just fetched goes to the licence service (sendPicture), and a sign-out forgets both here.
  * - GOOGLE's picture is the `picture` claim its token already carries under the profile scope; it is fetched at the sign-in, and at a
@@ -343,8 +344,9 @@ const PICTURE_SCOPE = "User.Read";
 const PICTURE_OFF_MS = 30 * 24 * 60 * 60 * 1000;
 const PICTURE_MAX = 256 * 1024;
 const NAME_MAX = 120;
-/** What an ID token says of its account for this computer's drawing: {person, name, picture}, `person` a 32-hex hash standing for the
- *  account (whoOf), `name` its full name ("" where none), `picture` the address its token names ("" where none; the door judges it). */
+/** What an ID token says of its account for this computer's drawing: {person, name, picture, address}, `person` a 32-hex hash standing for
+ *  the account (whoOf), `name` its full name ("" where none), `picture` the address its token names ("" where none; the door judges it),
+ *  `address` the sign-in's email address as the service reads it: a work tenant's verified one, else the sign-in name, else the email. */
 function accountOf(jwt) {
   const c = claimsOf(jwt) || {};
   const plain = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim() : "");
@@ -353,14 +355,23 @@ function accountOf(jwt) {
   const picture = typeof c.picture === "string" && c.picture.length <= 2048 ? c.picture : "";
   /* Google's token naming the account and no picture says there is none; read at a sign-in alone. */
   const noPicture = c.picture === undefined && ["name", "given_name", "family_name", "profile", "locale"].some((k) => typeof c[k] === "string" && !!c[k]); /* plant:st-picture-claims */
-  return Object.assign({ person: whoOf(jwt).slice(0, 32), name, picture }, noPicture ? { noPicture: true } : {});
+  const address = [c.xms_edov === true ? c.email : "", c.preferred_username, c.email].map(plain).find((v) => ADDRESS_RE.test(v) && v.length <= 254) || "";
+  return Object.assign({ person: whoOf(jwt).slice(0, 32), name, picture, address }, noPicture ? { noPicture: true } : {});
 }
-/** The state `st` with the account `account` (accountOf's) kept: its name and the hash standing for it; none given leaves it as it was. */
+/** The account as it leaves a sign-in: the address sealed for this account on this computer, never plain in a kept state. */
+function accountHeld(io, account) {
+  const { address, ...rest } = account;
+  const sealed = address && io && typeof io.seal === "function" ? io.seal(address) : "";
+  return sealed ? Object.assign(rest, { addressSealed: sealed }) : rest;
+}
+/** The state `st` with the account `account` (accountHeld's) kept: its name, its sealed address and the hash standing for it; none given
+ *  leaves it as it was. */
 function accountKept(st, account) {
   const next = Object.assign({}, st);
   if (!account || !/^[0-9a-f]{32}$/.test(String(account.person))) return next;
   next.signinPerson = account.person;
   if (account.name) next.signinName = String(account.name).slice(0, NAME_MAX); else delete next.signinName;
+  if (account.addressSealed) next.signinAddress = String(account.addressSealed); else delete next.signinAddress;
   return next;
 }
 /** Whether a sign-in request `pending` that asked PICTURE_SCOPE was answered with a refusal that is not the person's own no (the
@@ -951,7 +962,7 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
        service. */
     if (answer.ok === true) {
       const account = accountOf(got.idToken), token = askPicture && !dropped ? pictureTokenOf(res) : ""; /* plant:st-picture-token */
-      out.account = { person: account.person, name: account.name };
+      out.account = accountHeld(io, { person: account.person, name: account.name, address: account.address });
       const given = provider.id === "google" ? account.picture : provider.id === "microsoft" ? token : "";
       if (given) out.picture = () => pictureFetch(io, provider.id, given);
       else if (provider.id === "google" && accountOf(got.idToken).noPicture) out.picture = () => Promise.resolve({ none: true }); /* plant:st-picture-google-none */
@@ -1026,7 +1037,7 @@ async function renewSignIn(io, provider, open, sealed, clock, remembered, post =
   const out = { answer, refreshSealed: refreshToken ? io.seal(refreshToken) || sealed : sealed };
   /* The refreshed token's account, so a Studio signed in before its name and picture were kept learns them at its next renewal; Google's
      picture is the address its token names, Microsoft's waits for the next sign-in (no User.Read token is asked at a renewal). */
-  if (answer.ok === true) out.account = accountOf(got.idToken); /* plant:st-renew-account */
+  if (answer.ok === true) out.account = accountHeld(io, accountOf(got.idToken)); /* plant:st-renew-account */
   if (answer.ok === true && (answered || (remembered === true && !!got.accessToken))) out.access = true;
   else if (remembered === true && !answered && answer.reason !== "unreached") out.access = false; /* plant:ma-clear */
   return out;

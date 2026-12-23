@@ -377,7 +377,8 @@ async function invitedBack(name, change) {
   /* Her desk says that her seat was taken back and that the invitation wants a new sign-in. */
   await ada.closes();
   await ada.opensAct("another"); await ada.press('[data-signin-act="another"]', "Sign in again"); await ada.press('[data-e-open="signin"][data-e-provider="microsoft"]');
-  await w.pass(MINUTE); await ada.pressesJoin();
+  /* The notice that she was taken off stood under the sign-in screen, so it is closed only now. */
+  await w.pass(MINUTE); await ada.closes(); await ada.pressesJoin();
   const on = await w.until(async () => same((await now.lead.teamPage(now)).on, ["ada"]));
   check(on.ok, "invited back, her Join lets her in with nobody pressing anything in Studio" + (on.ok ? ", " + spent(on.took) + " later" : ""), { says: await ada.says(), on: (await now.lead.teamPage(now)).on });
   const use = await w.until(async () => (await ada.answersFrom()) === now.catalog);

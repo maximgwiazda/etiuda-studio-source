@@ -209,11 +209,22 @@ await leg("ton3", async () => {
     out.empty = !!held && held.catalogs.length === 0 && held.sealed === true && held.id === (row && row.team);
     out.kept = !!row && Store.keptTeam(w.tf, row.team) && Store.keptTeam(w.tf, row.team).sealed === true;
     out.project = fs.readFileSync(path.join(w.dir, "project.json"), "utf8") === project;
-    const r2 = await sh.ask("studio:team-new"), r3 = await sh.ask("studio:team-new");
+    /* the second is made by a signed-in lead whose address the sign-in kept: the row records it and the day, the team file neither */
+    const state = path.join(w.ud, "licence-service.json"), address = "quill.lead@example.test";
+    fs.writeFileSync(state, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(state, "utf8")),
+      { signinName: "Quill Lead", signinAddress: TEST_VAULT.encryptString(address).toString("base64") })));
+    const before = Date.now(), r2 = await sh.ask("studio:team-new");
+    const second = rows().find((x) => r2 && r2.team && x.team === r2.team.id), made = second && Store.keptTeam(w.tf, second.team).made;
+    out.made = !!made && made.by === address && made.at >= before && made.at <= Date.now();
+    out.dayAlone = !!row && !!Store.keptTeam(w.tf, row.team).made && Store.keptTeam(w.tf, row.team).made.by === undefined;
+    out.private = !!second && !fs.readFileSync(Team.teamPath(second.folder), "utf8").includes(address);
+    const desks = second ? await sh.ask("studio:desks", path.join(w.projects, second.team)) : null;
+    out.shown = !!desks && !!desks.made && desks.made.by === address && desks.made.name === "Quill Lead";
+    const r3 = await sh.ask("studio:team-new");
     out.three = !!r2 && !r2.error && !!r3 && !r3.error && rows().length === 3;
     const ok = Object.values(out).every((v) => v === true);
     if (!ok) process.stderr.write("ton3 " + said(out) + " first=" + said(r1) + NL);
-    check(ok, "ton3 through the shell, a lead makes a team with no catalog: it lists none, teams.json keeps it, no project moves, a second and third are made");
+    check(ok, "ton3 through the shell, a lead makes a team with no catalog: it lists none, teams.json keeps it with the day and the sign-in address, no project moves, a second and third are made");
   } finally { await sh.done(); }
 });
 

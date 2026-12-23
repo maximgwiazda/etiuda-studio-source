@@ -1546,7 +1546,7 @@ async function pinPlanLegs() {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), text);
   };
-  const engine = path.join(l.root, "etiuda");
+  const engine = path.join(l.root, "etiuda-desk");
   fs.mkdirSync(engine);
   git(engine, ["init", "-q"]);
   for (const a of ident) git(engine, a);

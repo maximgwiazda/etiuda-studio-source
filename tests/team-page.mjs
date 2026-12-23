@@ -157,6 +157,8 @@ function world(o) {
     .concat({ invite: "declined", address: "declined@example.test", at: NOW - 8 * H, mail: "failed", mailAt: NOW - 8 * H, declined: true });
   if (o && o.again) confirms.splice(2, 3, { ask: "c3", person: person("8"), name: "Iga Moss", address: "iga@example.test", at: NOW - H, again: true });
   if (o && o.pictures) Object.assign(confirms[0], { name: "Cara Voss", person: person("7") });
+  if (o && o.made) facts.made = o.made;
+  if (o && o.listed) list.push({ person: person("a"), name: "Ada Lark", address: o.listed, signedIn: "2026-12-01" });
   return { pictures: (o && o.pictures) || null, catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), mailFrom: o && o.from, invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
@@ -959,6 +961,37 @@ const LEGS = {
       await page.close();
     }
     check(Object.values(f).every(Boolean), "tp34 someone who left the team and asks to join it again waits in a group of their own, with Admit and Decline and nothing about their address", { f, seen });
+  },
+  async tp35(browser) {
+    const f = {}, seen = {}, at = Date.UTC(2025, 11, 21, 12);
+    const head = async (o) => {
+      const { page, errors } = await boot(browser, o);
+      const got = await page.evaluate(() => { const c = document.querySelector("#main [data-tp-settings] > .ch"), m = c && c.querySelector("[data-tp-made]");
+        const h = c && c.firstElementChild.getBoundingClientRect(), r = m && m.getBoundingClientRect(), box = c && c.getBoundingClientRect();
+        return { said: m ? m.textContent.replace(/\u00a0/g, " ") : null, sameLine: !!r && r.top < h.bottom, fromRight: r ? Math.round(box.right - r.right) : null,
+          clash: !!r && r.left < h.left - 1, across: document.documentElement.scrollWidth - window.innerWidth }; });
+      await page.evaluate(() => { const c = document.querySelector("#main [data-tp-settings]"); if (c) c.scrollIntoView({ block: "center" }); });
+      await shot(page, "made-" + (o.tag || "x"));
+      await page.close();
+      f.errors = f.errors !== false && errors.length === 0;
+      return got;
+    };
+    seen.listed = await head({ made: { at, by: "ada@example.test" }, listed: "Ada@Example.test", tag: "listed" });
+    seen.own = await head({ made: { at, by: "zed@example.test", name: "Zed Vale" } });
+    seen.day = await head({ made: { at } });
+    seen.by = await head({ made: { by: "boss@example.test" }, tag: "by" });
+    seen.none = await head({});
+    seen.pl = await head({ made: { at, by: "boss@example.test" }, pl: true, tag: "pl" });
+    seen.wide = await head({ made: { at, by: "ada@example.test" }, listed: "ada@example.test", pl: true, size: [900, 560], tag: "narrow-listed" });
+    seen.narrow = await head({ made: { at, by: "bartholomew.wisniewski.de.la.fontaine@a-long-company-name.example.test" }, pl: true, size: [900, 560], tag: "narrow" });
+    f.listed = seen.listed.said === "Created 21 Dec 2025 by Ada Lark, ada@example.test" && seen.listed.sameLine && seen.listed.fromRight <= 24;
+    f.own = seen.own.said === "Created 21 Dec 2025 by Zed Vale, zed@example.test";
+    f.day = seen.day.said === "Created 21 Dec 2025";
+    f.by = seen.by.said === "Created by boss@example.test";
+    f.none = seen.none.said === null;
+    f.pl = seen.pl.said === "Utworzono 21 gru 2025 z konta: boss@example.test";
+    f.narrow = !!seen.narrow.said && seen.narrow.across <= 0 && !seen.narrow.clash && seen.narrow.fromRight >= 0;
+    check(Object.values(f).every(Boolean), "tp35 the head of Team settings says when the team was made and under which account, by what is known", { f, seen });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

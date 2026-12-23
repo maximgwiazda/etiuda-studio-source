@@ -1183,7 +1183,7 @@ async function planPinMove(root, changed, base, gf) {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  const repo = [process.env.ETIUDA_ENGINE_REPO, path.resolve(root, "..", "etiuda"), path.join(root, "scratch", "engine-mirror.git")]
+  const repo = [process.env.ETIUDA_ENGINE_REPO, path.resolve(root, "..", "etiuda-desk"), path.join(root, "scratch", "engine-mirror.git")]
     .find(d => d && fs.existsSync(d) && F.gitText(d, ["rev-parse", "--git-dir"]).status === 0);
   if (!repo) return no("no engine repository to read both pins in");
   for (const pin of [oldPin, newPin]) if (!F.hasCommit(repo, pin)) return no("the engine repository at " + repo + " has no commit " + pin);

@@ -1015,12 +1015,6 @@ body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.
 .strip.ask>span{white-space:nowrap}
 .strip.ask input.field{width:104px;flex:0 0 auto}
 
-/* A FIELD WITH A FIXED SUFFIX (board 18): the .ec after a file name's stem, as the strip above keeps a
-   span beside its date fields. The two .mono rules that let a path wrap (the cover's and Settings') would
-   break the suffix, so it is nowrap here, and the field takes what the row has left. */
-.fname{display:flex;align-items:center;gap:6px;width:100%;min-width:0}
-.fname input.field{width:auto;flex:1 1 0;min-width:0}
-#dlg .kv .fname span.mono,.lsw .fname span.mono{white-space:nowrap;overflow-wrap:normal;flex:0 0 auto}
 
 /* THE REVIEW QUEUE'S SHAPES (board 539: the queue frame E). Every one of them is a shape the canvas
    already draws somewhere else, given a name here because the queue is the screen the canvas never
@@ -1280,33 +1274,34 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
   .st-foot{padding:10px 18px}
 }
 
-/* THE DECLARED LANGUAGES, board 579. A LIST OF ROWS AND NOT A TABLE, which is the one structural
-   decision here: two of the three things a row can carry - the sentence about a language this
-   build cannot read, and the block a removal opens - span the row's whole width and belong to
-   the row above them. A table cell that spanned every column would be a second <tr> pretending
-   to belong to the first, and the intents table next door shows what that costs. Every rule
-   below is a .pane's own padding, the canvas's line and one of her type sizes; nothing here
-   invents a colour, a radius or a weight.
-
-   AND NOTHING HERE IS RED. The cards table's awaiting row is a dashed edge and the lint's two
-   severities are told apart by weight and ground, because the canvas has no hue for severity
-   anywhere; a first one is a decision for the vendor's eye. So the hard sentence is full-weight ink
-   against the dim notes around it, and the removal's block is .dashed, hers. */
-.ls>div{border-top:1px solid var(--line);padding:9px 14px}
-.ls>div:first-child{border-top:0}
-.ls .lsk{width:26px;flex:0 0 auto;font-weight:600;color:var(--ink)}
-.ls .lsm{font-size:14px}
-.ls .lsn{font:12.5px var(--sans);color:var(--dim);white-space:nowrap}
-.ls .lss{font-size:12.5px;color:var(--dim);margin:5px 0 0;max-width:66ch}
-.ls .lss.hard{color:var(--ink);font-weight:600}
-.ls .lsf{width:96px;flex:0 0 auto}
-.ls .lsgo{margin:8px 0 2px;padding:10px 12px}
-.ls .lsgo p{margin:0 0 6px;font-size:12.5px;color:var(--dim)}
-.ls .lsgo p.lsh{font-size:13.5px;color:var(--ink);font-weight:600}
-.ls .lsgo p.lsc{gap:18px;color:var(--ink)}
-/* A LANGUAGE'S ROW WRAPS ITS CONTROLS RATHER THAN RUNNING PAST ITS PANE: the primary's row
-   carries a chip more than the others and put Remove 37px outside the pane at 1280. */
-.ls>div>.row2:first-child{flex-wrap:wrap;row-gap:6px;justify-content:flex-end}
+/* CATALOG DETAILS, board 579: Settings' cards and rows with the designer's values. The pane under #main scrolls, not the
+   page, so a repaint keeps the place. */
+.sxp.cd{display:block;height:auto}
+.cd .sx-page{overflow:visible;padding:16px var(--app-pad) 96px}
+body[data-discs] #main .cd .sx-page{padding-right:var(--app-pad)}
+.cd .sx-page h2{margin-bottom:14px}
+@media (min-width:1700px){ .cd .sx-all{columns:2} }
+.cd .cd-code{font:600 12.5px/20px var(--sans);color:var(--dim);width:auto}
+.sxp.cd .sx-row .t b .chip{margin-left:6px;font-weight:400;vertical-align:1px;color:var(--dim)}
+.sxp.cd .sx-row .c{flex-wrap:nowrap}
+.sxp.cd .cd-add{grid-template-columns:1fr}
+.sxp.cd .sx-row .c>.btn.cd-ic{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+/* an unreadable language's sentence in full ink: it is no passing note */
+.sxp.cd .sx-row .t small .hard{display:block;color:var(--ink);font-weight:600}
+.cd input.field.cd-name{width:min(300px,26vw)}
+.cd .cd-v{font-size:14px;line-height:20px;white-space:nowrap}
+/* a path is whole: it wraps, never cut */
+.cd .cd-path{color:var(--ink);overflow-wrap:anywhere}
+.cd .cd-warn,.cd .cd-bad{color:var(--warn)}
+.sxp.cd .sx-row .t .cd-bad{display:block;font-size:13px;line-height:19px}
+.cd .ct-list{margin:0}
+.cd .ct-row .nm{line-height:20px}
+.cd .ct-row .why{font-size:13px;line-height:19px}
+.dlg.bub .cd-f{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+.dlg.bub .cd-f input{flex:1;min-width:0}
+.dlg.bub .cd-two{display:grid;grid-template-columns:72px 1fr;gap:10px;margin:0 0 6px}
+.dlg.bub .cd-two label{display:grid;gap:4px;font-size:12.5px}
+.dlg.bub .cd-two input{width:100%;box-sizing:border-box}
 /* A held button wears the engine's own disabled weight (.tab-add:disabled, .field-clear). */
 .foot .btn[disabled],#bulk .btn[disabled],#findHead .btn[disabled]{opacity:.35;cursor:default}
 /* A REFUSED ANSWER'S LIST OF KEYS AND THE STATISTICS FOLDER'S PATH BREAK where they must,
@@ -1351,11 +1346,6 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
    it could, a three-language segment wrapped into a square on a 1624px window. A basis of 180px
    makes the hypothetical sum honest, so free space is positive until the row is genuinely full
    and the segment keeps its content width until then. */
-
-/* THE PATHS ON THE SETTINGS SCREEN WRAP RATHER THAN RUN OFF THE PANE. .mono is nowrap, which is
-   right of a date and of an edition and wrong of a folder: a cut path is a lie, and this is the
-   one screen whose whole business is telling a person where their catalog is. */
-.lsw .mono{white-space:normal;overflow-wrap:anywhere}
 
 /* THE DISCS IN THE CORNER (board 616, the four open questions settled
    against the designer's eighteen frames). THE GEOMETRY IS HERS, measured on her
@@ -2641,6 +2631,10 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 :root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
 .edw .foot .ed-acts [data-act=card-del],.edw .foot [data-act=tw-del],.edw .foot [data-act=vr-del]{color:#c44;border-color:currentColor}
+.edw .foot [data-act=tw-del][disabled]{color:var(--dim);opacity:.55}
+.edw .foot .tw-why{flex:1 1 0;min-width:9em;font-size:13px;line-height:1.2;color:var(--dim)}
+.edw .foot .tw-why[hidden]{display:none}
+.edw .foot .tw-why:not([hidden])+.spacer{display:none}
 .edw .ce-name .chip{margin-left:6px}
 /* THE EDITORS' HOST (board 1018, piece G; ui/app.js paintEds): the desk's stack in violet. The windows stand on the host's own
    coordinates, which ui/app.js works out with editor-stack.js and writes as left, top, width, max-height and a scale; nothing here
@@ -4030,7 +4024,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .gcard.tm-members{padding-bottom:0;overflow:hidden}
 .tm-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 44px;padding:0 20px 8px}
 .tm-sets{overflow:hidden}
-.tm-sets>.ch{padding:14px 20px 4px}
+.tm-sets>.ch{padding:14px 20px 4px;flex-wrap:wrap;row-gap:2px;align-items:baseline}
+.tm-sets>.ch>span{flex:1 0 auto}
+.tm-made{font-size:12.5px;font-weight:400;color:var(--dim);min-width:0;overflow-wrap:anywhere}
 .tm-set{display:flex;align-items:center;gap:12px;padding:10px 0;min-width:0;border-top:1px solid var(--line)}
 .tm-set:nth-child(-n+2){border-top:0}
 .tm-set>.ic{width:17px;height:17px;color:var(--dim);flex:none}

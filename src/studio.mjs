@@ -46,7 +46,7 @@ import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
 import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
 import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile, folderHere, placesOf, placeFor, askedOf, askedLetIn, askedDoorDesks,
-  REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam, relayTeams } from "./team-store.mjs";
+  REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam, relayTeams, madeOf } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags, flagDigest, passedEntries,
@@ -136,7 +136,7 @@ const LANG_LAST_REFUSAL = "{CODE} is the only language this catalog declares, an
 const LANG_GOING_REFUSAL = "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Ask again to remove it.";
 /* Said only when an archived edition still holds text in this language,
    so the sentence above would be false. */
-const LANG_GOING_HELD_REFUSAL = "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.";
+const LANG_GOING_HELD_REFUSAL = "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Published revisions keep the text they were published with, and the removal can be undone from the list of changes in the Publish window, until the next publish. Ask again to remove it.";
 const LANG_PRIMARY_REFUSAL = "every reply must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.";
 
 
@@ -287,13 +287,16 @@ function langUses(draft, code) {
   const vars = variablesOf(draft).filter(d => d && Array.isArray(d.rules) && d.rules.some(r => r && inLang(r.write, code))).length;
   /* The same predicate the clearing uses, so the confirmation cannot name a number the act then disproves. */
   const pins = cards.filter(c => c.lockLang === code).length; /* plant:f2-pins */
+  /* The greeting's phrases, the ignored words and the draft's revision note, which go with the language too. */
+  const many = (v) => (Array.isArray(v) ? v.filter(x => String(x || "").trim()).length : v ? 1 : 0);
   return {
     code,
     cards: cards.filter(c => inLang(c.title, code) || inLang(c.body, code)
                              || inLang(c.note, code)).length,
     titles, bodies, notes, intents, cats, vars, pins,
-    greet: !!(draft.greet && draft.greet[code]),
-    stop: !!(draft.stop && draft.stop[code]),
+    greet: many(draft.greet && draft.greet[code]),
+    stop: many(draft.stop && draft.stop[code]),
+    revNotes: inLang(draft.notes, code) ? 1 : 0,
     total: titles + bodies + notes + intents + cats + vars,
   };
 }
@@ -4032,7 +4035,16 @@ function changeOf(before, after, same, at) {
 }
 function journal(home, did, before, after, F, at, when) {
   const same = sameOf(F);
-  const change = changeOf(before, after, same, at);
+  let change = changeOf(before, after, same, at);
+  /* `notes` is no change against an edition (NOT_OTHER), yet a language removed takes the draft's own note with it, and Undo puts it back. */
+  if (!same(before.notes, after.notes)) {
+    change = change || { cards: [], facts: null, other: null, order: null };
+    const o = change.other || { keys: [], was: {}, now: {} };
+    const was = Object.assign({}, o.was), now = Object.assign({}, o.now);
+    if (before.notes !== undefined) was.notes = copyOf(before.notes);
+    if (after.notes !== undefined) now.notes = copyOf(after.notes);
+    change.other = { keys: o.keys.concat("notes").sort(), was, now };
+  }
   if (!change) return true;
   const { cards, facts, other, order } = change;
   return changesEdit(home, (j) => {
@@ -5664,6 +5676,8 @@ async function removeLang(dir, code, opts) {
     for (const c of draft.cards || []) if (c.lockLang === code) delete c.lockLang; /* plant:f2-pin */
     if (draft.greet) delete draft.greet[code];
     if (draft.stop) delete draft.stop[code];
+    /* A revision note a draft carries goes too: the pinned reader refuses one in a language the catalog no longer declares. */
+    if (draft.notes) { delete draft.notes[code]; if (!Object.keys(draft.notes).length) delete draft.notes; }
     /* The variables' words in the language go too, as a reply's do; a rule left with none stays, for the desk to write nothing (rename review 7). */
     for (const d of (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []))
       for (const r of (d && Array.isArray(d.rules) ? d.rules : [])) if (r && r.write && typeof r.write === "object") delete r.write[code]; /* plant:lang-off-variables */
@@ -7469,7 +7483,8 @@ function openedPair(keyFile, secret) {
 const CARRIED_KIND = "etiuda-studio-key-carried";
 const RELAY_ROW_MAX = 64;
 /* The relay teams this Studio leads, a row each: the team, its place on the relay, the epoch its team file stands at, the relay's
-   address where it is https, and whether its catalogs are sealed. The team's key itself is the epochs' row. */
+   address where it is https, whether its catalogs are sealed, and when and under which address it was made. The team's key itself is the
+   epochs' row. */
 function relayRowsCarried(rows) {
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
@@ -7480,6 +7495,7 @@ function relayRowsCarried(rows) {
     const built = { team, rt, epoch };
     if (typeof row.url === "string" && /^https:\/\//.test(row.url)) built.url = row.url;
     if (typeof row.sealed === "boolean") built.sealed = row.sealed;
+    if (madeOf(row.made)) built.made = madeOf(row.made);
     /* The former signing key that still leads it, where one does (src/replace-keys.cjs). */
     if (/^[0-9a-f]{64}$/.test(String(row.lead))) built.lead = row.lead;
     /* What the relay had taken of that team, so the next computer waits for it (src/relay.mjs handedMirror). */

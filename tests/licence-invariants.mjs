@@ -39,8 +39,8 @@ const NAMED = []
      end counts from the Worker's next daily run (core.mjs storeEnds). The roles that token carried are kept on persons (core.mjs keepRoles), so a team's lead sees a member
      no longer given the Agent role (person/list's `agent`) and can remove them. A lead's removal so also ends every key of the person
      (bindings proved_at 0, core.mjs endedLeadKeys) until a fresh sign-in, as a customer owner's removal does. */
-  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "freed_desks", "persons", "bindings", "team_ties", "directory_cards"],
-    why: "a token without the role frees the seat it proves on a licence whose seats follow Entra, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded); a token without Etiuda.Admin ends the person's administrator's cards (core.mjs noRole)" })))
+  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "seat_stays", "freed_desks", "persons", "bindings", "team_ties", "directory_cards"],
+    why: "a token without the role frees the seat it proves on a licence whose seats follow Entra, the person's choice to stay goes with it, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded); a token without Etiuda.Admin ends the person's administrator's cards (core.mjs noRole)" })))
   /* The administrator's card refused for want of Etiuda.Admin ends every card of its person, on any key (core.mjs licence/admin and
      directoryOf), so a role taken away in the directory ends that person's reads of the seats and teams at that check, not a window later. */
   .concat([{ route: "licence/admin", status: 403, reason: "no-role", tables: ["directory_cards"],
@@ -257,8 +257,8 @@ function installHook() {
     return !a || a.seen_at !== b.seen_at || a.proved_at !== b.proved_at || a.licence !== b.licence;
   }).map(() => "seat");
   /* WHAT A WAIT MAY WRITE FOR A REMOVAL: a wait by a person the company no longer assigns comes after
-     their removal from its licence (tests/licence-service.mjs Q13b), so removals and stores rows may change only for a (licence, person)
-     whose desk seat on a licence following Entra went from seen to unseen in that call, and freed_desks rows only for that person's keys
+     their removal from its licence (tests/licence-service.mjs Q13b), so removals and stores rows may change, and a seat_stays row may go,
+     only for a (licence, person) whose desk seat on a licence following Entra went from seen to unseen in that call, and freed_desks rows only for that person's keys
      held there before the call. Anything else such a row says is named.
      AND A RELEASE NAMES WHAT IT FREES: a wait that releases a person's seat on a licence of their own from before
      the turn (releaseBefore: proved before the call, unproved after, on a licence not following Entra) may write freed_desks rows on that
@@ -270,6 +270,7 @@ function installHook() {
     seats: rowsOr(db, "SELECT s.person, s.licence, s.seen_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     keys: rowsOr(db, "SELECT licence, person, desk_key FROM desk_keys"),
     removals: rowsOr(db, "SELECT * FROM removals"),
+    stays: rowsOr(db, "SELECT * FROM seat_stays"),
     stores: rowsOr(db, "SELECT * FROM stores"),
     freed: rowsOr(db, "SELECT * FROM freed_desks"),
     proved: rowsOr(db, "SELECT s.person, s.licence, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
@@ -284,6 +285,10 @@ function installHook() {
       return [...new Set([...was.keys(), ...now.keys()])].filter((k) => was.get(k) !== now.get(k)).map((k) => JSON.parse(now.get(k) || was.get(k))); };
     const off = [];
     for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person)) if (!gone.has(r.licence + "|" + r.person)) off.push("removals " + r.licence);
+    /* A removal's staying choice only ever goes: a row written or changed there is named whoever it is for. */
+    const stayed = new Set(post.stays.map((r) => JSON.stringify(r)));
+    for (const r of changed(pre.stays, post.stays, (x) => x.licence + "|" + x.person))
+      if (stayed.has(JSON.stringify(r)) || !gone.has(r.licence + "|" + r.person)) off.push("seat_stays " + r.licence);
     let desk = null; try { desk = JSON.parse(String(body)).desk; } catch { desk = null; }
     const mine = (post.desks || []).filter((d) => typeof desk === "string" && d.desk_key === desk).sort((a, b) => b.signed_at - a.signed_at)[0];
     const waiter = mine ? mine.person : null;
@@ -400,7 +405,7 @@ async function parent() {
      a wait on their own licence by a person the company no longer assigns comes after their
      removal from the company's licence, which writes removals, freed_desks and stores, as a no-role does (tests/licence-service.mjs Q13b):
      admitted only where they serve that removal (store.left). */
-  const WAIT_ROWS = ["persons", "persons.owner_seen", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
+  const WAIT_ROWS = ["persons", "persons.owner_seen", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "seat_stays", "freed_desks", "stores"];
   /* By ruling ("Join is the only way (board 1017). Nobody is put on a team or a licence at sign-in by another
      person's act alone") no sign-in takes an invitation, so a wait never writes admits, admitted_by or invites: the earlier allowance
      for a wait that took one (R12) is gone, and the control below now holds that none did (store.taken still reads the call's rows). */

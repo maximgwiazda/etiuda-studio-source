@@ -458,6 +458,10 @@ function knock(S, lab, P, d, cert) {
 /* ---- the run ----------------------------------------------------------------------------------------------------------------- */
 
 const desks = [];
+/* One look of a waiting desk, a quarter of a second after the last: each opens sessions, the relay takes 64 of a person in five minutes, and its
+   clock stands still here, so a slow computer's looks would use them up. */
+const look = async (ch) => { await wait(250); await settle(ch); };
+
 /** One kind's row, ie2k to ie8k, against the lead world S. Stops after `stopAt` where given (the plants' child). */
 async function oneKind(S, lab, kind, address, stopAt) {
   const k = kind, P = person(kind, kind === "v" ? "orla" : "teodor", address);
@@ -532,13 +536,13 @@ async function oneKind(S, lab, kind, address, stopAt) {
   desks.push(D);
   D.ch.start(); await settle(D.ch);
   const reqAt = "desks/" + P.who.keyId + "/join.json";
-  const reached = await S.focusUntil(async () => { await settle(D.ch); return /^[0-9a-f]{32}$/.test(D.door.inv) && !!read(S.mirror, reqAt); }, 6);
+  const reached = await S.focusUntil(async () => { await look(D.ch); return /^[0-9a-f]{32}$/.test(D.door.inv) && !!read(S.mirror, reqAt); }, 6);
   check(reached, "ie6" + k + " the desk knocks at the door the service handed it, with the service's certificate, and its request reaches Studio's mirror named by"
     + " the relay: " + short({ door: D.door.inv, inMirror: !!read(S.mirror, reqAt), said: D.said.slice(-3) }));
   /* ie7: let in at the relay door with nobody acting. */
   const store = () => S.world.store(S.rt);
   const answered = () => !!D.door.inv && S.world.entries(S.rt).some(([key, v]) => key.startsWith("blob:") && v.place === "answer:" + D.door.inv);
-  const letIn = await S.focusUntil(async () => { await settle(D.ch); return S.admitted.indexOf(P.who.keyId) >= 0 && answered() && !!store() && !!store().get("dev:" + P.who.keyId); }, 8);
+  const letIn = await S.focusUntil(async () => { await look(D.ch); return S.admitted.indexOf(P.who.keyId) >= 0 && answered() && !!store() && !!store().get("dev:" + P.who.keyId); }, 8);
   check(letIn, "ie7" + k + " the desk is let in at the relay door with no further act by anyone: Studio's watch admits it, writes joined at its door id and enrols its"
     + " key at the relay; " + (letIn ? "it is" : "NOT LET IN AT THE RELAY DOOR") + ": "
     + short({ admitted: S.admitted.indexOf(P.who.keyId) >= 0, joinedAtDoor: answered(), enrolled: !!store() && !!store().get("dev:" + P.who.keyId),
@@ -546,7 +550,7 @@ async function oneKind(S, lab, kind, address, stopAt) {
   /* ie8: the catalog arrives. */
   let edition = null, names = [];
   const arrived = async () => {
-    await settle(D.ch);
+    await look(D.ch);
     names = (fs.existsSync(D.mirror) ? fs.readdirSync(D.mirror) : []).filter((n) => /\.ec$/i.test(n));
     const key = P.held.get(1) || null;
     edition = null;
@@ -589,8 +593,8 @@ async function removedStaysOut(S, lab) {
     const D = knock(S, lab, two.P2, two.d, two.cert);
     desks.push(D);
     D.ch.start(); await settle(D.ch);
-    reached = await S.focusUntil(async () => { await settle(D.ch); return /^[0-9a-f]{32}$/.test(D.door.inv); }, 6);
-    admitted = await S.focusUntil(async () => { await settle(D.ch); return S.admitted.indexOf(two.P2.who.keyId) >= 0; }, 2);
+    reached = await S.focusUntil(async () => { await look(D.ch); return /^[0-9a-f]{32}$/.test(D.door.inv); }, 6);
+    admitted = await S.focusUntil(async () => { await look(D.ch); return S.admitted.indexOf(two.P2.who.keyId) >= 0; }, 2);
   }
   let kept = {};
   try { kept = JSON.parse(fs.readFileSync(at, "utf8"))[S.teamId] || {}; } catch { kept = {}; }
@@ -616,7 +620,7 @@ async function quietMember(S, lab) {
     desks.push(D);
     D.ch.start(); await settle(D.ch);
     const answered = () => !!D.door.inv && S.world.entries(S.rt).some(([key, v]) => key.startsWith("blob:") && v.place === "answer:" + D.door.inv);
-    letIn = await S.focusUntil(async () => { await settle(D.ch); return S.admitted.indexOf(P.who.keyId) >= 0 && answered(); }, 8);
+    letIn = await S.focusUntil(async () => { await look(D.ch); return S.admitted.indexOf(P.who.keyId) >= 0 && answered(); }, 8);
   }
   check(!!inv && !inv.error && !!one && join.status === 200 && join.body && join.body.state === "accepted" && !!cert && !!d && letIn,
     "ie10 a member whose last interactive sign-in is forty days old, placed by their own Join and seated by a quiet renewal, is let in at the door with"

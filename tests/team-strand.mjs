@@ -10,9 +10,9 @@
  * 974c11b  with two catalogs and no team, the same press makes the team the same way, with no question about which catalog
  *          (was: the same cover opened; before that, it asked which catalog)
  * 974c13   taking the only catalog off a sealed relay team leaves Catalog details matching the disk:
- *          no Part way off, no Writes to row (was: it read no folder chosen yet), and Publish opens the catalog's Team page (was: the place cover)
+ *          no Part way off, no team row (was: it read no folder chosen yet), and Publish opens the catalog's Team page (was: the place cover)
  * 974c13b  the same, while a second catalog stays on the team
- * 974c13e  a team act failing after its team file lands leaves no stale Part way off or Writes to row
+ * 974c13e  a team act failing after its team file lands leaves no stale Part way off or team row
  * 974c12   a project with no editions on a relay team (made on its own, the catalog joined by chooseTeam; was startRelayTeam on the project): the Team section names the first publish
  *          and offers its press
  * 974c12d  an admitted desk whose team lists a catalog with no edition says it waits for the lead's
@@ -217,14 +217,14 @@ async function main() {
     });
     P.paintProjectSettings();
     const before = mainHtml();
-    check(/Etiuda(?:'|&#39;)s servers/.test(before) && /data-act="team-catalog-leave"/.test(before),
-      id + " before the press, Catalog details names the relay and offers taking off");
+    check(/data-team-row=/.test(before) && /data-act="team-catalog-leave"/.test(before),
+      id + " before the press, Catalog details names the team and offers taking off");
     await P.ACTS["team-catalog-leave"](attr({ "data-dir": dir, "data-team": teamId, "data-cat": catId }));
     await P.ACTS["do-team-catalog-leave"]();
     const after = mainHtml();
     check(!/Part way off/.test(after), id + " after taking off, no Part way off remains");
-    check(!/Writes to/.test(after) && !/Etiuda(?:'|&#39;)s servers/.test(after),
-      id + " after taking off, Catalog details has no Writes to row (was: it read no folder chosen yet)");
+    check(!/data-team-row=/.test(after),
+      id + " after taking off, Catalog details names no team for the catalog");
     if (second) check(!/also carries/.test(after), id + " the other catalog is not still named as carried from a stale row");
     Object.assign(P.__get("API"), { publishPlan: async () => ({ error: null, dir, name: "Lantern", rev: 0, next: 1, langs: ["en"], lint: { errors: 0, warnings: 0, rows: [] }, signing: { opens: true }, teams: [] }) });
     await P.ACTS.publish();
@@ -276,8 +276,8 @@ async function main() {
     const afterLeave = homeLeave.node("#main").innerHTML;
     check(!/Part way off/.test(afterLeave),
       "974c13e leave failing after its team file lands leaves no stale Part way off row");
-    check(!/C:\\quay/.test(afterLeave) && !/Writes to/.test(afterLeave),
-      "974c13e leave failing after its team file lands leaves no stale Writes to row");
+    check(!/C:\\quay/.test(afterLeave) && !/data-team-row=/.test(afterLeave),
+      "974c13e leave failing after its team file lands leaves no stale team row");
   });
 
   await leg("974c12", async () => {

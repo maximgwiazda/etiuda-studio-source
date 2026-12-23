@@ -513,10 +513,10 @@ async function main(argv) {
       presses: document.querySelectorAll(q + " :is(" + sel + ")").length }), PW, FOLDER_PRESSES);
     await click(PW + ' .foot [data-act="ed-x"]', 400);
     await pressWhen(page, '[data-act="section"][data-v="settings"]', { who: "tests/publish-screen.mjs 6" });
-    await settleOn(page, 'document.querySelectorAll("#main .kv").length > 0', { bound: 30000 });
+    await settleOn(page, 'document.querySelectorAll("#main .cd .sx-row").length > 0', { bound: 30000 });
     inSettings = await page.evaluate((sel) => ({
       presses: document.querySelectorAll("#main :is(" + sel + ")").length,
-      rows: Array.from(document.querySelectorAll("#main .kv")).map((r) => [(r.querySelector(".k") || {}).textContent || "", r.textContent]),
+      rows: Array.from(document.querySelectorAll("#main .cd .sx-row")).map((r) => [(r.querySelector(".t b") || {}).textContent || "", r.textContent]),
     }), FOLDER_PRESSES);
   } finally { await folderWin.shut(); }
   check(onCover.up && onCover.presses === 0 && inSettings.presses === 0

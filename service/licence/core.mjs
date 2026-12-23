@@ -1562,6 +1562,10 @@ function makeService(o) {
       + preTurnQ(q, false, person, ent) + ") AND " + cond(q),
   ];
   const statementOf = (db, build) => { const q = params(); const sql = build(q); return db.prepare(sql).bind(...q.values); };
+  /* A REMOVAL TAKES THE PERSON'S CHOICE TO STAY ON THAT LICENCE (seat_stays), in the removal's batch and on its condition `cond(q)`: let in
+     again, they stand by their day of seating alone, the first one until the removal is cleared away. A team left, a sign-out or a seat moved by a sign-in is no removal. */
+  const stayGone = (person, licence, cond) => q => "DELETE FROM seat_stays WHERE person = " + q(person) + " AND licence = " + q(licence)
+    + (cond ? " AND " + cond(q) : "");
   /* Why a tenant's person holds what they hold, named in the answer: their own licence while unassigned, or the company's though they own one. */
   /* ASSIGNED MEANS GIVEN A SEAT (the coordinator's reading of the rule, 2026-11-13): Etiuda.Agent or Etiuda.Lead. The Administrator's
      role alone holds no seat, so its holder keeps, and reaches, what they bought before the turn. */
@@ -2835,7 +2839,8 @@ function makeService(o) {
       db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND licence = ?2" + UNSPENT).bind(person, licence, spend.digest), /* plant:no-role-free */
       freedPlaces(db, "person = ?1 AND licence = ?2 AND NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?3) AND " + NOBODY_ELSE_ON_KEY, [person, licence, spend.digest], now), /* plant:no-role-freed */
       db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?2 AND licence = ?1" + UNSPENT).bind(licence, person, spend.digest),
-      freedLeadKeys(db, person, licence, now, "NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?4)", [spend.digest])]
+      freedLeadKeys(db, person, licence, now, "NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?4)", [spend.digest]),
+      statementOf(db, stayGone(person, licence, unspent(spend)))]
       .concat(held ? [removalStamp(db, licence, person, now)] : []) /* plant:removal-entra */
       .concat(roles === undefined ? [] : [db.prepare("UPDATE persons SET roles = ?2 WHERE person = ?1" + UNSPENT).bind(person, roles, spend.digest)])
       /* A token without Etiuda.Admin ends every administrator's card of the person, on any key (directoryOf). */
@@ -2866,7 +2871,8 @@ function makeService(o) {
     if (held !== undefined && held !== null && row.id !== held) return otherAccount(); /* plant:key-held-entra */
     /* A person who keeps no seat role and moves to their own licence leaves the company's: their seat is the one row that moves, and bindPerson
        frees its keys. A sign-in refused for no seat free on their own licence writes nothing but the spent token, and the seat stays. */
-    const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, renew: !!renew, window: windowOf(row), release }, spend));
+    const also = mine ? cond => [stayGone(s.person, ent.id, cond)] : undefined;
+    const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, renew: !!renew, window: windowOf(row), release, also }, spend));
     if (!got.ok) return got.spent ? badToken() : renew && (got.displaced /* plant:seat-stay-entra-lead-refusal */ || (got.row && !(got.row.proved_at > 0))) ? signinAgain()
       : await spendOnly(c.db, spend, c.now) ? noSeat() : badToken();
     const proved = await bindPerson(c.db, b.lead, s.person, row.id, c.now, renew ? "renew" : true, b.platform, c.own); /* plant:key-proved-entra */
@@ -3423,6 +3429,7 @@ function makeService(o) {
           + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(P, mine.licence, mine.person, c.now), /* plant:free-freed */
         c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2 AND " + FREES_DESK).bind(P, mine.licence, mine.person), /* plant:free-desks */
         removalStamp(c.db, mine.licence, P, c.now, null, { cond: freesAt, vals: [mine.person] }), /* plant:removal-free-desk */
+        statementOf(c.db, stayGone(P, mine.licence, q => FREES_DESK.replace(/\?([123])/g, (m, n) => q([P, mine.licence, mine.person][n - 1])))),
         /* Their Studio keys named freed, and their keys' proofs ended, on the same condition (finding 2). */
         freedLeadKeys(c.db, P, mine.licence, c.now, keysAt, [mine.person]),
         endedLeadKeys(c.db, P, mine.licence, c.now, keysAt, [mine.person]), /* plant:free-person-ends-keys */
@@ -3611,6 +3618,7 @@ function makeService(o) {
   const removeStatements = (c, admin, L, P, stmts, key) => stmts.concat([
     c.db.prepare("DELETE FROM admits WHERE licence = ?1 AND org = ?2").bind(L, PERSON + P), /* plant:remove-admits */
     c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2").bind(L, P), /* plant:remove-admitted-by */
+    statementOf(c.db, stayGone(P, L)), /* with no seat row here too */
     /* Off every team's list here too, one they were seated beside without an admission included. */
     c.db.prepare("DELETE FROM team_key_people WHERE person = ?2 AND team IN (SELECT team FROM teams WHERE licence = ?1)").bind(L, P),
     c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, P), /* plant:remove-admin-proofs */
@@ -4294,6 +4302,7 @@ function makeService(o) {
         + " ON CONFLICT (licence, person, lead) DO UPDATE SET team = excluded.team, " + PUT_LATEST), /* plant:place-team */
       statementOf(db, q => "DELETE FROM admits WHERE org = " + q(PERSON + P) + " AND licence <> " + q(L) + " AND licence IN (" + LEFT(q) + ") AND " + done(q)), /* plant:place-left-admits */
       statementOf(db, q => "DELETE FROM admitted_by WHERE person = " + q(P) + " AND licence <> " + q(L) + " AND licence IN (" + LEFT(q) + ") AND " + done(q)), /* plant:place-left-teams */
+      statementOf(db, q => "DELETE FROM seat_stays WHERE person = " + q(P) + " AND licence <> " + q(L) + " AND licence IN (" + LEFT(q) + ") AND " + done(q)),
     ];
     /* `o.lifts`: a removal from L is lifted where the place is taken, read right after the seat, before anything below spends what `go` reads. */
     if (o.lifts) stmts.splice(1, 0, statementOf(db, q => "DELETE FROM licence_exclusions WHERE licence = " + q(L) + " AND person = " + q(P) + " AND " + done(q)));
@@ -5363,6 +5372,7 @@ function makeService(o) {
             + cond(q) + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED,
           q => "UPDATE desk_keys SET seen_at = 0 WHERE person = " + q(s.person) + " AND licence = " + q(ent.id) + " AND " + cond(q),
           q => "UPDATE seats SET seen_at = 0 WHERE person = " + q(s.person) + " AND licence = " + q(ent.id) + " AND " + cond(q), /* plant:own-left-seat */
+          stayGone(s.person, ent.id, cond),
         ].concat(held ? [q => "INSERT INTO removals (licence, person, at) SELECT " + [q(ent.id), q(s.person), q(c.now)].join(", ")
           + " WHERE NOT EXISTS (SELECT 1 FROM licences WHERE id = " + q(ent.id) + " AND owner = " + q(s.person) + ") AND " + cond(q)
           + " ON CONFLICT (licence, person) DO NOTHING"] : []); /* plant:own-left */
@@ -5780,6 +5790,7 @@ function makeService(o) {
             + "ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(person, mine.licence, c.now), /* plant:withdraw-freed */
           c.db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(person, mine.licence), /* plant:withdraw-seat */
           c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2").bind(person, mine.licence), /* plant:withdraw-desks */
+          statementOf(c.db, stayGone(person, mine.licence)),
         ];
         /* Put on a team between the reads above and here, they are left, and it is asked again. */
         try { await c.db.batch([

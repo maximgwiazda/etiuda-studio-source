@@ -96,11 +96,10 @@ function check(cond, line) {
 /* ---- Part 3, wd6: a confirmation is a question that Confirm answers ------------------------------------------------------
    Each bubble is painted from its own builder with the least state it reads. Its heading must be the table's: some key ending in
    "?" whose English, filled, is the English heading and whose Polish, filled, is the Polish one, itself ending in "?"; its presses
-   must be the table's Cancel then Confirm, in that order, and the Confirm must carry the act the entry names. The language removal
-   is drawn inside the language list's row, not by a builder of its own, and is not here.
+   must be the table's Cancel then Confirm, in that order, and the Confirm must carry the act the entry names.
    wd6b counts them independently: every Confirm press in the page's sources, by the act its button carries, must be some entry's
    act, save the forms whose Confirm submits what was typed or ticked (New team, Rename, Add people), the team leader picker's, whose Confirm
-   submits the person chosen, the acts on one person in the Administration tab, the language row's and the naming bubble's,
+   submits the person chosen, the acts on one person in the Administration tab, the file name's and the naming bubble's,
    which are not questions. */
 {
   const table = (() => {
@@ -125,6 +124,9 @@ function check(cond, line) {
     ["archive a proposal", "stkAboveHtml", "stk-above-yes", () => ({}), [{ aboveEngine: false }]],
     ["close Studio over unsaved editors", "studioCloseCoverHtml", "studio-close-go", () => ({})],
     ["replace the keys", "keysReplaceCoverHtml", "keys-replace-go", () => ({ keysAsk: { apart: [] } })],
+    ["remove a language", "langRemoveCoverHtml", "lang-go", () => ({ langGoing: "pl", open: { langs: { rows: [{ code: "pl", name: "Polski", cards: 1, intents: 0, cats: 0, held: false }] } } })],
+    ["make a language the primary", "langPrimaryCoverHtml", "lang-primary-go", () => ({ langPrimary: { lang: "pl", lacking: 1, lackingIntents: 0, lackingCats: 0 },
+      open: { langs: { rows: [{ code: "pl", name: "Polski" }] } } })],
   ];
   const paint = (lang, fn, state, args) => {
     const P = loadPage({ api: {}, uiLang: lang }).page;
@@ -150,18 +152,18 @@ function check(cond, line) {
   /* wd6b: the Confirm presses of the page's sources, each by the nearest act before it, against the entries' acts. */
   const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui");
   /* adm-act-go and og-act-go: the Administration tab's and page's acts, each bubble titled by its act, not asked as a question. */
-  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "og-act-go", "lang-go", "do-team-add", "naming-accept", "tm-add-go"];
+  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "og-act-go", "file-name-set", "do-team-add", "naming-accept", "tm-add-go"];
   const sourced = [];
   for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js"))) {
     const t = fs.readFileSync(path.join(UI, f), "utf8");
     for (const m of t.matchAll(/T\("Confirm"\)/g)) {
-      const a = [...t.slice(Math.max(0, m.index - 400), m.index).matchAll(/data-act="([^"]+)"|btn\("([^"]+)"/g)].pop();
-      sourced.push(a ? a[1] || a[2] : f + ": no act");
+      const a = [...t.slice(Math.max(0, m.index - 400), m.index).matchAll(/data-act="([^"]+)"|btn\("([^"]+)"|cdGo\("([^"]+)"/g)].pop();
+      sourced.push(a ? a[1] || a[2] || a[3] : f + ": no act");
     }
   }
   const asked = sourced.filter((a) => NOT_ASKED.indexOf(a) < 0).sort().join(" ");
   const listed = [...new Set(BUBBLES.map((b) => b[2]))].sort().join(" ");
-  check(BUBBLES.length === 12 && asked === listed,
+  check(BUBBLES.length === 14 && asked === listed,
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 

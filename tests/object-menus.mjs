@@ -399,7 +399,7 @@ const CHECKS = {
     const shelf0 = P.__get("shelves")()[0];
     let tagsHtml = "";
     try { tagsHtml = String(P.__get("catRowHtml")({ t: shelf0, rows: [], all: [], open: true, named: false })); } catch (e) { tagsHtml = "threw " + e.message; }
-    const langRow = P.__get("langRowHtml")({ code: "pl", name: "Polski", primary: false, cards: 1, intents: 0, cats: 1, readable: true }, { of: { cards: 1, intents: 0, cats: 1 }, reads: "en, pl" }, 2);
+    const langRow = P.__get("langRowHtml")({ code: "pl", name: "Polski", primary: false, readable: true }, 1, 2);
     P.S.rv = { list: [{ name: "desk-a.ec", file: path.join(w.base, "share", "desk-a.ec"), ok: true, proposes: {}, pending: 1 }], inbox: path.join(w.base, "share") };
     P.paintProposalList();
     const props = w.pg.node("#main").innerHTML;

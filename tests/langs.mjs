@@ -389,31 +389,32 @@ async function main(argv) {
   const s3open = await S.openProject(s3dir);
   const s3page = loadPage({ api: {}, uiLang: "en" });
   Object.assign(s3page.page.S, {
-    open: s3open, screen: "project", section: "settings", lang: "en", langGoing: "pl", err: null,
+    open: s3open, screen: "project", section: "settings", lang: "en", langGoing: "pl", err: null, cover: "lang-rm",
   });
-  s3page.page.paintProjectSettings();
+  s3page.page.paintCover();
   const s3shown = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&").replace(/\s+/g, " ");
-  const s3html = s3shown(s3page.node("#main").innerHTML);
+  const s3html = s3shown(s3page.node("#dlg").innerHTML);
   const s3lie = /no other copy|nothing else holds a copy/i;
-  const s3backSentence = "The removal can be undone from the list of changes in the Publish window.";
+  const s3backSentence = "The removal can be undone from the list of changes in the Publish window, until the next publish.";
   checkS3(s3warn.refused === "not confirmed" && !s3lie.test(String(s3warn.message || ""))
         && !s3lie.test(s3html)
-        && /the removal can be undone from the list of changes in the Publish window/i.test(String(s3warn.message || ""))
+        && /the removal can be undone from the list of changes in the Publish window, until the next publish/i.test(String(s3warn.message || ""))
         && s3html.indexOf(s3backSentence) >= 0,
     "s3a an archived edition holds pl, so the warning drops \"no other copy\" and says the removal"
     + " can be undone from the list of changes in the Publish window: " + JSON.stringify(s3warn.message));
   const s3fresh = await S.newProject(s3root, "Never published");
+  await S.addTag(s3fresh.dir, "shelf", { en: "Held", pl: "Trzymane" });
   const s3freshWarn = await S.removeLang(s3fresh.dir, "pl");
   const s3freshOpen = await S.openProject(s3fresh.dir);
   const s3freshPage = loadPage({ api: {}, uiLang: "en" });
   Object.assign(s3freshPage.page.S, {
-    open: s3freshOpen, screen: "project", section: "settings", lang: "en", langGoing: "pl", err: null,
+    open: s3freshOpen, screen: "project", section: "settings", lang: "en", langGoing: "pl", err: null, cover: "lang-rm",
   });
-  s3freshPage.page.paintProjectSettings();
-  const s3freshHtml = s3shown(s3freshPage.node("#main").innerHTML);
+  s3freshPage.page.paintCover();
+  const s3freshHtml = s3shown(s3freshPage.node("#dlg").innerHTML);
   checkS3(/nothing else holds a copy/.test(String(s3freshWarn.message || ""))
-        && !/the removal can be undone from the list of changes in the Publish window/i.test(String(s3freshWarn.message || ""))
+        && !/the removal can be undone from the list of changes in the Publish window, until the next publish/i.test(String(s3freshWarn.message || ""))
         && s3freshHtml.indexOf("no other copy") >= 0
         && s3freshHtml.indexOf(s3backSentence) >= 0,
     "s3b a catalog with no edition still says nothing else holds a copy, the refusal frame"
@@ -463,14 +464,14 @@ async function main(argv) {
       codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent),
       chip: (document.querySelector("#main .ls .chip") || {}).textContent || "",
       chips: document.querySelectorAll("#main .ls .chip").length,
-      hard: Array.from(document.querySelectorAll("#main .ls .lss.hard")).length,
-      firstHard: (document.querySelector("#main .ls .lss.hard") || {}).textContent || "",
-      upOff: (document.querySelector('#main [data-act="lang-up"]') || {}).disabled,
+      hard: Array.from(document.querySelectorAll("#main .ls .hard")).length,
+      firstHard: (document.querySelector("#main .ls .hard") || {}).textContent || "",
+      primaryMoves: !!document.querySelector('#main [data-act="lang-up"][data-v="en"]'),
     }`);
     check(screen.codes.join(",").slice(0, 11) === "EN,PL,DE,UK" && screen.chips === 1
-          && screen.chip === "Primary" && screen.upOff === true,
+          && screen.chip === "Primary" && screen.primaryMoves === false,
       "5a the section lists every declared language in order with the first marked primary and"
-      + " its up arrow dead: " + screen.codes.length + " row(s), " + screen.chips + " chip");
+      + " no move on its row: " + screen.codes.length + " row(s), " + screen.chips + " chip");
     /* AT THIS PIN THE SENTENCE IS NOT SAID, AND THAT IS THE POINT OF IT. Until 32af894 the pin
        refused fourteen of these sixteen at load and every one of those rows carried the refusal;
        the storage is open now, the desk reads all sixteen, and a screen still promising a
@@ -489,12 +490,12 @@ async function main(argv) {
       await page.evaluate((px) => { document.querySelector("#screen").style.width = px + "px"; }, w);
       await sleep(200);
       (await state(`Array.from(document.querySelectorAll("#main .ls button"))
-        .filter(b => b.getBoundingClientRect().right > b.closest(".pane").getBoundingClientRect().right + 0.5)
+        .filter(b => b.getBoundingClientRect().right > b.closest(".sx-card").getBoundingClientRect().right + 0.5)
         .map(b => b.textContent)`)).forEach(t => pastPane.push(w + ":" + t));
     }
     await page.evaluate(`document.querySelector("#screen").style.width = ""`);
     check(pastPane.length === 0,
-      "5b1 every button on the " + screen.codes.length + " rows ends inside the pane at 1280, 1180"
+      "5b1 every button on the " + screen.codes.length + " rows ends inside the card at 1280, 1180"
       + " and 1100px: " + pastPane.length + " past it " + JSON.stringify(pastPane));
 
     /* THE CONTROL FOR 5b, AT THE LAYER WHERE 646 ACTUALLY LANDED. An empty screen would pass
@@ -595,7 +596,7 @@ async function main(argv) {
       + " before this item: " + one.seg + "px");
 
     /* AND THE SCREEN ITSELF AT A REAL 900px VIEWPORT, which is not the same question as the box
-       being 900 wide: `.cols` is a media query on the VIEWPORT, so an element squeezed inside a
+       being 900 wide: the columns follow a media query on the VIEWPORT, so an element squeezed inside a
        wide window keeps two columns while a person with a narrow window has one. Measured the
        wrong way first, and the two-column pane did clip its own buttons. */
     await page.evaluate(`document.querySelector("#screen").style.width = ""`);
@@ -612,15 +613,14 @@ async function main(argv) {
       const kids = Array.from(document.querySelectorAll("#main .ls .btn"));
       return { over: kids.filter(e => e.getBoundingClientRect().right > pane.right + 0.5).length,
                of: kids.length,
-               cols: getComputedStyle(document.querySelector("#main .cols"))
-                 .gridTemplateColumns.split(" ").length };
+               cols: Number(getComputedStyle(document.querySelector("#main .sx-all")).columnCount) };
     })()`);
-    check(narrow.cols === 1 && narrow.of > 40 && narrow.over === 0,
-      "5g and at a 900px VIEWPORT the two panes stack into one column and none of the "
+    check(narrow.cols === 1 && narrow.of > 30 && narrow.over === 0,
+      "5g and at a 900px VIEWPORT the two cards stack into one column and none of the "
       + narrow.of + " control(s) on sixteen language rows falls outside it ("
       + narrow.over + ")");
 
-    /* ---- 6. the second ask on the screen, on the row that would become the primary ----------- */
+    /* ---- 6. the second ask, a bubble at the button of the row that would become the primary ----------- */
     await page.setViewport({ width: 1300, height: 900, deviceScaleFactor: 1 });
     await press('[data-act="to-projects"]', 500);
     await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
@@ -628,24 +628,19 @@ async function main(argv) {
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
     const shotBefore = bytes(askAt);
-    await press('#main [data-act="lang-down"][data-v="en"]', 600);
-    await settleOn(page, '!!document.querySelector("#main .ls .lsgo")', { bound: 30000 });
-    const block = await state(`(() => {
-      const b = document.querySelector("#main .ls .lsgo");
-      const row = b ? b.parentElement.querySelector(".lsk") : null;
-      return { on: row ? row.textContent : "", text: b ? b.textContent : "",
-               codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent) };
-    })()`);
-    check(block.on === "PL" && /Without text in this one: 1 reply, 1 category\./.test(block.text)
+    await press('#main [data-act="lang-up"][data-v="pl"]', 600);
+    await settleOn(page, '!!document.querySelector("#dlg [data-act=lang-primary-go]")', { bound: 30000 });
+    const block = await state(`(() => ({ text: (document.querySelector("#dlg") || {}).textContent || "",
+      codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent) }))()`);
+    check(/Make Polish the primary language\?/.test(block.text) && /Without text in this one: 1 reply, 1 category\./.test(block.text)
           && block.codes.join(",") === "EN,PL" && Buffer.compare(shotBefore, bytes(askAt)) === 0,
-      "6a one press opens the block on the row that would become the primary, naming the card,"
-      + " and the file is untouched: " + JSON.stringify(block));
-    await press('#main [data-act="lang-primary-go"]', 900);
+      "6a one press asks in a bubble at that row's button, naming what lacks text, and the file is untouched: " + JSON.stringify(block));
+    await press('#dlg [data-act="lang-primary-go"]', 900);
     await settleOn(page, 'Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent).join(",") === "PL,EN"', { bound: 30000 });
     const made = await state(`Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent)`);
     check(made.join(",") === "PL,EN" && read(askAt).langs.map((l) => l.code).join(",") === "pl,en"
-          && !(await state(`!!document.querySelector("#main .ls .lsgo")`)),
-      "6b and Make it the primary moves it, on the screen and in the file: " + JSON.stringify(made));
+          && !(await state(`!!document.querySelector("#dlg [data-act=lang-primary-go]")`)),
+      "6b and Confirm moves it, on the screen and in the file: " + JSON.stringify(made));
 
     /* ---- 7. the Replies list follows the declaration (sense pass items 23 and 24) ------------
        A third language added and the list read with Polish primary: one list with no column per language, a reply's row saying

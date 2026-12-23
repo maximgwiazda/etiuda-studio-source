@@ -1626,7 +1626,7 @@
          because that is the row's first business. The band's Menu button opens the DESK's
          settings and this opens the CATALOG's; one is about this machine and the other travels
          with the folder to any machine, which is why they are two screens and not one. */
-      + railRow("settings", T("Catalog details"), S.open.langs ? S.open.langs.rows.length : "",
+      + railRow("settings", T("Catalog details"), "",
         S.section === "settings", I("settings"))
       /* With a catalog open, the way back to the door stands at the rail's foot too (the handoff's section 3). */
       + signInFootHtml();
@@ -7322,6 +7322,7 @@
     const body = EDP().edPanelHtml({ sections: sections.map((x) => ({ key: x.key, icon: x.icon, label: esc(x.label), body: x.body })),
       open: w.sec || sections[0].key, label: esc(T("Sections")) });
     const err = (S.err && !use ? edErrHtml() : "");
+    const held = !req && !isNew ? catHeld(w.id) : 0;
     return {
       title: isNew ? (req ? T("New scenario") : T("New category")) : (req ? T("Edit scenario") : T("Edit category")),
       name: t ? label(t, langs()) : "",
@@ -7331,11 +7332,15 @@
       foot: isNew
         ? '<span class="spacer"></span>' + err + '<span class="edp-status" role="status"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel"))
           + '</button><button class="btn solid" data-act="tw-create">' + I("add") + esc(T("Create")) + "</button>"
-        : '<button class="btn" data-act="tw-del">' + I("delete") + esc(T("Delete")) + "</button>" + '<span class="spacer"></span>' + err
+        : '<button class="btn" data-act="tw-del"' + (held ? ' disabled aria-describedby="twWhy' + sfx + '"' : "") + ">" + I("delete") + esc(T("Delete")) + "</button>"
+          + (req ? "" : '<span class="tw-why" id="twWhy' + sfx + '"' + (held ? ">" + esc(catHeldSaid(held)) : " hidden>") + "</span>") + '<span class="spacer"></span>' + err
           + '<span class="edp-status tw-saved" role="status">' + esc(tagWinStatus(w)) + '</span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + "</button>"
           + '<button class="btn solid" data-act="tw-save">' + esc(T("Save")) + "</button>",
     };
   }
+  /** Replies standing in category `id`, retired ones too: while there are any, its window's Delete is off and the foot says why. */
+  const catHeld = (id) => cards().filter((c) => c.shelf === id).length;
+  const catHeldSaid = (n) => T("Move or delete its replies first: {N}.", { N: n });
   /** Replies as rows, each with its category's dot; a press is the lint list's own Jump, which opens the reply's editor. */
   const edReplyRows = (list) => '<div class="edp-rows">' + list.map((c) => '<button type="button" class="edp-row ed-reply" data-act="jump" data-id="' + esc(c.id) + '">'
     + dotOf((cardById(c.id) || {}).shelf) + "<span>" + esc(c.title) + "</span></button>").join("") + "</div>";
@@ -8469,6 +8474,11 @@
     const t = tags().find((x) => x.id === w.id), s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .edw-name");
     if (s) s.textContent = tagWinStatus(w);
     if (n && t) n.textContent = label(t, langs());
+    /* a reply moved in or out while the window stands */
+    const del = document.querySelector("#edw-" + k + ' [data-act="tw-del"]'), why = document.querySelector("#edw-" + k + " .tw-why");
+    if (!del || !why) return;
+    const held = catHeld(w.id);
+    del.disabled = !!held; why.hidden = !held; why.textContent = held ? catHeldSaid(held) : "";
   }
 
   /* ---- THE EDITORS' MOTION, the desk's (src/modules/dialog.js edFlyOut and edFlyIn, motion.js animateModalHeightFrom): a minimised
@@ -9019,6 +9029,7 @@
       case "facts": return T("quick facts");
       case "variables": return T("variables");
       case "stop": return T("words search skips");
+      case "notes": return T("the revision note");
       case "sample": return T("sample mark");
       case "minEngine": return T("compatibility");
       default: return T("other detail");
@@ -10675,6 +10686,10 @@
     if (d && d.kind === "text") return { line: bulkSaid(d), size: "" };
     if (d && ["place", "tag-move", "tag-link"].indexOf(d.kind) >= 0) return { line: bulkSaid(d), size: "" };
     if (d && d.kind === "tags-delete" && d.off) return { line: bulkSaid(d), size: cards(d.off) };
+    /* A language's removal touches many replies: the line names the language, not the first of them. */
+    const codes = (o) => ((o && o.langs) || []).map((x) => x.code), kept = !d && e.other ? codes(e.other.now) : [];
+    const off = kept.length ? codes(e.other.was).filter((c) => kept.indexOf(c) < 0) : [];
+    if (off.length === 1) return { line: T("Removed the language {LANG}", { LANG: langSaid(off[0]) }), size: cs.length ? cards(cs.length) : "" };
     if (!one && e.facts) return { line: T("Edited the quick facts"), size: "" };
     if (!one && e.other) return { line: chgOtherLine(e.other), size: "" };
     const gone = cs.find((c) => c.now === null), born = cs.find((c) => c.was === null);
@@ -10853,7 +10868,7 @@
         const said = (v) => (Array.isArray(v) ? v.map((z) => (z && typeof z === "object" ? z.code || z.name || z.id || stable(z) : String(z))).join(", ")
           : v && typeof v === "object" ? Object.keys(v).sort().map((z) => z + ": " + (typeof v[z] === "string" ? v[z] : stable(v[z]))).join("; ") : v == null ? "" : String(v));
         const p = chgWords(said(was[key]), said(now[key]));
-        out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : T("Catalog"), what: "",
+        out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : T("Catalog"), what: key === "notes" ? diffField({ verb: "changed", field: key }) : "",
           run: chgRun(p.pre, p.was, p.now, p.post), key: "other:" + key });
       });
       if (e.facts) { const p = chgWords(e.facts.was, e.facts.now); out.o.push({ e, t: T("Quick facts"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "facts" }); }
@@ -10949,6 +10964,7 @@
     S.open.draft = r.draft;
     mlRebaseChanged(snap); /* plant:ml-wire-chg */
     S.open.counts = r.counts || S.open.counts; S.open.lint = r.lint || S.open.lint; S.open.awaiting = r.awaiting || S.open.awaiting;
+    if (r.langs) S.open.langs = r.langs;
     if (r.likely) S.open.likely = r.likely;
     if (r.looks) S.open.looks = r.looks;
     listedTook(r);
@@ -11165,173 +11181,132 @@
     return m ? m.replace('class="mark"', 'class="mark" focusable="false"') : "";
   }
 
-  /* ---- the project's settings, and the languages it declares (board 579) --------------------
+  /* ---- Catalog details: the catalog's own facts and the languages it declares (board 579) --------
    *
-   * A RAIL SECTION RATHER THAN A COVER, which is the designer's S2: this screen needs room for a
-   * sentence UNDER a row as well as on it. Both things it needs that room for are below.
+   * DRAWN WITH SETTINGS' OWN CARDS AND ROWS, the catalog first and its languages beside it. Every question the page asks hangs
+   * as a bubble from the button pressed, so nothing on the page moves.
    *
-   * THE ROW SAYS WHAT THE DESK WILL DO WITH THE LANGUAGE, not what we hope it will do. A build
-   * of the engine has columns for a closed set of languages and a catalog declares an open one
-   * (decision A1.3), and where the two disagree the pinned reader REFUSES the catalog outright -
-   * `v2LangProblems`, engine src/modules/catalog-v2.js at the pin, which is an error rather than
-   * a warning. So a language this build cannot read carries that sentence on its own row, in
-   * full weight rather than dim, because it is the difference between a catalog that loads and
-   * one that does not. A screen that let somebody declare a third language quietly would be a
-   * screen that breaks their desks the next morning.
-   *
-   * AND NOTHING HERE IS RED. The canvas has no hue for severity anywhere - the awaiting row on
-   * the cards table is a dashed edge and the lint's two severities are told apart by weight and
-   * ground - so the removal's warning is the canvas's own dashed block and the hard sentence is
-   * full-weight ink. The designer's frames draw both in red; the ink is the one thing here that is
-   * not hers, because a first hue on this screen is a decision for the eye to make rather than a
-   * consequence of the ruling.
+   * A language a build of the engine has no columns for says so on its own row, in full ink, since that build refuses the whole
+   * catalog (`v2LangProblems`, engine src/modules/catalog-v2.js at the pin).
    */
-  /* A COUNT IS A PAIR OF BARE NUMERALS BEHIND ITS OWN NOUN, never "{N} of {M} cards": Polish
-     puts "z" in front of the second and "z" takes the genitive, so the noun would have to
-     inflect with a number this frame cannot see. The noun is a plain plural label and what
-     follows it is arithmetic, which no language declines.
-     THE NOUN ARRIVES ALREADY SAID, as every helper's word on this screen does: a literal handed
-     to a helper that calls T() is invisible to tests/polish.mjs's 5a scan, which reads the
-     literal AT the call, and 4a counts every such indirection. */
-  function langCount(said, have, all) {
-    return '<span class="lsn">' + esc(said) + NB + '<span class="mono">' + esc(have) + "/"
-      + esc(all) + "</span></span>";
+  /** A language's name in the interface's language, else the catalog's own name for it where the platform knows no other. */
+  const cdName = (r, inside) => (langName(r.code) === String(r.code).toUpperCase() ? r.name : (inside ? langSaid : langName)(r.code));
+  /** The replies, scenarios and categories counted, each said only where there is one. */
+  const cdCounted = (replies, scenarios, cats) => [replies && C(replies, "{N} reply", "{N} replies"),
+    scenarios && C(scenarios, "{N} scenario", "{N} scenarios"), cats && C(cats, "{N} category", "{N} categories")].filter(Boolean);
+  /** What has no text in a language, from the draft in the page: the rule of src/studio.mjs's langLacking, which asks before a
+   *  language leads. */
+  function cdLacks(code) {
+    const d = S.open.draft || {}, has = (o) => !!String(((o || {})[code]) || "").trim(), tagsOf = d.tags || [];
+    return cdCounted((d.cards || []).filter((c) => !has(c.title) || !has(c.body)).length,
+      tagsOf.filter((t) => t.kind === "request" && !has(t.clause) && !has(t.topic)).length,
+      tagsOf.filter((t) => t.kind === "shelf" && !has(t.label)).length).join(", ");
+  }
+  /** Everything Remove takes: the counts are src/studio.mjs's langUses, the act's own. */
+  function cdGoes(r) {
+    return cdCounted(r.cards, r.intents, r.cats).concat([r.vars && C(r.vars, "{N} variable", "{N} variables"),
+      r.greet && C(r.greet, "{N} greeting", "{N} greetings"), r.stop && C(r.stop, "{N} word that search skips", "{N} words that search skips"),
+      r.revNotes && T("the revision note")].filter(Boolean)).join(", ");
+  }
+  const cdBtn = (act, said, glyph, more) => '<button class="btn sm" data-act="' + act + '"' + (more || "") + ">"
+    + (glyph ? I(glyph) : "") + esc(said) + "</button>";
+  /* A CHANGE THAT COULD NOT BE SAVED IS SAID IN ITS OWN ROW: `S.cdSaid` names the row for the error standing, and an error said
+     by anything else is no row's. */
+  const cdSaidIn = () => (S.cdSaid && S.err && S.cdSaid.err === S.err && !S.cover ? S.cdSaid.row : "");
+  function cdFail(row, err) { S.err = err; S.cdSaid = { row, err }; paintMain(); }
+  /** One row: its glyph or language code, its name and lines, its buttons at the right, and anything under both. */
+  function cdRow(k, mark, title, lines, ctl, sub, attrs) {
+    const bad = cdSaidIn() === k ? '<span class="n cd-bad" role="alert">' + esc(T("Not saved.") + " " + errText()) + signInBeside() + "</span>" : "";
+    return '<div class="sx-row" data-row="' + esc(k) + '"' + (attrs || "") + ">" + mark + '<div class="t">' + (title ? "<b>" + title + "</b>" : "")
+      + (lines || []).filter(Boolean).map((line) => "<small>" + line + "</small>").join("") + bad + "</div>"
+      + '<div class="c">' + (ctl || "") + "</div>" + (sub ? '<div class="sx-sub">' + sub + "</div>" : "") + "</div>";
   }
 
-  function langRowHtml(r, L, n) {
-    const arrow = (act, said, glyph, off) => '<button class="btn sm" data-act="' + act
-      + '" data-v="' + esc(r.code) + '"' + (off ? " disabled" : "") + ' title="' + esc(said)
-      + '" aria-label="' + esc(said) + '">' + I(glyph) + "</button>";
-    const going = S.langGoing === r.code;
-    const heading = S.langPrimary && S.langPrimary.lang === r.code ? S.langPrimary : null;
-    /* THE REMOVAL IS IN PLACE (the designer's R1) AND ITS BLOCK IS THE CANVAS'S OWN .dashed. A cover
-       asking for the code to be typed was the alternative and it is a pattern borrowed from
-       destroying a production database: this is a draft on the person's own disk that their own
-       backup protects. What it does carry is the counts rather than the word
-       "permanently": the text it will discard, and the cards whose language pin it will
-       clear. They are the numbers src/studio.mjs will act on, not a second count. */
-    const warn = going
-      ? '<div class="dashed lsgo"><p class="lsh">' + esc(T("Remove {LANG} and its text?", { LANG: r.name })) + "</p>"
-        + "<p>" + esc(r.held ? T("A published revision keeps a copy of it.") : T("This catalog has no other copy of it.")) + "</p>"
-        + "<p>" + esc(T("The removal can be undone from the list of changes in the Publish window.")) + "</p>"
-        + '<p class="row2 lsc">' + langCount(T("Replies"), r.cards, L.of.cards)
-        + langCount(T("Scenarios"), r.intents, L.of.intents)
-        + langCount(T("Categories"), r.cats, L.of.cats)
-        + (L.of.vars ? langCount(T("Variables"), r.vars | 0, L.of.vars) : "")
-        /* words: placeholder */
-        + langCount(T("Pinned replies"), r.pins, L.of.cards) + "</p>"
-        + '<div class="row2"><button class="btn sm" data-act="lang-keep">' + esc(T("Cancel")) + "</button>"
-        + '<button class="btn sm" data-act="lang-go" data-v="' + esc(r.code)
-        + '">' + I("delete") + esc(T("Confirm")) + "</button></div>"
-        + "</div>"
-      : "";
-    /* THE SAME BLOCK FOR A LANGUAGE ABOUT TO BECOME THE PRIMARY WITH CARDS LACKING IT, on the
-       row that would become it; the count is src/studio.mjs's, never a second one. */
-    const ask = heading
-      ? '<div class="dashed lsgo"><p class="lsh">' + esc(T("{LANG}: as the primary language",
-          { LANG: r.name })) + "</p>"
-        + "<p>" + esc(T("Every reply must carry the primary language. Without text in this one: {CARDS}.", { CARDS: [heading.lacking && C(heading.lacking, "{N} reply", "{N} replies"),
-          heading.lackingIntents && C(heading.lackingIntents, "{N} scenario", "{N} scenarios"),
-          heading.lackingCats && C(heading.lackingCats, "{N} category", "{N} categories")].filter(Boolean).join(", ") })) + "</p>"
-        + '<div class="row2"><button class="btn sm" data-act="lang-primary-go">'
-        + esc(T("Make it the primary")) + "</button>"
-        + '<button class="btn sm" data-act="lang-primary-keep">' + esc(T("Keep the order"))
-        + "</button></div></div>"
-      : "";
-    /* THE PRIMARY'S SENTENCE IS THE ENGINE'S OWN BEHAVIOUR SAID ONCE, and it is here rather than
-       in a legend because the first row is the only row it is true of. */
-    const note = r.primary
-      ? '<p class="lss">' + esc(T("Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.")) + "</p>"
-      : "";
-    const hard = r.readable ? ""
-      : '<p class="lss hard">' + esc(T("{LANG}: a desk built from this engine has no columns for"
-        + " it and refuses a catalog that declares it. It reads {READS}. Adding a column is an"
-        + " engine release.", { LANG: r.name, READS: L.reads })) + "</p>";
-    return '<div data-ctx="lang" data-v="' + esc(r.code) + '">' + '<div class="row2">'
-      + '<span class="lsk mono">' + esc(r.code.toUpperCase()) + "</span>"
-      /* THE NAME IS DROPPED WHERE IT IS ONLY THE CODE AGAIN. `langEndonym` at the pin knows
-         three languages and falls back to the code's own capitals, so a language declared with
-         no name of its own read "DE  DE" on its row. */
-      + (r.name === r.code.toUpperCase() ? ""
-         : '<span class="lsm">' + esc(r.name) + "</span>")
-      + (r.primary ? '<span class="chip">' + esc(T("Primary")) + "</span>" : "")
-      + '<span class="spacer"></span>'
-      + langCount(T("Replies"), r.cards, L.of.cards)
-      + langCount(T("Scenarios"), r.intents, L.of.intents)
-      + arrow("lang-up", T("Move up"), "move-up", r.primary)
-      + arrow("lang-down", T("Move down"), "move-down", n <= 1)
-      + '<button class="btn sm" data-act="lang-rm" data-v="' + esc(r.code) + '">'
-      + I("remove") + esc(T("Remove")) + "</button>"
-      + "</div>" + note + hard + warn + ask + "</div>";
+  /* The second language leads by one press, a later one moves up one place; a catalog of one language has nothing to remove. */
+  function langRowHtml(r, i, n) {
+    const v = ' data-v="' + esc(r.code) + '"';
+    const move = i === 1 ? cdBtn("lang-up", T("Make it the primary"), "", v)
+      : i > 1 ? '<button class="btn sm cd-ic" data-act="lang-up"' + v + ' title="' + esc(T("Move up")) + '" aria-label="'
+        + esc(T("Move up")) + '">' + I("move-up") + "</button>" : "";
+    const lack = cdLacks(r.code);
+    return cdRow("lang-" + r.code, '<span class="cd-code lsk">' + esc(r.code.toUpperCase()) + "</span>",
+      esc(cdName(r)) + (r.primary ? ' <span class="chip">' + esc(T("Primary")) + "</span>" : ""),
+      [r.primary && n > 1 ? esc(T("Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.")) : "",
+        lack ? esc(T("No text yet: {LIST}", { LIST: lack })) : "",
+        r.readable ? "" : '<span class="hard">' + esc(T("{LANG}: a desk built from this engine has no columns for"
+          + " it and refuses a catalog that declares it. It reads {READS}. Adding a column is an"
+          + " engine release.", { LANG: cdName(r), READS: S.open.langs.reads })) + "</span>"],
+      move + (n > 1 ? cdBtn("lang-rm", T("Remove"), "remove", v) : ""), "", ' data-ctx="lang"' + v);
+  }
+
+  function projectSettingsHtml() {
+    const L = S.open.langs, p = S.open, last = p.editions.length ? p.editions[p.editions.length - 1] : "";
+    const cloud = p.cloud || (p.project && p.project.cloud), teams = ctDetails(p);
+    const lives = cdRow("name", I("rename"), esc(T("Catalog name")), [], '<input class="field cd-name" aria-label="' + esc(T("Catalog name"))
+        + '" data-proj="' + esc(p.dir) + '" value="' + esc(namesKept.has(p.dir) ? namesKept.get(p.dir) : p.name || "") + '">')
+      + cdRow("folder", I("folder"), esc(T("Catalog folder")), [esc(T("The draft, its archive, and the inbox an agent drops a file into.")),
+        '<span class="cd-path">' + esc(p.dir) + "</span>", cloud ? '<span class="cd-warn">' + esc(cloudSaid(cloud)) + "</span>" : ""],
+        cdBtn("settings-reveal", T("Open the folder"), "folder"))
+      + (teams ? cdRow("teams", I("desks"), esc(T("Teams")), teams.lists ? [] : [esc(T("No team receives this catalog."))],
+        teams.btns, teams.lists, " data-teams") : "")
+      + (p.fileName ? cdRow("file", I("file"), esc(T("File name")), [esc(T("What every desk lists it as. A new name keeps what each desk has made its own.")),
+        '<span class="cd-path">' + esc(p.fileName) + "</span>"], cdBtn("file-name", T("Change file name"), "change")) : "")
+      + cdRow("last", I("publish"), esc(T("Last published")), [], '<span class="cd-v">'
+        + esc(last ? edPlain(p.project.rev, last) : T("never")) + "</span>") /* plant:txrd-rd13 */
+      /* A SEPARATE AXIS FROM THE LANGUAGES BESIDE IT: the engine ignores a comment language it does not speak (`setCommentLang`,
+         content-model.js at the pin), so the control offers the declared codes and nothing else. */
+      + cdRow("comments", I("note"), esc(T("The language of comments")), [], L.rows.length > 1
+        ? seg("comment-lang", L.rows.map((r) => [r.code, cdName(r)]), L.commentLang) : '<span class="cd-v">' + esc(L.rows.map((r) => cdName(r)).join("")) + "</span>");
+    const n = L.rows.length;
+    const langs = L.rows.map((r, i) => langRowHtml(r, i, n)).join("")
+      + '<div class="sx-row cd-add" data-row="lang-new"><div>' + cdBtn("lang-new", T("Add a language"), "add") + "</div></div>";
+    const block = (name, rows, cls) => '<section class="sx-block"><h3>' + esc(name) + '</h3><div class="sx-group"><div class="sx-card'
+      + (cls ? " " + cls : "") + '">' + rows + "</div></div></section>";
+    const toast = S.teamToast ? '<div class="after" data-toast style="margin-bottom:12px">' + esc(S.teamToast) + "</div>" : "";
+    const errBox = S.err && !S.cover && !cdSaidIn() ? '<div class="sec-box hard" data-err style="margin-bottom:12px">' + esc(errText()) + signInBeside() + "</div>" : "";
+    return '<div class="sxp cd"><div class="sx-page">' + toast + errBox + "<h2>" + esc(T("Catalog details")) + "</h2>"
+      + '<div class="sx-all">' + block(T("Catalog"), lives) + block(T("Languages"), langs, "ls") + "</div></div></div>";
   }
 
   function paintProjectSettings() {
     onScreen("langs");
-    const L = S.open.langs, p = S.open, last = p.editions.length
-      ? p.editions[p.editions.length - 1] : "";
-    const n = L.rows.length;
-    /* THE LABEL AND THE NOTE ARRIVE ALREADY SAID. Every word on this screen is a literal at
-       its own `T()` call, because tests/polish.mjs's 5a reads the literal AT the call and a
-       word handed to a helper that translates it is invisible to the table's own gate. */
-    const kv = (k, v, note, act, note2) => '<div class="kv lsw"><span class="k">' + esc(k) + "</span>"
-      + '<div class="row2"><span class="v spacer">' + v + "</span>" + (act || "") + "</div>"
-      + (note ? '<span class="n">' + esc(note) + "</span>" : "")
-      + (note2 ? '<span class="n">' + esc(note2) + "</span>" : "") + "</div>";
-    const btn = (act, said, glyph) => '<button class="btn sm" data-act="' + act + '">'
-      + I(glyph) + esc(said) + "</button>";
-    /* NO COUNT IN THE HEADING, though the designer's frames carry one: `.pane>h3.t` is not a flex box
-       in Studio, so a value pushed right with margin-left:auto runs into the title (measured on
-       her own sheets, 2026-09-20). The rows say the same thing one at a time. */
-    const langs = '<div class="pane"><h3 class="t">' + esc(T("Declared languages"))
-      + '</h3><div class="ls">'
-      + L.rows.map(r => langRowHtml(r, L, n)).join("")
-      + '<div><button class="btn" data-act="lang-new">' + I("add")
-      + esc(T("Add a language")) + "</button>"
-      + (S.err && !S.langGoing ? '<p class="lss hard">' + esc(errText()) + "</p>" : "")
-      + "</div></div></div>";
-    const lives = '<div class="pane"><h3 class="t">' + esc(T("Where it lives")) + "</h3>"
-      + '<div class="sc">'
-      + kv(T("Catalog name"), '<input class="field" data-proj="' + esc(p.dir) + '" value="'
-        + esc(namesKept.has(p.dir) ? namesKept.get(p.dir) : p.name || "") + '">')
-      + kv(T("Catalog folder"), '<span class="mono">' + esc(p.dir) + "</span>",
-        T("The draft, its archive, and the inbox an agent drops a file into.")
-        + ((p.cloud || (p.project && p.project.cloud)) ? " " + cloudSaid(p.cloud || p.project.cloud) : ""),
-        btn("settings-reveal", T("Open the folder"), "folder"))
-      + ctDetailsHtml(p)
-      + (onRelay(p.project.folder)
-        ? kv(T("Writes to"), "<span>" + esc(relayName()) + "</span>", T("Published revisions reach every team member through Etiuda's servers."), "")
-        : "")
-      + (p.fileName ? (S.fileNameEditing
-        ? kv(T("File name"),
-          '<span class="fname"><input class="field mono" id="fileNameSet" value="'
-            + esc(S.fileNameTyped != null ? S.fileNameTyped : p.fileName.replace(/\.ec$/, "")) + '"><span class="mono">.ec</span></span>',
-          T("What every desk lists it as. A new name keeps what each desk has made its own."),
-          '<button class="btn sm solid" data-act="file-name">' + esc(T("Use this name")) + "</button> "
-            + '<button class="btn sm" data-act="file-name-cancel">' + esc(T("Cancel")) + "</button>",
-          T("The published file takes this name at once, without a publish."))
-        : kv(T("File name"),
-          '<span class="mono">' + esc(p.fileName) + "</span>",
-          T("What every desk lists it as. A new name keeps what each desk has made its own."),
-          btn("file-name", T("Change file name"), "change"))) : "")
-      + kv(T("Last published"), last
-        ? '<span class="mono">' + esc(edPlain(p.project.rev, last)) + "</span>" /* plant:txrd-rd13 */
-        : '<span class="miss">' + esc(T("never")) + "</span>",
-        last ? T("A team member that has not synced since then is reading the one before.") : "")
-      + kv(T("Archive"), esc(C(archKept(), "{N} revision kept", "{N} revisions kept")),
-        T("Every published revision, and the difference between any two."))
-      /* A SEPARATE AXIS FROM THE LANGUAGES ABOVE, and the engine treats a comment language it
-         does not speak by IGNORING it (`setCommentLang`, content-model.js at the pin), so the
-         control offers the declared codes and nothing else. */
-      + kv(T("The language of comments"),
-        seg("comment-lang", L.rows.map(r => [r.code, r.name]), L.commentLang))
-      + "</div></div>";
-    const toast = S.teamToast ? '<div class="after" data-toast style="margin-bottom:12px">' + esc(S.teamToast) + "</div>" : "";
-    const errBox = (S.err && !S.langGoing) ? '<div class="sec-box hard" data-err style="margin-bottom:12px">' + esc(errText()) + signInBeside() + "</div>" : "";
-    $("#main").innerHTML = '<div class="pad">' + toast + errBox + "<h1>" + esc(T("Catalog details")) + "</h1>"
-      + '<p class="lede">' + esc(T("What this catalog is called, where it lives, and the"
-        + " languages it speaks. Every desk that reads it reads what is"
-        + " declared here."))
-      + "</p>" + '<div class="cols">' + langs + lives + "</div></div>";
+    $("#main").innerHTML = plBound(projectSettingsHtml); /* a Polish line never ends on a word of one letter */
+  }
+
+  /* The two questions of a language's row, each a bubble at its button. */
+  const cdAsk = (head, body, go) => "<h2>" + esc(head) + '</h2><div class="body">' + body
+    + (S.err ? '<p data-err><b>' + esc(errText()) + "</b></p>" : "") + '</div><div class="foot"><span class="spacer"></span>'
+    + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>" + go + "</div>";
+  const cdGo = (act, said, more) => '<button class="btn solid" data-act="' + act + '"' + (more || "") + ">" + esc(said) + "</button>";
+  function langRemoveCoverHtml() {
+    onScreen("langs");
+    const r = S.open && S.open.langs.rows.find((x) => x.code === S.langGoing);
+    if (!r) return "";
+    const list = cdGoes(r);
+    return cdAsk(T("Remove {LANG} and its text?", { LANG: cdName(r, true) }),
+      "<p>" + esc(list ? T("Text to be removed: {LIST}.", { LIST: list }) : T("It has no text yet.")) + "</p>"
+        /* a pin is no text, and it goes with the language */
+        + (r.pins ? "<p>" + esc(T("Pinned replies") + ": " + r.pins) + "</p>" : "")
+        + (list ? "<p>" + esc(r.held ? T("Published revisions keep the text they were published with.") : T("This catalog has no other copy of it.")) + "</p>" : "")
+        + "<p>" + esc(T("The removal can be undone from the list of changes in the Publish window, until the next publish.")) + "</p>",
+      cdGo("lang-go", T("Confirm"), ' data-v="' + esc(r.code) + '"'));
+  }
+  function langPrimaryCoverHtml() {
+    onScreen("langs");
+    const g = S.langPrimary, r = g && S.open && S.open.langs.rows.find((x) => x.code === g.lang);
+    if (!r) return "";
+    return cdAsk(T("Make {LANG} the primary language?", { LANG: cdName(r, true) }),
+      "<p>" + esc(T("Every reply must carry the primary language. Without text in this one: {CARDS}.",
+        { CARDS: cdCounted(g.lacking, g.lackingIntents, g.lackingCats).join(", ") })) + "</p>",
+      cdGo("lang-primary-go", T("Confirm")));
+  }
+  function fileNameCoverHtml() {
+    onScreen("langs");
+    const name = S.open && S.open.fileName;
+    if (!name) return "";
+    return cdAsk(T("Change file name"), '<div class="cd-f"><input class="field" id="fileNameSet" aria-label="' + esc(T("File name"))
+      + '" value="' + esc(name.replace(/\.ec$/, "")) + '"><span>.ec</span></div><p>'
+      + esc(T("The published file takes this name at once, without a publish.")) + "</p>", cdGo("file-name-set", T("Confirm")));
   }
 
   /* A TAB THAT WILL NOT OPEN (board 949 W6): its name, what is wrong and how to find the folder, and nothing of any other
@@ -12849,8 +12824,8 @@
   const onTeamDir = (dir) => !!dir && (onDir(dir) || (S.screen === "projects" && S.home === "team" && samePath(teamTargetDir(), dir)));
 
   /* A team act that has changed where a catalog stands has written the disk. The open catalog's rows are still the
-     ones read on the way in, so Catalog details would keep saying Part way off, or Moving to, and Writes to would
-     keep naming the old place. Read that catalog again, and its team, before the toast's paint. A page with no open
+     ones read on the way in, so Catalog details would keep saying Part way off, or Moving to, and the Teams row
+     would keep naming the old place. Read that catalog again, and its team, before the toast's paint. A page with no open
      verb is left as it is, so an in-progress move still says so until the project file itself has moved on. */
   async function refreshHeld(dir) {
     if (!dir) return;
@@ -13600,19 +13575,9 @@
      is not asked for twice when the answer is already known. */
   function langCoverHtml() {
     onScreen("langs");
-    return "<h2>" + esc(T("Add a language")) + "</h2>"
-      + '<p class="lede">' + esc(T("A code, as en and pl are, and what the language is called in"
-        + " itself.")) + "</p>"
-      + '<div class="body"><div class="kv"><span class="k">' + esc(T("Code")) + "</span>"
-      + '<input class="field" id="newLang"></div>'
-      + '<div class="kv"><span class="k">' + esc(T("Name")) + "</span>"
-      + '<input class="field" id="newLangName"></div>'
-      + (S.err ? '<div class="kv"><span class="n">' + esc(errText()) + "</span></div>" : "")
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="do-lang-new">' + I("add")
-      + esc(T("Add")) + "</button></div>";
+    return cdAsk(T("Add a language"), "<p>" + esc(T("A code, as en and pl are. A name is needed only if Studio does not know the code.")) + "</p>"
+      + '<div class="cd-two"><label>' + esc(T("Code")) + '<input class="field" id="newLang" maxlength="3"></label><label>' + esc(T("Name"))
+      + '<input class="field" id="newLangName"></label></div>', cdGo("do-lang-new", T("Add")));
   }
 
   /* NEW INTENT AND NEW CATEGORY ARE NO LONGER A COVER: the window's new mode stands in the editors' host (edOpenTag). */
@@ -13756,7 +13721,7 @@
   /* A REPAINT OF THE SAME ASKING COVER KEEPS WHAT WAS TYPED. A language added, a language
      removed or a refusal rebuilds the cover's HTML, and each field would come back empty with
      the press that follows doing nothing. */
-  const HOLDS = ["new", "lang", "upgrade", "team"];
+  const HOLDS = ["new", "lang", "file-name", "upgrade", "team"];
   let coverHeld = null;
   /* WHAT WAS TYPED IN THE NEW CARD FORM WAITS BEHIND A SITUATION'S DRAFT (a lead who typed a title and then asked the situation box
      once lost it). In the window it is staged as it is typed
@@ -13771,7 +13736,7 @@
      the list, hides it with what was typed in it, the tab's place keeps both (placeOf), and the tab coming back shows it
      again. Its answer is for that tab's project whichever tab is on screen when it arrives (settleCover). `coverBack`
      is what a returning tab typed, put back into the fields at the next paint of the cover. */
-  const TAB_COVERS = ["lang"];   /* the card, intent and category windows ride the tab with the editors (placeOf's eds) */
+  const TAB_COVERS = ["lang", "file-name"];   /* the card, intent and category windows ride the tab with the editors (placeOf's eds) */
   let coverBack = null;
 
   /** What is typed in the cover's fields now, by id. */
@@ -13801,7 +13766,15 @@
      every blue bubble points to its origin): #dlg wears the pinned engine's .bub and hangs by its hangBubble,
      over a scrim that dims nothing and takes no press. A kind named here is such a question; every other cover stays a cover. */
   const cssq = (v) => JSON.stringify(String(v == null ? "" : v));
+  /* The two questions that act on a language: the keyboard starts on Cancel, Tab stays on their buttons, and closing one gives it
+     back to the button that asked, where the bubble hangs. */
+  const asksOfLang = () => S.cover === "lang-rm" || S.cover === "lang-primary";
   const COVER_FROM = {
+    /* Catalog details' four: each at the button of its row. */
+    "lang": () => '#main [data-act="lang-new"]',
+    "lang-rm": () => '#main [data-act="lang-rm"][data-v=' + cssq(S.langGoing) + "]",
+    "lang-primary": () => '#main [data-act="lang-up"][data-v=' + cssq(S.langPrimary && S.langPrimary.code) + "]",
+    "file-name": () => '#main [data-act="file-name"]',
     "editors-many": () => {
       const from = S.editMany && S.editMany.scenarios ? '[data-act="tag-bulk-edit"]' : '[data-act="bulk-edit"]';
       return document.querySelector(from) ? from : "";
@@ -13993,6 +13966,9 @@
     coverHeld = S.cover;
     if (!S.cover) { bubbleAt = null; coverBubble(false); scrim.hidden = true; $("#dlg").innerHTML = ""; return; }
     const draw = () => newerOut(S.cover === "lang" ? langCoverHtml()
+      : S.cover === "lang-rm" ? langRemoveCoverHtml()
+      : S.cover === "lang-primary" ? langPrimaryCoverHtml()
+      : S.cover === "file-name" ? fileNameCoverHtml()
       : S.cover === "tag-link" ? linkCoverHtml()
       : S.cover === "upgrade" ? upgradeCoverHtml()
       : S.cover === "team" ? teamCoverHtml()
@@ -14018,9 +13994,10 @@
     else if (!bubbleAt || bubbleAt.kind !== bubbleKind()) bubbleAt = { kind: bubbleKind(), at: coverContext() };
     Object.keys(typed).forEach((id) => { const e = document.getElementById(id); if (e) e.value = typed[id]; });
     const back = had && typed[had] != null ? document.getElementById(had) : null;
-    const first = back || $("#newName") || $("#upName") || $("#newLang")
+    const first = back || $("#newName") || $("#upName") || $("#newLang") || $("#fileNameSet")
       || (S.cover === "studio-close" ? $("#scStay") : null)
       || (S.cover === "keys-replace" ? $("#keysStay") : null)
+      || (asksOfLang() ? $('#dlg [data-act="cover-close"]') : null)
       || $("#inviteName");
     if (first) first.focus(); else nameInHand();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
@@ -17378,31 +17355,6 @@
   document.addEventListener("keydown", projectNameKey);
   document.addEventListener("focusout", projectNameLeave);
 
-  /* THE PUBLISHED FILE NAME'S EDIT (Settings, board 960 item 4): what is typed is S.fileNameTyped as it is typed, so leaving the
-     section or the project with the edit open keeps the text and writes nothing. Enter in the field is "Use this name"; Esc is
-     Cancel, in the field or out of it, unless a cover is over it, which has its own Esc. There is no focusout: nothing here is
-     saved by leaving the field (a decision). */
-  function fileNameKey(e) {
-    if (!e || e.isComposing || !S.fileNameEditing || S.screen !== "project" || S.section !== "settings") return "";
-    const t = e.target;
-    const inField = !!(t && t.id === "fileNameSet");
-    if (e.key === "Escape") {
-      if (S.cover) return "";
-      if (e.preventDefault) e.preventDefault();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      ACTS["file-name-cancel"]();
-      return "cancel";
-    }
-    if (e.key !== "Enter" || !inField || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return "";
-    if (e.preventDefault) e.preventDefault();
-    ACTS["file-name-set"]();
-    return "set";
-  }
-  function fileNameTyping(e) {
-    if (e && e.target && e.target.id === "fileNameSet" && S.fileNameEditing) S.fileNameTyped = String(e.target.value);
-  }
-  document.addEventListener("keydown", fileNameKey);
-  document.addEventListener("input", fileNameTyping);
   /** The pending name, then every one the disk refused. True when nothing is left unsaved.
    *  A flush that is already running is awaited, and anything typed during it is sent after. */
   async function flushProject() {
@@ -17444,7 +17396,7 @@
       S.saving--;
       if (!r || r.error) {
         if (r && r.disk) keepName(job);
-        S.err = errOf(r); S.diskErr = !!(r && r.disk); if (!(r && r.disk)) refusedOf(r);
+        S.err = errOf(r); S.cdSaid = { row: "name", err: S.err }; S.diskErr = !!(r && r.disk); if (!(r && r.disk)) refusedOf(r);
         paintMain(); paintStatus(); return false;
       }
       diskMended();
@@ -17728,20 +17680,24 @@
 
 
   /* At either end the module answers a refusal and writes nothing, and the screen does nothing
-     in turn: a button that stops working at the end of a list is what a list looks like. */
+     in turn. A language some text lacks leads only on Confirm, asked at its button. */
   async function moveLang(code, delta, confirm) {
     const r = await API.moveLang(S.open.dir, code, delta, !!confirm);
-    if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+    if (!r || r.error) {
+      if (confirm) { S.err = errOf(r); paintCover(); } else cdFail("lang-" + code, errOf(r));
+      return;
+    }
     if (r.refused === "not confirmed") {
       S.langPrimary = { code, delta, lang: r.lang, lacking: r.lacking, lackingIntents: r.lackingIntents, lackingCats: r.lackingCats };
-      S.langGoing = null; S.err = null; paintMain(); return;
+      S.err = null; S.cover = "lang-primary"; paint(); return;
     }
     if (r.refused) return;
+    if (S.cover === "lang-primary") S.cover = null;
     S.langPrimary = null;
     /* THE CHROME ROW FOLLOWS, not this screen alone: the first declared language is the primary
        and the cards table's titles are read in it, so a reorder that repainted only the pane it
        happened in would leave the rest of the window reading the old primary. */
-    S.err = null; S.langGoing = null; tookLangs(r);
+    S.err = null; tookLangs(r);
     if (S.lang !== "both" && langs().indexOf(S.lang) < 0) S.lang = langs()[0] || "en";
     paint();
   }
@@ -17909,13 +17865,12 @@
     /* another tab's Show never lists its ids here; a list outside the catalog keeps its own */
     if (!S.only || CATALOG_LISTS.indexOf(S.only.list) >= 0) S.only = (was && was.only) || null;
     S.lang = (langs()[0] || "en");
-    S.fileNameEditing = false; S.fileNameTyped = null; S.langGoing = null;
+    S.langGoing = null;
     if (!here) { S.vrIns = null; S.aiSituation = (was && was.situation) || ""; }
     if (was) {
       S.section = was.section === "desks" ? "cards" : was.section; S.sel = was.sel && cardById(was.sel) ? was.sel : null; S.q = was.q;
       if (langs().indexOf(was.lang) >= 0) S.lang = was.lang;
       S.undo = was.undo; S.rv = was.rv; S.desks = was.desks;
-      if (was.fileNameEdit) { S.fileNameEditing = was.fileNameEdit.editing; S.fileNameTyped = was.fileNameEdit.typed; }
       if (was.cover && !here && !S.cover) {   /* its own cover, with what was typed in it and any refusal said while away */
         S.cover = was.cover.kind; S.coverKind = was.cover.coverKind; coverBack = was.cover.typed;
         if (was.cover.err) S.err = was.cover.err;
@@ -17991,10 +17946,7 @@
       /* the roster as last read, for the rail's number until Team reads it again */
       desks: S.desks,
       /* a situation typed for a draft */
-      cat: edCatalog(), situation: S.aiSituation || "",
-      fileNameEdit: S.fileNameEditing
-        ? { editing: true, typed: ($("#fileNameSet") ? $("#fileNameSet").value : S.fileNameTyped) }
-        : null };
+      cat: edCatalog(), situation: S.aiSituation || "" };
   }
   /** Puts the place of whatever is on screen into its tab, or into the list's own. */
   function leave() {
@@ -18285,9 +18237,6 @@
     section: (el) => {
       nameDrop();
       rvLeave(); /* plant:wy-rail */
-      if (S.section === "settings" && S.fileNameEditing && $("#fileNameSet")) {
-        S.fileNameTyped = $("#fileNameSet").value;
-      }
       const v = el.getAttribute("data-v");
       if (S.screen !== "projects" && v === "proposals" && S.section !== "proposals") S.stackFrom = S.section;
       if (S.screen === "projects") S.pfilter = v; else S.section = v;
@@ -19051,74 +19000,61 @@
       S.cover = null; S.err = null; tookLangs(r); paint();
     },
     "lang-up": (el) => moveLang(el.getAttribute("data-v"), -1),
-    "lang-down": (el) => moveLang(el.getAttribute("data-v"), 1),
     "lang-primary-go": () => {
-      const p = S.langPrimary; if (p) moveLang(p.code, p.delta, true);
+      const p = S.langPrimary; if (p) return moveLang(p.code, p.delta, true);
     },
-    "lang-primary-keep": () => { S.langPrimary = null; paintMain(); },
     "lang-rm": async (el) => {
-      if (!(await edsClear(S.open.dir))) return;
-      /* the counts the warning spends are read again from the module, as the removal will spend them */
-      const asked = await API.removeLang(S.open.dir, el.getAttribute("data-v"), false);
-      if (asked && asked.langs) S.open.langs = asked.langs;
-      S.langGoing = el.getAttribute("data-v"); S.langPrimary = null; S.err = null; paintMain();
+      const dir = S.open.dir, code = el.getAttribute("data-v");
+      if (!(await edsClear(dir))) return;
+      /* the counts the question spends are read again from the module, as the removal will spend them */
+      const asked = await API.removeLang(dir, code, false);
+      if (!onDir(dir)) return;
+      if (!asked || asked.error) { cdFail("lang-" + code, errOf(asked)); return; }
+      if (asked.langs) S.open.langs = asked.langs;
+      S.langGoing = code; S.err = null; S.cover = "lang-rm"; paint();
     },
-    "lang-keep": () => { S.langGoing = null; S.err = null; paintMain(); },
     "lang-go": async (el) => {
-      if (!(await edsClear(S.open.dir))) { S.langGoing = null; return; }
-      const r = await API.removeLang(S.open.dir, el.getAttribute("data-v"), true);
-      if (!r || r.error) { S.err = errOf(r); S.langGoing = null; paintMain(); return; }
-      if (r.refused) { S.err = r.said || r.message; S.langGoing = null; paintMain(); return; }
-      S.langGoing = null; S.err = null;
+      const dir = S.open.dir;
+      if (!(await edsClear(dir))) return;
+      const r = await API.removeLang(dir, el.getAttribute("data-v"), true);
+      if (!r || r.error || r.refused) { S.err = r && r.refused ? r.said || r.message : errOf(r); if (onDir(dir)) paintCover(); return; }
+      if (!onDir(dir)) return;
+      S.cover = null; S.langGoing = null; S.err = null;
       /* THE PROJECT IS READ AGAIN RATHER THAN PATCHED, and this is the one language verb that
          has to be. A removal deletes text out of every card and every tag on DISK, and the
          draft in the page still holds it; patching `langs` alone would leave a page whose cards
          carry a language the file no longer has, so re-declaring that language would bring the
          text back on screen and the next card save would write it into the file. Every other
          verb here moves the declaration and no card's text, which is why they patch. */
-      const again = await API.open(S.open.dir);
+      const again = await API.open(dir);
       if (!again || again.error) { S.err = errOf(again); paint(); return; }
       /* a window kept for Undo holds the removed language's text, which its Save would write back */
       S.open = again; S.sel = null; S.undo = null; S.lang = (langs()[0] || "en"); paint();
     },
     "comment-lang": async (el) => {
       const r = await API.setCommentLang(S.open.dir, el.getAttribute("data-v"));
-      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+      if (!r || r.error) { cdFail("comments", errOf(r)); return; }
       S.err = null; tookLangs(r); paintMain();
     },
     "settings-reveal": () => API.reveal(S.open.dir),
-    /* THE FILE NAME IS TEXT UNTIL "Change file name" IS PRESSED (board 960, item 4). The ruling keeps the
-       published name "changed only deliberately", so there is no save on blur: the edit holds what was typed (S.fileNameTyped,
-       kept by the input listener and by the tab's place) until "Use this name" or Enter commits it, Cancel or Esc drops it, and
-       leaving the section or the project leaves the edit open with the text in it. A refusal keeps the edit and the text. */
-    "file-name": async () => {
+    /* THE PUBLISHED FILE NAME IS CHANGED ONLY DELIBERATELY, in a bubble at its button: nothing is saved on leaving it, Cancel
+       and Esc drop it, another tab keeps it with what was typed, and a refusal is said in it. */
+    "file-name": () => {
       if (!S.open || !S.open.fileName) return;
-      if (S.fileNameEditing) return ACTS["file-name-set"]();
-      S.fileNameEditing = true;
-      S.fileNameTyped = S.open.fileName.replace(/\.ec$/, "");
-      S.err = null;
-      paintMain();
-      const inp = $("#fileNameSet");
-      if (inp) { if (inp.focus) inp.focus(); if (inp.select) inp.select(); }
+      S.cover = "file-name"; S.err = null; paint();
+      const f = $("#fileNameSet");
+      if (f && f.select) f.select();
     },
     "file-name-set": async () => {
-      if (!S.open || !S.fileNameEditing) return;
-      const dir = S.open.dir;
       const field = $("#fileNameSet");
-      const val = field ? String(field.value) : String(S.fileNameTyped == null ? "" : S.fileNameTyped);
-      S.fileNameTyped = val;
-      const r = await API.changeFileName(dir, val);
+      if (!S.open || S.cover !== "file-name" || !field) return;
+      const dir = S.open.dir;
+      const r = await API.changeFileName(dir, String(field.value));
       /* Left for another project meanwhile: the name is on disk if it was accepted, and that tab is not painted from here. */
-      if (!S.open || S.open.dir !== dir) return;
-      if (!r || r.error) { S.err = errOf(r); if (onDir(dir)) paintMain(); return; }
+      if (!onDir(dir)) { settleCover(dir, !r || r.error ? errOf(r) : null); return; }
+      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
       S.open.fileName = r.fileName; S.open.project.fileName = r.fileName;
-      S.fileNameEditing = false; S.fileNameTyped = null; S.err = null;
-      if (onDir(dir)) paintMain();
-    },
-    "file-name-cancel": () => {
-      if (!S.fileNameEditing) return;
-      S.fileNameEditing = false; S.fileNameTyped = null; S.err = null;
-      paintMain();
+      S.cover = null; S.err = null; paint();
     },
     "audit-pick": (el) => auditLoad(el.getAttribute("data-e")),
     "desk-import": async (el) => {
@@ -19565,8 +19501,11 @@
     "cover-close": () => {
       /* The unfinished reset stays until Try again or Stop the reset. Closing it would hide the choice. */
       if (S.cover === "reset-unfinished") return;
+      const from = asksOfLang() ? COVER_FROM[S.cover]() : "";
       coverCancel();
       paint();
+      const asker = from && !S.cover ? $(from) : null;
+      if (asker) asker.focus({ preventScroll: true });
     },
     /* The notice's way to renew: the Licence cover, the notice let go. */
     "lapse-licence": () => { relayLapseSeen(); return ACTS.licence(); },
@@ -20394,6 +20333,11 @@
   document.addEventListener("keydown", confirmKey);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.cover) ACTS["cover-close"]();
+    else if (e.key === "Tab" && asksOfLang()) {
+      const all = Array.from($("#dlg").querySelectorAll("button:not([disabled])"));
+      e.preventDefault();
+      if (all.length) all[(all.indexOf(document.activeElement) + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus();
+    }
     else if (e.key === "Escape" && S.find && S.tour == null) ACTS["find-close"]();
     /* Last: a standing Undo is put away only where nothing above, and nothing else that took this press, wanted it. */
     else if (e.key === "Escape" && !e.defaultPrevented && S.tour == null && !S.menu && !S.ctx && !S.acctPop && !S.mkOn
@@ -20970,7 +20914,7 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
   const {
-    CT_ACTS, ctAll, ctAsked, ctBesides, ctDetailsHtml, ctFrom, ctHeard, ctLeftSaid, ctOthers, ctRead, ctRows, ctWent, invitePaint, offersRead, teamAddCoverHtml, teamLeaveCoverHtml
+    CT_ACTS, ctAll, ctAsked, ctBesides, ctDetails, ctFrom, ctHeard, ctLeftSaid, ctOthers, ctRead, ctRows, ctWent, invitePaint, offersRead, teamAddCoverHtml, teamLeaveCoverHtml
   } = Object.assign(CORE, window.STUDIO_SCREENS.catalogTeams(CORE));
   Object.assign(ACTS, CT_ACTS);
   const { adminOn } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));

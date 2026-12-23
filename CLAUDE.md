@@ -5,7 +5,7 @@ for customers to leave. It is proprietary and source-available: its tree, never 
 repository `etiuda-studio-source` under the Etiuda Source-Available Licence (`LICENSE`, the engine's text word for word). Etiuda
 is sold whole, as one subscription, the lead's seat coming with Studio; Studio is not a tier of its own (a ruling: one Studio, no higher tier). The spec
 is `../Etiuda-Studio-spec.md`; the channel contract is the channel draft beside it,
-its open items answered into the design decisions. The engine's rulebook, `../etiuda/CLAUDE.md` (the older
+its open items answered into the design decisions. The engine's rulebook, `../etiuda-desk/CLAUDE.md` (the older
 `../Etiuda-session-rules.md` is superseded), applies here unchanged wherever it
 does not say "engine".
 

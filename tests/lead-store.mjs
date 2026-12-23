@@ -482,6 +482,9 @@ async function computerA(world, svc, lab, unpublished) {
   const pass = labSecret(keyAt), teamsFile = K.teamsFile(ud), vault = shellVault(), rt = Relay.relayId(), teamId = "t-" + hex(8), teamKey = crypto.randomBytes(32);
   K.keepTeamKey(teamsFile, vault, teamId, 1, teamKey);
   const mirror = K.keepRelay(teamsFile, teamId, rt, Relay.RELAY_URL);
+  const record = JSON.parse(fs.readFileSync(teamsFile, "utf8"));
+  record.teams[teamId].made = { at: 1700000000000, by: "quill.lead@example.test" };
+  fs.writeFileSync(teamsFile, JSON.stringify(record));
   fs.mkdirSync(mirror, { recursive: true });
   const made = await Studio.newProject(path.join(lab, "a-projects"), "Quillmoor Desk", [{ code: "en", name: "English" }]);
   const dir = made && made.dir ? made.dir : made;
@@ -1146,14 +1149,15 @@ async function copyCheck() {
   fs.writeFileSync(at0, JSON.stringify(await labLeadKey()));
   fs.writeFileSync(at1, JSON.stringify(await labLeadKey()));
   const team = "t-" + hex(8), rt = Relay.relayId(), teamKey = crypto.randomBytes(32);
-  const made = Studio.storeCopy(at0, labSecret(at0), { relays: [{ team, rt, epoch: 1, url: Relay.RELAY_URL, recovery: {} }], epochs: [{ team, epoch: 1, key: teamKey }] });
+  const record = { at: 1700000000000, by: "quill.lead@example.test" };
+  const made = Studio.storeCopy(at0, labSecret(at0), { relays: [{ team, rt, epoch: 1, url: Relay.RELAY_URL, recovery: {}, made: record }], epochs: [{ team, epoch: 1, key: teamKey }] });
   const back = Studio.storeOpen(made.copy);
   const other = Studio.storeCopy(at1, labSecret(at1), {}).copy;
   let refused = false;
   try { Studio.storeOpen(Object.assign({}, made.copy, { der: other.der })); } catch { refused = true; }
   const text = JSON.stringify(made.copy);
   check(back.public === readKeyFile(at0).public && back.der === made.copy.der && !!back.relays && Buffer.from(back.relays[0].key).equals(teamKey)
-    && !/pass/i.test(Object.keys(made.copy).join(",")) && !/"wrap"/.test(text) && refused,
+    && !/pass/i.test(Object.keys(made.copy).join(",")) && !/"wrap"/.test(text) && refused && short(back.relays[0].made) === short(record),
     "lp11 the store's copy is the key and its teams' keys, plain inside the store's seal, read back whole; a copy whose private half is another key's is refused: "
     + short({ same: back.public === readKeyFile(at0).public, teamKey: !!back.relays, fields: Object.keys(made.copy), refused }));
 }
@@ -1321,9 +1325,11 @@ async function computers() {
     const bAdopted = await lookUntil(B, async () => keyPub(B) === A.lead.public && !!K.keptTeam(B.teamsFile, A.teamId) && svcState(B).lead === A.lead.public, 20);
     const bKeys = (() => { try { return K.teamKeysOf(B.teamsFile, B.vault); } catch { return {}; } })();
     const aside = fs.readdirSync(B.ud).filter((n) => /^signing-key\.replaced-/.test(n));
-    check(bAdopted && !!bKeys[A.teamId] && Buffer.from(bKeys[A.teamId][1]).equals(A.teamKey) && aside.length === 1,
-      "le2 computer B, signed in with the same account, has A's signing key in place of its own (copied aside), the team and its key, and its sign-in under that key: "
-      + short({ adopted: bAdopted, key: keyPub(B) === A.lead.public, team: !!K.keptTeam(B.teamsFile, A.teamId), teamKey: !!bKeys[A.teamId], aside, lead: svcState(B).lead === A.lead.public }));
+    const bMade = (K.keptTeam(B.teamsFile, A.teamId) || {}).made || {};
+    check(bAdopted && !!bKeys[A.teamId] && Buffer.from(bKeys[A.teamId][1]).equals(A.teamKey) && aside.length === 1
+      && bMade.at === 1700000000000 && bMade.by === "quill.lead@example.test",
+      "le2 computer B, signed in with the same account, has A's signing key in place of its own (copied aside), the team, its key and the record of its making, and its sign-in under that key: "
+      + short({ adopted: bAdopted, key: keyPub(B) === A.lead.public, team: !!K.keptTeam(B.teamsFile, A.teamId), teamKey: !!bKeys[A.teamId], aside, lead: svcState(B).lead === A.lead.public, made: bMade }));
     if (ONLY === "le2") return;
 
     /* THE CATALOGS TRAVEL: B's catalogs folder was empty, and nothing is typed, chosen or imported there. */

@@ -696,7 +696,7 @@ let doorButtonsWere = false;
    * the Account section; where one of the rules and a picture disagree, the rule is built.
    * WITH NO PROVIDER CONFIGURED NONE OF THIS IS DRAWN: no door, no Account section, no rail line, no band button, and no way in
    * from the Licence cover (tests/sign-in.mjs si22).
-   * NOTHING FROM THE PROVIDER IS SHOWN but its own name: the shell hands the page no token, name or address, and Studio keeps no
+   * NOTHING FROM THE PROVIDER IS SHOWN but its own name: the shell hands the page no token, and Studio keeps no
    * name of its own for a person, so the person is "Signed in with Microsoft"; other people are shown by the name and address the
    * licence service keeps of them, and no code is shown anywhere (board 1017).
    * A MOMENT THAT CANNOT BE DONE is the heading of the place that asked, its state and the way on the line under it, then the act:
@@ -1021,7 +1021,7 @@ let doorButtonsWere = false;
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
   const doorOffline = () => typeof navigator === "object" && !!navigator && navigator.onLine === false;
-  /** A later run's account on the right: its full name over "Signed in with ...", or that line alone (Studio keeps no address of its own). */
+  /** A later run's account on the right: its full name over "Signed in with ...", or that line alone (no address is handed to it). */
   function doorWho() {
     const who = acctWho(signedWith());
     return "<h2>" + esc(who[0]) + "</h2>" + (who[1] ? '<p class="lede" data-signed-with>' + esc(who[1]) + "</p>" : "");

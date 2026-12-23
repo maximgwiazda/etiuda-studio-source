@@ -224,8 +224,7 @@ async function main(argv) {
     await press('[data-act="section"][data-v="settings"]', 600);
     await settleOn(page, '!!document.querySelector(\'[data-act="file-name"]\')', { bound: 30000 });
     setRow = await state(`{
-      value: (document.querySelector("#fileNameSet") ? document.querySelector("#fileNameSet").value
-        : (document.querySelector(".kv:has([data-act=\\"file-name\\"]) .mono") || {}).textContent || "").replace(/\\.ec$/, ""),
+      value: ((document.querySelector('#main [data-row="file"] .cd-path') || {}).textContent || "").replace(/\\.ec$/, ""),
       button: !!document.querySelector('[data-act="file-name"]'),
     }`);
     await press('[data-act="file-name"]', 600);
@@ -238,10 +237,10 @@ async function main(argv) {
       const e = document.querySelector("#fileNameSet");
       e.value = "Taken"; e.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await press('[data-act="file-name"]', 900);
-    await settleOn(page, '((document.querySelector("#main .lss.hard") || {}).textContent || "").trim() !== ""', { bound: 30000 });
+    await press('[data-act="file-name-set"]', 900);
+    await settleOn(page, '((document.querySelector("#dlg [data-err]") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     refused = await state(`{
-      said: (document.querySelector("#main .lss.hard") || {}).textContent || "",
+      said: (document.querySelector("#dlg [data-err]") || {}).textContent || "",
       value: (document.querySelector("#fileNameSet") || {}).value || "",
     }`);
     filesAfterRefusal = ecs(share2);
@@ -249,12 +248,11 @@ async function main(argv) {
       const e = document.querySelector("#fileNameSet");
       e.value = "Moved Name"; e.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await press('[data-act="file-name"]', 900);
-    await settleOn(page, '((document.querySelector("#fileNameSet") ? document.querySelector("#fileNameSet").value : (document.querySelector(".kv:has([data-act=\\"file-name\\"]) .mono") || {}).textContent || "").replace(/\\.ec$/, "") === "moved-name"', { bound: 30000 });
+    await press('[data-act="file-name-set"]', 900);
+    await settleOn(page, '!document.querySelector("#fileNameSet") && ((document.querySelector(\'#main [data-row="file"] .cd-path\') || {}).textContent || "").replace(/\\.ec$/, "") === "moved-name"', { bound: 30000 });
     movedRow = await state(`{
-      value: (document.querySelector("#fileNameSet") ? document.querySelector("#fileNameSet").value
-        : (document.querySelector(".kv:has([data-act=\\"file-name\\"]) .mono") || {}).textContent || "").replace(/\\.ec$/, ""),
-      said: (document.querySelector("#main .lss.hard") || {}).textContent || "",
+      value: ((document.querySelector('#main [data-row="file"] .cd-path') || {}).textContent || "").replace(/\\.ec$/, ""),
+      said: (document.querySelector("#dlg [data-err]") || {}).textContent || "",
     }`);
     /* THE NEXT WINDOW FOLLOWS THE MOVE. The list's Written to cell, which 5h read until then, left the Library with board 982 E
        (5a holds its absence); the window is the other place the file a desk reads is named. Nothing is pressed on it. */
@@ -348,7 +346,7 @@ async function main(argv) {
   check(refused.said.indexOf("already holds a file named taken.ec") >= 0
         && JSON.stringify(filesAfterRefusal) === JSON.stringify(["taken.ec", "tolvane-draft.ec"])
         && sha(other) === otherSha,
-    "5f a name another catalog's file holds is refused on the error line, and nothing moved: "
+    "5f a name another catalog's file holds is refused in its bubble, and nothing moved: "
     + JSON.stringify([refused.said.slice(-90), filesAfterRefusal]));
   const ending = ecs(share2);
   check(JSON.stringify(ending) === JSON.stringify(["moved-name.ec", "taken.ec"])
@@ -375,9 +373,9 @@ async function main(argv) {
     await pressWhen(pl.page, '[data-act="section"][data-v="settings"]', { who: "tests/rename-project.mjs" });
     await settleOn(pl.page, '((document.querySelector(\'#main [data-act="file-name"]\') || {}).textContent || "").trim() !== ""', { bound: 30000 });
     plRow = JSON.parse(await pl.page.evaluate(`JSON.stringify({
-      labels: Array.from(document.querySelectorAll("#main .kv .k")).map(e => e.textContent),
+      labels: Array.from(document.querySelectorAll("#main .cd .sx-row .t b")).map(e => e.textContent),
       button: ((document.querySelector('[data-act="file-name"]') || {}).textContent || "").trim(),
-      note: Array.from(document.querySelectorAll("#main .kv .n")).map(e => e.textContent),
+      note: Array.from(document.querySelectorAll("#main .cd .sx-row .t small")).map(e => e.textContent.split(String.fromCharCode(160)).join(" ")),
     })`));
   } finally {
     await pl.shut();

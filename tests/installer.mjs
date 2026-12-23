@@ -94,7 +94,7 @@ function engineCheckout() {
   if (named && fs.existsSync(named)) return named;
   try {
     const common = path.resolve(ROOT, execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: ROOT, encoding: "utf8" }).trim());
-    const beside = path.join(path.dirname(common), "..", "etiuda");
+    const beside = path.join(path.dirname(common), "..", "etiuda-desk");
     if (fs.existsSync(path.join(beside, ".git"))) return beside;
   } catch (e) { /* no git, or no common directory */ }
   return "";

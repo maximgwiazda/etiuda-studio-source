@@ -126,7 +126,7 @@ function engineRepo(opts) {
      desk that has a checkout, and an arm that cannot be reached cannot be proved. */
   const remote = o.remote || process.env.ETIUDA_ENGINE_REMOTE;
   if (remote) return mirror(remote, o);
-  const sibling = path.resolve(ROOT, "..", "etiuda");
+  const sibling = path.resolve(ROOT, "..", "etiuda-desk");
   if (isRepo(sibling)) return { dir: sibling, how: "sibling checkout" };
   return mirror(PUBLIC_REMOTE, o);
 }

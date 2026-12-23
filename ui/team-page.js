@@ -637,6 +637,17 @@
     return (all ? list : list.slice(0, few)).map(html).join("") + (all ? "" : '<div class="tm-more">' + tmShowAll(key, list.length) + "</div>");
   };
 
+  /* When the team was made and under which account, by what is known, "" where neither is. The person's name stands beside the address only
+     where Studio knows it: the signed-in person's own, or a member it lists. */
+  function tpMadeSaid(d, team) {
+    const m = d && d.made && d.team && team && d.team.id === team.id ? d.made : null;
+    if (!m) return "";
+    const date = m.at ? tpDay(m.at) : "", by = String(m.by || "");
+    const listed = by && !m.name ? tpPeople(d, team).find((p) => p.name && String(p.address).toLowerCase() === by.toLowerCase()) : null;
+    const name = m.name || (listed ? listed.name : ""), who = by ? (name ? name + ", " + by : by) : "";
+    return date && who ? T("Created {DATE} by {PERSON}", { DATE: date, PERSON: who }) : date ? T("Created {DATE}", { DATE: date })
+      : who ? T("Created by {PERSON}", { PERSON: who }) : "";
+  }
   /* TEAM SETTINGS, each with its control in sight: what a member's export does, sharing cards, the plain copy, the IT department's
      template, and ending the team. Each shows where the team offers it today. */
   function tpSettingsHtml(d, dir, team, why) {
@@ -663,7 +674,9 @@
       add("delete", T("Ending the team"), ends ? T("Nobody is on it and no catalog reaches it.") : T("Possible once nobody is on it and no catalog reaches it."),
         tpBtn("delete", T("End team…"), "team-end", ' data-team="' + esc(team.id) + '"' + (ends ? "" : " disabled")));
     }
-    return rows.length ? '<div class="gcard tm-sets" data-tp-settings><div class="ch"><span>' + esc(T("Team settings")) + '</span></div><div class="tm-grid">' + rows.join("") + "</div></div>" : "";
+    const made = tpMadeSaid(d, team);
+    return rows.length ? '<div class="gcard tm-sets" data-tp-settings><div class="ch"><span>' + esc(T("Team settings")) + "</span>"
+      + (made ? '<small class="tm-made" data-tp-made>' + esc(made) + "</small>" : "") + '</div><div class="tm-grid">' + rows.join("") + "</div></div>" : "";
   }
   /* THE HEAD: the team's name, its menu of the other teams where there are several, then Rename…, New team… and Add people…, the one
      filled act. Ending a team stands with its settings. */

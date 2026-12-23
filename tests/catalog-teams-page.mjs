@@ -211,7 +211,7 @@ await leg("cp1", async () => {
 
 await leg("cp2", async () => {
   const p = await details(world(NAMES.map((_, i) => row(i, i === 1 ? { owed: true, why: "server" } : {})), 25));
-  const six = await list(p, ".ct-row .nm"), foot = await list(p, ".ct-foot .btn");
+  const six = await list(p, ".ct-row .nm"), foot = await list(p, "[data-row=\"teams\"] > .c .btn");
   await press(p, '[data-act="team-rows-all"]');
   const all = await list(p, ".ct-row .nm");
   check(six.join() === "Evening team,Aurora team,Beacon team,Birch team,Canal team,Cedar team" && foot.join() === "Show all: 25" && all.length === 25 && all[0] === "Evening team",

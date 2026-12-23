@@ -429,12 +429,12 @@ try {
     const n = (await rowsAt(page, rows)).length;
     await focusRow(page, rows, 1);
     await page.keyboard.press("Enter"); await sleep(300);
-    const warned = await page.evaluate(() => !!document.querySelector(".lsgo"));
+    const warned = await page.evaluate(() => !!document.querySelector('[data-act="lang-go"]'));
     check("lg.e", !warned && (await rowsAt(page, rows)).length === n && calls("removeLang").length === 0, "Languages: Enter removes nothing and asks nothing", { warned });
-    const m = await menus(page, rows, 1, "Remove", "Move up");
+    const m = await menus(page, rows, 1, "Remove", "Make it the primary");
     check("lg.m", held(m.f), "Languages: a right click, the Menu key and Shift+F10 offer the same acts, Remove last under a line", m);
     await rowMouse(page, rows, 0, { count: 2, dx: 6 });
-    const warned2 = await page.evaluate(() => !!document.querySelector(".lsgo"));
+    const warned2 = await page.evaluate(() => !!document.querySelector('[data-act="lang-go"]'));
     await page.close();
     check("lg.d", !warned2 && calls("removeLang").length === 0, "Languages: a double click removes nothing and asks nothing", { warned2 });
   });

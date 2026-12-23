@@ -71,7 +71,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 1 + 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1 - 4 + 1 - 3;
+const EXPECTED = 1 + 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1 - 4 + 1 - 3 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -645,12 +645,28 @@ async function main(argv) {
   check(/<input class="field" id="tw-name-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18d) && /^A category needs a name/.test(wkq.P.__get("tagWinSaid")(wkq.P.S.tagWin)) && !wkq.P.S.err,
     "twb18d a new category with no name in the primary language is marked the same way, on its Name field");
 
-  /* ---- twb19: a Delete of an entry in use stays on, and the press says why with the replies to go to ------------------------ */
+  /* ---- twb19: a category with replies has Delete off, saying how many; every other entry keeps it on -------------------------- */
   const wy = await world(2, "Said before");
-  const delOf = (id) => { const f = wy.win(id).foot; const m = /<button class="btn" data-act="tw-del"([^>]*)>/.exec(f); return m ? m[1] : null; };
+  const old = (await wire(S.addCard(wy.dir, wy.shelf, "Old berth", "An old berth answer."))).card.id;
+  await wy.open();
+  wy.P.S.open.draft.cards.find((c) => c.id === old).retired = true;
+  const delOf = (id) => { const f = wy.win(id).foot;
+    return [/<button class="btn" data-act="tw-del"[^>]*\bdisabled\b/.test(f), unesc((/<span class="tw-why"[^>]*>([^<]*)<\/span>/.exec(f) || [])[1] || "").replace(/\u00a0/g, " ")]; };
   const onShelf = delOf(wy.shelf), onIntent = delOf(wy.r1), onEmpty = delOf(wy.empty), onFree = delOf(wy.r3);
-  check(onShelf === "" && onIntent === "" && onEmpty === "" && onFree === "",
-    "twb19 Delete is on and carries no reason, for an entry in use and for one free: " + J([onShelf, onIntent, onEmpty, onFree]));
+  check(J(onShelf) === J([true, "Move or delete its replies first: 2."]) && [onIntent, onEmpty, onFree].every((x) => J(x) === J([false, ""])),
+    "twb19 a category with replies in it, a retired one counted, has Delete off with how many beside it; a free one and a scenario keep it on: "
+    + J([onShelf, onIntent, onEmpty, onFree]));
+  /* the replies moved out and back while the window stands */
+  wy.win(wy.shelf);
+  const del19 = wy.h.node('#edw-category [data-act="tw-del"]'), why19 = wy.h.node("#edw-category .tw-why");
+  const held19 = wy.P.S.open.draft.cards.filter((c) => c.shelf === wy.shelf);
+  const said19 = () => { wy.P.__get("tagWinSaidInPlace")("category", wy.P.S.tagWin); return [!!del19.disabled, !why19.hidden, why19.textContent.replace(/\u00a0/g, " ")]; };
+  held19.forEach((c) => { c.shelf = wy.other; });
+  const gone19 = said19();
+  held19[0].shelf = wy.shelf;
+  const back19 = said19();
+  check(J(gone19) === J([false, false, ""]) && J(back19) === J([true, true, "Move or delete its replies first: 1."]),
+    "twb19b the standing window's Delete follows the replies moved out and back: " + J([gone19, back19]));
 
   /* ---- twb20: a category's window has no fold of its replies (the owner's ruling), saved or new ---------------------------------- */
   const wsf = await world(2, "Shelf fold");

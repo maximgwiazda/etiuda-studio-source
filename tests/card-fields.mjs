@@ -223,22 +223,21 @@ async function main(argv) {
   P.S.open = Object.assign({}, pinOpen, {
     lint: pinOpen.lint || { errors: 0, warnings: 0, rows: [] }, awaiting: pinOpen.awaiting || [],
   });
-  P.S.screen = "project"; P.S.section = "settings"; P.S.langGoing = "pl"; P.S.err = null;
-  P.paintProjectSettings();
-  const pinHtml = String((home.doc.querySelector("#main") || {}).innerHTML || "");
-  const pinAt = pinHtml.indexOf("Pinned replies");
-  const pinMono = pinAt < 0 ? [] : (pinHtml.slice(pinAt).match(/>([0-9]+)\/([0-9]+)</) || []);
+  P.S.screen = "project"; P.S.section = "settings"; P.S.langGoing = "pl"; P.S.err = null; P.S.cover = "lang-rm";
+  P.paintCover();
+  const pinHtml = String((home.doc.querySelector("#dlg") || {}).innerHTML || "");
+  const pinShown = (/Pinned replies: ([0-9]+)</.exec(pinHtml.replace(/\u00a0/g, " ")) || [])[1];
+  P.S.cover = null; P.S.langGoing = null;
   const pinPhrase = "Replies pinned to it: " + pinHold + (pinHold === 1 ? " reply." : " replies.");
-  const pinOf = (pinOpen.draft && pinOpen.draft.cards || []).length;
   check(pinAsk.refused === "not confirmed" && pinAsk.uses && pinAsk.uses.pins === pinHold && pinHold >= 1
         && pinAsk.said && pinAsk.said.vars.PINS && pinAsk.said.vars.PINS.n === pinHold
         && String(pinAsk.message || "").indexOf(pinPhrase) >= 0
-        && pinMono[1] === String(pinHold) && pinMono[2] === String(pinOf)
+        && pinShown === String(pinHold)
         && Buffer.compare(bytes(), pinBytes) === 0,
     "cfl13 the removal's confirmation counts the cards whose language pin it will clear, on the screen and in the"
     + " warning, and writes nothing: " + J({ hold: pinHold, uses: pinAsk.uses && pinAsk.uses.pins,
       said: pinAsk.said && pinAsk.said.vars && pinAsk.said.vars.PINS, message: pinAsk.message,
-      mono: pinMono[1] + "/" + pinMono[2] }));
+      shown: pinShown }));
   await S.removeLang(dir, "pl", { confirm: true });
   check(!("lockLang" in cardIn(ca)) && cardIn(cb).lockLang === "de",
     "cfl12 removing Polish takes the pin off a card pinned to it, and a card pinned to another language keeps its pin: "

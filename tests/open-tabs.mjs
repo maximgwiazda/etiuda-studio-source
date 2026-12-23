@@ -60,7 +60,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "open-tabs");
-const EXPECTED = 69; /* 77 less ot8c, d, e, f, g, i, m and n, retired with the code door (P2), and ot8j and ot8o, with Refuse; and ot1i and ot1j added */
+const EXPECTED = 77; /* ot10 is the bubble's six for the edit's seven, ot12 is nine; 78 less ot8c, d, e, f, g, i, m and n, retired with the code door (P2), and ot8j and ot8o, with Refuse; and ot1i and ot1j added */
 const source = process.env.OPEN_TABS_APP ? fs.readFileSync(path.resolve(process.env.OPEN_TABS_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -131,11 +131,12 @@ function pageOver(root, uiLang) {
   const origQuery = home.doc.querySelector.bind(home.doc);
   home.doc.querySelector = (sel) => {
     if (sel === "#fileNameSet") {
-      const m = /<input[^>]+id="fileNameSet"[^>]*value="([^"]*)"/i.exec(main.innerHTML);
+      const drawnIn = String(home.node("#dlg").innerHTML || "");
+      const m = /<input[^>]+id="fileNameSet"[^>]*value="([^"]*)"/i.exec(drawnIn);
       if (!m) return null;
       const el = origQuery(sel);
-      if (el._lastHtml !== main.innerHTML) {
-        el._lastHtml = main.innerHTML;
+      if (el._lastHtml !== drawnIn) {
+        el._lastHtml = drawnIn;
         el.value = m[1];
       }
       return el;
@@ -1014,78 +1015,164 @@ async function main(argv) {
     "ot9g a cover of the same kind on two tabs keeps each one's own text, and what is typed after a tab comes back survives a"
     + " repaint of the cover: " + JSON.stringify({ foxText, repainted, hotText, hotCover }));
 
-  /* ---- ot10. Settings file name edit mode (board 960 item 4) ----------------------------- */
+  /* ---- ot10. Catalog details: the file name is changed in a bubble at its button ---------------- */
   /* Plant a published file name on FOX */
   const foxProjPath = path.join(FOX.dir, "project.json");
   const foxProj = JSON.parse(fs.readFileSync(foxProjPath, "utf8"));
   foxProj.fileName = "foxtrot.ec";
   fs.writeFileSync(foxProjPath, JSON.stringify(foxProj, null, 2), "utf8");
+  const onDisk = () => JSON.parse(fs.readFileSync(foxProjPath, "utf8")).fileName;
+  const dlgSaid = (pg) => pg.home.node("#dlg").innerHTML;
+  /* the bubble's one field: what it was drawn with until something is typed */
+  const nameField = { id: "fileNameSet", value: "", focus() {}, select() {} };
+  const typedName = () => { const m = /id="fileNameSet"[^>]*value="([^"]*)"/.exec(dlgSaid(nineA)); return m ? m[1] : null; };
+  nineA.home.node("#dlg").querySelectorAll = () => (N.S.cover === "file-name" ? [nameField] : []);
+  nineA.home.doc.getElementById = (id) => (id === "fileNameSet" ? nameField : nineA.home.node("#" + id));
+  const realQuery = nineA.home.doc.querySelector;
+  nineA.home.doc.querySelector = (sel) => (sel === "#fileNameSet" ? (N.S.cover === "file-name" ? nameField : null) : realQuery(sel));
+  const openName = async () => { await nineA.press("file-name"); nameField.value = typedName(); };
 
   await nineA.press("to-project", FOX.dir);
   await nineA.press("section", "settings");
-  /* 10a: View mode: plain text in mono face with its .ec, no #fileNameSet, "Change file name" button */
-  const viewInp = nineA.home.node("#fileNameSet");
-  const viewBtn = nineA.home.node('[data-act="file-name"]');
   const viewHtml = nineA.main.innerHTML;
-  const hasMonoFile = viewHtml.includes('<span class="mono">foxtrot.ec</span>');
-  const hasExtraHintBefore = viewHtml.includes("The published file takes this name at once, without a publish.");
-  check(!viewInp && viewBtn && viewBtn.textContent.trim() === "Change file name" && hasMonoFile && !hasExtraHintBefore,
-    "ot10a Settings file name starts in view mode: plain text mono with .ec, Change file name button, no input and no edit hint");
+  check(viewHtml.includes('data-row="file"') && viewHtml.includes("foxtrot.ec") && viewHtml.includes("Change file name")
+        && !viewHtml.includes("fileNameSet") && N.S.cover === null,
+    "ot10a the File name row says the name with one button, Change file name, and no field stands on the page");
 
-  /* 10b: Pressing Change file name enters edit mode with input, commit button, cancel button, and extra hint */
-  await nineA.press("file-name");
-  const editInp = nineA.home.node("#fileNameSet");
-  const commitBtn = nineA.home.node('[data-act="file-name"]');
-  const cancelBtn = nineA.home.node('[data-act="file-name-cancel"]');
-  const editHtml = nineA.main.innerHTML;
-  const hasExtraHintDuring = editHtml.includes("The published file takes this name at once, without a publish.");
-  check(editInp && editInp.value === "foxtrot" && commitBtn && commitBtn.textContent.trim() === "Use this name"
-    && cancelBtn && cancelBtn.textContent.trim() === "Cancel" && hasExtraHintDuring,
-    "ot10b edit mode displays input with stem, Use this name commit button, Cancel button, and extra hint line");
+  await openName();
+  check(N.S.cover === "file-name" && typedName() === "foxtrot" && /data-act="file-name-set"[^>]*>Confirm</.test(dlgSaid(nineA))
+        && /data-act="cover-close">Cancel</.test(dlgSaid(nineA)) && dlgSaid(nineA).includes("The published file takes this name at once, without a publish.")
+        && !nineA.main.innerHTML.includes("fileNameSet"),
+    "ot10b Change file name asks in a bubble with the name's stem, Cancel and Confirm, and the page does not change");
 
-  /* 10c: Leaving section preserves typed text without saving (no save on blur) */
-  if (editInp) editInp.value = "typed-stem";
-  nineA.P.S.fileNameTyped = "typed-stem";
-  await nineA.press("section", "cards");
-  const diskAfterLeave = JSON.parse(fs.readFileSync(foxProjPath, "utf8")).fileName;
-  await nineA.press("section", "settings");
-  const backInp = nineA.home.node("#fileNameSet");
-  check(diskAfterLeave === "foxtrot.ec" && backInp && backInp.value === "typed-stem",
-    "ot10c leaving section keeps typed text without save on blur, and returning restores edit mode with typed text");
+  nameField.value = "typed-stem";
+  await nineA.press("to-project", HOT.dir);
+  const away = N.S.cover;
+  await nineA.press("to-project", FOX.dir);
+  check(away === null && N.S.cover === "file-name" && nameField.value === "typed-stem" && onDisk() === "foxtrot.ec",
+    "ot10c another tab hides the bubble and its own tab shows it again with what was typed, nothing written");
 
-  /* 10d: Escape or Cancel cancels edit mode and restores view mode without saving */
-  await nineA.press("file-name-cancel");
-  const canceledInp = nineA.home.node("#fileNameSet");
-  const canceledBtn = nineA.home.node('[data-act="file-name"]');
-  check(!canceledInp && canceledBtn && canceledBtn.textContent.trim() === "Change file name" && nineA.P.S.open.fileName === "foxtrot.ec",
-    "ot10d Cancel exits edit mode and restores view mode, leaving file name unchanged");
+  await nineA.press("cover-close");
+  check(N.S.cover === null && onDisk() === "foxtrot.ec" && N.S.open.fileName === "foxtrot.ec",
+    "ot10d Cancel puts the bubble away and leaves the file name");
 
-  /* 10e: Refusal keeps typed text in edit mode */
-  await nineA.press("file-name");
-  const refInp = nineA.home.node("#fileNameSet");
-  if (refInp) refInp.value = "   ";
-  nineA.P.S.fileNameTyped = "   ";
-  await nineA.press("file-name");
-  const stillInp = nineA.home.node("#fileNameSet");
-  check(nineA.P.S.fileNameEditing === true && stillInp && stillInp.value === "   " && !!nineA.P.S.err,
-    "ot10e a refusal keeps typed text in edit mode and sets error message");
+  await openName();
+  nameField.value = "   ";
+  await nineA.press("file-name-set");
+  check(N.S.cover === "file-name" && !!N.S.err && /data-err/.test(dlgSaid(nineA)) && onDisk() === "foxtrot.ec",
+    "ot10e a refusal is said in the bubble, which stays");
 
-  /* 10f: Escape key cancels edit mode */
-  nineA.P.fileNameKey({ key: "Escape" });
-  const escInp = nineA.home.node("#fileNameSet");
-  check(!escInp && nineA.P.S.fileNameEditing === false && nineA.P.S.fileNameTyped == null,
-    "ot10f Escape key cancels edit mode");
+  nameField.value = "foxtrot-renamed";
+  await nineA.press("file-name-set");
+  check(N.S.cover === null && onDisk() === "foxtrot-renamed.ec" && N.S.open.fileName === "foxtrot-renamed.ec"
+        && nineA.main.innerHTML.includes("foxtrot-renamed.ec"),
+    "ot10f Confirm writes the new name and the row says it");
 
-  /* 10g: Enter key in input commits file name */
-  await nineA.press("file-name");
-  const enterInp = nineA.home.node("#fileNameSet");
-  if (enterInp) enterInp.value = "foxtrot-renamed";
-  nineA.P.S.fileNameTyped = "foxtrot-renamed";
-  nineA.P.fileNameKey({ key: "Enter", target: { id: "fileNameSet" } });
-  await sleep(60);
-  const diskAfterEnter = JSON.parse(fs.readFileSync(foxProjPath, "utf8")).fileName;
-  check(diskAfterEnter === "foxtrot-renamed.ec" && nineA.P.S.fileNameEditing === false && nineA.P.S.open.fileName === "foxtrot-renamed.ec",
-    "ot10g Enter key in input commits file name to disk and updates open state");
+  /* ---- ot12. Catalog details' languages: what one lacks, what Remove takes, and that Undo brings it back ---- */
+  const dLangs = await S.newProject(root, "Delta languages", [{ code: "en" }, { code: "pl" }, { code: "de" }]);
+  const dShelf = (await S.addTag(dLangs.dir, "shelf", { en: "Rooms", pl: "Pokoje" })).tag.id;
+  await S.addTag(dLangs.dir, "shelf", { en: "Doors" });
+  await S.addTag(dLangs.dir, "request", { en: "Ask for a room", pl: "Pytanie o pokoj" });
+  await S.addTag(dLangs.dir, "request", { en: "Ask for a key" });
+  const dCards = [];
+  for (const n of ["one", "two", "three"]) dCards.push((await S.addCard(dLangs.dir, dShelf, "Card " + n, "Body " + n + ".")).card.id);
+  for (const id of [dCards[0], dCards[2]]) await S.saveCard(dLangs.dir, id, { title: { pl: "Karta" }, body: { pl: "Tresc." } });
+  const dAt = path.join(dLangs.dir, DRAFT_FILE);
+  const dpEdit = JSON.parse(fs.readFileSync(dAt, "utf8"));
+  delete dpEdit.hash;
+  dpEdit.cards[2].retired = true;
+  dpEdit.variables = { list: [{ name: "HOURS_X", rules: [{ when: [], write: { en: "nine", pl: "dziewiata" } }] }] };
+  dpEdit.greet = { pl: ["Dzien dobry", "Dzien dobry", "Dobry wieczor"] };
+  dpEdit.stop = { pl: ["oraz", "lecz"] };
+  dpEdit.notes = { pl: "Nowe godziny.", en: "New hours." };
+  fs.writeFileSync(dAt, JSON.stringify(dpEdit, null, 2), "utf8");
+  const bare = () => { const d = JSON.parse(fs.readFileSync(dAt, "utf8")); delete d.hash; return d; };
+  const before = bare();
+
+  const twelve = pageOver(root, "en");
+  const DP = twelve.P, wapi12 = twelve.home.sandbox.STUDIO;
+  wapi12.removeLang = (d, c, confirm) => wire(S.removeLang(d, c, { confirm: !!confirm }));
+  wapi12.moveLang = (d, c, delta, confirm) => wire(S.moveLang(d, c, delta, { confirm: !!confirm }));
+  await twelve.boot(null);
+  await twelve.press("to-projects");
+  await twelve.press("open", dLangs.dir);
+  DP.S.teams = [];
+  await twelve.press("section", "settings");
+  const plain = (h) => h.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]*>/g, "|").replace(/&nbsp;|\u00a0/g, " ").replace(/\|+/g, "|");
+  const rowOf = (key) => { const h = twelve.main.innerHTML, at = h.indexOf('data-row="' + key + '"'); if (at < 0) return "";
+    const next = h.indexOf('data-row="', at + 10); return plain(h.slice(h.lastIndexOf("<", at), next < 0 ? h.length : next)); };
+  const rows12 = { en: rowOf("lang-en"), pl: rowOf("lang-pl"), de: rowOf("lang-de") };
+  check(rows12.pl.includes("No text yet: 1 reply, 1 scenario, 1 category") && rows12.de.includes("No text yet: 3 replies, 2 scenarios, 2 categories")
+        && !rows12.en.includes("No text yet") && !/\d\/\d/.test(plain(twelve.main.innerHTML)),
+    "ot12a a language says what it lacks, only where it lacks something, and no row counts what it has: " + JSON.stringify(rows12));
+  check(plain(twelve.main.innerHTML).includes("|Catalog|") && plain(twelve.main.innerHTML).includes("|Languages|")
+        && !/Writes to|Declared languages|Where it lives|revisions? kept/.test(plain(twelve.main.innerHTML)),
+    "ot12b the page has its two cards, Catalog and Languages, and no Writes to or Archive row");
+
+  DP.S.teams = [{ id: "t-00000000000000d1", led: true, sealed: true, name: "Night team", catalogs: [], teammates: [] }];
+  DP.paint();
+  const noTeam = rowOf("teams");
+  check(noTeam.includes("No team receives this catalog.") && /data-act="team-add-ask"/.test(twelve.main.innerHTML),
+    "ot12c a catalog on no team says so in the Teams row, beside Add to a team: " + JSON.stringify(noTeam));
+
+  const dlg12 = () => plain(dlgSaid(twelve));
+  await twelve.press("lang-rm", "de");
+  check(DP.S.cover === "lang-rm" && dlg12().includes("It has no text yet.") && !/Text to be removed|no other copy|published with/.test(dlg12()),
+    "ot12d Remove on a language with nothing written says so, and speaks of no copy: " + dlg12());
+  await twelve.press("cover-close");
+
+  await twelve.press("lang-up", "pl");
+  check(DP.S.cover === "lang-primary" && dlg12().includes("Make Polish the primary language?")
+        && dlg12().includes("Without text in this one: 1 reply, 1 scenario, 1 category.") && /data-act="lang-primary-go"[^>]*>Confirm</.test(dlgSaid(twelve)),
+    "ot12e Make it the primary asks in a bubble, naming what lacks text, with Cancel and Confirm: " + dlg12());
+  await twelve.press("cover-close");
+
+  await twelve.press("lang-rm", "pl");
+  const asked = dlg12();
+  check(DP.S.cover === "lang-rm" && asked.includes("Remove Polish and its text?")
+        && asked.includes("Text to be removed: 2 replies, 1 scenario, 1 category, 1 variable, 3 greetings, 2 words that search skips, the revision note.")
+        && asked.includes("This catalog has no other copy of it.") && JSON.stringify(bare()) === JSON.stringify(before),
+    "ot12f Remove names everything that goes and writes nothing before Confirm: " + asked);
+  await twelve.press("lang-go", "pl");
+  const dpLeft = bare();
+  const holds = (o) => Array.isArray(o) ? o.some(holds) : !!o && typeof o === "object" && (Object.prototype.hasOwnProperty.call(o, "pl") || Object.values(o).some(holds));
+  check(DP.S.cover === null && !holds(dpLeft) && dpLeft.langs.map((l) => l.code).join() === "en,de",
+    "ot12g Confirm takes the language and every text held under it, the revision note among them: " + JSON.stringify(dpLeft.notes || null));
+  const newest = (await S.changesSince(dLangs.dir)).list[0];
+  const dpBack = await S.undoChange(dLangs.dir, newest.n);
+  const after = bare();
+  const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.keys(v).sort().reduce((m, k) => { m[k] = sorted(v[k]); return m; }, {}) : v;
+  const differ = Object.keys(before).filter((k) => JSON.stringify(sorted(before[k])) !== JSON.stringify(sorted(after[k])));
+  check(!dpBack.refused && differ.length === 0, "ot12h Undo brings all of it back: " + JSON.stringify(differ));
+
+  /* The two bubbles' keys: the stand-in lays nothing out, so who is asked to take the focus is written down. */
+  const doc12 = twelve.home.doc, took = [], query12 = doc12.querySelector;
+  const taker = (name, attrs) => ({ name, focus() { took.push(name); doc12.focused = this; }, getAttribute: (k) => (k in attrs ? attrs[k] : null), closest: () => null, isConnected: true });
+  const cancel = taker("cancel", { "data-act": "cover-close" }), confirm = taker("confirm", {});
+  const key12 = (key, shiftKey) => { let kept = false; doc12.heard.filter((h) => h.type === "keydown").forEach((h) => {
+    try { h.fn({ key, shiftKey: !!shiftKey, target: doc12.activeElement, preventDefault() { kept = true; } }); } catch (e) { /* a listener that wants more of a page */ } });
+    return kept; };
+  const keys12 = [];
+  for (const [act, code] of [["lang-rm", "pl"], ["lang-up", "pl"]]) {
+    const asker = taker("asker", { "data-act": act, "data-v": code });
+    /* the stand-in answers every selector, so the covers' own fields are said to be absent */
+    doc12.querySelector = (sel) => (["#newName", "#upName", "#newLang", "#fileNameSet"].includes(sel) ? null : sel === '#dlg [data-act="cover-close"]' ? cancel
+      : sel === '#main [data-act="' + act + '"][data-v="' + code + '"]' ? asker : query12.call(doc12, sel));
+    twelve.home.node("#dlg").querySelectorAll = () => [cancel, confirm];
+    took.length = 0; doc12.focused = null;
+    await twelve.press(act, code);
+    const opened = took.slice(-1)[0];
+    doc12.focused = confirm;
+    const past = key12("Tab") && took.slice(-1)[0];
+    const before12 = key12("Tab", true) && took.slice(-1)[0];
+    took.length = 0;
+    key12("Escape");
+    await sleep(40);
+    keys12.push([opened, past, before12, DP.S.cover, took.slice(-1)[0]].join());
+  }
+  doc12.querySelector = query12; doc12.focused = null;
+  check(keys12.every((k) => k === "cancel,cancel,confirm,,asker"),
+    "ot12i Remove and Make it the primary put the focus on Cancel, keep Tab within, and Escape gives it back to the button pressed: " + JSON.stringify(keys12));
 
   /* ---- ot11. A TAB DRAGGED PAST ANOTHER, AND THE TWO MARKS AT THE STRIP'S ENDS (board 982, findings 16 and 17) --------
      Tabs in Studio are re-orderable by dragging, as in Etiuda.

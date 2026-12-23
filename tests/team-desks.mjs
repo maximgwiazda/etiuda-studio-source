@@ -30,7 +30,7 @@
  *    names the chosen team's teammates below 2.0.0 and counts the unreported, asking and never refusing; a refusal stays in its
  *    sentence. 962t5d lifts the list's filter and the two version counts in process, and is skipped, and counted, under
  *    ETIUDA_PLANTS=off. 962t5e-962t5f:
- *    a teammate on the team's other catalog said as another catalog of this team, and the Writes to row naming it with no move.
+ *    a teammate on the team's other catalog said as another catalog of this team.
  * fd9  A project with no team and no folder leads its Desks screen with Make a team, the main button, and the plain folder
  *    below it as the secondary way; a folder holding another lead's team keeps the folder line
  *    alone, as it was. Its plants run in a scratch copy (tests/plant-copy.mjs), each child running fd9 alone (TEAM_DESKS_ONLY).
@@ -328,7 +328,7 @@ async function teamAnother() {
     + JSON.stringify(f));
 }
 
-/* Settings' Writes-to row speaks of the open catalog's team after another team's tab of Team was visited. */
+/* Catalog details' Teams row names the open catalog's team after another team's tab of Team was visited. */
 async function teamLapse() {
   const { loadPage } = await import("./page-stand-in.mjs");
   const mk = (id, name, dir) => ({ id, name, dir, rev: 1, counts: { cards: 1 } });
@@ -342,7 +342,7 @@ async function teamLapse() {
   const openOf = (d) => { const [t, p] = byDir(d); return { dir: p.dir, name: p.name, id: p.id, editions: [], counts: { cards: 1, intents: 0, cats: 0, rv: 0 },
     lint: { errors: 0, warnings: 0, rows: [] }, draft: { langs: [{ code: "en" }], cards: [], rules: [] },
     langs: { rows: [{ code: "en", name: "English", primary: true, counts: { cards: 1, bodies: 1 }, cards: 1, bodies: 1, held: 0 }], commentLang: "en", primary: "en", of: { cards: 1, bodies: 1 } },
-    project: { id: p.id, title: p.name, rev: 1, folder: t.folder } }; };
+    project: { id: p.id, title: p.name, rev: 1, folder: t.folder, teams: [{ team: t.id, relay: true, rev: 1, owed: false, why: "" }] } }; };
   const api = new Proxy({
     projects: async () => ({ root: "C:/Projects", projects: [p1, p2] }), teams: async () => ({ teams: [t1, t2] }),
     open: async (d) => JSON.parse(JSON.stringify(openOf(d))), desks: async (d) => JSON.parse(JSON.stringify(factsOf(d))),
@@ -361,10 +361,10 @@ async function teamLapse() {
   P.S.section = "settings"; P.paint(); await wait();
   const settings = home.node("#main").innerHTML;
   const speaksOfOpen = !!visited && P.S.screen === "project" && P.S.desks && P.S.desks.team && P.S.desks.team.id === t1.id
-    && P.S.desksLoadedFor === p1.dir && settings.indexOf("Writes to") >= 0;
+    && P.S.desksLoadedFor === p1.dir && settings.indexOf('data-team-row="' + t1.id + '"') >= 0 && settings.indexOf('data-team-row="' + t2.id + '"') < 0;
   const f = { visited: !!visited, speaksOfOpen };
   check(f.visited && f.speaksOfOpen,
-    "teamLapse Settings' Writes-to row speaks of the open catalog's team after another team's tab was visited: "
+    "teamLapse Catalog details' Teams row names the open catalog's team after another team's tab was visited: "
     + JSON.stringify(Object.assign(f, { desksFor: P.S.desksLoadedFor, team: P.S.desks && P.S.desks.team && P.S.desks.team.id })));
 }
 
@@ -1765,8 +1765,7 @@ async function main(argv) {
     return Object.keys(f).every((k) => f[k]);
   });
   /* 962t5e, 962t5f: a team of two catalogs on the catalog's own screens. A teammate on the team's other catalog is that catalog,
-     said by its name and rev and not as "another catalog"; the Writes to row of Catalog details names the other catalog and offers
-     no move, which T1 refuses for a team of more than one; a team of one catalog keeps its move. */
+     said by its name and rev and not as "another catalog". */
   /* MOVED 2026-12-02 (rows that open, one line a catalog): was "the Desks screen says a teammate on the team's other catalog uses another
      catalog of this team by its name and rev, never another catalog, with no import; a catalog the team does not list keeps its words"
      ("another catalog of this team: North Quay, rev 2", "another catalog: Borrowed Atlas"). The row's chip and its opened line name the
@@ -1826,7 +1825,7 @@ async function main(argv) {
     P.setLang("pl");
     P.paintProjectSettings();
     const partHtmlPl = mainHtml();
-    const partRowPl = /W trakcie odłączania od zespołu Harbour Lights/.test(partHtmlPl)
+    const partRowPl = /W\strakcie odłączania od zespołu Harbour Lights/.test(partHtmlPl)
       && /Dokończ odłączanie/.test(partHtmlPl);
     P.setLang("en");
 

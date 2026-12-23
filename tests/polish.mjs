@@ -261,9 +261,8 @@ async function walkEverything(page, projectDir) {
       await press('[data-act="rv-back"]', 400);
     }
     /* THE PROJECT'S SETTINGS ARE TWO SCREENS TOO (board 579): the section, and the cover that
-       declares a language, whose two labels are painted nowhere else. The removal's warning is
-       NOT opened here - it is a block on the section rather than a screen of its own, and
-       pressing Remove on a walk would leave a confirmation standing over every later press. */
+       declares a language, whose two labels are painted nowhere else. The removal's question is
+       NOT opened here: it is a bubble of its own at the row's button. */
     if (s === "settings") {
       await press('[data-act="lang-new"]', 400);
       await settleOn(page, '!document.querySelector("#scrim").hidden', { bound: 30000 });
@@ -503,7 +502,7 @@ function screensHeld(plScreens, enScreens) {
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
 /* No date is said as so long ago, so no count of days stands here (tests/date-style.mjs ds7). */
-const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} rows","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} cells","{N} times","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} findings","{N} words","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} rows","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} cells","{N} times","{N} asks","{N} characters","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} findings","{N} words","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);

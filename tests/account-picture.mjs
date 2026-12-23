@@ -413,7 +413,7 @@ await leg("ap8", "the account's full name and a hash for it, from its token, kep
   const sent = asked.find((x) => /\/signin$/.test(x.url));
   const body = sent ? JSON.parse(Buffer.from(sent.init.body).toString("utf8")) : {};
   /* A renewal keeps the name of the refreshed token, and hands its account on for the picture. */
-  standIn(GG, { renew: { ok: true }, claims: { name: "Ada Nowak", picture: GPIC2 } });
+  standIn(GG, { renew: { ok: true }, claims: { name: "Ada Nowak", email: EMAIL, picture: GPIC2 } });
   const st = { by: "signin", provider: "google", lead: open.public, refreshSealed: C.sealRefresh(vaultOn, RAW_REFRESH) };
   const io = { tokenAsk: wire.identityRequest, ask: wire.licenceRequest, seal: (t) => C.sealRefresh(vaultOn, t), unseal: (s) => vaultOn.open(Buffer.from(String(s), "base64")) };
   const after = await C.afterCheck(io, GG, { ok: true, proof: "due" }, st, open, () => Date.now());
@@ -422,7 +422,9 @@ await leg("ap8", "the account's full name and a hash for it, from its token, kep
     flow: !!r.account && r.account.name === NAME && /^[0-9a-f]{32}$/.test(r.account.person) && !JSON.stringify(r.account).includes(EMAIL),
     /* MOVED (a key's own proof): the body names this computer's platform, signed, and still nothing of the person. */
     service: JSON.stringify(Object.keys(body).sort()) === JSON.stringify(["idToken", "lead", "platform", "provider", "seed", "sig", "t"]) && body.platform === C.PLATFORM,
-    renewal: after.state.signinName === "Ada Nowak" && /^[0-9a-f]{32}$/.test(after.state.signinPerson) && !!after.account && after.account.picture === GPIC2 };
+    renewal: after.state.signinName === "Ada Nowak" && /^[0-9a-f]{32}$/.test(after.state.signinPerson) && !!after.account && after.account.picture === GPIC2,
+    /* the address is kept for the teams this Studio makes, sealed and never plain */
+    address: io.unseal(after.state.signinAddress || "") === EMAIL && !JSON.stringify(after.state).includes(EMAIL) };
   return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
 });
 

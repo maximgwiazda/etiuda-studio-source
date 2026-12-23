@@ -372,7 +372,6 @@
     "Revision": "Wersja",
     /* Polish 03, item 9: the label of the note publishing over errors needs. Placeholder Polish
        for the copywriter. */
-    "Writes to": "Miejsce zapisu",
     "File name": "Nazwa pliku",
     "Cancel": "Anuluj",
 
@@ -1914,26 +1913,22 @@
      * words above were: a screen left half in English on a Polish desk is worse than a pair she
      * may want to replace, and `tests/polish.mjs` would keep every other word on this screen in
      * English until the last of them arrived.
-     *
-     * TWO SHAPES ARE FORCED BY POLISH AND NEITHER IS A STYLE. A count behind its own noun is a
-     * pair of bare numerals - "Karty 24/24" - because "24 z 24 kart" puts a preposition in front
-     * of a counted phrase, which the nominative cannot follow; and a LANGUAGE in a frame sits at
-     * the head behind a colon, because a language's name would have to inflect anywhere else and
-     * the frame cannot see which case it is in.
+     * A LANGUAGE IN A FRAME sits behind a colon, since a language's name would have to inflect anywhere else.
      */
-    "Declared languages": "Języki katalogu",
-    "Where it lives": "Gdzie się znajduje",
-    "What this catalog is called, where it lives, and the languages it speaks. Every desk that reads it reads what is declared here.":
-      "Nazwa katalogu, jego miejsce na dysku i języki. Stanowiska czytają te ustawienia razem z katalogiem.",
     "Primary": "Główny",
+    "No text yet: {LIST}": "Bez treści: {LIST}",
+    "Text to be removed: {LIST}.": "Treść do usunięcia: {LIST}.",
+    "It has no text yet.": "Nie ma jeszcze treści.",
+    "Make {LANG} the primary language?": "Ustawić jako główny: {LANG}?",
+    "No team receives this catalog.": "Żaden zespół nie otrzymuje tego katalogu.",
+    "A code, as en and pl are. A name is needed only if Studio does not know the code.":
+      "Kod, na przykład en lub pl. Nazwa jest potrzebna tylko wtedy, gdy Studio nie zna kodu.",
     "Remove": "Usuń",
     "Add a language": "Dodaj język",
     "Add": "Dodaj",
     "Code": "Kod",
     /* The New catalog page as a page of rows (the designer's words, both languages). */
     "Languages ##catalog": "Języki katalogu",
-    "A code, as en and pl are, and what the language is called in itself.":
-      "Kod, na przykład en albo pl, i nazwa języka w tym języku.",
     "Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.":
       "Każda odpowiedź musi mieć treść w tym języku. Odpowiedź bez treści w innym języku stanowisko pokazuje w tym języku, zamiast zostawiać puste miejsce.",
     /* THE ENGINE'S OWN REFUSAL, SAID IN OUR WORDS RATHER THAN QUOTED. The pinned reader pushes
@@ -1950,22 +1945,19 @@
     "Pinned replies": "Przypięte odpowiedzi",
     "This catalog has no other copy of it.":
       "Ten katalog nie ma innej kopii tego tekstu.",
-    "A published revision keeps a copy of it.":
-      "Opublikowana wersja zachowuje jego kopię.",
-    "The removal can be undone from the list of changes in the Publish window.":
-      "Usunięcie można cofnąć na liście zmian w oknie publikacji.",
-    "{LANG}: as the primary language": "{LANG}: jako język główny",
+    "Published revisions keep the text they were published with.":
+      "Opublikowane wersje zachowują treść, z którą je opublikowano.",
+    "The removal can be undone from the list of changes in the Publish window, until the next publish.":
+      "Usunięcie można cofnąć na liście zmian w oknie publikacji, do następnej publikacji.",
     "Every reply must carry the primary language. Without text in this one: {CARDS}.":
       "Każda odpowiedź musi mieć treść w języku głównym. Bez treści w tym języku: {CARDS}.",
     "Make it the primary": "Ustaw jako główny",
-    "Keep the order": "Zostaw kolejność",
     "Catalog name": "Nazwa katalogu",
     "Catalog folder": "Folder katalogu",
     "The draft, its archive, and the inbox an agent drops a file into.":
       "Szkic, jego archiwum i skrzynka, do której konsultant wrzuca plik.",
     "Open the folder": "Otwórz ten folder",
     "Change file name": "Zmień nazwę pliku",
-    "Use this name": "Użyj tej nazwy",
     "What every desk lists it as. A new name keeps what each desk has made its own.":
       "Tak katalog nazywa się na każdym stanowisku. Nowa nazwa zachowuje to, co każde stanowisko"
       + " dostosowało u siebie.",
@@ -1973,12 +1965,6 @@
       "Opublikowany plik przyjmie tę nazwę od razu, bez publikacji.",
     "Last published": "Ostatnia publikacja",
     "never": "nigdy",
-    "A team member that has not synced since then is reading the one before.":
-      "Kto w zespole nie zsynchronizował się od tego czasu, ma jeszcze poprzednią wersję.",
-    "{N} revision kept": "{N} zachowana wersja",
-    "{N} revisions kept": "{N} zachowanych wersji",
-    "Every published revision, and the difference between any two.":
-      "Każda opublikowana wersja i różnica między dowolnymi dwiema.",
     "The language of comments": "Język komentarzy",
 
     /* What the shell says when something does not work. Lower case in both, because both are
@@ -2026,8 +2012,8 @@
     /* words: placeholder. "Cards pinned to it" is new; the rest of each sentence is unchanged. */
     "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Ask again to remove it.":
       "usunięcie {CODE} oznacza utratę jego tekstu, którego nigdzie indziej nie ma: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Ponowne kliknięcie usunie ten język.",
-    "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.":
-      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Kopia zostaje w opublikowanej wersji, a usunięcie można cofnąć na liście zmian w oknie publikacji. Ponowne kliknięcie usunie ten język.",
+    "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Published revisions keep the text they were published with, and the removal can be undone from the list of changes in the Publish window, until the next publish. Ask again to remove it.":
+      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Opublikowane wersje zachowują treść, z którą je opublikowano, a usunięcie można cofnąć na liście zmian w oknie publikacji, do następnej publikacji. Ponowne kliknięcie usunie ten język.",
     "every reply must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.":
       "każda odpowiedź musi mieć treść w języku głównym. Bez treści {CODE}: {CARDS}. Ponowne kliknięcie ustawi ten język jako główny.",
     "there is already a folder at {DIR}": "pod ścieżką {DIR} jest już folder",
@@ -2264,6 +2250,7 @@
     "it cannot be read as a licence": "nie da się go odczytać jako licencji",
 
     /* Something is still in use. The Polish takes the bare number behind a colon, because "są na niej 2 odpowiedzi" would need the count's own verb forms. */
+    "Move or delete its replies first: {N}.": "Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0{N}.",
     "The category “{TAG}” holds {CARDS}. Move or delete them first.":
       "W kategorii „{TAG}” są jeszcze odpowiedzi: {N}. Najpierw należy je przenieść albo usunąć.",
     "The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.":
@@ -3080,7 +3067,6 @@
     "This Studio holds no licence yet, so it cannot work with the team. Once it is signed in with an account that holds the licence, from the Menu, under Settings, then Account, this computer works with the team as the first one does.":
       "To Studio nie ma jeszcze licencji, więc nie może pracować z zespołem. Gdy zostanie tu zalogowane kontem z licencją (z menu, w Ustawieniach, w części Konto), ten komputer będzie pracować z zespołem tak samo jak pierwszy.",
     /* Draft for the copywriter. */
-    "Published revisions reach every team member through Etiuda's servers.": "Opublikowane wersje docierają do każdego członka zespołu przez serwery Etiudy.",
     "This Studio has no licence. Sign in under Account to use a licence or start a trial.":
       "To Studio nie ma licencji. Aby korzystać z licencji albo rozpocząć okres próbny, należy zalogować się w części Konto.", /* plant:g3-pl */
     "The licence names a different signing key from this Studio's, as happens when the key is made again after the licence was issued.":
@@ -3683,6 +3669,7 @@
     "Changed the categories": "Zmieniono kategorie",
     "Changed the scenarios": "Zmieniono sytuacje",
     "Changed the languages": "Zmieniono języki",
+    "Removed the language {LANG}": "Usunięto język {LANG}",
     "Changed the variables": "Zmieniono zmienne",
     "Changed the catalog beyond its replies": "Zmieniono katalog poza odpowiedziami",
 
@@ -4373,6 +4360,9 @@
        words of sheet 7" and "An import that did not happen"), the single-letter words tied as the design's words file ties them. */
     "Team members": "Członkowie zespołu",
     "Team settings": "Ustawienia zespołu",
+    "Created {DATE} by {PERSON}": "Utworzono {DATE} z\u00a0konta: {PERSON}",
+    "Created {DATE}": "Utworzono {DATE}",
+    "Created by {PERSON}": "Utworzono z\u00a0konta: {PERSON}",
     "Rename…": "Zmień nazwę…",
     "New team…": "Nowy zespół…",
     /* The Team page's sentences, its Add people bubble and what an answer says. */
@@ -5141,6 +5131,11 @@
     "Edit variable": "Edytuj zmienną",
     "{N} variable": "{N} zmienna",
     "{N} variables": "{N} zmiennych",
+    "{N} greeting": "{N} powitanie",
+    "{N} greetings": "{N} powitań",
+    "{N} word that search skips": "{N} słowo pomijane w wyszukiwaniu",
+    "{N} words that search skips": "{N} słów pomijanych w wyszukiwaniu",
+    "the revision note": "notatka do wersji",
     "To finish: {N}": "Do dokończenia: {N}",
     "None yet. A variable holds words a reply takes as it is copied.": "Jeszcze żadnej. Zmienna przechowuje słowa, które odpowiedź przyjmuje przy kopiowaniu.",
     "No variable matches “{WORDS}”": "Żadna zmienna nie pasuje do „{WORDS}”",
@@ -5589,6 +5584,8 @@
     "{N} categories": "{N} kategorie",
     "{N} scenarios": "{N} sytuacje",
     "{N} variables": "{N} zmienne",
+    "{N} greetings": "{N} powitania",
+    "{N} words that search skips": "{N} słowa pomijane w wyszukiwaniu",
     "{N} rules": "{N} reguły",
     "{N} changes": "{N} zmiany",
     "{N} problems": "{N} problemy",
@@ -5599,7 +5596,6 @@
     "{N} asks": "{N} zapytania",
     "{N} characters": "{N} znaki",
     /* The project's settings (579). Wersja is feminine, so the few form is zachowane wersje. */
-    "{N} revisions kept": "{N} zachowane wersje",
     /* The review's four that had none (polish 03, item 7). */
     "{N} new replies": "{N} nowe odpowiedzi",
     "{N} labels": "{N} etykiety",

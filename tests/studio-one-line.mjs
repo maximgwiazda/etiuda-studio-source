@@ -52,8 +52,8 @@ const MIME = {
 const MAIN_DARK = {
   /* MOVED (Quit in the Menu): a line and its last row stand under the list, 137 high (was 101.75). */
   menu: { width: 230, height: 137, overflowX: "visible", overflowY: "visible", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
-  /* MOVED (About in Settings): the plain cover measured is the new language's, 520 by 281.25 (was the About's, 620 by 470.25). */
-  dlg: { width: 520, height: 281.25, overflowX: "hidden", overflowY: "hidden", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "12px" },
+  /* The plain cover measured is the licence's, 520 by 272 (the new language's now hangs at its button as a bubble). */
+  dlg: { width: 520, height: 272, overflowX: "hidden", overflowY: "hidden", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "12px" },
   vrmenu: { width: 330, height: 290, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
 };
 
@@ -439,7 +439,7 @@ function groupFails(reads, theme, dpr, fails) {
 }
 
 /* THE GROUP BORDERS, SECOND PIECE. The same rim lies over the hairline of the panes (.pane wherever it stands: the cards table's frame,
-   Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
+   Archive, Team) and of the other group surfaces: the Statistics counting period
    (section.sp), the team screen's box (.teams-screen .sec-box) and the list of people who signed in
    (.si-people). The read is computed style, as above. The panes are read on the pages this
    leg's stub reaches; the other three live on pages it cannot reach, so each is read on a node of its own class laid in the page.
@@ -484,7 +484,7 @@ async function paneReads(browser, url, theme) {
 function paneFails(reads, theme, dpr, fails) {
   const tag = `${theme} panes (${dpr}x)`;
   const panes = reads.seen.filter((x) => x.kind === "pane");
-  if (panes.length < 3) fails.push(`${tag}: too few panes seen (${panes.length})`);
+  if (panes.length < 2) fails.push(`${tag}: too few panes seen (${panes.length})`);
   if ((reads.missed || []).length) fails.push(`${tag}: no section to press for ${reads.missed.join(", ")}`);
   const rows = [["pane", panes], ...PROBES.map(([k]) => [k, reads.probed.filter((x) => x.kind === k)])];
   for (const [kind, list] of rows) {
@@ -618,10 +618,10 @@ async function runSuiteOnPage(browser, url, dpr) {
     const menuCap = await captureSurface(page, "menu", "#menuList", "dark", dpr);
     checkDarkEdge("menu", menuCap, dpr, {}, fails);
 
-    // 2. .dlg (a plain cover, not .bub: the new language's, pressed through the page's own door. MOVED (About in
+    // 2. .dlg (a plain cover, not .bub: the licence's, pressed through the page's own door. MOVED (About in
     //    Settings): was the About cover, which is now a page of Settings' About section.)
     await page.keyboard.press("Escape");
-    await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "lang-new"); document.body.appendChild(b); b.click(); b.remove(); });
+    await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "licence"); document.body.appendChild(b); b.click(); b.remove(); });
     await page.waitForSelector("#scrim:not([hidden]) #dlg");
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const dlgCap = await captureSurface(page, "dlg", "#dlg", "dark", dpr);
@@ -682,7 +682,7 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.waitForSelector("#menuList:not([hidden])");
       await checkLight("menu", "#menuList");
       await lpage.keyboard.press("Escape");
-      await lpage.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "lang-new"); document.body.appendChild(b); b.click(); b.remove(); });
+      await lpage.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "licence"); document.body.appendChild(b); b.click(); b.remove(); });
       await lpage.waitForSelector("#scrim:not([hidden]) #dlg");
       await checkLight("dlg", "#dlg");
       await lpage.keyboard.press("Escape");

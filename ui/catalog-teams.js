@@ -77,18 +77,17 @@
     return '<div class="ct-row" data-other-row="' + esc(o.team) + '" data-state="' + esc(o.state) + '"><span class="nm">' + esc(ctElseName(o)) + '</span><span class="ct-acts">' + act + '</span><span class="why">'
       + esc((led ? led.charAt(0).toLocaleUpperCase() + led.slice(1) : "") + again + why) + "</span></div>";
   }
-  function ctDetailsHtml(p) {
+  /** The Teams row's parts: the names with their acts, and the row's own buttons. Null where there is no team to name or add. */
+  function ctDetails(p) {
     const rows = ctRows(p), others = ctElse(p).filter((o) => !(o.state === "over" && o.by === "author")), free = ctFree(p).concat(ctOffers(p));
-    if (!rows.length && !others.length && !free.length) return "";
+    if (!rows.length && !others.length && !free.length) return null;
     const many = rows.length > CT_ROWS;
     const order = many ? rows.filter(ctLate).sort(byName).concat(rows.filter((t) => !ctLate(t)).sort(byName)) : rows;
     const shown = many && S.ctAll !== p.dir ? order.slice(0, CT_ROWS) : order;
-    return '<div class="kv lsw" data-teams><span class="k">' + esc(T("Teams")) + "</span>"
-      + (rows.length ? '<div class="ct-list">' + shown.map((t) => ctRowHtml(p, t)).join("") + "</div>" : "")
-      + (others.length ? '<div class="ct-list" data-teams-others>' + others.map((o) => ctElseHtml(p, o)).join("") + "</div>" : "")
-      + '<div class="ct-foot">' + (free.length ? '<button class="btn sm" data-act="team-add-ask" data-dir="' + esc(p.dir) + '">' + I("add") + esc(T("Add to a team…")) + "</button>" : "")
-      + (many ? '<button class="btn sm" data-act="team-rows-all" data-dir="' + esc(p.dir) + '">' + esc(shown.length < rows.length ? T("Show all: {N}", { N: rows.length }) : T("Show less")) + "</button>" : "")
-      + "</div></div>";
+    return { lists: (rows.length ? '<div class="ct-list">' + shown.map((t) => ctRowHtml(p, t)).join("") + "</div>" : "")
+        + (others.length ? '<div class="ct-list" data-teams-others>' + others.map((o) => ctElseHtml(p, o)).join("") + "</div>" : ""),
+      btns: (free.length ? '<button class="btn sm" data-act="team-add-ask" data-dir="' + esc(p.dir) + '">' + I("add") + esc(T("Add to a team…")) + "</button>" : "")
+        + (many ? '<button class="btn sm" data-act="team-rows-all" data-dir="' + esc(p.dir) + '">' + esc(shown.length < rows.length ? T("Show all: {N}", { N: rows.length }) : T("Show less")) + "</button>" : "") };
   }
   function teamAddCoverHtml() {
     onScreen("langs");
@@ -370,5 +369,5 @@
         + esc(on.map((x) => ctElseName({ name: x.label, leader: x.leader }) + (x.accepted ? "" : " (" + T("not accepted yet") + ")")).join(", ") + ". " + T("After a stop each team keeps its revision until its team leader puts an earlier one back.")) + "</span></div>";
     }).join("");
   }
-  return { CT_ACTS, invLines, invTitle, invitePaint, invites, ctAdminRows, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctHeard, ctLed, ctLeftSaid, ctMates, ctNameOf, ctOthers, ctRead, ctRows, ctStuck, ctWent, ctWhy, ctWrites, offersRead, teamAddCoverHtml, teamLeaveCoverHtml };
+  return { CT_ACTS, invLines, invTitle, invitePaint, invites, ctAdminRows, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetails, ctFrom, ctHeard, ctLed, ctLeftSaid, ctMates, ctNameOf, ctOthers, ctRead, ctRows, ctStuck, ctWent, ctWhy, ctWrites, offersRead, teamAddCoverHtml, teamLeaveCoverHtml };
 };

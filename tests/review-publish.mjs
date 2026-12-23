@@ -367,9 +367,9 @@ async function pages(root) {
 
   /* The designer's words for where an undo now lives; only the reference to Changes changed. */
   const NEW = [
-    ["The removal can be undone from the list of changes in the Publish window.", "Usunięcie można cofnąć na liście zmian w oknie publikacji."],
-    ["removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.",
-      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Kopia zostaje w opublikowanej wersji, a usunięcie można cofnąć na liście zmian w oknie publikacji. Ponowne kliknięcie usunie ten język."],
+    ["The removal can be undone from the list of changes in the Publish window, until the next publish.", "Usunięcie można cofnąć na liście zmian w oknie publikacji, do następnej publikacji."],
+    ["removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Published revisions keep the text they were published with, and the removal can be undone from the list of changes in the Publish window, until the next publish. Ask again to remove it.",
+      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Opublikowane wersje zachowują treść, z którą je opublikowano, a usunięcie można cofnąć na liście zmian w oknie publikacji, do następnej publikacji. Ponowne kliknięcie usunie ten język."],
   ];
   const Ppl = loadPage({ api: {}, uiLang: "pl", source: SOURCE }).page;
   const unpaired = NEW.filter(([en, pl]) => Ppl.T(en) !== pl).map(([en]) => en.slice(0, 40));

@@ -1829,6 +1829,7 @@ async function relayRows() {
     const row = { team: w.team, rt: w.rt, epoch: team.epoch, recovery: JSON.parse(JSON.stringify(team.recovery)) };
     if (typeof w.url === "string" && /^https:\/\//.test(w.url)) row.url = w.url;
     if (kept.sealed === true || kept.sealed === false) row.sealed = kept.sealed;
+    if (kept.made) row.made = kept.made;
     if (former || w.handedBy) row.lead = former ? former.pub : w.handedBy; /* plant:rk-row-unsent */
     if (row.lead) {
       const now = Rl.relayHolds(w.folder, team, K.teamKeysOf(at, vault)[w.team] || {}), had = w.onRelay || { catalogs: [], head: false };
@@ -1862,6 +1863,7 @@ async function relaysBack(rows) {
       const same = !!(held.relay && held.relay.rt === rt);
       if (!same) continue; /* plant:s932-keep */
       try { K.keepTeamKey(at, vault, team, epoch, key); } catch { /* a different key under the same number stands */ }
+      if (r.made) { try { K.keepMade(at, team, r.made); } catch { /* the record is not needed to work the team */ } }
       continue;
     }
     const url = relayRowUrl(r, Rl.RELAY_URL); /* plant:s932-url */
@@ -1871,6 +1873,7 @@ async function relaysBack(rows) {
       made = !held;
       K.keepRelay(at, team, rt, url);
       if (typeof r.sealed === "boolean") K.chooseSealed(at, team, r.sealed);
+      if (r.made) K.keepMade(at, team, r.made);
       if (r.lead) K.markRelay(at, team, { lead: r.lead, onRelay: r.onRelay || null }); /* plant:rk-row-lead */
       applied = true;
     } catch {
@@ -3202,6 +3205,11 @@ async function withKept(facts) {
     facts.canHandover = !!oldKey;
   } else {
     facts.canHandover = false;
+  }
+  /* The signed-in person's own name stands beside the address only where the record was made under it. */
+  if (kept && kept.made) {
+    const mine = kept.made.by && kept.made.by.toLowerCase() === signInAddress().toLowerCase() ? accountFullName() : "";
+    facts.made = Object.assign({}, kept.made, mine ? { name: mine } : {});
   }
   return Object.assign(facts, { keyHeld: !!kept && !!facts.team && kept.epochs.indexOf(facts.team.epoch) >= 0,
     canKeep: vault.available(), ...(noKeyring() ? { noKeyring: true } : {}), restorable: !facts.team && facts.folder ? K.teamForFolder(at, facts.folder) : null,
@@ -5382,6 +5390,9 @@ async function startTeamOnRelay(name, as) {
       }
       throw new Error("the server refused a new team and the press could not be taken back");
     }
+    /* The team is made whether or not the record of its making is written. */
+    try { K.keepMade(at, teamId, { at: Date.now(), by: signInAddress() }); }
+    catch (err) { process.stderr.write("studio  when and by whom the team was made could not be kept: " + String(err && err.message || err) + "\n"); }
     leadStoreOf().tend().catch(() => {}); /* the new team's row and key, into the leader's copy at once */
     return { created: true, relay: true, team: r.team };
   });
@@ -6763,6 +6774,7 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinEnded;
   delete next.signinLeft;
   delete next.signinTold;
+  delete next.signinAddress;
   delete next.signinName;
   delete next.signinPerson;
   delete next.signinNoLicence;
@@ -7031,7 +7043,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    computer; from a sign-in made before a computer had a key of its own, the signing key is, unless another of the person's computers still holds
    it. A service not reached leaves the sign-out done here, keeps the key aside and asks again at each check until the service has ended it
    (keyEndOwedStep), and Account says so meanwhile (`keyEndOwed`). */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinOut", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinTold", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft", "pictureSent", "pictureWait"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinOut", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinTold", "signinAddress", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft", "pictureSent", "pictureWait"]; /* plant:ma-signout */
 /* SIGNING OUT, ONE ACT: a sign-out asks nothing, waits for nothing and deletes nothing Studio made here for the person. All of it waits whole,
    sealed as it is, in the person's own folder (setAsideAtNextStart), out of reach of whoever signs in next, and comes back when they sign in
    here, beside what their account then holds; a change that has not reached the account by then goes to it after that sign-in. A managed
@@ -11624,6 +11636,13 @@ async function licencePausedRead() {
 function accountFullName() {
   const st = readServiceState() || {};
   return (st.by === "signin" || st.by === "admin") ? fullName(st.signinName) : "";
+}
+
+/* The sign-in's email address, "" where none is kept or it does not open here; written into a team this Studio makes (keepMade). */
+function signInAddress() {
+  const st = readServiceState() || {};
+  if ((st.by !== "signin" && st.by !== "admin") || typeof st.signinAddress !== "string") return "";
+  try { return String(vault.open(Buffer.from(st.signinAddress, "base64"))); } catch { return ""; }
 }
 
 /* THE WAITING CHECK IS A READER. It counts proposals and requests and, where Studio still holds its own saved data and
