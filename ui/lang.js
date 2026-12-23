@@ -972,8 +972,8 @@
     "same title as reply {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one reply":
       "ten sam tytuł ma odpowiedź {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną odpowiedź",
     /* A former spelling of a scenario token: in a reply, as a variable's name, and in the live note. */
-    "{OLD} is no longer a token. Write {NEW} in its place.":
-      "{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.",
+    "{OLD} is no longer a variable. Write {NEW} in its place.":
+      "{OLD} nie jest już zmienną. W jej miejsce należy wpisać {NEW}.",
     "{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.":
       "{NAME} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
@@ -3004,7 +3004,7 @@
     "It leaves the Library on every team member's desk, and no new revision reaches them.": "Katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadna nowa wersja.",
     "The other teams keep it.": "Pozostałe zespoły go zachowają.",
     "Adding it to the team again restores it.": "Wraca po ponownym dodaniu do zespołu.",
-    "not sent yet": "jeszcze nie wysłano",
+    "Not sent yet": "Jeszcze nie wysłano",
     "Etiuda's servers cannot be reached just now.": "Serwery Etiudy są teraz niedostępne.",
     "This team's files on this computer cannot be saved just now.": "Plików tego zespołu nie można teraz zapisać na tym komputerze.",
     "No revision has reached it yet.": "Nie dotarła do niego jeszcze żadna wersja.",
@@ -3040,7 +3040,7 @@
     "This Studio does not hold the old signing key for this team.": "To Studio nie ma poprzedniego klucza podpisu tego zespołu.",
     "{FOLDER} is where this catalog publishes sealed, and a plain copy there would be read by anyone; nothing was written.": "Do folderu {FOLDER} ten katalog publikuje pliki zapieczętowane, a jawną kopię mógłby tam przeczytać każdy; nic nie zapisano.",
     /* Placeholder for the copywriter: missing-key line and relay messages without backup-restore wording. */
-    "Sign in again to restore signing": "Zaloguj się ponownie, aby przywrócić podpisywanie",
+    "Sign in again to restore signing": "Należy zalogować się ponownie, aby przywrócić podpisywanie",
     "This Studio cannot sign yet. Sign in again to restore signing.":
       "To Studio nie może jeszcze podpisywać. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
     /* The copywriter's words (hold 2, a relay team opened on a computer that holds no licence). */
@@ -5450,6 +5450,7 @@
     "Back to publishing: {STATE}": "Wróć do publikacji: {STATE}",
     "Minimise": "Minimalizuj",
     "Publishing needs a licence": "Publikacja wymaga licencji",
+    "Not read": "Nie odczytano",
     "This computer cannot sign the revision": "Ten komputer nie może podpisać wersji",
     "Earlier revisions were signed, so an unsigned one is not published.": "Wcześniejsze wersje były podpisane, więc niepodpisana nie zostanie opublikowana.",
     "The revision goes out unsigned": "Wersja zostanie wysłana bez podpisu",

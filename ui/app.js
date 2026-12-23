@@ -3094,7 +3094,7 @@
   /** The heading of a finding, plain: said aloud, and the box's description. */
   function mlHead(f) {
     if (f.kind === "lang") return T("{TAB} still has the previous text", { TAB: langName(f.l) });
-    if (f.retired) return f.sug ? T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug })
+    if (f.retired) return f.sug ? T("{OLD} is no longer a variable. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug })
       : T("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", { OLD: f.raw });
     if (f.sug) return T("Perhaps {SUGGESTED}, {WHAT}?", { SUGGESTED: f.sug, WHAT: mlWhat(mlSugName(f.sug), mlKnown()) });
     return T("{TOKEN} reaches the customer exactly as typed", { TOKEN: f.raw });
@@ -3121,7 +3121,7 @@
       line = "";
       acts = '<button class="btn sm solid" data-act="ml-fix">' + esc(T("Delete")) + "</button>";
     } else if (f.retired) {
-      head = mlCode(T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: "{OLD}", NEW: "{NEW}" }), "{OLD}", f.raw)
+      head = mlCode(T("{OLD} is no longer a variable. Write {NEW} in its place.", { OLD: "{OLD}", NEW: "{NEW}" }), "{OLD}", f.raw)
         .split("{NEW}").join("<code>" + esc(f.sug) + "</code>");
       line = "";
       acts = '<button class="btn sm solid" data-act="ml-fix">' + esc(T("Change it to {SUGGESTED}", { SUGGESTED: f.sug })) + "</button>";
@@ -9490,7 +9490,7 @@
       return;
     }
     const first = el.querySelector("[data-tw-first]");
-    const f = (first && !(first.closest && first.closest("[hidden]")) ? first : null) || el.querySelector(".foot .btn.solid") || el;
+    const f = (first && !(first.closest && first.closest("[hidden]")) ? first : null) || el.querySelector(".foot .btn.solid:not(:disabled)") || el;
     if (f && f.focus) f.focus({ preventScroll: true });
   }
   /** The controls Tab reaches in a window, in order: enabled, shown, and not taken out of the order by tabindex="-1". */

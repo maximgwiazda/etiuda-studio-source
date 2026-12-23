@@ -22,7 +22,7 @@ import { dayWords } from "./date-words.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 58;
+const EXPECTED = 63;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -309,7 +309,7 @@ async function main(argv) {
       }
       const shutKey = { keyId: "studio-87ad0879ac3e9ff6", print: "87ad0879ac3e9ff6", opens: false }, openKey = Object.assign({}, shutKey, { opens: true });
       const signed = async (source, signing, before) => { calls.length = 0; const v = await win({ source, plan: { signing, signedBefore: before }, publish: () => ({ error: "nothing is written here" }) }); const t = said(v.sec("checks")); await v.P.ACTS["do-publish"]();
-        return [/This computer cannot sign the revision Earlier revisions were signed, so an unsigned one is not published\./.test(t), /The revision goes out unsigned/.test(t), calls.length, /87ad/.test(t)].join(); };
+        return [/This computer cannot sign the revision Earlier revisions were signed, so an unsigned one is not published\. Sign in again to restore signing\./.test(t), /The revision goes out unsigned/.test(t), calls.length, /87ad/.test(t)].join(); };
       SAID.pr2s = async (source) => { const sig = [await signed(source, shutKey, true), await signed(source, {}, true), await signed(source, openKey, true), await signed(source, shutKey, false)];
         return { sig: sig.join("|") === "true,false,0,false|true,false,0,false|false,false,1,false|false,true,1,false" || sig }; };
       const sig = await SAID.pr2s();
@@ -330,8 +330,12 @@ async function main(argv) {
       const owed = await win({ plan: { owed: true, teams: [Object.assign({}, ON, { owed: true, why: "server" })] } });
       check(/data-act="do-publish"/.test(owed.foot()) && /Revision 1 is saved, not yet sent\./.test(said(owed.sec("team"))) && owed.says()[3] === "Not sent yet",
         "pr2y a last revision still owed is said as not sent, and Publish is offered: " + JSON.stringify(owed.says()));
-      check(!/data-act="do-publish"/.test(off.foot()) && /data-act="ed-x"/.test(off.foot()) && !/becomes/.test(off.html()) && /data-act="do-publish"/.test(key.foot()),
-        "pr2x where nothing would change for anyone there is no Publish; CONTROL: a revision another key would sign is offered");
+      const go = (v) => { const b = (/<button[^>]*id="pbGo"[^>]*>/.exec(v.foot()) || [""])[0]; return !b ? "none" : / disabled/.test(b) ? "grey" : "on"; };
+      check(go(off) === "grey" && !/aria-busy/.test(off.foot()) && off.foot().indexOf('data-act="ed-x"') < off.foot().indexOf('id="pbGo"') && !/becomes/.test(off.html()) && go(key) === "on",
+        "pr2x where nothing would change for anyone Publish stands greyed beside Close; CONTROL: a revision another key would sign is offered");
+      const dead = [];
+      for (const more of [{ damaged: true }, { studioFault: { id: "x", rev: 1, lines: ["a"] } }]) for (const lang of ["en", "pl"]) { const v = await win({ plan: more }, lang); dead.push([go(v), v.says()[0]].join()); }
+      check(dead.join("|") === "grey,Not read|grey,Nie odczytano|grey,Not read|grey,Nie odczytano", "pr2z a damaged file and Studio's own fault keep Publish greyed in its place, and the Changes are said as not read: " + JSON.stringify(dead));
     }
     {
       const v = await win({ plan: { newer: { rev: 3, from: 1, opens: true, unsent: null }, licence: { status: "none", canPublish: false } }, teams: teams([["k-1", "Ola", 1], ["k-2", "Jan"], ["k-3", "Ewa"]]) }, "pl");
@@ -360,8 +364,8 @@ async function main(argv) {
       check(/0 of 1 computer has rev 1/.test(single.en0) && /The team's computer has rev 1/.test(single.en1) && /Wersję 1 ma 0 z 1 komputera/.test(single.pl0) && /Komputer zespołu ma wersję 1/.test(single.pl1),
         "pr3n a team of one computer is said in the singular, in both languages: " + JSON.stringify(single));
       const folder = await win({ plan: { teams: [Object.assign({}, ON, { relay: false })] }, teams: teams([["k-1", "Ola"], ["k-2", "Jan"]], { relay: false }) }), f = said(folder.sec("team"));
-      check(/Revision 1 is in the folder\. Each computer offers it, and its user decides\./.test(f) && !/ of 2|Without/.test(f) && folder.says()[3] === "Front desk",
-        "pr3k where a folder's computers report nothing no count is said, only that the revision is in the folder: " + JSON.stringify([f, folder.says()[3]]));
+      check(/Revision 1 is in the folder\. Each computer offers it, and its user decides\./.test(f) && !/ of 2|Without/.test(f) && (folder.sec("team").match(/class="pf yet"/g) || []).length === 2 && folder.says()[3] === "Front desk",
+        "pr3k where a folder's computers report nothing no count is said and nobody is shown as having it, only that the revision is in the folder: " + JSON.stringify([f, folder.says()[3]]));
       const long = said((await win({ teams: teams(["Ada", "Bea", "Cyd", "Dan", "Eli", "Fay", "Gil", "Hal", "Ivy"].map((n, i) => ["k-" + i, n])) })).sec("team"));
       const seven = said((await win({ teams: teams(["Ada", "Bea", "Cyd", "Dan", "Eli", "Fay", "Gil"].map((n, i) => ["k-" + i, n])) })).sec("team"));
       check(/9 people Ada, Bea, Cyd, Dan, Eli, Fay and 3 more Show all: 9$/.test(long) && /7 people Ada, Bea, Cyd, Dan, Eli, Fay, Gil$/.test(seven),
@@ -470,13 +474,13 @@ async function main(argv) {
       await S.setPublishFolder(other.dir, path.join(SCRATCH, "other-share"));
       await S.addCard(other.dir, (await S.addTag(other.dir, "shelf", { en: "General", pl: "Ogólne" })).tag.id, "One", "Hello.");
       calls.length = 0;
-      const v = await win({ opened: await openedOf(other.dir) }), first = [said(v.sec("changes")), v.says()[0], /File name other\.ec/.test(said(v.sec("checks"))), /<input/.test(v.html()), said((/class="pb-rev"[^>]*aria-label="([^"]*)"/.exec(v.html()) || [])[1])];
+      const v = await win({ opened: await openedOf(other.dir) }), first = [said(v.sec("changes")), v.says()[0], /File name other\.ec/.test(said(v.sec("checks"))), /<input/.test(v.html()), (v.sec("team").match(/class="pf yet"/g) || []).length, /Without this revision/.test(v.sec("team")), said((/class="pb-rev"[^>]*aria-label="([^"]*)"/.exec(v.html()) || [])[1])];
       await v.P.ACTS["do-publish"]();
       const oProj = JSON.parse(fs.readFileSync(path.join(other.dir, "project.json"), "utf8"));
       const oNote = (() => { try { return fs.readFileSync(path.join(other.dir, "archive", oProj.edition, "notes.md"), "utf8"); } catch { return ""; } })();
-      check(/The first revision holds the whole catalog\. General 1 reply/.test(first[0]) && first.slice(1).join() === "First revision,true,false,rev 1" && calls.length === 1 && calls[0].fileName === undefined && calls[0].leadNotes === undefined
+      check(/The first revision holds the whole catalog\. General 1 reply/.test(first[0]) && first.slice(1).join() === "First revision,true,false,2,false,rev 1" && calls.length === 1 && calls[0].fileName === undefined && calls[0].leadNotes === undefined
             && oProj.fileName === "other.ec" && oProj.rev === 1 && fs.existsSync(path.join(SCRATCH, "other-share", "other.ec")) && /No notes were given/.test(oNote),
-        "pr3t the first publish holds the whole catalog, names the file from its title with no box to type in, and an empty note publishes: " + JSON.stringify([first, calls[0], oProj.rev]));
+        "pr3t the first publish holds the whole catalog, shows nobody as having it, names the file from its title with no box to type in, and an empty note publishes: " + JSON.stringify([first, calls[0], oProj.rev]));
     }
     {
       calls.length = 0;
@@ -575,12 +579,50 @@ async function main(argv) {
         P.__get("edOpenTag")(w);
         return { none: !none, said: /One editor has unsaved changes\. They are not published\. Show the editor/.test(said(v.sec("changes"))), way: /data-act="pr-eds"/.test(v.sec("changes")) };
       },
+      /* ANOTHER COMPUTER'S REVISION is read in the Checks before a press goes over it, and one that comes after is read again. */
+      ph5: async (source) => {
+        const sent = []; let rev = 3;
+        const v = await win({ source, plan: () => ({ newer: { rev, from: 1, opens: true, unsent: null } }), publish: (d, a) => { sent.push(a.coverNewer); rev = 4; return { error: null, refused: "changed" }; } });
+        const at = [v.w.sec];
+        for (let i = 0; i < 4; i++) { await v.P.ACTS["do-publish"](); at.push(v.w.sec + sent.length); }
+        return { at: at.join() === "changes,checks0,changes1,checks1,changes2" || at.join(), sent: sent.join() === "3,4" || sent.join() };
+      },
+      /* THE REASON goes out with errors alone: mended before the press, there is nothing it was given over. */
+      ph6: async (source) => {
+        const sent = []; let rows = [{ severity: "error", card: "", where: "", what: "Two cards carry one title.", why: "x" }];
+        const v = await win({ source, plan: (p) => ({ lint: Object.assign({}, p.lint, { errors: rows.length, rows }) }), publish: (d, a) => { sent.push(a.override); return { error: "nothing is written here" }; } });
+        v.type("data-pb-over", "Because.");
+        await v.P.ACTS["do-publish"]();
+        rows = [];
+        await v.P.ACTS.publish();
+        await v.P.ACTS["do-publish"]();
+        return { sent: JSON.stringify(sent) === '["Because.",null]' || sent };
+      },
+      /* A PLAN THAT COULD NOT BE READ, another tab having come in front, says that nothing went out, and not that the catalog changed. */
+      ph7: async (source) => {
+        let leave = null, sent = 0;
+        const v = await win({ source, plan: () => { if (leave) leave(); return {}; }, publish: () => { sent++; return { error: "nothing is written here" }; } }), P = v.P, told = [];
+        Object.defineProperty(v.home.node("#said"), "textContent", { get: () => "", set: (s) => { if (s) told.push(said(s)); } });
+        leave = () => { P.S.open = Object.assign({}, P.S.open, { dir: dir + "-other" }); };
+        P.S.open.draft.cards[0].title.en = "Card A, again";
+        await P.ACTS["do-publish"]();
+        return { sent: sent === 0, told: told.length === 1 && /Nothing was published$/.test(told[0]) || told };
+      },
+      /* A CATALOG RENAMED while another tab is in front takes its window along. */
+      ph8: async (source) => {
+        const v = await win({ source }), P = v.P, w = v.w, eds = P.S.eds;
+        P.S.tabs[0].place = { eds }; P.S.eds = null;
+        P.__get("pbMoved")(dir, dir + "-renamed");
+        return { dir: w.dir === dir + "-renamed" };
+      },
     };
     const WHAT = { ph1: "the note and the reason are kept by catalog: another catalog's window has none of them, none of them goes out with another, and the next start gives them back with no tab opened",
       ph1b: "what is typed while a revision goes out is the next one's: both are on the disk meanwhile, and only what was sent goes with it",
       ph2: "a press on a plan the draft has left publishes nothing and says so, its second starts again, and the window reads the plan again whenever the draft moves",
       ph2b: "the shell's own refusal of a draft that moved is said with the same line, the plan read again", ph3: "put away or closed while it sends, the sending goes on and its end is said once",
-      ph4: "an unsaved editor is said not to be published, with the way to it" };
+      ph4: "an unsaved editor is said not to be published, with the way to it",
+      ph5: "a press over another computer's revision leads to the Checks first, and names to the publisher only the one shown there", ph6: "a reason for errors goes out only while there are errors",
+      ph7: "a press whose plan could not be read says that nothing was published, and not that the catalog changed", ph8: "a catalog renamed from the list keeps its window in the tab behind" };
     for (const k of Object.keys(HOLDS)) { const got = await HOLDS[k](); check(Object.values(got).every((x) => x === true), k + " " + WHAT[k] + ": " + JSON.stringify(got)); }
     /* Each hold's own line altered on the page alone turns it red. */
     const PLANTS = [["pb-aside", "ph1", (l) => ""], ["pb-stale-press", "ph2", (l) => l.replace("if (", "if (false && (").replace(") {", ")) {")], ["pb-wait-again", "ph2", () => ""],

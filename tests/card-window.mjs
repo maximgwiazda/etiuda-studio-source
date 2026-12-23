@@ -1109,8 +1109,8 @@ async function main(argv) {
   const f47r = (((p, n) => { try { return p.__get(n)(oc, true); } catch (e) { return undefined; } })(OP, "mlFinds") || []).filter((f) => f.kind === "field");
   const head47r = f47r.map((f) => OP.__get("mlHead")(f));
   check(J(lkeys(f47r)) === J(["field:{INTENT}>{SCENARIO_INSTRUMENTAL}", "field:{TOPIC}>{SCENARIO_NOMINATIVE}", "field:{Z}>"])
-        && J(head47r) === J(["{INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
-          "{TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.", "{Z} is no longer a variable. Outside Polish nothing takes its place, so delete it."]),
+        && J(head47r) === J(["{INTENT} is no longer a variable. Write {SCENARIO_INSTRUMENTAL} in its place.",
+          "{TOPIC} is no longer a variable. Write {SCENARIO_NOMINATIVE} in its place.", "{Z} is no longer a variable. Outside Polish nothing takes its place, so delete it."]),
     "ckw47r {INTENT}, {TOPIC} and {Z} typed in an English Reply are each said as former spellings, the new spelling offered as the fix and"
     + " {Z} to be deleted: " + J({ f: lkeys(f47r), head47r }));
   /* ckw47z: outside Polish the fix of "{Z} {INTENT}" leaves what the engine's converter leaves; an inline form keeps its words */
@@ -1145,7 +1145,7 @@ async function main(argv) {
         && pl48[1].indexOf('data-act="ml-open">Otwórz Polski</button>') > 0,
     "ckw48 on a Polish page the bubbles say the desk's own Polish, the main button first: " + J(pl48));
   const ret48 = sp(bub48({ f: { kind: "field", raw: "{Z}", sug: "z", retired: true, bl: "pl", i: null, nth: 1, at: 0, end: 3 }, at: 0, all: 1 }));
-  check(ret48.indexOf("<b><code>{Z}</code> nie jest już tokenem. W jego miejsce należy wpisać <code>z</code>.</b> </p>") > 0
+  check(ret48.indexOf("<b><code>{Z}</code> nie jest już zmienną. W jej miejsce należy wpisać <code>z</code>.</b> </p>") > 0
         && ret48.indexOf('data-act="ml-fix">Zamień na z</button>') > 0 && ret48.indexOf("ml-leave") < 0,
     "ckw48r on a Polish page a former spelling is said in the designer's Polish, the fix its new spelling, and it is not offered to be left: " + ret48);
   const del48 = sp(bub48({ f: { kind: "field", raw: "{Z}", sug: "", retired: true, cut: 4, bl: "en", i: null, nth: 1, at: 0, end: 3 }, at: 0, all: 2 }));

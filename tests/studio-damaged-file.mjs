@@ -17,7 +17,7 @@
  *   df4  a stale finding, naming a reply, a category, a scenario or a variable no longer in the draft, or a commitment whose reply
  *        has gone, is no Review card and no count; a finding naming nothing stays, and so does one whose reply is there
  *   df5  en: Publish on a damaged catalog opens the publish window at its Checks: the designer's sentence, then Archive, Open again
- *        and Close in that order, the keyboard in the window; no list of what is in the revision, no Publish
+ *        and Close in that order, the keyboard in the window; no list of what is in the revision, Publish greyed
  *   df6  en: and nothing is written: the draft's and the project's bytes, the share and the archive as they were, no publish sent
  *   df7  en: Archive puts it away and the Archive is the page on screen
  *   df8  en: opening Review on the damaged catalog shows the same window
@@ -34,12 +34,12 @@
  *   df16 the fault's details keep the frame and an id, never other text: a reply's words planted in the line are cut
  *   df17 en: Publish over Studio's own fault (a line planted in the engine's lint, carrying a reply's words) opens the window at its
  *        Checks: the designer's sentence, then Copy the details, Archive and Close in that order, the keyboard in the window; no
- *        list, no publish, nothing written
+ *        list, Publish greyed, nothing written
  *   df18 en: Copy the details puts the catalog's id and rev and the line's frame on the clipboard, none of the catalog's reply text,
  *        and the button reads "Details copied" a moment, then "Copy the details" again, with no toast
  *   df19 en: the status text holds "{CATALOG} · Studio's own error stops publishing" with Copy the details, which copies the same
  *        details and reads "Details copied" a moment at the same place and size, then its own label again
- *   df23 en: the copy moves nothing: the window and its three buttons stand where they stood before it
+ *   df23 en: the copy moves nothing: the window and its four buttons stand where they stood before it
  *   df21 en: the fault lifted, the status text's line stays until a publish goes through and its window is closed, and is gone then
  *   df22 Studio's own edits through the page's acts (a category and a scenario renamed and deleted, a category a reply's role uses
  *        renamed, a variable a reply's text uses made, renamed and deleted, a reply retired) leave the engine's lint with no line
@@ -347,7 +347,7 @@ const look = (page) => page.evaluate(() => {
     said: shown && checks.getClientRects().length ? (checks.textContent || "").replace(/\s+/g, " ").trim() : "",
     buttons: btns.map(label),
     within: !!a && !!d && d.contains(a),
-    publishes: shown && !!d.querySelector('[data-act="do-publish"]'),
+    publishes: shown && !!d.querySelector('[data-act="do-publish"]:not(:disabled)'),
     list: shown && !!d.querySelector('[data-page="checks"] .pb-row:not(.err)'),
     /* The line's words, then its one button's, with what it does. */
     status: sb && !sb.hidden ? Array.from(sb.childNodes).filter((n) => n.tagName !== "BUTTON").map((n) => n.textContent).join("").replace(/\s+/g, " ").trim()
@@ -380,9 +380,9 @@ const COPIED_WAIT_MS = 2000;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const WORDS = {
   en: { s1: "The catalog's file is damaged", s2: "Restore a revision from the Archive, or open the file again.",
-    b: ["Archive", "Open again", "Close"], to: "Open the Archive", line: " · the file is damaged", cell: "file damaged" },
+    b: ["Archive", "Open again", "Close", "Publish"], to: "Open the Archive", line: " · the file is damaged", cell: "file damaged" },
   pl: { s1: "Plik katalogu jest uszkodzony", s2: "Należy przywrócić wersję z Archiwum albo otworzyć plik ponownie.",
-    b: ["Archiwum", "Otwórz ponownie", "Zamknij"], to: "Otwórz Archiwum", line: " · plik jest uszkodzony", cell: "plik uszkodzony" },
+    b: ["Archiwum", "Otwórz ponownie", "Zamknij", "Publikuj"], to: "Otwórz Archiwum", line: " · plik jest uszkodzony", cell: "plik uszkodzony" },
 };
 const stateHolds = (x, w) => x.shown && x.said.indexOf(w.s1) >= 0 && x.said.indexOf(w.s2) >= 0 && x.buttons.join("|") === w.b.join("|")
   && x.within && !x.publishes && !x.list;
@@ -406,7 +406,7 @@ async function windows(browser, root) {
   x5.published = (await look(page)).published;
   check(stateHolds(x5, WORDS.en),
     "df5 en: Publish opens the window at its Checks, the designer's sentence and Archive, Open again and Close in that order, the"
-    + " keyboard in the window, with no list and no Publish", x5);
+    + " keyboard in the window, with no list, Publish greyed", x5);
   const now = { draft: bytes(c.draftAt), project: bytes(path.join(c.dir, "project.json")), share: listing(c.share), archive: listing(path.join(c.dir, "archive")) };
   check(JSON.stringify(now) === JSON.stringify(was) && x5.published === 0,
     "df6 en: and nothing is written: the draft, the project, the share and the archive as they were, no publish sent",
@@ -466,9 +466,9 @@ async function windows(browser, root) {
 /* ---- df17 to df21: Studio's own fault at Publish, headless Chrome ---- */
 const FAULT = {
   en: { s: ["Studio made a mistake in this draft", "Nothing was changed. Copy the details to report it, or restore a revision from the Archive."],
-  b: ["Copy the details", "Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied" },
+  b: ["Copy the details", "Archive", "Close", "Publish"], line: " · Studio's own error stops publishing", copied: "Details copied" },
   pl: { s: ["Studio popełniło błąd w tym szkicu", "Niczego nie zmieniono. Można skopiować szczegóły i zgłosić błąd albo przywrócić wersję z Archiwum."],
-  b: ["Skopiuj szczegóły", "Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
+  b: ["Skopiuj szczegóły", "Archiwum", "Zamknij", "Publikuj"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
 };
 const faultHolds = (x, w) => x.shown && w.s.every((t) => x.said.indexOf(t) >= 0) && x.buttons.join("|") === w.b.join("|")
   && x.within && !x.publishes && !x.list;
@@ -493,7 +493,7 @@ async function faults(browser, root) {
   x.published = (await look(page)).published;
   check(faultHolds(x, FAULT.en) && JSON.stringify(filesOf(c)) === JSON.stringify(was) && x.published === 0,
     "df17 en: Publish over Studio's own fault opens the window at its Checks: the designer's sentence, then Copy the details,"
-    + " Archive and Close in that order, the keyboard in the window; no list, no publish, nothing written", x);
+    + " Archive and Close in that order, the keyboard in the window; no list, Publish greyed, nothing written", x);
   await press(page, PW + ' [data-act="fault-copy"]');
   const y = await look(page), clip = await copiedOf(page);
   await pause(COPIED_WAIT_MS);
@@ -502,8 +502,8 @@ async function faults(browser, root) {
       && y2.buttons[0] === FAULT.en.b[0],
     "df18 en: Copy the details puts the catalog's id and rev and the line's frame on the clipboard, none of its reply text, and"
     + " the button reads \"Details copied\" a moment, then \"Copy the details\" again; no toast", { clip, now: y.buttons, later: y2.buttons, toast: y.toast });
-  check(x.rects.length === 4 && JSON.stringify(y.rects) === JSON.stringify(x.rects),
-    "df23 en: the copy moves nothing: the window and its three buttons stand where they stood", { before: x.rects, after: y.rects });
+  check(x.rects.length === 5 && JSON.stringify(y.rects) === JSON.stringify(x.rects),
+    "df23 en: the copy moves nothing: the window and its four buttons stand where they stood", { before: x.rects, after: y.rects });
   if (y.shown) await press(page, PW + ' .foot [data-act="ed-x"]');
   const z = await look(page);
   const zOk = !z.shown && z.status === c.name + FAULT.en.line + " [" + FAULT.en.b[0] + "]" && z.statusAct.join() === "fault-copy";

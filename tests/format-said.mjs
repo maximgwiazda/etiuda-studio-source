@@ -134,7 +134,7 @@ async function main(argv) {
 
   /* ---- 4. THE SCENARIO TOKENS' FORMER SPELLINGS, AND z OR ze WRITTEN BEFORE THE INSTRUMENTAL ----------------------- */
 
-  const SENTENCE = "{OLD} is no longer a token. Write {NEW} in its place.";
+  const SENTENCE = "{OLD} is no longer a variable. Write {NEW} in its place.";
   const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const req = { id: F.tagId("Seat booking"), kind: "request", topic: { en: "seat booking", pl: "rezerwacja miejsca" },
     clause: { en: "booking a seat", pl: "rezerwacją miejsca" } };
@@ -153,7 +153,7 @@ async function main(argv) {
   check(oldRows.length === 3 && oldRows.every((r) => r.severity === "error" && r.card === old.d.cards[0].id && r.go && r.go.field === "body" && r.go.lang === "pl")
         && oldRows.map(newOf).sort().join(" ") === "{INTENT}>{SCENARIO_INSTRUMENTAL} {TOPIC}>{SCENARIO_NOMINATIVE} {Z}>z"
         && oldRows.every((r) => r.what === say(SENTENCE, r.said.vars))
-        && langText.indexOf(JSON.stringify(SENTENCE) + ":\n      " + JSON.stringify("{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.")) >= 0,
+        && langText.indexOf(JSON.stringify(SENTENCE) + ":\n      " + JSON.stringify("{OLD} nie jest już zmienną. W jej miejsce należy wpisać {NEW}.")) >= 0,
     "fs4a {INTENT}, {TOPIC} and {Z} in a reply are each one error in the designer's sentence naming what to write in its place, jumping to that"
     + " reply's Polish text, and none is said as a variable the desk does not fill: " + JSON.stringify(old.rows.map((r) => r.what)));
   const leftOld = await S.leaveFinding(path.join(SCRATCH, "old"), old.d.cards[0].id, oldRows[0].why, "as it is").catch((e) => ({ error: e.message }));

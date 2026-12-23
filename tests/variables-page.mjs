@@ -942,7 +942,7 @@ async function main(argv) {
       { mark: "vr-own-langs", leg: "16a", rel: "ui/app.js", line: "" },
       { mark: "lang-off-variables", leg: "16a", rel: "src/studio.mjs", line: "" },
       { mark: "open-label-kept", leg: "14d", rel: "src/studio.mjs", line: "" },
-      { mark: "vr-name-former", leg: "12e", rel: "ui/app.js", line: "    if (s !== was && ML_RETIRED[\"{\" + s + \"}\"]) return T(\"{OLD} is no longer a token. Write {NEW} in its place.\", { OLD: \"{\" + s + \"}\", NEW: ML_RETIRED[\"{\" + s + \"}\"] });" },
+      { mark: "vr-name-former", leg: "12e", rel: "ui/app.js", line: "    if (s !== was && ML_RETIRED[\"{\" + s + \"}\"]) return T(\"{OLD} is no longer a variable. Write {NEW} in its place.\", { OLD: \"{\" + s + \"}\", NEW: ML_RETIRED[\"{\" + s + \"}\"] });" },
       { mark: "vr-z-agrees", leg: "12g", rel: "ui/app.js", line: "    if (false) out = out;" },
       { mark: "ml-token-long", leg: "13l", rel: "ui/app.js", line: "  const ML_TOKEN = /\\{([^{}\\r\\n]{1,40})\\}/g;" },
       { mark: "ck-token-long", leg: "13l", rel: "ui/app.js", line: "  const CK_TOKEN = /\\{[^{}\\r\\n]{1,40}\\}/;" },

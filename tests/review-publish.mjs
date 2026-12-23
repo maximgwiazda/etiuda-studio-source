@@ -75,7 +75,7 @@ const SCRATCH = path.join(ROOT, "scratch", "review-publish");
 const SOURCE = process.env.REVIEW_PUBLISH_APP ? fs.readFileSync(process.env.REVIEW_PUBLISH_APP, "utf8") : undefined;
 const KEEP = process.argv.includes("--keep");
 /* rv1 to rv13, rv5b, rv5u, rv10 read at two more steps, rv14, rv15, rv16, rv17, rv18, pw1 to pw7, and eight plants */
-const EXPECTED = 14 + 1 + 2 + 1 + 1 + 2 + 7 + 7 + 1 + 1;
+const EXPECTED = 14 + 1 + 2 + 1 + 1 + 2 + 7 + 7 + 1 + 2;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -710,6 +710,17 @@ async function publish(root) {
   const whole = publishWindow(P).html;
   check(!/\bseen\b|Mark as read|Confirm/i.test(said(whole)) && (whole.match(/data-act="do-publish"/g) || []).length === 1,
     "pw6 the changes ask for nothing: no seen or confirm press of their own, and one Publish in the window");
+
+  /* ---- pw2b: two changes of one line each, on one reply ---- */
+  await S.saveCard(dir, id["Courier costs"], { body: { en: "Courier delivery costs 20 PLN.", pl: cc.body.pl } });
+  await S.addTag(dir, "shelf", { en: "Between", pl: "Pomiędzy" }); /* one save after another of a reply is one change; another thing between keeps them two */
+  await S.saveCard(dir, id["Courier costs"], { body: { en: "Courier delivery costs 20 PLN.", pl: "Dostawa kurierem kosztuje 20 PLN." } });
+  await P.ACTS.publish();
+  /* where each row's Undo stands: beside the name, or at the end of a line after its time */
+  const stands = groupsOf(changes()).flatMap((g) => g.rows).map((r) => { const i = r.indexOf('<div class="pb-w'), top = r.slice(0, i), low = r.slice(i);
+    return { lines: (low.match(/<div class="pb-w/g) || []).length, top: undos(top), low: undos(low), timed: (low.match(/<span class="pb-t mono">\d\d:\d\d<\/span><button[^>]*data-act="pr-undo"/g) || []).length, clock: /\d\d:\d\d/.test(said(top)) }; });
+  check(stands.some((x) => x.low === 2) && stands.some((x) => x.top === 1) && stands.every((x) => (x.low ? !x.top && x.low === x.lines && x.timed === x.lines && !x.clock : x.top === 1 && !x.low && x.clock)),
+    "pw2b a change of one line has its time and Undo at the end of that line, and one of several lines beside the name", stands);
 }
 
 async function noTeam(root) {

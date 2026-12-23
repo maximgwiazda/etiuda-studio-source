@@ -174,13 +174,13 @@ const press = (page, sel) => page.evaluate((s) => document.querySelector(s).clic
 const waitFor = (page, sel) => page.waitForSelector(sel, { timeout: 8000 });
 const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(r, 450)));
 async function details(w, o) { const p = await open(w, o); await press(p, '#rail a[data-v="settings"]'); await waitFor(p, "[data-teams]"); return p; }
-const PW = '.edw[data-kind="publish"] ', TEAM = PW + '[data-page="team"]', ROWS = TEAM + " .pb-row";
+const GO = '#pbGo:not([disabled]:not([aria-busy]))', PW = '.edw[data-kind="publish"] ', TEAM = PW + '[data-page="team"]', ROWS = TEAM + " .pb-row";
 async function window_(w, o) { const p = await open(w, Object.assign({ served: true }, o)); /* its sections are drawn by the engine's own module */ await press(p, '[data-act="publish"]'); await waitFor(p, PW); await press(p, PW + '.edp-s[data-sec="team"]'); await settle(p); return p; }
 async function pressed(w, o) {
   const p = await window_(w, o);
   if (o && o.note) await p.evaluate((q, n) => { const t = document.querySelector(q); t.value = n; t.dispatchEvent(new Event("input", { bubbles: true })); }, PW + "#pbNote-en", o.note);
   await settle(p); await settle(p); await press(p, PW + "#pbGo");
-  await p.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, PW + "#pbGo"); await settle(p); return p; /* nothing being new, Publish goes */
+  await p.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, PW + GO); await settle(p); return p; /* nothing being new, Publish is greyed */
 }
 /** What of the new parts is cut: wider than its box, or past the window. */
 const cut = (page) => page.evaluate(() => Array.from(document.querySelectorAll("[data-teams] *, .dlg.bub *, .edw[data-kind=\"publish\"] .edp-page:not([hidden]) *, .edw[data-kind=\"publish\"] .edp-nav *")).filter((e) => e.clientWidth && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1))
@@ -269,18 +269,18 @@ await leg("cp5", async () => {
 
 await leg("cp6", async () => {
   const late = { [id(1)]: { written: false, why: "folder", state: "kept" } }, edge = (p, sel) => p.$eval(PW + sel, (b) => { const r = b.getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom)]; });
-  const p = await window_(world([row(0), row(1, { relay: false }), row(2)], 3, { said: late })), before = await edge(p, "#pbGo");
+  const p = await window_(world([row(0), row(1, { relay: false }), row(2)], 3, { said: late })), both = async () => [await edge(p, "#pbGo"), await edge(p, '.foot [data-act="ed-x"]')], before = await both();
   await p.evaluate((q) => { const t = document.querySelector(q); t.value = "The reply on broken glass is new."; t.dispatchEvent(new Event("input", { bubbles: true })); }, PW + "#pbNote-en");
-  await settle(p); await settle(p); await press(p, PW + "#pbGo"); await p.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, PW + "#pbGo"); await settle(p);
-  const went = await list(p, ROWS), nav = await said(p, PW + '.edp-s[data-sec="team"]'), tab = await said(p, "#tabs .tab.on .rev"), after = await edge(p, '.foot [data-act="ed-x"]');
+  await settle(p); await settle(p); await press(p, PW + "#pbGo"); await p.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, PW + GO); await settle(p);
+  const went = await list(p, ROWS), nav = await said(p, PW + '.edp-s[data-sec="team"]'), tab = await said(p, "#tabs .tab.on .rev"), after = await both();
   const sent = await p.evaluate(() => window.CALLS.find((c) => c[0] === "publish")[1]), note = await p.$eval(PW + "#pbNote-en", (e) => e.value);
-  check(went[0] === "Harbour team 12 computers" && went[1] === "Evening team The folder cannot be reached just now. Studio tries again by itself. not sent yet" && /not sent yet/i.test(nav),
+  check(went[0] === "Harbour team 12 computers" && went[1] === "Evening team The folder cannot be reached just now. Studio tries again by itself. Not sent yet" && /Not sent yet/.test(nav),
     "cp6 the team without it says so with its reason, and the section with it", [went, nav]);
   check(before.join() === after.join() && note === "" && tab === "rev " + NEXT && sent.coverFolder === "the place" && JSON.stringify(sent.leadNotes || {}).includes("The reply on broken glass is new."),
-    "cp6 Close stands where Publish stood, the note gone with the revision, the tab on the new one", [before, after, note, tab, sent]);
+    "cp6 Close and Publish stand where they stood, the note gone with the revision, the tab on the new one", [before, after, note, tab, sent]);
   await p.close();
   const q = await pressed(world(NAMES.map((_, i) => row(i, i === 1 ? { relay: false } : {})), 25, { said: late })), all = await list(q, ROWS);
-  check(all.length === 25 && /^Evening team .*not sent yet$/.test(all[0]) && /^Harbour team/.test(all[1]), "cp6 of many teams the one without it comes first", all.slice(0, 3));
+  check(all.length === 25 && /^Evening team .*Not sent yet$/.test(all[0]) && /^Harbour team/.test(all[1]), "cp6 of many teams the one without it comes first", all.slice(0, 3));
   await q.close();
 });
 
@@ -292,11 +292,11 @@ await leg("cp7", async () => {
   const two = (await list(p, ROWS)).join("|");
   await tell(2, false, "other"); await settle(p);
   const beaten = (await list(p, ROWS))[2];
-  check(/^Weekend team This team has a different revision, published from another computer\. Publish again to give everyone the same revision\. not sent yet$/.test(beaten), "cp7 a team found to have another computer's revision says so", beaten);
+  check(/^Weekend team This team has a different revision, published from another computer\. Publish again to give everyone the same revision\. Not sent yet$/.test(beaten), "cp7 a team found to have another computer's revision says so", beaten);
   await tell(2, true); await settle(p);
   const three = [await foot(), (await list(p, ROWS)).join("|")];
   check(one[0] === "Sending rev " + NEXT + "…" && one[1] === "Harbour team 12 computers|Evening team Sending rev " + NEXT + "…|Weekend team Sending rev " + NEXT + "…"
-    && /^Harbour team 12 computers\|Evening team 6 of 9\|Weekend team .*servers.* not sent yet$/.test(two) && three[0] === "Rev " + NEXT + " is published" && three[1] === "Harbour team 12 computers|Evening team 6 of 9|Weekend team 4 of 6",
+    && /^Harbour team 12 computers\|Evening team 6 of 9\|Weekend team .*servers.* Not sent yet$/.test(two) && three[0] === "Rev " + NEXT + " is published" && three[1] === "Harbour team 12 computers|Evening team 6 of 9|Weekend team 4 of 6",
     "cp7 each team's own word changes its row, and with every team sent the window says the revision is published", [one, two, three]);
   await p.close();
 });
@@ -411,7 +411,7 @@ await leg("cp14", async () => {
     const a = await pressed(elsewhere([on], { said: { [OT]: { state: "kept", why: "other" } } }), { lang }); await settle(a); await shoot(a, "other-after-" + lang); some.push(...await cut(a));
     const w0 = await said(a, TEAM);
     await a.evaluate((t) => window.SENT({ dir: window.W.projects[0].dir, team: t, other: true, edition: window.W.plan.edition }), OT); await settle(a);
-    if (en) check(/Lighthouse team led by Marta Quill This team has a different revision.* not sent yet/.test(w0) && /Lighthouse team led by Marta Quill sent/.test(await said(a, TEAM)), "cp14 after the press it is one more row with its own outcome, which changes once it is sent", [w0, await said(a, TEAM)]);
+    if (en) check(/Lighthouse team led by Marta Quill This team has a different revision.* Not sent yet/.test(w0) && /Lighthouse team led by Marta Quill sent/.test(await said(a, TEAM)), "cp14 after the press it is one more row with its own outcome, which changes once it is sent", [w0, await said(a, TEAM)]);
     await a.close();
   }
   if (some.length) check(false, "cp14 nothing is cut", some);

@@ -656,7 +656,7 @@ async function main(argv) {
   let oldRefusal = null;
   try { await publishFull({ project: oldTok.dir, folder: oldOut, override: NOTE, now: CLOCK }); }
   catch (e) { oldRefusal = e; }
-  check(oldRefusal && oldRefusal.refusal === "lint" && /\{INTENT\} is no longer a token\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(oldRefusal.message)
+  check(oldRefusal && oldRefusal.refusal === "lint" && /\{INTENT\} is no longer a variable\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(oldRefusal.message)
         && !/override note/.test(oldRefusal.message) && (!fs.existsSync(oldOut) || !fs.readdirSync(oldOut).length) && !editionsIn(oldTok.dir).length,
     "1d2 a former scenario token is refused with an override note too, the refusal naming it and offering no note, and nothing is written: "
     + JSON.stringify(oldRefusal ? oldRefusal.message : null));
@@ -669,7 +669,7 @@ async function main(argv) {
     try { await publishFull({ project: oldForm.dir, folder: path.join(SCRATCH, out), override: over, now: CLOCK }); formTries.push(null); }
     catch (e) { formTries.push(e); }
   }
-  check(formTries.every((e) => e && e.refusal === "lint" && /\{INTENT\} is no longer a token\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(e.message)
+  check(formTries.every((e) => e && e.refusal === "lint" && /\{INTENT\} is no longer a variable\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(e.message)
           && !/override note/.test(e.message)) && !editionsIn(oldForm.dir).length,
     "1d2b a former scenario token in a scenario's name is refused with an override note and without, offering no note, and nothing is written: "
     + JSON.stringify(formTries.map((e) => (e ? e.message : "published"))));

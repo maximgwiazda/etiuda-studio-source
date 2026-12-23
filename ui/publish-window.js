@@ -6,7 +6,7 @@
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).publishing = function (core) {
   const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, aiSet, cardById, cardOpen, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,
     ctWent, ctWhy, ctxStub, edCatalog, edDay, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere, errOf, errText, esc, faultCopyBtn,
-    faultSeen, findingLine, firstText, flush, flushFacts, flushTag, focusFinding, fullNameOf, handHeld, hhmm, knownName, langCode, langName, langs, licenceSaid, listMissed, listedTook,
+    faultSeen, findingLine, firstText, flush, flushFacts, flushTag, focusFinding, fullNameOf, handHeld, hhmm, knownName, langCode, langName, langSaid, langs, licenceSaid, listMissed, listedTook,
     loadProjects, namedIn, newerOut, newerShutSaid, notelessSaid, onDir, onRelay, onScreen, openDir, paint, paintDiscs, paintEds, plBound, prInitials, prLater, prNothing, prOwedSaid, prRows, prStateOf,
     prSavedSaid, prTally, prUndoWords, publishQuiet, saidText, samePath, saveState, shown, signInBeside, statusEvent, teamName, teamTargetDir, tell, titleShown, typingSoon, undoRestoreHtml, unsentSaid,
     unsentTold, vnOpen } = core;
@@ -73,8 +73,8 @@
   function pbMoved(from, to) {
     inDir(from).forEach((at) => { const k = kept.get(at); kept.delete(at); k.dir = to; kept.set(keptKey(to, k.cat), k); });
     if (runs.has(from)) { runs.set(to, runs.get(from)); runs.delete(from); }
-    const w = pbWin();
-    if (w && w.dir === from) w.dir = to;
+    /* the window of every tab, not only of the one in front */
+    [S].concat(S.tabs.map((t) => t.place)).forEach((h) => { const win = (h && h.eds && h.eds.win) || {}; Object.keys(win).forEach((k) => { if (win[k].kind === KIND && win[k].dir === from) win[k].dir = to; }); });
   }
 
   /* ---- THE SENDING, by catalog and not by window: put away, closed or opened again, a press on its way is the one press, and its end is
@@ -177,31 +177,35 @@
   /** The words of a change with each variable by its plain name; one the cut left in two is dropped, the word beside it fading in its place. */
   const runOut = (h) => namedIn(h).replace(/^(<div class="fl">)(?:<span class="fo-l">[^<]*<\/span>)?[A-Z0-9_]{2,}\}[.,;:]?\s*([^\s<]*)/, '$1<span class="fo-l">$2</span>')
     .replace(/([^\s>]*)\s*\{?[A-Z][A-Z0-9_]{3,}(?:<span class="fo-r">[^<]*<\/span>)(<\/div>)$/, '<span class="fo-r">$1</span>$2');
-  /** One changed thing: its name once with its Undo, and under it each language's words before and after. */
-  function changeHtml(w, g, busy) {
-    const off = busy ? " disabled" : "", done = new Set(), r0 = g[0];
+  /** One changed thing: its name once, and under it each language's words before and after. A change of one line has its time and its Undo at
+   *  the end of that line; one that touched several (`many`) has them beside the name. */
+  function changeHtml(w, g, busy, many) {
+    const off = busy ? " disabled" : "", done = new Set(), r0 = g[0], lone = (r) => r.spot == null && (r.alone || !many.has(r.e));
+    const heads = g.filter((r) => r.spot == null && !lone(r) && !done.has(r.e) && done.add(r.e)), several = heads.length + g.filter(lone).length > 1, timed = heads.length > 1;
+    const at = (r) => (r.e.elsewhere ? "" : hhmm(r.e.at)), clock = (r) => '<span class="pb-t mono">' + esc(at(r)) + "</span>";
+    const back = (r, word) => btn("pr-undo", word, ' data-n="' + r.e.n + '"' + (r.alone ? ' data-part="order"' : "") + (several ? ' aria-label="' + esc(T("Undo") + ": " + [r0.t, at(r)].filter(Boolean).join(", ")) + '"' : "") + off, "undo");
     const lines = g.map((r) => {
-      const side = r.spot == null ? "" : r.off ? '<span class="pb-t">' + esc(T("undone")) + "</span>" : btn("pr-spot", T("Undo here"), ' data-n="' + r.e.n + '" data-i="' + r.spot + '"' + off);
+      const side = r.spot == null ? (lone(r) ? clock(r) + back(r, r.alone ? T("Undo") : prUndoWords(r.e)) : "") : r.off ? '<span class="pb-t">' + esc(T("undone")) + "</span>" : btn("pr-spot", T("Undo here"), ' data-n="' + r.e.n + '" data-i="' + r.spot + '"' + off);
       return '<div class="pb-w' + (r.off ? " off" : "") + '">' + (r.what ? '<span class="pb-k">' + esc(r.what) + "</span>" : "") + '<div class="pb-x">' + runOut(r.run) + "</div>" + side + "</div>";
     }).join("");
-    const undos = g.filter((r) => r.spot == null && !done.has(r.e) && done.add(r.e)).map((r, i, a) => btn("pr-undo", r.alone ? T("Undo") : a.length > 1 && !r.e.elsewhere ? hhmm(r.e.at) : prUndoWords(r.e),
-      ' data-n="' + r.e.n + '"' + (r.alone ? ' data-part="order"' : "") + (a.length > 1 ? ' aria-label="' + esc(T("Undo") + ": " + [r0.t, r.e.elsewhere ? "" : hhmm(r.e.at)].filter(Boolean).join(", ")) + '"' : "") + off, "undo")).join("");
-    return '<li class="pb-c" data-ctx="change" data-n="' + r0.e.n + '"><div class="pb-ct"><b>' + esc(r0.t || (g[1] && g[1].t) || T("Other changes")) + '</b><span class="pb-t mono">' + (r0.e.elsewhere ? "" : esc(hhmm(r0.e.at)))
-      + '</span><span class="pb-u">' + undos + "</span></div>" + lines + (w.roll && g.some((r) => r.e.n === w.roll.n) ? undoRestoreHtml(w.roll) : "") + "</li>";
+    return '<li class="pb-c" data-ctx="change" data-n="' + r0.e.n + '"><div class="pb-ct"><b>' + esc(r0.t || (g[1] && g[1].t) || T("Other changes")) + '</b>'
+      + (heads.length ? (timed ? "" : clock(heads[0])) + '<span class="pb-u">' + heads.map((r) => back(r, timed && at(r) ? at(r) : prUndoWords(r.e))).join("") + "</span>" : "") + "</div>" + lines + (w.roll && g.some((r) => r.e.n === w.roll.n) ? undoRestoreHtml(w.roll) : "") + "</li>";
   }
-  function groupHtml(w, k, head, rows, busy) {
+  function groupHtml(w, k, head, rows, busy, many) {
     const gs = [];
     rows.forEach((r) => { const l = gs[gs.length - 1]; if (l && l[0].key === r.key) l.push(r); else gs.push([r]); });
     if (!gs.length) return "";
     const all = w.all[k] || gs.length <= SEE + 1;
-    return "<section>" + head2(head, gs.length) + '<ul class="pb-cs">' + (all ? gs : gs.slice(0, SEE)).map((g) => changeHtml(w, g, busy)).join("") + "</ul>"
+    return "<section>" + head2(head, gs.length) + '<ul class="pb-cs">' + (all ? gs : gs.slice(0, SEE)).map((g) => changeHtml(w, g, busy, many)).join("") + "</ul>"
       + (all ? "" : '<div class="pb-all">' + btn("pb-all", T("Show all: {N}", { N: gs.length }), ' data-k="' + k + '"') + "</div>") + "</section>";
   }
   function changesHtml(w, run) {
     const p = w.plan, n = edHeldIn(w.dir).length, R = prRows(), any = R.n.length || R.c.length || R.r.length || R.o.length;
     const left = n ? say(W.out(n), btn("pr-eds", n === 1 ? T("Show the editor") : T("Show the editors"))) : ""; /* plant:pb-left-out */
     const note = left + chgNoteHtml(S.chg && samePath(S.chg.dir, w.dir) ? S.chg : null);
-    const groups = () => groupHtml(w, "n", T("New ##publish"), R.n, run.busy) + groupHtml(w, "c", T("Changed"), R.c, run.busy) + groupHtml(w, "r", T("Retired ##publish"), R.r, run.busy) + groupHtml(w, "o", T("Other changes"), R.o, run.busy);
+    const met = new Set(), many = new Set(); /* the changes that touched more than one line */
+    R.n.concat(R.c, R.r, R.o).forEach((r) => { if (!r.alone) (met.has(r.e) ? many : met).add(r.e); });
+    const groups = () => [["n", T("New ##publish")], ["c", T("Changed")], ["r", T("Retired ##publish")], ["o", T("Other changes")]].map(([k, h]) => groupHtml(w, k, h, R[k], run.busy, many)).join("");
     if (deadOf(p)) return edHeadHtml(T("Changes"), "") + note + groups();
     /* before a first revision the whole catalog is new, and a change of it can be undone here as after any other */
     if (!p.rev) return edHeadHtml(T("Changes"), T("The first revision holds the whole catalog.")) + note + list(p.strip.groups.filter((g) => g.cards.length)
@@ -226,7 +230,7 @@
     if (on("damaged")) stop("warning", T("The catalog's file is damaged"), esc(T("Restore a revision from the Archive, or open the file again.")), archive + btn("dmg-reopen", T("Open again")));
     if (on("fault")) stop("warning", T("Studio made a mistake in this draft"), esc(T("Nothing was changed. Copy the details to report it, or restore a revision from the Archive.")), faultCopyBtn("btn sm", false) + archive);
     if (on("licence")) { const s = licenceSaid(p.licence); stop("licence", T("Publishing needs a licence"), s ? [esc(s.v || ""), s.where].filter(Boolean).join(" ") : "", btn("pb-licence", T("Licence"))); }
-    if (on("sign")) stop("key", T("This computer cannot sign the revision"), esc(T("Earlier revisions were signed, so an unsigned one is not published.")));
+    if (on("sign")) stop("key", T("This computer cannot sign the revision"), esc(T("Earlier revisions were signed, so an unsigned one is not published.") + " " + T("Sign in again to restore signing") + "."));
     const newer = !p.newer ? "" : list('<li class="pb-row warn">' + I("warning") + '<div class="pb-m"><b>' + esc(T("The team already has rev {REV} from another computer", { REV: p.newer.rev })) + '</b><span class="pb-s">'
       + esc((p.newer.unsent ? unsentSaid({ rev: p.newer.unsent, next: p.next, theirs: p.newer.rev, opens: p.newer.opens })
         : [T("Publishing this draft removes what changed there."), p.newer.opens ? T("To keep it, restore it from the Archive first.") : newerShutSaid(p.newer.rev)]).join(" ")) + "</span></div>" + archive + "</li>");
@@ -234,9 +238,11 @@
     const over = errs.length && !st.length && !prNothing(p) ? '<label class="pb-f pb-over"><b>' + esc(T("Reason for publishing with these errors")) + "</b><small>" + esc(T("Kept in the Archive with the revision."))
       + '</small><textarea class="ta" id="pbOver" data-pb-over rows="2"' + (w.miss === "over" ? ' data-missing="checks" aria-invalid="true"' : "") + ">" + esc(k.over) + "</textarea></label>" : "";
     const none = !sg.opens && !sg.keyId && !sg.unreadable, restore = none && /^[0-9a-f]{16}$/.test(String(sg.restore || ""));
+    /* a language whose replies are counted is not said a second time without its number */
+    const waits = (p.awaiting || []).filter((a, i, l) => a.cards != null || !l.some((b) => b.lang === a.lang && b.cards != null));
     const drafted = aiSet() ? aiDrafts().length : 0, one = (said, side) => row("one", esc(said), "", side == null ? "" : '<span class="pb-t' + (side.mono ? " mono" : "") + '">' + esc(side.said) + "</span>");
-    const also = deadOf(p) ? "" : [one(T("Languages"), { said: (p.langs || []).map(langName).join(", ") })]
-      .concat((p.awaiting || []).map((a) => one(a.cards == null ? T("Awaiting its {LANG} text.", { LANG: langCode(a.lang) }) : W.waits(langName(a.lang), a.cards | 0))),
+    const also = deadOf(p) ? "" : [one(T("Languages"), { said: (p.langs || []).map((c, i) => (i ? langSaid : langName)(c)).join(", ") })]
+      .concat(waits.map((a) => one(a.cards == null ? T("Awaiting its {LANG} text.", { LANG: langName(a.lang) }) : W.waits(langSaid(a.lang), a.cards | 0))),
         drafted ? [one(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted }))] : [],
         sg.opens || on("sign") ? [] : [row("one", esc(T("The revision goes out unsigned")), restore ? esc(T("Sign in again to restore signing")) : "")],
         [one(T("File name"), { said: p.fileName, mono: true })]).join("");
@@ -251,7 +257,7 @@
   function facesOf(x, p) {
     const by = new Map();
     x.m.forEach((m) => { const id = m.person || m.id; if (!by.has(id)) by.set(id, { name: knownName(m.name) || T("Name not known"), m: [] }); by.get(id).m.push(m); });
-    const l = Array.from(by.values()), full = (q) => !p.rev || x.mute || q.m.every((m) => has(m, p.rev));
+    const l = Array.from(by.values()), full = (q) => !!p.rev && q.m.every((m) => has(m, p.rev));
     return { n: l.length, yet: l.filter((q) => !full(q)).map((q) => q.name).sort((a, b) => a.localeCompare(b)),
       html: '<div class="pb-faces" aria-hidden="true">' + l.slice(0, FACES).map((q) => '<i class="pf' + (full(q) ? "" : " yet") + '" title="' + esc(q.name) + '">' + esc(prInitials(q.name)) + "</i>").join("")
         + (l.length > FACES ? '<i class="pf more">+' + (l.length - FACES) + "</i>" : "") + "</div>" };
@@ -298,12 +304,12 @@
       const named = wait ? '<p class="edp-hint">' + esc(C(wait, "{N} more is named and not admitted yet.", "{N} more are named and not admitted yet.")) + "</p>" : "";
       return edHeadHtml(x.name, (lead ? cap(W.led(lead)) + ". " : "") + (all ? W.peopleN(f.n) + (all === f.n ? "" : ", " + W.computersN(all)) + ". " + how : "")) + answer
         + (all ? f.html : '<p class="edp-none">' + esc(T("Nobody has joined this team yet. Etiuda Desk offers the revision to each person who does.")) + "</p><div>" + btn("pb-page", T("Open the Team page")) + "</div>") + named + load
-        + (f.yet.length && x.at === "held" && !run.busy ? '<div class="pb-yet"><b>' + esc(T("Without this revision: {WHO}", { WHO: W.peopleN(f.yet.length) })) + "</b><p>" + esc(w.all.yet ? f.yet.join(", ") : nameList(f.yet)) + "</p>"
+        + (p.rev && !x.mute && f.yet.length && x.at === "held" && !run.busy ? '<div class="pb-yet"><b>' + esc(T("Without this revision: {WHO}", { WHO: W.peopleN(f.yet.length) })) + "</b><p>" + esc(w.all.yet ? f.yet.join(", ") : nameList(f.yet)) + "</p>"
           + (w.all.yet || f.yet.length <= NAMES ? "" : btn("pb-all", T("Show all: {N}", { N: f.yet.length }), ' data-k="yet"')) + "</div>" : "");
     }
     return edHeadHtml(ts.length === 1 ? ts[0].name : W.teamsN(ts.length), how) + answer + load + list(rowsFirst(ts).map((x) => {
       const full = x.at === "held" && !x.mute && (x.t.other || x.has >= x.m.length), away = !!p.rev && x.at !== "held" && !run.busy;
-      const side = away ? (x.at === "way" ? W.sending(p.rev) : T("not sent yet")) : x.t.other ? (p.rev && !run.busy ? T("sent") : "") : !p.rev || full || x.mute ? W.computersN(x.m.length) : T("{A} of {B}", { A: x.has, B: x.m.length });
+      const side = away ? (x.at === "way" ? W.sending(p.rev) : T("Not sent yet")) : x.t.other ? (p.rev && !run.busy ? T("sent") : "") : !p.rev || full || x.mute ? W.computersN(x.m.length) : T("{A} of {B}", { A: x.has, B: x.m.length });
       return row("one", esc(x.name) + (x.t.other && x.t.leader ? ' <span class="pb-by">' + esc(W.led(x.t.leader)) + "</span>" : ""), away && x.at === "late" ? esc(ctWhy(x.t.why ? x.t : Object.assign({}, x.t, { why: "server" }))) : "",
         '<span class="pb-t">' + esc(side) + "</span>" + (p.rev && full && !run.busy ? I("accept") : ""));
     }).join(""));
@@ -318,10 +324,10 @@
     const wrote = (p.langs || []).filter((c) => String(k.notes[c] || "").trim()), all = sum(heardOf(ts), (x) => x.m.length), have = sum(ts, (x) => x.has), late = ts.some((x) => x.at === "late");
     const stops = st.filter((x) => x !== "old").length + errs, reasoned = errs && !st.length && String(k.over || "").trim();
     return {
-      changes: { text: deadOf(p) ? "" : !p.rev ? T("First revision") : n ? W.changesN(n) : T("Nothing new") },
+      changes: { text: deadOf(p) ? T("Not read") : !p.rev ? T("First revision") : n ? W.changesN(n) : T("Nothing new") },
       note: { text: wrote.length ? T("Written: {LANGS}", { LANGS: wrote.map(langCode).join(", ") }) : T("Not written") },
       checks: { text: stops && !reasoned ? W.stop(stops) : look + errs ? T("{N} worth a look", { N: look + errs }) : T("Nothing to mend"), warn: !!stops && !reasoned },
-      team: { text: !ts.length ? T("Not on a team yet") : run.busy ? W.sending(run.next) : late ? cap(T("not sent yet")) : ts.some((x) => x.at === "way") ? W.sending(p.rev) : p.rev && have < all ? T("{A} of {B} loaded", { A: have, B: all })
+      team: { text: !ts.length ? T("Not on a team yet") : run.busy ? W.sending(run.next) : late ? T("Not sent yet") : ts.some((x) => x.at === "way") ? W.sending(p.rev) : p.rev && have < all ? T("{A} of {B} loaded", { A: have, B: all })
         : ts.length > 1 ? W.teamsN(ts.length) : ts[0].name, warn: !ts.length || (late && !run.busy) },
     };
   }
@@ -342,13 +348,20 @@
   /** Another section shown: what the last press could not do has been read. */
   function pbShown(w, sec) {
     const run = runOf(w.dir), el = edEl(pbKey());
-    if (sec === "checks") unsentTold(w.plan);
+    if (sec === "checks") { unsentTold(w.plan); newerShown(w); }
     if (!w.err && !run.err) return;
     w.err = ""; run.err = null;
     if (el) el.querySelectorAll("[data-err]").forEach((x) => x.remove());
   }
+  /** The Checks on screen have shown another computer's revision: that one, and none after it, a press may go over. */
+  function newerShown(w) {
+    const n = w.plan && w.plan.newer ? w.plan.newer.rev : 0;
+    if (w.sec !== "checks" || !n || w.newer === n || !pbSeen(w.dir)) return;
+    w.newer = n; w.shownAt = performance.now();
+  }
   function pbHtml(key, w) {
     onScreen("publish");
+    newerShown(w);
     const p = w.plan, run = runOf(w.dir), still = prNothing(p) || deadOf(p), secs = [["changes", T("Changes"), "diff", changesHtml], ["note", T("Note"), "note", noteHtml], ["checks", T("Checks"), "verified", checksHtml],
       ["team", ctAll(p).length > 1 ? T("Teams") : T("Team"), "desks", teamHtml]];
     const err = (sec) => { const at = w.err ? w.sec : run.sec, said = w.err || (run.err ? saidText(run.err) : ""); return said && at === sec ? '<p class="edp-missing" role="alert" data-err>' + esc(said) + (w.err ? "" : signInBeside(run.err)) + "</p>" : ""; };
@@ -361,7 +374,7 @@
       return edFrame(key, "publish", { title: T("Publish ##window"), name: p.name, note: "", body, min: T("Minimise"), shut: T("Close"),
         nav: '<span class="pb-rev" role="img" aria-label="' + esc(from ? T("rev {a} becomes rev {b}", { a: p.rev, b: p.next }) : rev(still ? p.rev : p.next)) + '">' + at + "</span>",
         foot: '<span class="edp-status" aria-live="polite"></span><span class="spacer"></span><button type="button" class="btn" data-act="ed-x" data-k="' + key + '">' + esc(T("Close")) + "</button>"
-          + (still ? "" : '<button type="button" class="btn solid" id="pbGo" data-act="do-publish"' + (run.busy ? ' disabled aria-busy="true"' : "") + ">" + I("publish") + esc(T("Publish")) + "</button>") });
+          + '<button type="button" class="btn solid" id="pbGo" data-act="do-publish"' + (run.busy ? ' disabled aria-busy="true"' : still ? " disabled" : "") + ">" + I("publish") + esc(T("Publish")) + "</button>" });
     }));
   }
   /** Shown at a section, drawn again; the keyboard stays where it was, goes to `sel` where one is named, and is never left outside. */
@@ -371,7 +384,7 @@
     paintEds();
     if (!pbSeen(w.dir)) return;
     back();
-    const f = sel && el.querySelector(sel), at = document.activeElement;
+    const f = sel && el.querySelector(sel + ":not(:disabled)"), at = document.activeElement;
     if (f) { f.scrollIntoView({ block: "nearest" }); f.focus({ preventScroll: true }); } else if (!at || at === document.body) el.focus({ preventScroll: true });
   }
 
@@ -435,12 +448,14 @@
     w.miss = ""; w.err = ""; w.roll = null; run.err = null; run.failed = false;
     if (stopsOf(p).length) { await read(w); return pbWin() === w && show(w, "checks"); } /* a licence or a key may have come since */
     if (errsOf(p).length && !String(k.over || "").trim()) { w.miss = "over"; return show(w, "checks", "#pbOver"); }
+    if (p.newer && w.newer !== p.newer.rev) return show(w, "checks");
     if (!ctAll(p).length) return show(w, "team", '[data-page="team"] .btn');
     run.busy = true; run.next = p.next; /* before anything is waited for, so that a second press finds it */
     try {
       if (saveState() !== "saved" || w.seen !== draftMark()) { /* plant:pb-stale-press */
         const sent = (await flush()) && (await flushTag()) && (await flushFacts());
-        if (!sent || !(await read(w)) || !same(p, w.plan)) return failed(w, run, sent ? W.changed() : S.err || W.failed(), "changes");
+        const got = sent && await read(w);
+        if (!got || !same(p, w.plan)) return failed(w, run, got ? W.changed() : sent ? W.failed() : S.err || W.failed(), "changes");
       }
       const notes = {};
       (p.langs || []).forEach((c) => { const v = String(k.notes[c] || "").trim(); if (v) notes[c] = v; });
@@ -449,7 +464,7 @@
       typingSoon();
       show(w, "team"); paintDiscs();
       let r = null;
-      try { r = await API.publish(dir, { override: k.out.over || null, leadNotes: Object.keys(notes).length ? notes : undefined, coverShowed: p.print || null, coverFolder: p.place || "", coverNewer: p.newer ? p.newer.rev : 0 }); }
+      try { r = await API.publish(dir, { override: errsOf(p).length ? k.out.over : null, leadNotes: Object.keys(notes).length ? notes : undefined, coverShowed: p.print || null, coverFolder: p.place || "", coverNewer: p.newer ? w.newer : 0 }); }
       catch { r = null; }
       if (r && r.signing && S.host) S.host.signing = r.signing; /* a key the press made reaches every screen that shows it */
       if (!r || r.error || r.refused) {
@@ -502,7 +517,7 @@
     w.n = (w.n | 0) + 1;
     publishQuiet(dir);
     paint();
-    if (seen) { const f = edEl(pbKey()).querySelector('.foot [data-act="ed-x"]'), at = document.activeElement; if (f && (!at || at === document.body)) f.focus({ preventScroll: true }); }
+    if (seen) { const at = document.activeElement; if (!at || at === document.body) edEl(pbKey()).focus({ preventScroll: true }); } /* never Close: a second press of the key would shut it */
     else toldAway(w, onDir(dir) ? endSaid(run, w.plan) : awaySaid(r));
   }
 
