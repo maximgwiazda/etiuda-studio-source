@@ -179,7 +179,13 @@ export async function tourWorld(o) {
 export const here = (page) => page.evaluate(() => {
   const root = document.querySelector("#tourRoot"), card = document.querySelector("#tourCard");
   if (!root || root.hidden || !root.classList.contains("on")) return null;
-  return { id: card.getAttribute("data-step"), away: !!card.getAttribute("data-away"), title: document.querySelector("#tourTitle").textContent,
+  const title = document.querySelector("#tourTitle"), count = document.querySelector("#tourCount");
+  const t = title.getBoundingClientRect(), n = count && count.getBoundingClientRect();
+  return { id: card.getAttribute("data-step"), away: !!card.getAttribute("data-away"), title: title.textContent,
+    /* the count, what a screen reader is given for it, and whether it stands on the title's first line, clear of it */
+    count: (count || {}).textContent || "", said: (document.querySelector("#tourStepSaid") || {}).textContent || "",
+    mute: !!count && count.getAttribute("aria-hidden") === "true", named: card.getAttribute("aria-labelledby"),
+    beside: !!n && n.width > 0 && t.right <= n.left + 0.5 && n.top >= t.top - 1 && n.bottom <= t.top + (parseFloat(getComputedStyle(title).lineHeight) || t.height) + 1,
     body: document.querySelector("#tourBody").innerHTML, next: document.querySelector("#tourNext").textContent,
     extra: document.querySelector("#tourExtra").hidden ? "" : document.querySelector("#tourExtra").textContent,
     backHidden: document.querySelector("#tourPrev").hidden };

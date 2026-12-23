@@ -26,7 +26,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
 import * as Store from "./team-store.mjs";
-import { editsAgain, heldTeam, relayOf, withAuthors, withChannel, withoutDesk, writeTeam } from "./team.mjs";
+import { editsAgain, heldTeam, relayOf, withAnswers, withAuthors, withChannel, withoutDesk, writeTeam } from "./team.mjs";
 import { readKeyFile, unlockKey, openLeadBox, keyIdFor, signatureHolds } from "./sign.mjs";
 import { RING_FILE, ringPath } from "./ring.mjs";
 import { writeWhole, refusedRead } from "./whole-write.cjs";
@@ -34,6 +34,10 @@ import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { readJson } from "./plain-json.mjs";
 import { relayKnown } from "./relay-known.mjs";
 import * as Authored from "./authored.mjs";
+import * as Answers from "./authored-answers.mjs";
+import { carriedOn } from "./authored-carried.mjs";
+import * as Passed from "./authored-passed.mjs";
+import { passedUnread } from "./passed-store.mjs";
 import { createRequire } from "node:module";
 
 /* The address is decided once, in src/wire.cjs, by the same installed-copy test and the same shape as the licence
@@ -515,6 +519,14 @@ async function postAuthors(o, authors) {
   if (r.status !== 200) return leadRefusedOf(r, o);
   const j = r.json && typeof r.json === "object" ? r.json : {}, list = (v) => (Array.isArray(v) ? v : []);
   return { ok: true, authors: list(j.authors), ended: list(j.ended).map(String) };
+}
+/* What the leader passes on to the author of a catalog, or takes back, and how every item stands: {ok: true, passed}, or a refusal as the server's others.
+   Each item is signed by itself too, so its author knows it from one the server made. An empty call only reads. */
+async function postPassed(o, put, take) {
+  const C = Engine.relayRules().core, named = put.map((x) => ({ id: x.id, offer: x.offer, sha: x.sha }));
+  const body = { put: put.map((x) => ({ id: x.id, offer: x.offer, ct: x.ct, sig: signHex(o.open, C.passedItemBytes(o.rt, x.offer, x.id, x.sha)) })), take, t: o.t, sig: signHex(o.open, C.passedBytes(o.rt, o.t, named, take)) };
+  const r = await post(o.request, base(o.url) + "/t/" + o.rt + "/passed", withLeadSeat(o, body));
+  return r.status === 200 && r.json && Array.isArray(r.json.passed) ? { ok: true, passed: r.json.passed } : Object.assign(leadRefusedOf(r, o), { status: r.status });
 }
 /* The lead's own session, opened for this call and kept nowhere. The channel's session stays its own. */
 async function leadSession(o) {
@@ -1468,6 +1480,8 @@ function relayRunner(d) {
       say("team " + t.team + ": who else writes a catalog here is left for the next sync - " + e.message);
       now = (await relayTeamIn(t)) || now;
     }
+    try { now = (await answerDuties(t, x)) || now; } /* plant:aa-duties */
+    catch (e) { say("team " + t.team + ": what was answered about a catalog somebody else writes is left for the next sync - " + String(e && e.message || e)); now = (await relayTeamIn(t)) || now; }
     const stamp = rootStamp(t.folder) + "|" + now.epoch + "|" + now.rev;
     const unread = [];
     const editions = editionsLed(t.folder, now, keysOf(t.team), { unread });
@@ -1530,6 +1544,132 @@ function relayRunner(d) {
       authorsEnded.set(t.team, (authorsEnded.get(t.team) || []).concat(r.ended));
     }
     return team;
+  }
+  /* WHAT WAS ANSWERED HERE ABOUT THEM (src/authored-answers.mjs), put in the team's file, and what the leader's other computer answered taken from it. A
+     computer behind the server's team file waits: its own would be the older one. Answers the team file it wrote, or null. */
+  async function answerDuties(t, x) {
+    const homes = Answers.homesOf(d.teamsFile, t.team), secret = d.secret ? d.secret() : "";
+    if (!homes.length || !x || !secret || behindOf(t.team)) return null;
+    /* What the desks still carry, read before the lock: a mirror still owed something carries what it cannot say. */
+    const now = await relayTeamIn(t), seen = new Map(), prog = programOf(t.team), owed = !prog || typeof prog.state !== "function" || (prog.state().pending || []).length > 0;
+    if (!now) return null;
+    let heardNow = false;
+    if (passedAny(now, homes)) try { heardNow = await passedTurn(t.team, async () => passedHeard(t, x, (await relayTeamIn(t)) || now, homes)) === true; } catch (e) { say("team " + t.team + ": how what was passed on stands is left for the next sync - " + String(e && e.message || e)); }
+    for (const h of homes) if (now.catalogs.includes(h.catalog)) {
+      const c = await carriedOn(t.folder, now, h.home, h.catalog, { [t.team]: keysOf(t.team) });
+      seen.set(h.catalog, owed ? Object.assign(c, { whole: false }) : c); /* plant:aa-owed */
+      try { heardNow = Passed.adopted(h.home, h.catalog, now.answers || [], Answers.answersKey(x.open, t.team, h.catalog), c) || heardNow; } catch { /* a record that does not read adopts nothing, and is said below */ }
+    }
+    let kept = [], wrote = null, moved = heardNow;
+    await teamWrite(t.team, () => rewriteTeam(t, secret, (fresh) => {
+      const was = Array.isArray(fresh.answers) ? fresh.answers : [];
+      let rows = was; kept = []; wrote = null;
+      for (const h of homes) if (fresh.catalogs.includes(h.catalog) && seen.has(h.catalog)) {
+        /* One catalog whose record of answers does not read keeps its rows as they are, and the others go on. */
+        try {
+          const r = Answers.answersNow(rows, h.home, h.catalog, { key: Answers.answersKey(x.open, t.team, h.catalog), by: x.open.keyId }, Date.now(), seen.get(h.catalog));
+          rows = r.rows; kept.push([h.home, r.kept]);
+        } catch (e) { say("team " + t.team + ": what was answered about " + h.catalog + " stays as it is - " + String(e && e.message || e)); }
+      }
+      const said = (list) => JSON.stringify(list.map((a) => [a.catalog, a.f, a.o, a.p, a.n, a.k].join(" ")).sort());
+      if (said(rows) === said(was)) return null;
+      /* Kept before the file is written, so no Undo is taken of an answer already on its way. */
+      moved = kept.map(([home, k]) => Answers.keepAnswers(home, k)).some(Boolean) || moved; /* plant:aa-before */
+      return (wrote = withAnswers(fresh, rows));
+    }));
+    moved = kept.map(([home, k]) => Answers.keepAnswers(home, k)).some(Boolean) || moved;
+    if (moved && typeof d.onSyncNote === "function") d.onSyncNote();
+    return wrote ? relayTeamIn(t) : null;
+  }
+  /* ---- WHAT THIS LEADER PASSES ON TO AN AUTHOR (src/authored-passed.mjs) ---- */
+  /* Each call later than the last the server took, as it asks: where another computer of this leader is ahead, its clock or its last call, this one is made
+     again as of a little later, within what the server allows a clock to be out. */
+  let passedT = 0;
+  /* One at a time for a team, from what is made ready to what the server's list says of it: a list asked for before a press would say that press never came. */
+  const passedTurns = new Map(), passedMissed = new Map();
+  let passedLast = 0;
+  /* What was behind a call the server never answered is not asked in its turn as well: it is `unasked` at once. A later one asks again. */
+  function passedTurn(team, act, unasked) {
+    const no = ++passedLast, mine = (passedTurns.get(team) || Promise.resolve()).then(() => (no <= (passedMissed.get(team) || 0) ? unasked : act())); /* plant:pa-turn */
+    passedTurns.set(team, mine.catch(() => {}));
+    return mine;
+  }
+  const UNREACHED = { ok: false, reason: "unreached" };
+  async function passedCall(t, x, put, take) {
+    try {
+      const r = await passedAsk(t, x, put, take);
+      if (!r.ok && !r.status) passedMissed.set(t.team, passedLast); /* plant:pa-missed */
+      return r;
+    } catch (e) { passedMissed.set(t.team, passedLast); throw e; }
+  }
+  async function passedAsk(t, x, put, take) {
+    let r = null;
+    for (const ahead of [0, 30, 120, 270]) {
+      passedT = Math.max(passedT + 1, Math.floor(clock()) + ahead * 1000);
+      r = await postPassed({ url: t.url, rt: t.rt, open: x.open, request: relayCall, seat: d.seat, leadRole: d.leadRole, t: passedT }, put, take);
+      if (r.ok || r.reason !== "replay-rev") break; /* plant:pa-behind */
+    }
+    if (passedT > clock()) passedT = Math.floor(clock());
+    return r;
+  }
+  /* How every item stands, brought into each such catalog's record; whether any changed, or null where the server did not say. */
+  async function passedHeard(t, x, team, homes, said) {
+    const r = said || await passedCall(t, x, [], []);
+    if (!r.ok) return null;
+    const authors = Engine.relayRules().blob.authorsOf(team, t.rt), list = Passed.listOf(r.passed, authors, t.rt, x.open.public, (catalog) => Answers.answersKey(x.open, t.team, catalog), Passed.keysKept(homes));
+    return Passed.heardEach(homes, list, authors, clock(), (h, e) => say("team " + t.team + ": what was passed on of " + h.catalog + " could not be read - " + String(e && e.message || e)));
+  }
+  /* The team's server asked only where something was passed on, here or on another computer of this leader. */
+  const passedAny = (team, homes) => homes.some((h) => { try { return Passed.anyPassed(h.home); } catch { return false; } }) || (Array.isArray(team.answers) && team.answers.some((a) => a && a.p));
+  async function passedAt(team, catalog) {
+    const t = Store.relayTeams(d.teamsFile).find((w) => w.team === team), x = opened(), now = t && x ? await relayTeamIn(t) : null;
+    const h = now ? Answers.homesOf(d.teamsFile, team).find((y) => y.catalog === catalog) : null;
+    return h ? { t, x, now, h, row: Engine.relayRules().blob.authorsOf(now, t.rt).find((r) => r.catalog === catalog) || null } : null;
+  }
+  /* The one press: {ok: true, ids} once the server has every item, else {ok: false, reason} with everything where it was. `reason` is "gone" where no
+     permission of the author's stands, what itemsFor says, "unreached" without an answer, or the server's own. */
+  const passOn = (team, catalog, pick) => passedTurn(team, () => passOnNow(team, catalog, pick), UNREACHED), passBack = (team, catalog, ids) => passedTurn(team, () => passBackNow(team, catalog, ids), UNREACHED);
+  async function passOnNow(team, catalog, pick) {
+    const at = await passedAt(team, catalog);
+    if (!at) return { ok: false, reason: "key" };
+    const { t, x, now, h, row } = at;
+    if (passedUnread(h.home).length) return { ok: false, reason: "record" }; /* plant:pa-record */
+    if (!row) return { ok: false, reason: "gone" }; /* plant:pa-standing */
+    const key = Answers.answersKey(x.open, team, catalog), made = await Passed.itemsFor(h.home, pick, { key, offer: row.by.id, folder: t.folder, teamKeys: { [team]: keysOf(team) } });
+    if (made.why) return { ok: false, reason: made.why };
+    /* One whose sending was never heard of goes again only once the server has said how it stands: it may have it, or another computer of this leader taken it back. */
+    if (Passed.unheardAny(h.home, made.items.map((i) => i.id)) && (await passedHeard(t, x, now, [h]).catch(() => null)) === null) return { ok: false, reason: "unreached" }; /* plant:pa-hear-first */
+    const ready = Passed.prepared(h.home, made.items, row.by, key, clock());
+    if (ready.why) return { ok: false, reason: ready.why };
+    /* A press of several items, cut in calls: what went before one that failed is with the author, and the refusal counts it. */
+    const went = () => made.items.filter((i) => Passed.sentAll(h.home, [i.id])).length, failed = (why) => Object.assign({ ok: false }, why, went() ? { went: went(), of: made.items.length } : {}); /* plant:pa-went */
+    for (const part of Passed.cut(ready.send)) {
+      let r = null;
+      try { r = await passedCall(t, x, part, []); } catch (e) { r = null; say("team " + t.team + ": passing on did not go through - " + String(e && e.message || e)); }
+      if (r && !r.ok) say("team " + t.team + ": passing on refused - " + r.status + " " + r.reason);
+      /* Another computer of this leader passed the very same on: the server has it, sealed there. */
+      if (r && !r.ok && r.reason === "superseded") r = await passedCall(t, x, [], []).catch(() => null);
+      if (!r || !r.ok) return failed({ reason: !r || !r.status ? "unreached" : r.reason, said: r && r.reason === "seat-lapsed" ? r.said : "" }); /* plant:pa-said-first */
+      await passedHeard(t, x, now, [h], r);
+    }
+    return Passed.sentAll(h.home, made.items.map((i) => i.id)) ? { ok: true, ids: made.items.map((i) => i.id) } : failed({ reason: "refused" });
+  }
+  /* Taken back while the author has not answered: {ok: true}, or "answered" where they have. */
+  async function passBackNow(team, catalog, ids) {
+    const at = await passedAt(team, catalog), unreached = { ok: false, reason: "unreached" };
+    if (!at) return { ok: false, reason: "key" };
+    const { t, x, now, h } = at;
+    if (passedUnread(h.home).length) return { ok: false, reason: "record" };
+    const before = await passedHeard(t, x, now, [h]).catch(() => null);
+    if (before === null) return unreached;
+    if (Passed.answeredAny(h.home, ids)) return { ok: false, reason: "answered" }; /* plant:pa-back-answered */
+    const r = await passedCall(t, x, [], ids).catch(() => null);
+    if (!r || !r.ok) return !r || !r.status ? unreached : { ok: false, reason: r.reason };
+    /* Answered between the look and the call: the server keeps the answer, and its list has it. */
+    await passedHeard(t, x, now, [h], r);
+    if (Passed.answeredAny(h.home, ids)) return { ok: false, reason: "answered" }; /* plant:pa-back-crossed */
+    Passed.takenBack(h.home, ids);
+    return { ok: true };
   }
   /* Whether the licence service has an offer as over, told now where it has not. */
   async function offerOver(id, offers) {
@@ -1904,7 +2044,7 @@ function relayRunner(d) {
     channel: (team) => (channels.has(team) ? channels.get(team).ch : null),
     idle: async () => { for (const c of channels.values()) await c.ch.idle(); },
     answer: answerOn,
-    stopAuthor,
+    stopAuthor, passOn, passBack,
     authors: (team) => authorRows.get(team) || [],
     dropDoors,
     editAgain,
@@ -1932,6 +2072,8 @@ function runnersJoined(main, make, leadOf) {
     idle: async () => { for (const r of all()) await r.idle(); },
     answer: (team, ...a) => of(team).answer(team, ...a),
     stopAuthor: (team, ...a) => of(team).stopAuthor(team, ...a),
+    passOn: (team, ...a) => of(team).passOn(team, ...a),
+    passBack: (team, ...a) => of(team).passBack(team, ...a),
     authors: (team) => of(team).authors(team),
     dropDoors: (team, ...a) => of(team).dropDoors(team, ...a),
     editAgain: (team, ...a) => of(team).editAgain(team, ...a),

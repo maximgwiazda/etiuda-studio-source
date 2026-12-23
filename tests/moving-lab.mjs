@@ -170,7 +170,7 @@ async function program(cfg) {
     nativeTheme: emitter({ themeSource: "system", shouldUseDarkColors: false }), clipboard: { writeText() {}, readText: () => "" }, globalShortcut: { register: () => true, unregister() {}, unregisterAll() {}, isRegistered: () => false },
     screen: emitter({ getAllDisplays: () => [display], getPrimaryDisplay: () => display, getDisplayMatching: () => display, getDisplayNearestPoint: () => display, getCursorScreenPoint: () => ({ x: 0, y: 0 }) }),
     session: {}, protocol: { handle() {} }, systemPreferences: emitter({ getAccentColor: () => "" }), utilityProcess: { fork: () => loose },
-    shell: { openPath: () => Promise.resolve(""), trashItem: () => Promise.resolve(), showItemInFolder() {}, openExternal: (url) => { say({ is: "open", url: String(url) }); return Promise.resolve(); } } };
+    shell: { openPath: () => Promise.resolve(""), trashItem: async (p) => { const bin = path.join(cfg.home, "bin"); fs.mkdirSync(bin, { recursive: true }); fs.renameSync(p, path.join(bin, Date.now() + "-" + path.basename(p))); }, showItemInFolder() {}, openExternal: (url) => { say({ is: "open", url: String(url) }); return Promise.resolve(); } } };
   electron.session.defaultSession = Object.assign({}, { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDevicePermissionHandler() {}, setSpellCheckerLanguages() {}, setSpellCheckerDictionaryDownloadURL() {},
     setSpellCheckerEnabled() {}, setProxy: () => Promise.resolve(), resolveProxy: () => Promise.resolve("DIRECT"), closeAllConnections: () => Promise.resolve() });
   /* The relay's socket: the runtime's WebSocket as both shells use it, carried by the test's process. */
@@ -202,6 +202,9 @@ async function program(cfg) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
     if (req === "node:worker_threads" || req === "worker_threads") return Object.assign({}, wt, { Worker: Thread });
+    /* Studio speaks to the server under trial in its own byte forms: the pin's relay files are read from that tree too. */
+    const own = typeof req === "string" && path.isAbsolute(req) ? path.relative(PIN, req) : "..";
+    if (!desk && cfg.engine !== PIN && /^(shell[\\/])?relay[\\/]/.test(own)) return load.call(this, path.join(cfg.engine, own), ...Array.from(arguments).slice(1));
     return load.apply(this, arguments);
   };
   const event = (ch) => ({ senderFrame: { parent: null, url: page }, sender: windows[0].webContents, returnValue: undefined, ch });

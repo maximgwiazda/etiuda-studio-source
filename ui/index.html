@@ -831,6 +831,8 @@ tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--
 .fh-way b{font:600 17px/1.4 var(--sans)}
 .fh-way small{font-size:14px;color:var(--dim)}
 .fh-way:focus-visible{outline:2px solid var(--mark);outline-offset:2px;box-shadow:none}
+/* At rest the dots give way only behind an answer's words and icon, never across the row. */
+#main .fh-way:not(:hover):not(:focus-visible):not(:active)::after{background:none} /* plant:fh-rest */
 .fh-way:hover,.fh-way:focus-visible{background:var(--panel);border-color:var(--line-strong);box-shadow:0 1px 3px rgba(15,23,42,.07)}
 .fh-way:hover span>*,.fh-way:focus-visible span>*,.fh-way:hover>svg,.fh-way:focus-visible>svg{background:none}
 .fh-way:hover>svg:last-child,.fh-way:focus-visible>svg:last-child{opacity:1}
@@ -1939,13 +1941,11 @@ button.pm-end{font:inherit;background:transparent;cursor:default;grid-auto-flow:
    filled cobalt panel is invisible; one rule, and it takes the panel's ink like everything
    else in the family. */
 .tour-card .mono{font-family:var(--mono);font-size:12.5px;color:var(--bub-ink)}
-.tour-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;
-  margin-bottom:10px}
-/* ON A FILLED PANEL A QUIET INK IS AN ILLEGIBLE ONE: the quiet of a step counter comes from
-   11px mono caps, not from lowering the contrast, so it takes the body's own ink. The desk
-   measured this and the finding carries over unchanged. */
-.tour-step{font:11px var(--mono);color:var(--bub-dim);letter-spacing:.3px;
-  text-transform:uppercase}
+/* The count stands on the title's first line at the right, and a long title wraps before it. A greyer ink would not
+   read on the fill, so it takes the body's. */
+.tour-head{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.tour-card .tour-head h3{flex:1;min-width:0;margin:0}
+.tour-count{flex:none;font:12px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--bub-dim)}
 .tour-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;
   margin-top:2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.24)}
 /* CUT INTO THE FILL, NOT OUT OF IT. The desk's measurement: white ink on a white-washed ghost
@@ -2264,6 +2264,7 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 #main .rvw-lede{font:300 34px/1.25 var(--sans-display);color:var(--ink);margin:4px 0 26px}
 .rvw-lede b{font-weight:600}
 .rvw-tail{color:var(--dim);font-size:19px}
+#main .rvw-by{font:400 14px/1.6 var(--sans);color:var(--dim);margin:-18px 0 26px}
 .rvw-sub{display:block;font:400 14px/1.6 var(--sans);color:var(--dim);margin-top:4px}
 .rvw-pub{vertical-align:middle;margin-left:10px;padding:0 16px}
 .rvw-parts{font-size:21px}
@@ -2358,6 +2359,12 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .stk-k.yes{background:var(--mark-fill);border-color:var(--mark-fill);color:#fff}
 .stk-k.yes kbd{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
 .stk-k.q{border-color:transparent;font-weight:400;color:var(--dim)}
+/* Asked of the server and not yet answered: the press's own button runs a line along its foot, and nothing moves. */
+.stk-k:disabled,.rvw-link:disabled{opacity:.6;cursor:default}
+.stk-k[aria-busy],.rvw-link[aria-busy]{position:relative;overflow:hidden;opacity:1}
+.stk-k[aria-busy]::after,.rvw-link[aria-busy]::after{content:"";position:absolute;left:0;bottom:0;width:34%;height:2px;background:currentColor;animation:si-run 1.6s ease-in-out infinite alternate}
+:root.e-still :is(.stk-k,.rvw-link)[aria-busy]::after{animation:none;left:28%}
+@media (prefers-reduced-motion:reduce){:is(.stk-k,.rvw-link)[aria-busy]::after{animation:none;left:28%}}
 .stk-from-row{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0 0 12px;max-width:360px}
 .stk-from-file{font-size:12px;color:var(--dim)}
 .stk-from{min-width:0;height:28px;font-size:12.5px}
@@ -3140,6 +3147,9 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .tr+.tr{border-top:1px solid var(--line)}
 .ov .tr .tn{white-space:nowrap;overflow:hidden;min-width:0}
 .ov .tr>.mono{font:13px/19px var(--sans);font-variant-numeric:tabular-nums;font-weight:400;color:var(--dim);white-space:nowrap}
+.ov a.tr[data-in-author]{align-items:center;color:inherit;cursor:pointer;text-decoration:none}
+.ov a.tr[data-in-author] .tn{flex:1 1 auto;text-overflow:ellipsis}
+.ov a.tr[data-in-author]:hover .tn{color:var(--mark)}
 .ov a.tr.none{font:13px/19px var(--sans);color:var(--dim);align-items:center;gap:6px}
 .ov .tr .port.in{left:-25px}
 .ov .tin .lede{margin:0;font-size:13px}
@@ -4640,9 +4650,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <div id="tourRoot" hidden aria-hidden="true">
   <div class="tour-hole" id="tourHole" aria-hidden="true"></div>
   <div class="tour-card bub" id="tourCard" role="dialog" aria-modal="false"
-       aria-labelledby="tourTitle">
-    <div class="tour-meta"><span class="tour-step" id="tourStep"></span></div>
-    <h3 id="tourTitle"></h3>
+       aria-labelledby="tourTitle tourStepSaid">
+    <div class="tour-head"><h3 id="tourTitle"></h3><span class="tour-count" id="tourCount" aria-hidden="true"></span><span class="sr" id="tourStepSaid"></span></div>
     <p id="tourBody"></p>
     <div class="tour-actions">
       <button type="button" class="btn sm tour-skip" id="tourSkip" data-act="tour-skip"></button>

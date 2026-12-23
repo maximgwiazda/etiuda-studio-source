@@ -4,7 +4,7 @@
  *
  * Headless Chrome on ui/index.html over a scratch folder of catalogs holding the practice catalog as the engine will ship it and a
  * catalog of the person's own (tests/tour-world.mjs); the bridge is answered by Studio's own verbs and every call is recorded. No window
- * opens and nothing outside the scratch folder is touched. English. Two claims:
+ * opens and nothing outside the scratch folder is touched. English but for the count's last leg. Two claims:
  *
  *   1  all 30 steps can be walked to the end, in order
  *   2  the tour saves, publishes and sends nothing by itself, and leaves the person's own catalog untouched. The one thing it has a
@@ -15,7 +15,9 @@
  *
  * and, beyond the walk by Next: 3 and 4, another reply open beside the tour; 5, the tour closed after step 8's Save and shown again, whose
  * step 22 still finds and takes out the change it saved; 6, the same after Studio is closed and opened again, by the number the shell
- * keeps with the tour (src/tour-state.cjs); 7, that number taking nothing where the journal began a new list and it names another reply's change
+ * keeps with the tour (src/tour-state.cjs); 7, that number taking nothing where the journal began a new list and it names another reply's change;
+ * 8 to 11, the count on the bubble: along the whole walk, past steps that are left out, over the step back to the practice catalog, Back, Skip
+ * and a restart, and in Polish
  */
 import "./licensed-env.mjs";
 import crypto from "node:crypto";
@@ -34,6 +36,8 @@ function check(cond, line, detail) {
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + (detail === undefined ? "" : ": " + JSON.stringify(detail).slice(0, 1500)) + "\n"); }
 }
+/* The page holds a number to its word with a no-break space, in English too. */
+const plain = (s) => String(s == null ? "" : s).replace(/\u00a0/g, " ");
 const sha = (b) => (b ? crypto.createHash("sha256").update(b).digest("hex") : "");
 const KEY = "Practice catalog/";
 const OWN = "Quayside/";
@@ -53,9 +57,9 @@ try {
   const before = W.files();
   const mark = W.calls.length; /* what the page asked at its own start is not the tour's */
   let h = await startTour(page);
-  const seen = [], wroteAt = [];
+  const seen = [], wroteAt = [], shown = [];
   while (h) {
-    seen.push(h.id);
+    seen.push(h.id); shown.push(h);
     const hash0 = sha(W.files().get(KEY + "draft.json"));
     h = await pressNext(page, h);
     wroteAt.push([seen[seen.length - 1], sha(W.files().get(KEY + "draft.json")) !== hash0]);
@@ -63,6 +67,12 @@ try {
   const after = W.files(), names = W.callNames().slice(mark);
 
   check(same(seen, IDS), "1 all 30 steps are walked to the end, in order", seen);
+  const bare = shown.filter((s) => !(s.mute && plain(s.said) === "Step " + plain(s.count) && s.beside && s.named === "tourTitle tourStepSaid"));
+  check(shown.length === 30 && bare.length === 0,
+    "8a every bubble carries its count on the title's first line, hidden from a screen reader, which is given \"Step n of N\" after the title",
+    bare.slice(0, 3).map((s) => [s.id, s.count, s.said, s.mute, s.beside, s.named]));
+  check(same(shown.map((s) => plain(s.count)), IDS.map((_, i) => i + 1 + " of 30")),
+    "8b the numbers run 1 to 30 without a gap or a repeat, and the last is its total", shown.map((s) => s.count));
   const wrote = wroteAt.filter((x) => x[1]).map((x) => x[0]);
   check(same(wrote, ["save", "changes"]), "2a the draft changes after step 8 and step 22 and after no other step", wrote);
   const writes = names.filter((n) => WRITES.indexOf(n) >= 0);
@@ -214,6 +224,57 @@ try {
     "7 after a restart whose journal began a new list, a kept number naming another reply's change takes nothing: step 22 is passed over and that reply keeps its edit",
     { kept, n, route });
 } finally { await J.close(); }
+
+/* 9  the practice catalog on a team is someone's own: the four steps that would change or decide something are left out, and are not counted */
+const T = await tourWorld({ label: "walk-team", practice: "copy" });
+try {
+  T.team = true;
+  const page = await T.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  let h = await startTour(page);
+  const shown = [];
+  while (h) { shown.push(h); h = await pressNext(page, h); }
+  const n = shown.map((s) => Number(plain(s.count).split(" of ")[0])), of = shown.map((s) => Number(plain(s.count).split(" of ")[1]));
+  const left = ["variables", "save", "decision", "changes"];
+  check(shown.length === 26 && left.every((id) => !shown.some((s) => s.id === id)) && n.every((x, i) => x === i + 1) && of[of.length - 1] === 26
+    && of.every((x, i) => !i || x <= of[i - 1]),
+    "9 a step left out is not counted: the numbers run 1 to 26 without a gap, the total falls as the catalog is found to be a team's and ends at 26",
+    shown.map((s) => [s.id, s.count]));
+} finally { await T.close(); }
+
+/* 10  the step back to the practice catalog, Back, Skip and Show tour, and a restart */
+const C = await tourWorld({ label: "walk-count", practice: "copy" });
+try {
+  const page = await C.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  let h = await startTour(page);
+  while (h && h.id !== "scenarios") h = await pressNext(page, h);
+  const there = h.count;
+  await page.evaluate(() => document.querySelector('#tabs .tab[data-act="to-projects"]').click());
+  const away = await standsOn(page, (s) => !!s && s.away);
+  await page.evaluate(() => document.querySelector("#tourNext").click());
+  const back = await standsOn(page, (s) => !!s && !s.away && s.id === "scenarios");
+  check(plain(there) === "12 of 30" && !!away && away.count === there && !!back && back.count === there,
+    "10a the step back to the practice catalog's tab wears the number of the step it asks for", [there, away && away.count, back && back.count]);
+  await page.evaluate(() => document.querySelector("#tourPrev").click());
+  const prev = await standsOn(page, "find");
+  const again = await pressNext(page, prev);
+  check(plain(prev.count) === "11 of 30" && again.count === there, "10b Back takes one off and Next gives it back", [prev.count, again.count]);
+  await page.evaluate(() => document.querySelector("#tourSkip").click());
+  await new Promise((r) => setTimeout(r, 600));
+  const resumed = await startTour(page, "scenarios");
+  await page.close();
+  const next = await C.page({});
+  const restarted = await standsOn(next, "scenarios", 12000);
+  check(plain(there) === "12 of 30" && !!resumed && resumed.count === there && !!restarted && restarted.count === there,
+    "10c shown again after Skip, and after a restart, the tour counts on from where it stood", [resumed && resumed.count, restarted && restarted.count]);
+} finally { await C.close(); }
+
+/* 11  Polish */
+const P = await tourWorld({ label: "walk-pl", practice: "copy" });
+try {
+  const page = await P.page({ lang: "pl", tour: { offered: true, taken: false, at: 0, on: false } });
+  const h = await startTour(page);
+  check(!!h && h.count === "1\u00a0z\u00a030" && h.said === "Krok\u00a01\u00a0z\u00a030", "11 in Polish the bubble reads \"1 z 30\" and \"Krok 1 z 30\", each number held to its word", h && [h.count, h.said]);
+} finally { await P.close(); }
 
 process.stdout.write("\ntour-walk  " + asserted + " assertion(s), " + failed + " failure(s)\n");
 process.exit(failed ? 1 : 0);

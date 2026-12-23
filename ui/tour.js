@@ -7,7 +7,8 @@
    in step 22 takes that change out again.
 
    THE STEPS ARE DATA (STEPS below). A step names where it stands (`at`), whether it is on now (`on`), how the page is made ready (`stand`),
-   what it rings (`ring`) and what Next presses (`press`); the words are in lang.js under the same strings.
+   what it rings (`ring`) and what Next presses (`press`); a step with `on` that lies ahead says in `comes` whether it will be shown, as things
+   stand; the words are in lang.js under the same strings.
 
    The placer is the pinned engine's own (core.tourPlace) and the panel's look its bubble.css. One function of the names of ui/app.js it
    reads, called once by ui/app.js before the other screens, which read the tour's state through the names it returns. */
@@ -15,7 +16,7 @@
   const { $, ACTS, API, S, T, esc, onScreen, paint, samePath, tourPlace } = core;
 
   /* ---- what the shell keeps: offered, taken, the step it resumes on, and whether a tour was running ---------------------------- */
-  const TOUR_KEYS = { offered: false, taken: false, at: 0, on: false, change: 0, reply: "" };
+  const TOUR_KEYS = { offered: false, taken: false, at: 0, on: false, change: 0, reply: "", trail: [] };
   const tourState = () => Object.assign({}, TOUR_KEYS, (S.host && S.host.tour) || {});
   async function tourSet(patch) {
     const next = Object.assign(tourState(), patch);
@@ -82,7 +83,7 @@
   }
 
   /* ---- what the tour has opened, and gives back ------------------------------------------------------------------------------- */
-  const run = { loans: [], reply: "", win: "", before: null, had: false, clickedAt: 0, saved: false, editFrom: 0, inserted: false, change: 0, settingsMine: false, busy: false, settling: false, moving: false, away: false, adding: false, decided: "", resumePending: false };
+  const run = { loans: [], trail: [], reply: "", win: "", before: null, had: false, clickedAt: 0, saved: false, editFrom: 0, inserted: false, change: 0, settingsMine: false, busy: false, settling: false, moving: false, away: false, adding: false, decided: "", resumePending: false };
   const lend = (undo) => run.loans.push(undo);
   function giveBack() {
     const loans = run.loans.splice(0).reverse();
@@ -141,6 +142,13 @@
   const INVITE = "How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.";
   const BACK = { title: "The practice catalog", body: "The next steps are about this catalog. Click its tab to carry on." };
 
+  /* What a step ahead of step `i` waits on: the tour's own editor, standing or still to be opened by step 3, and the change its Save
+     makes there. */
+  const at = (id) => STEPS.findIndex((s) => s.id === id);
+  const editorComes = (i) => i <= at("replies") || !!editor();
+  const changeComes = (i) => !real() && (i <= at("save") ? editorComes(i) : run.saved);
+  const settingsNav = (i, sel) => i <= at("settings") || (S.screen === "settings" && !!first(sel));
+
   const STEPS = [
     { id: "welcome", title: "Welcome to Etiuda Studio", body: "Studio is where one person keeps the replies a whole team sends. This tour works on a practice catalog, so nothing here reaches a team.", ask: "next", ring: () => first(".brand"),
       words: () => (real() ? { title: "Welcome to Etiuda Studio", body: REAL_WELCOME } : null) },
@@ -174,9 +182,11 @@
       } },
     { id: "language", title: "One reply, every language", body: "A reply holds its text in each of the catalog's languages, and a team member sends the one the customer writes in. Click the other language.", at: "practice", ask: "click", editor: true, prefer: "right",
       on: () => !!editor() && !!inEditor('[data-act="ce-tab"]:not(.on)'),
+      comes: editorComes,
       ring: () => inEditor('[data-act="ce-tab"]:not(.on)') },
     { id: "variables", title: "Variables", body: "A greeting for the hour, the customer's name, the agent's name: the desk fills them in as the reply is copied. Click this one to put it into the text.", at: "practice", ask: "click", editor: true, prefer: "left",
       on: () => !!editor() && !real(),
+      comes: (i) => editorComes(i) && !real(),
       stand: async () => {
         /* The variable goes in at the end of the text, so what is written stays whole. */
         const box = replyBox();
@@ -196,6 +206,7 @@
       } },
     { id: "preview", title: "Preview", body: "The reply as a customer would receive it, with the variables filled in. <b>Another customer</b> tries a different name.", at: "practice", ask: "next", editor: true, prefer: "right",
       on: () => !!editor(),
+      comes: editorComes,
       stand: async () => {
         await openSection("content", ".ed-see");
         const see = inEditor(".ed-see");
@@ -204,12 +215,14 @@
       ring: () => inEditor(".ed-see") },
     { id: "shape", title: "Alternatives and steps", body: "A reply can be one text, several alternatives to choose from, or steps sent one after another.", at: "practice", ask: "next", editor: true, prefer: "left",
       on: () => !!editor(),
+      comes: editorComes,
       stand: () => openSection("layout", '[data-act="rp-shape"]'),
       /* Where the tour skips Save (a catalog in real use) it leaves the window it opened as it found it: closed, nothing written. */
       leave: () => { const c = real() ? inEditor('[data-act="ce-cancel"]') : null; if (c) c.click(); },
       ring: () => { const s = inEditor('[data-act="rp-shape"]'); return s ? s.parentElement : null; } },
     { id: "save", title: "Save or Cancel", body: "<b>Save</b> keeps the change in the draft, where it can be undone later. <b>Cancel</b> closes the window without it, and Undo still offers it back. Click <b>Save</b>.", at: "practice", ask: "click", editor: true, prefer: "right",
       on: () => !!editor() && !real(),
+      comes: (i) => editorComes(i) && !real(),
       ring: () => inEditor('[data-act="ce-save"]'),
       click: () => { run.saved = true; },
       landed: () => { const t = inEditor(".tw-saved"); return !editor() || !!(t && t.textContent.trim()); },
@@ -253,6 +266,7 @@
     { id: "review", title: "Review", body: "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, flagged replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("proposals"), landed: () => S.section === "proposals" },
     { id: "decision", title: "A decision", body: "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>.", at: "practice", ask: "click",
       on: () => !!decisionButton() && !real(),
+      comes: () => !real(),
       stand: () => showSection("proposals"),
       ring: () => decisionButton(),
       /* The decision this step makes is the tour's own, and is the only one it takes back (giveDecision). */
@@ -264,6 +278,7 @@
       landed: () => noticeOpen() },
     { id: "changes", title: "What would go out", body: "Every change not yet published; here, the variable you added. <b>Undo</b> takes out that one change alone. Click <b>Undo</b>.", at: "practice", ask: "click", over: true, prefer: "right",
       on: () => noticeOpen() && !!changeOf(),
+      comes: changeComes,
       stand: async () => {
         for (const k of ["n", "c", "r", "o"]) {
           if (undoButton()) break;
@@ -275,6 +290,7 @@
       landed: () => !undoButton() },
     { id: "cancel", title: "With a team", body: "The practice catalog has no team, so the window asks for one. With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.", at: "practice", ask: "click", over: true,
       on: () => noticeOpen(),
+      comes: (i) => i <= at("publish") || noticeOpen(),
       words: () => (S.cover === "publish" ? { title: "With a team", body: "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>." } : null),
       ring: () => first('#dlg [data-act="cover-close"]'),
       landed: () => !S.cover },
@@ -309,9 +325,11 @@
       landed: () => S.screen === "settings" },
     { id: "ai", title: "The organisation's own AI model", body: "Optional. It can split an import, draft a missing language, or draft a reply from a description. Studio shows what would be sent and where, and waits for <b>Send</b>. Click <b>AI service</b>.", ask: "click", pad: 4, prefer: "right",
       on: () => S.screen === "settings" && !!first('.sx-nav a[data-act="sx-sec"][data-v="ai"]'),
+      comes: (i) => settingsNav(i, '.sx-nav a[data-act="sx-sec"][data-v="ai"]'),
       ring: () => first('.sx-nav a[data-act="sx-sec"][data-v="ai"]') },
     { id: "maintenance", title: "Maintenance", body: "Studio's own health: catalogs, the signing key, the connection to Etiuda's servers. The place to look when something is wrong.", ask: "next", pad: 4, prefer: "right",
       on: () => S.screen === "settings" && !!first('.sx-nav-link[data-v="maintenance"]'),
+      comes: (i) => settingsNav(i, '.sx-nav-link[data-v="maintenance"]'),
       ring: () => first('.sx-nav-link[data-v="maintenance"]'),
       leave: () => closeSettings() },
     { id: "ready", title: "Ready for the first catalog", body: "<b>+</b> makes one. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.", ask: "finish", width: 420, prefer: "below",
@@ -340,6 +358,14 @@
     const w = step.words ? step.words() : null;
     return { step, away: false, title: w ? w.title : step.title, body: w ? w.body : step.body, ring: step.ring,
       adds: !!(step.adds && step.adds()), prefer: step.prefer, over: !!step.over, pad: step.pad, padTop: step.padTop, width: step.width, alignBottom: !!step.alignBottom, editor: !!step.editor };
+  }
+
+  /* ---- the count on the bubble ---------------------------------------------------------------------------------------------------- */
+  /** The number is the steps shown on the way to step `i`, which it closes; the total, those and the steps ahead that will be shown. */
+  const trailTo = (i) => run.trail.filter((k) => k < i).concat(i);
+  function countOf(i) {
+    const n = run.trail.length;
+    return { N: String(n), OF: String(n + STEPS.filter((s, j) => j > i && (!s.comes || s.comes(i))).length) };
   }
 
   /* ---- showing a step ------------------------------------------------------------------------------------------------------------- */
@@ -376,8 +402,9 @@
       else if (step.stand) await step.stand();
       const found = run.away ? await waitFor(() => practiceTab() || openButton(), 2500) : await waitFor(() => (step.ring ? step.ring() : true), 2500);
       if (!found) { giveBack(); run.busy = false; return await go(await onFrom(i + (dir || 1), dir || 1), dir || 1); }
+      run.trail = trailTo(i);
       renderCard();
-      await tourSet({ at: i, offered: true, on: true });
+      await tourSet({ at: i, trail: run.trail, offered: true, on: true });
       await tourPaint();
       try { $("#tourNext").focus({ preventScroll: true }); } catch (_) { /* no focus to give */ }
     } finally { run.busy = false; }
@@ -397,7 +424,6 @@
       card.setAttribute("data-sig", sig);
       card.setAttribute("data-step", m.step.id);
       card.setAttribute("data-away", m.away ? "1" : "");
-      $("#tourStep").textContent = T("Tour {N} / {TOTAL}", { N: String(S.tour + 1), TOTAL: String(STEPS.length) });
       /* The words go through the page's binding of Polish one-letter words, so no line ends in one; the catalog's name is a person's text. */
       const p = practice(), name = p ? esc(p.name || "") : "";
       window.STUDIO_T.bound(() => {
@@ -406,6 +432,10 @@
       });
       $("#tourBody").scrollTop = 0;
     }
+    /* Written on every render: the total can change while the words do not. */
+    const count = countOf(S.tour);
+    $("#tourCount").textContent = T("{N} of {OF}", count);
+    $("#tourStepSaid").textContent = T("Step {N} of {OF}", count);
     root.classList.toggle("in-editor", !!m.editor);
     /* Finish ends the tour, so the last step has no Skip tour. */
     $("#tourSkip").hidden = !m.away && m.step.ask === "finish";
@@ -578,7 +608,7 @@
     } finally { run.busy = false; }
     const root = $("#tourRoot");
     root.hidden = true; root.classList.remove("on"); root.classList.remove("over"); root.setAttribute("aria-hidden", "true");
-    await tourSet(taken ? { offered: true, taken: true, at: 0, on: false, change: 0, reply: "" } : { offered: true, on: false });
+    await tourSet(taken ? { offered: true, taken: true, at: 0, on: false, change: 0, reply: "", trail: [] } : { offered: true, on: false });
     paint();
   }
 
@@ -590,6 +620,7 @@
     if (S.cover) { S.cover = null; S.plan = null; paint(); }
     const st = tourState();
     run.settingsMine = false; run.win = ""; run.before = null; run.had = false;
+    run.trail = Array.isArray(st.trail) ? st.trail.slice() : [];
     /* A RESUME PAST THE REPLY THE TOUR OPENED KEEPS WHAT IT SAVED THERE, so the step that takes it out again still finds it */
     if ((st.at | 0) <= STEPS.findIndex((s) => s.id === "replies")) {
       run.reply = ""; run.saved = false; run.inserted = false; run.editFrom = 0; run.change = 0;

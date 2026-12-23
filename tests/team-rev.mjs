@@ -50,7 +50,7 @@ let before = null;
 const ONLY = process.env.TEAM_REV_ONLY === "1";
 const SCRATCH = path.join(ROOT, "scratch", ONLY ? "team-rev-plant" : "team-rev");
 /* The child skips the checkout check, so its tally stays 20. */
-const EXPECTED = ONLY ? 35 : 36;
+const EXPECTED = ONLY ? 36 : 37;
 const NL = String.fromCharCode(10);
 const PASS = "a passphrase for the lead's key in this gate";
 
@@ -733,6 +733,12 @@ async function runTeamRev(argv) {
     return JSON.stringify(relay.channel) === JSON.stringify(RELAY) && JSON.stringify(relay.ring) === JSON.stringify(RING)
       && refusals.every(r => /channel|ring/.test(r)) && unchanged
       && JSON.stringify(back.channel) === JSON.stringify(RELAY) && JSON.stringify(back.ring) === JSON.stringify(RING) && back.rev === relay.rev + 1;
+  });
+
+  await leg("tr1f a team file grown past what a desk and Studio read is not written, and says so: the one that stands goes on being read", async () => {
+    const before = sha(teamAt), big = T.withAnswers(await held(), Array.from({ length: 9000 }, () => ({ catalog: "lamp-board", f: crypto.randomBytes(32).toString("hex"), o: "kept" })));
+    const no = await caught(() => write(big));
+    return !!no && !!no.said && /has grown past \{N\} MB/.test(no.said.frame) && no.said.vars.N === 1 && sha(teamAt) === before;
   });
 
   await leg("tr1d what writeTeam writes, its rev, channel and ring, reads whole by the pinned engine's"

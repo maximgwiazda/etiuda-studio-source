@@ -19,6 +19,12 @@
  * au12  a file another program holds, a copy half gone and a copy half written: each is said or mended, and never makes a second copy
  * au11  the copy is a new catalog, never published, with nothing of the author's in it, numbered where its name is taken; a second press opens it
  * au8   a revision sent once with this computer's clock ahead keeps no later one back: the next try takes the number after the server's
+ * au13  what the leader reads it from is laid out from the team's own folder: whose it is and whether that is over, each revision found by its hash;
+ *       the leader's own catalog never is, and no other folder is taken for one
+ * au14  what the leader answers about one stands in the team's signed file for their other computer: added, taken back where it was undone, never put
+ *       back by the other one, held back while its Undo stands, naming no desk and no change, and gone with the catalog and with the leader
+ * au15  what goes to the author is written from a list: the change and the note, never whose they were or how many asked; sealed for that author,
+ *       that permission and that item, it opens for no other, and what is not such an item is not read
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -26,9 +32,16 @@ import os from "node:os";
 import path from "node:path";
 import * as Engine from "../src/engine.mjs";
 import * as A from "../src/authored.mjs";
+import { authoredHomes } from "../src/authored-home.mjs";
+import P from "../src/authored-place.cjs";
 import * as Studio from "../src/studio.mjs";
 import { signCatalog } from "../src/sign.mjs";
-import { newTeam, withAuthors, withHandover } from "../src/team.mjs";
+import * as Pass from "../src/authored-pass.mjs";
+import * as Said from "../src/authored-answers.mjs";
+import * as Passed from "../src/authored-passed.mjs";
+import { readPassedIn, stateOf } from "../src/passed-store.mjs";
+import { settledSetOf, readFlagStore, flagKeep, flagsAnswered, flagDigest } from "../src/flags.mjs";
+import { editsAgain, newTeam, withAnswers, withAuthors, withCatalog, withHandover, withoutCatalog } from "../src/team.mjs";
 
 let asserted = 0, failed = 0;
 const check = (ok, line, got) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line + (got === undefined ? "" : ": " + JSON.stringify(got).slice(0, 600))); } };
@@ -108,6 +121,20 @@ const jump = await sends({ rev: 3 }, 0, null, tall);
 check(JSON.stringify(whys) === JSON.stringify({ "team-lapsed": "licence", revoked: "licence", "seat-lapsed": "seat", "blob-size": "size", "team-size": "full", rate: "refused", epoch: "leader", "no answer": "server" }) && jump.r.why === "number" && !jump.puts.length,
   "au9 each refusal says what it is, and only a server that did not answer is one that cannot be reached", [whys, jump]);
 
+const ud = fs.mkdtempSync(path.join(os.tmpdir(), "authored-home-")), tf = path.join(ud, "teams.json"), mirror = path.join(ud, "mirror"), OWN = "99992222-3333-4444-8555-666677778888";
+fs.mkdirSync(mirror);
+const puts = async (id, rev, k, name) => { const d = await signCatalog({ id, rev, name, date: "2026-12-0" + rev, cards: [] }, { privateKey: k.privateKey, keyId: k.keyId }); fs.writeFileSync(path.join(mirror, id + ".ec"), JSON.stringify(d)); return d; };
+const laid = (authors, more) => authoredHomes({ teamsFile: tf, teams: [{ team: TEAM, folder: mirror, rt: RT, url: "https://relay.example/v1", file: team(1, authors) }], teamKeys: {}, offers: [{ ...offer, author: "Ida Reed" }], own: [], ...more });
+const one1 = await puts(CAT, 1, author, "Harbour"); await puts(OWN, 1, leader, "Mine");
+const at1 = laid(rows), two2 = await puts(CAT, 2, author, "Harbour"), at2 = laid(rows), over2 = laid([], { offers: [{ ...offer, author: "Ida Reed", ended: 9, by: "author" }] }), held = laid(rows, { own: [CAT] }), sig = (d) => Engine.deskRules().signedSha(d);
+check(at1.length === 1 && at1[0].id === CAT && at1[0].author === "Ida Reed" && at1[0].ended === "" && at2[0].rev === 2 && at2[0].dir === at1[0].dir && over2[0].ended === "author" && !held.length
+  && P.baseHeld(at1[0].dir, sig(one1)).rev === 1 && P.baseHeld(at1[0].dir, sig(two2)).rev === 2 && P.baseHeld(at1[0].dir, "sha256:../../teams") === null, "au13 the leader reads it with its author, how it stands and each revision by its hash, and never a catalog of their own", [at1, at2, over2, held]);
+const home = at1[0].dir, plain0 = path.join(ud, "authored", TEAM, "plain-folder");
+fs.mkdirSync(plain0); fs.writeFileSync(path.join(plain0, "project.json"), JSON.stringify({ id: "plain-folder" }));
+const refused = { "another folder": ud, "a folder below it": path.join(home, "archive"), "one with no author": plain0, "its record under another root": path.join(mirror, "authored", TEAM, CAT), "a relative path": path.relative(process.cwd(), home), "nothing": "" };
+const let_ = Object.entries(refused).filter(([, d]) => P.authoredAt(tf, d)).map((x) => x[0]);
+check(P.authoredAt(tf, home).catalog === CAT && !let_.length, "au13 no other folder is taken for one: " + Object.keys(refused).join(", "), let_);
+fs.rmSync(ud, { recursive: true, force: true });
 /* ---- a copy of the leader's own ---- */
 {
   const lab = fs.mkdtempSync(path.join(os.tmpdir(), "authored-copy-")), teams = path.join(lab, "teams.json"), folder = path.join(lab, "mirror"), root = path.join(lab, "projects"), F = await Engine.format();
@@ -175,6 +202,310 @@ check(JSON.stringify(whys) === JSON.stringify({ "team-lapsed": "licence", revoke
   const got = [held("readFileSync", path.join(folder, CAT + ".json")), held("readdirSync", folder), A.booksOf(at, TEAM).length, A.booksOf(at, "t-" + "0".repeat(16)).length];
   check(JSON.stringify(got) === JSON.stringify(["EBUSY", "EBUSY", 1, 0]),
     "au-held a team's list of catalogs written by others is never short while a record of it cannot be read: it says so, to the page and the server's pass; absent, it is empty", got);
+}
+
+/* ---- what the leader answered ---- */
+{
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "authored-said-")), T0 = Date.parse("2026-12-20T10:00:00Z"), ago = (m) => new Date(T0 - m * 60000).toISOString(), f1 = "1".repeat(64), f2 = "2".repeat(64);
+  const one = path.join(lab, "one"), two = path.join(lab, "two"), D1 = "k-" + "a".repeat(16), key = Said.answersKey(leader, TEAM, CAT), mineKey = { key, by: leader.keyId };
+  const carry = (flags, rows, whole) => ({ whole: whole !== false, flags: new Set(flags), changes: rows.map((k) => [D1, k, "fp1"]) }), both = carry([f1, f2], ["card:c:body.en", "card:c:title.en"]);
+  for (const h of [one, two]) fs.mkdirSync(h);
+  const writes = (h, decided, flags) => {
+    fs.writeFileSync(path.join(h, "review-log.json"), JSON.stringify({ kind: "etiuda-studio-review-log", reviews: flags.map(([f, m]) => ({ at: ago(m), flagKept: { card: "c", f: [f] } })), decided: decided.map(([k, m]) => ({ key: k, decision: "reject", fingerprint: "fp1", desk: D1, at: ago(m) })) }));
+    fs.writeFileSync(path.join(h, "flags.json"), JSON.stringify({ kind: "etiuda-studio-flags", schema: 1, answered: flags.map(([f]) => ({ f, o: "kept", left: 13 })) }));
+  };
+  let file = [];
+  const pass = (h, at, seen, lead) => { const r = Said.answersNow(file, h, CAT, lead || mineKey, at || T0, seen || both); file = r.rows; return Said.keepAnswers(h, r.kept); };
+  writes(one, [["card:c:body.en", 5], ["card:c:title.en", 0.5]], [[f1, 5], [f2, 0.5]]);
+  pass(one); const heldBack = file.length, moved = pass(two), there = Said.answeredElsewhere(two);
+  check(heldBack === 2 && moved && there.flags.join() === f1 && settledSetOf(readFlagStore(two)).has(f1) && there.aside(D1, "card:c:body.en", "fp1") && !there.aside(D1, "card:c:body.en", "fp2") && !there.aside("k-" + "b".repeat(16), "card:c:body.en", "fp1"),
+    "au14 the other computer has the flag as answered and that very change as put aside, and a later wording of it waits", [file, there.flags]);
+  check(!there.aside(D1, "card:c:title.en", "fp1") && !file.some((r) => r.f === f2), "au14 an answer a minute old at most stays here, while it can still be undone", file);
+  pass(one, T0 + 120000); const all4 = file.length; pass(two, T0 + 120000); pass(two, T0 + 120000);
+  check(all4 === 4 && file.length === 4 && !/k-|card|title|fp1/.test(JSON.stringify(file)), "au14 then it goes, once, and the team's file names no desk and no change", file);
+  writes(one, [["card:c:body.en", 5]], [[f2, 0.5]]); pass(one, T0 + 120000); const undone = file.length; pass(two, T0 + 120000); pass(one, T0 + 120000);
+  check(undone === 2 && file.length === 2 && Said.answeredElsewhere(two).flags.join() === f2 && !Said.answeredElsewhere(two).aside(D1, "card:c:title.en", "fp1"), "au14 what was undone waits again on both, and the other computer does not put it back", file);
+  check(Said.answersKey(other, TEAM, CAT) !== key && Said.answersKey(leader, TEAM, OWN) !== key, "au14 the changes put aside are named by a key of this leader's, this team's and this catalog's");
+
+  const base = withCatalog(newTeam({ id: TEAM, catalogs: [], lead: leader, sealed: true }), CAT), mine = withAnswers(base, file), met = editsAgain(base, mine, withAnswers(base, [{ catalog: CAT, f: "3".repeat(64), o: "kept" }])).team;
+  const next = withHandover(mine, { format: 1, kind: "etiuda-team-handover", team: TEAM, from: half(leader), to: half(other), sig: { alg: "Ed25519", keyId: leader.keyId, value: "00" } }, half(other));
+  check(mine.answers.length === 2 && met.answers.length === 3, "au14 answered on two computers at once, the file has both", met && met.answers);
+  check(next.answers === undefined && withoutCatalog(mine, CAT).answers === undefined && withAnswers(base, []).answers === undefined, "au14 and a new leader, or a team without the catalog, has none of them", [next.answers, withoutCatalog(mine, CAT).answers]);
+
+  /* A desk away while many answers follow. */
+  const many = Array.from({ length: 900 }, (_, i) => i.toString(16).padStart(64, "0")), HOUR = 3600000, fresh = () => { for (const h of [one, two]) for (const n of fs.readdirSync(h)) fs.rmSync(path.join(h, n), { recursive: true }); file = []; };
+  const first = many[0], away = carry(many, ["card:c:body.en"]), read = carry(many.slice(0, 1), []);
+  fresh(); writes(one, [["card:c:body.en", 5]], many.map((f) => [f, 5])); pass(one, T0, away); pass(two, T0, away);
+  check(file.length === 901 && file.some((r) => r.f === first), "au14 a desk away while 900 answers follow still finds the first", file.length);
+  const later = T0 + 5 * HOUR, shut = carry([first], [], false);
+  pass(two, later, shut); pass(two, later + 2 * HOUR, shut); const kept901 = file.length;
+  pass(two, later + 3 * HOUR, read); const waited = file.length; pass(two, later + 4.5 * HOUR, read); pass(one, later + 5 * HOUR, read);
+  check(kept901 === 901, "au14 while one desk's file cannot be read, none leaves", kept901);
+  check(waited === 901 && file.length === 1 && file[0].f === first, "au14 an hour after no desk carries what it answers, each leaves, and the one still carried stays, on both computers", [waited, file.length]);
+  pass(one, later + 6 * HOUR, carry([first], ["card:c:body.en"]));
+  check(file.length === 2 && file.some((r) => r.n), "au14 a change put aside that comes back is put aside still", file);
+
+  /* The leader's own new key. */
+  fresh(); writes(one, [["card:c:body.en", 5]], [[f1, 5]]); pass(one); pass(two);
+  const own = withHandover(withAnswers(base, file), { format: 1, kind: "etiuda-team-handover", team: TEAM, from: half(leader), to: half(other), sig: { alg: "Ed25519", keyId: leader.keyId, value: "00" } }, half(other), true);
+  const nextLead = { key: Said.answersKey(other, TEAM, CAT), by: other.keyId }, named = file.find((r) => r.n).n, third = path.join(lab, "three"); fs.mkdirSync(third);
+  file = own.answers.slice(); pass(third, T0 + HOUR, both, nextLead); pass(third, T0 + 9 * HOUR, both, nextLead);
+  check(file.length === 2 && file.find((r) => r.n).k === leader.keyId && Said.answeredElsewhere(third).flags.join() === f1, "au14 the same leader under a new key: the flag's answer stands for its desk, and a computer without the former key leaves the change's name as it is", file);
+  pass(two, T0 + 10 * HOUR, both, nextLead); const anew = file.find((r) => r.n); pass(third, T0 + 11 * HOUR, both, nextLead);
+  check(anew && !anew.k && anew.n !== named && Said.answeredElsewhere(third).aside(D1, "card:c:body.en", "fp1") && Said.answeredElsewhere(two).aside(D1, "card:c:body.en", "fp1"), "au14 one that has it names the change again, so it stays put aside on every computer of theirs", file);
+  fresh(); writes(one, [["card:c:body.en", 5]], []); Said.keepFormer(third, leader.keyId, key); pass(one); file = file.map((r) => ({ ...r, k: leader.keyId }));
+  fs.rmSync(path.join(third, "answers.json")); Said.keepFormer(third, leader.keyId, key); pass(third, T0, both, nextLead);
+  check(Said.answeredElsewhere(third).aside(D1, "card:c:body.en", "fp1") && !file[0].k, "au14 the computer the new key is made on keeps the former one's names readable, though it never took them down", file);
+  Said.setAsideAnswers(one, leader.keyId); file = []; pass(one, T0, both, nextLead);
+  check(!file.length && fs.existsSync(path.join(one, "before-" + leader.keyId, "review-log.json")), "au14 another person's own answers begin with none of the former leader's", file);
+
+  /* A record that is there and does not read. */
+  fresh(); writes(one, [["card:c:body.en", 5]], [[f1, 5]]); pass(one); const damaged = {};
+  for (const n of ["review-log.json", "flags.json", "passed.json"]) {
+    const at = path.join(one, n), was = fs.existsSync(at) ? fs.readFileSync(at) : null; fs.writeFileSync(at, '{"decided": [');
+    try { pass(one); damaged[n] = file.length; } catch { /* the one answer wanted */ }
+    if (was) fs.writeFileSync(at, was); else fs.rmSync(at);
+  }
+  check(!Object.keys(damaged).length && file.length === 2, "au14 a damaged record of what was answered here takes nothing back from the team", damaged);
+  fs.rmSync(lab, { recursive: true, force: true });
+}
+
+/* ---- what goes to the author ---- */
+{
+  const mineBox = crypto.generateKeyPairSync("x25519"), theirs = crypto.generateKeyPairSync("x25519"), by = { rt: RT, id: offer.offer, author: { box: rawPub(mineBox.publicKey) } }, id1 = rnd(16).toString("hex");
+  const WHO = "k-" + "c".repeat(16), telling = { from: { desk: WHO, card: "c-secret-origin" }, changedAt: "2026-12-20T10:00:00.000Z", commits: 7, k: 3, by: "Ola Marsh", ext: { desk: WHO } };
+  const added = { scope: "card", op: "add", id: "c-new", key: "card+:c-new", fingerprint: "abc", from: undefined, desk: WHO, to: { id: "c-new", shelf: "s1", title: { en: "New" }, body: { en: "Text" }, ...telling } };
+  const word = { scope: "card", op: "change", id: "c-1", path: "body.en", from: "Old", to: "New words", key: "card:c-1:body.en", desk: WHO, count: 3 };
+  const item = Pass.changesItem(CAT, [word, added], { rev: 2, sha: "sha256:" + "d".repeat(64), desk: WHO }), flagged = Pass.flagItem(CAT, { card: "c-1", lang: "en", seen: "e".repeat(64), note: "The time is wrong", r: "f".repeat(32), f: "1".repeat(64), desk: WHO, deskName: "Ola Marsh", count: 4 }, { rev: 2 });
+  const said = JSON.stringify([item, flagged]);
+  check(item.changes.length === 2 && item.changes[0].to === "New words" && item.changes[1].to.body.en === "Text" && flagged.flag.note === "The time is wrong" && flagged.flag.lang === "en" && !/k-c|Ola|secret|changedAt|commits|count|f{32}|1{64}|fingerprint|"r"/.test(said),
+    "au15 the change, a flag's language and note go, and nothing of whose they were, when or how many", said);
+  check(Pass.changesItem(CAT, [{ scope: "header", op: "change", id: null, path: "name", to: "x" }], {}) === null && Pass.changesItem(CAT, [{ ...word, path: "from.desk", to: WHO }], {}) === null && Pass.changesItem(CAT, [{ ...word, path: "ext.x", to: 1 }], {}) === null && Pass.changesItem(CAT, [], {}) === null,
+    "au15 a change of what is not on the list does not go at all");
+  const facts = Pass.changesItem(CAT, [{ scope: "header", op: "change", id: null, path: "facts", from: "Old", to: "Desk hours", desk: WHO }, { scope: "tag", op: "change", id: "s1", path: "hue", to: 3 }], { rev: 2 });
+  check(!!facts && Pass.holds({ facts: "Desk hours", tags: [{ id: "s1", hue: 3 }] }, facts, await Engine.format()) && !Pass.holds({ facts: "Desk hours", tags: [] }, facts, await Engine.format()) && !Pass.holds({ facts: "Desk hours.", tags: [{ id: "s1", hue: 3 }] }, facts, await Engine.format()), "au15 the quick facts and a category's colour go, and a revision answers by itself only where it holds them word for word", facts);
+  const sealed = Pass.sealItem(item, by, id1), open1 = Pass.openItem(sealed, by, id1, CAT, mineBox.privateKey);
+  const shut = { "another box": Pass.openItem(sealed, by, id1, CAT, theirs.privateKey), "another permission": Pass.openItem(sealed, { ...by, id: rnd(16).toString("hex") }, id1, CAT, mineBox.privateKey), "another number": Pass.openItem(sealed, by, rnd(16).toString("hex"), CAT, mineBox.privateKey), "another catalog": Pass.openItem(sealed, by, id1, OWN, mineBox.privateKey), "a cut text": Pass.openItem(sealed.slice(0, -4), by, id1, CAT, mineBox.privateKey), "nothing": Pass.openItem("", by, id1, CAT, mineBox.privateKey) };
+  check(JSON.stringify(open1) === JSON.stringify(item) && !Buffer.from(sealed, "base64url").includes("New words") && Object.values(shut).every((x) => x === null), "au15 it opens for that author, under that permission, number and catalog, and not with " + Object.keys(shut).join(", "), Object.keys(shut).filter((k) => shut[k]));
+  const big = Pass.changesItem(CAT, [{ ...word, to: "x".repeat(Pass.ITEM_MAX) }], {}), own = Pass.changesItem(CAT, [{ ...word, to: "x".repeat(Pass.ITEM_MAX - 400) }], {});
+  check(Pass.sealItem(big, by, id1) === null && Pass.sealItem(own, by, id1).length <= Math.ceil(64 * 1024 * 4 / 3), "au15 one too large for the server is not sealed, and the largest sealed is one it takes");
+  check(Pass.itemRead(JSON.stringify({ ...item, changes: [{ ...item.changes[1], to: { id: "c-new", ...telling } }] }), CAT).changes[0].to.from === undefined && Pass.itemRead("{", CAT) === null && Pass.itemRead(JSON.stringify({ ...item, kind: "other" }), CAT) === null, "au15 what arrives is held to the same list before anything reads it");
+}
+
+const at0 = (home) => { const f = path.join(home, "passed.json"), v = JSON.parse(fs.readFileSync(f, "utf8")); fs.writeFileSync(f, JSON.stringify(Object.assign(v, { list: [] }))); };
+const same16 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* ---- what the author's Studio takes in, and answers ---- */
+{
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "authored-in-")), F = await Engine.format(), home = path.join(lab, "Harbour lamps"), O = offer.offer, box = "a".repeat(64), from = { team: TEAM, label: "Harbour team", leader: "Iga Northfield" };
+  const card = (id, en) => ({ id, shelf: "s1", title: { en: "Title " + id }, body: { en }, bodyShape: "plain" });
+  const body = (rev, cards) => { const d = { format: F.FORMAT, kind: F.KIND, id: CAT, rev, date: "2026-12-2" + rev, langs: [{ code: "en", label: "English" }], commentLang: "en", tags: [{ id: "s1", kind: "shelf", label: { en: "Opening" } }], cards, minEngine: "1.0.0" }; d.hash = F.contentHash(d); return d; };
+  const lay = (d) => { fs.mkdirSync(path.join(home, "archive", d.date), { recursive: true }); fs.writeFileSync(path.join(home, "archive", d.date, "catalog.ec"), JSON.stringify(d)); fs.writeFileSync(path.join(home, "draft.json"), JSON.stringify(d)); fs.writeFileSync(path.join(home, "project.json"), JSON.stringify({ id: CAT, draft: "draft.json", rev: d.rev, edition: d.date, langs: d.langs })); };
+  const rev1 = body(1, [card("c-1", "Thank you."), card("c-2", "Good day.")]), base = { rev: 1, sha: Pass.sumOf(rev1, F) }, n = (c) => c.repeat(32);
+  lay(rev1);
+  const change = (id, to, more) => Object.assign(Pass.changesItem(CAT, [Object.assign({ scope: "card", op: "change", id, path: "body.en", to }, more)], base), { to: box }), flag = (id) => Object.assign(Pass.flagItem(CAT, { card: id, lang: "en", seen: "e".repeat(64), note: "Wrong" }, base), { to: box });
+  const got = (id, item, s) => ({ id, sha: s || Passed.sumOfText(id), item }), inbox = () => (fs.existsSync(path.join(home, "inbox")) ? fs.readdirSync(path.join(home, "inbox")).sort() : []), here = (...ids) => ({ here: ids, told: [], got: [] });
+  const strange = change("c-1", "x"); strange.changes[0].path = "body.__proto__.x";
+  const late = change("c-1", "y"); late.base = { rev: 9, sha: "sha256:" + "0".repeat(64) };
+  await Passed.tookFrom(home, O, { here: [n("1"), n("2"), n("3"), n("4"), n("5")], told: [], got: [got(n("4"), strange), got(n("5"), late), got(n("1"), change("c-1", "Thank you for writing.")), got(n("2"), flag("c-2")), got(n("3"), flag("c-1"))] }, from);
+  const list = await Studio.listProposals(home, {}), row1 = list.proposals[0];
+  check(inbox().join() === "passed-" + n("1") + ".ec" && readPassedIn(home).items.map((x) => x.id[0]).join("") === "123" && list.proposals.length === 1 && row1.pending === 1 && row1.passedIn.leader === "Iga Northfield" && row1.team.name === "Harbour team" && !row1.desk,
+    "au16 what an author can read waits in Review as that leader's; one that makes no catalog, or was made from a revision not here, waits for the next look and holds none of the others back", [inbox(), list.proposals]);
+  const due = async () => (await Passed.dueTo(home, O, RT, Date.now() + 120000)).answers.map((a) => a.id[0]).join("");
+  check((await due()) === "", "au16 nothing is answered while it waits");
+  const nearly = body(2, [card("c-1", "Thank you for writing!"), card("c-2", "Good day.")]); lay(nearly);
+  const near = await due(), exact = body(3, [card("c-1", "Thank you for writing.")]); lay(exact);
+  const now = await due(), said = Object.fromEntries(readPassedIn(home).items.map((x) => [x.id[0], x.said || ""]));
+  check(near === "" && now === "12" && same16(said, { 1: "yes", 2: "yes", 3: "" }), "au16 a revision answers a change by itself only where it holds the very words, and a flag once the reply is gone", [near, now, said]);
+  await Passed.tookFrom(home, O, { here: [n("1"), n("2"), n("3")], told: [n("1"), n("2")], got: [] }, from);
+  const kept = readPassedIn(home).items;
+  check(!inbox().length && kept.filter((x) => x.told).length === 2 && kept.filter((x) => x.told).every((x) => !x.item && !x.answer && x.sha), "au16 answered, the text goes and the number and hash stay, so the same item is known again", kept);
+  await Passed.tookFrom(home, O, { ...here(n("1"), n("3")), got: [got(n("1"), change("c-1", "Thank you for writing."))] }, from);
+  const replay = [inbox().length, readPassedIn(home).items.filter((x) => x.told).length];
+  await Passed.tookFrom(home, O, here(), from); const back = readPassedIn(home).items.map((x) => x.id[0]).join("");
+  await Passed.tookFrom(home, O, { ...here(n("6")), got: [got(n("6"), change("c-1", "Hello."))] }, from); const with6 = inbox().length;
+  await Passed.tookFrom(home, O, { ...here(n("1"), n("6")), got: [got(n("1"), change("c-1", "Once more."), "another text")] }, from); const anew = inbox().length;
+  const over = Passed.endedOf(home, []), after = [inbox().length, readPassedIn(home).items.map((x) => x.id[0]).sort().join(""), readPassedIn(home).items.filter((x) => x.item || x.to || x.answer).length];
+  check(same16(replay, [0, 2]) && back === "123" && with6 === 1 && anew === 2 && over === true && same16(after, [0, "1236", 0]), "au16 one handed over again after its answer is not shown, and the same passed on anew is, one the leader took back leaves, and so does everything once the permission is over", [replay, back, with6, anew, over, after]);
+  await Passed.tookFrom(home, O, { ...here(n("7")), got: [got(n("7"), flag("c-1"))] }, from);
+  const left = flagKeep(home, { card: "c-1", f: [flagDigest(n("7"))] }, { by: "Marta Quill" }), young = (await Passed.dueTo(home, O, RT, Date.now() + 30000)).answers.length, old = (await Passed.dueTo(home, O, RT, Date.now() + 61000)).answers.length;
+  check(left.settled === 1 && young === 0 && old === 1 && readPassedIn(home).items.find((x) => x.id === n("7")).said === "no" && !flagsAnswered(home, {}).length, "au16 a flag left as it is is answered once its Undo has passed, and the author's own next revision says nothing of it", [left, young, old, flagsAnswered(home, {})]);
+  const yes = Pass.sealAnswer("yes", Pass.replyBox(key1, n("1")).public, RT, O, n("1"), "s"), no = Pass.sealAnswer("no", Pass.replyBox(key1, n("1")).public, RT, O, n("1"), "s");
+  check(yes.length === no.length && Pass.openAnswer(yes, key1, RT, O, n("1"), "s") === "yes" && Pass.openAnswer(no, key1, RT, O, n("1"), "s") === "no" && [[key1, n("2"), "s"], [key1, n("1"), "t"], ["f".repeat(64), n("1"), "s"]].every(([k, i, s]) => Pass.openAnswer(yes, k, RT, O, i, s) === ""),
+    "au16 a yes and a no are of one length, and either opens for that leader's key, item and text alone", [yes.length, no.length]);
+  await Passed.tookFrom(home, O, { ...here(n("7"), n("8"), n("9")), got: [got(n("8"), change("c-2", "Good evening.")), got(n("9"), change("c-1", "Thanks."))] }, from);
+  /* The author has since removed the second reply, so the change to it is shown as a reply to bring back. */
+  const answer = (id, key, d) => Studio.decideProposal(home, path.join(home, "inbox", "passed-" + id + ".ec"), { [key]: d }, "Iga Northfield", "", {});
+  await answer(n("8"), "card+:c-2", "reject"); await answer(n("9"), "card:c-1:body.en", "accept");
+  const owes = async (ms) => (await Passed.dueTo(home, O, RT, Date.now() + ms)).answers.map((a) => a.id[0]).filter((c) => c !== "7").sort().join(""), early = await owes(30000), later = await owes(61000), what = readPassedIn(home).items.filter((x) => /^[89]/.test(x.id)).map((x) => x.id[0] + x.said).sort().join();
+  check(early === "" && later === "89" && what === "8no,9yes", "au16 a change the author decides is answered once its Undo has passed, and not before", [early, later, what]);
+  const day = 24 * 3600 * 1000, shown = (days) => { const s = stateOf({ items: [{ id: n("a"), sent: true, said: "no", at: 1, saidAt: Date.now() - days * day }], list: [] }, n("a")); return s.state + (s.old ? " old" : ""); };
+  check(shown(6) === "no" && shown(8) === "no old", "au16 an answer is shown to the leader for seven days", [shown(6), shown(8)]);
+  const reply = { scope: "card", op: "add", id: "c-9", to: { id: "c-9", shelf: "s-new", body: { en: "x" } } }, tag = (i) => ({ scope: "tag", op: "add", id: i, to: { id: i } }), brought = Passed.withBrought([reply], [tag("s-other"), reply, tag("s-new")]).map((x) => x.id).join();
+  check(brought === "s-new,c-9", "au16 a new reply goes with the new category it stands in, and with no other", brought);
+  /* What the leader's other computer passed on, once answered, is this one's too: `rows` as the team's file names them. */
+  const there = path.join(lab, "leader"), who = "k-" + "d".repeat(16), at = (list) => { fs.mkdirSync(there, { recursive: true }); fs.writeFileSync(path.join(there, "passed.json"), JSON.stringify({ kind: "etiuda-studio-passed", schema: 1, items: [], list })); };
+  at([{ id: n("a"), at: 1, until: 9, said: "yes" }, { id: n("b"), at: 1, until: 9, said: "no" }, { id: n("c"), at: 1, until: 9 }]);
+  Passed.adopted(there, CAT, [{ catalog: CAT, n: Said.nameOf(key1, who, "card:c-1:body.en", "fp"), p: n("a") }, { catalog: CAT, f: "2".repeat(64), o: "passed", p: n("b") }, { catalog: CAT, f: "3".repeat(64), o: "passed", p: n("c") }], key1, { changes: [[who, "card:c-1:body.en", "fp"], [who, "card:c-2:body.en", "fp"]] });
+  at0(there); const mine = Said.answeredElsewhere(there), stands = [mine.passed(who, "card:c-1:body.en", "fp"), mine.passed(who, "card:c-2:body.en", "fp"), mine.flag("2".repeat(64))].map((x) => (x ? x.state : ""));
+  check(same16(stands, ["yes", "", "no"]), "au16 an answer to what the leader's other computer passed on stands on this one after the server has let it go", stands);
+  const many = Array.from({ length: 5 }, (_, i) => ({ id: String(i), ct: "x".repeat(80 * 1024) }));
+  check(Passed.cut(many).map((l) => l.length).join() === "2,2,1", "au16 what is passed on goes in as many calls as its bytes need", Passed.cut(many).map((l) => l.length));
+  fs.rmSync(lab, { recursive: true, force: true });
+}
+
+/* ---- each passed-on item by itself ---- */
+{
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "authored-own-")), F = await Engine.format(), home = path.join(lab, "Harbour lamps"), O = offer.offer, box = "a".repeat(64), n = (c) => c.repeat(32), HOUR = 3600 * 1000;
+  const from = { team: TEAM, label: "Harbour team", leader: "Iga Northfield" }, also = { team: "t-" + "9".repeat(16), label: "Pier team", leader: "Ola Marsh" };
+  const card = (id, en) => ({ id, shelf: "s1", title: { en: "Title " + id }, body: { en }, bodyShape: "plain" }), WAS = [card("c-1", "Thank you."), card("c-2", "Good day."), card("c-3", "Goodbye.")];
+  const body = (cards) => { const d = { format: F.FORMAT, kind: F.KIND, id: CAT, rev: 1, date: "2026-12-21", langs: [{ code: "en", label: "English" }], commentLang: "en", tags: [{ id: "s1", kind: "shelf", label: { en: "Opening" } }], cards, minEngine: "1.0.0" }; d.hash = F.contentHash(d); return d; };
+  const rev1 = body(WAS), base = { rev: 1, sha: Pass.sumOf(rev1, F) };
+  const lay = () => { fs.rmSync(home, { recursive: true, force: true }); fs.mkdirSync(path.join(home, "archive", rev1.date), { recursive: true }); fs.writeFileSync(path.join(home, "archive", rev1.date, "catalog.ec"), JSON.stringify(rev1)); fs.writeFileSync(path.join(home, "draft.json"), JSON.stringify(rev1)); fs.writeFileSync(path.join(home, "project.json"), JSON.stringify({ id: CAT, draft: "draft.json", rev: 1, edition: rev1.date, langs: rev1.langs })); };
+  const changes = (...of) => Object.assign(Pass.changesItem(CAT, of.map(([id, to]) => ({ scope: "card", op: "change", id, path: "body.en", to })), base), { to: box });
+  const fileAt = (id) => path.join(home, "inbox", "passed-" + id + ".ec"), took = (id, item, sha, who, offerId) => Passed.tookFrom(home, offerId || O, { here: [id], told: [], got: [{ id, sha: sha || Passed.sumOfText(id), item }] }, who || from);
+  const waits = async (id) => { const p = (await Studio.listProposals(home, {})).proposals.find((x) => path.basename(x.file) === path.basename(fileAt(id))); return p ? p.pending : 0; };
+  const decide = (id, answers) => Studio.decideProposal(home, fileAt(id), answers, "Iga Northfield", "", {}), K = (id) => "card:" + id + ":body.en";
+  const answers = async (offerId) => Object.fromEntries((await Passed.dueTo(home, offerId || O, RT, Date.now() + HOUR)).answers.map((a) => [a.id[0], a])), saidOf = (id) => (readPassedIn(home).items.find((x) => x.id === id) || {}).said || "";
+
+  lay(); const T2 = rnd(16).toString("hex");
+  await took(n("1"), changes(["c-1", "Hello."])); await decide(n("1"), { [K("c-1")]: "reject" });
+  await took(n("2"), changes(["c-1", "Hello."]), null, also, T2);
+  const other = await waits(n("2")); await answers(); await answers(T2);
+  check(other === 1 && saidOf(n("1")) === "no" && saidOf(n("2")) === "", "au17 a change the author rejected waits again where another leader passes the same one on, and is answered to the first alone", [other, saidOf(n("1")), saidOf(n("2"))]);
+
+  lay(); await took(n("1"), changes(["c-1", "Hello."])); await decide(n("1"), { [K("c-1")]: "accept" });
+  await took(n("1"), changes(["c-1", "Hello."]), "b".repeat(64));
+  const asked = await waits(n("1")), first = (await answers())[1];
+  await Passed.tookFrom(home, O, { here: [n("1")], told: [n("1")], got: [] }, from); await took(n("1"), changes(["c-1", "Hello."]), "9".repeat(64));
+  const later1 = [await waits(n("1")), ((await answers())[1] || {}).sha === "9".repeat(64), saidOf(n("1"))];
+  await took(n("1"), changes(["c-1", "Hello there."]), "c".repeat(64));
+  const reworded = await waits(n("1")), none = (await answers())[1];
+  check(asked === 0 && first && first.sha === "b".repeat(64) && same16(later1, [0, true, "yes"]) && saidOf(n("1")) === "" && reworded === 1 && !none, "au17 passed on again in the same words, what the author decided is the answer to that text too, with no second question, and other words are asked", [asked, first && first.sha, later1, reworded, none]);
+
+  lay(); await took(n("1"), changes(["c-1", "Hello."])); await decide(n("1"), { [K("c-1")]: "accept" });
+  const draft = JSON.parse(fs.readFileSync(path.join(home, "draft.json"), "utf8")); draft.cards[0].body.en = "Thank you."; fs.writeFileSync(path.join(home, "draft.json"), JSON.stringify(draft));
+  const sent = (await answers())[1], waitsAgain = await waits(n("1")); await decide(n("1"), { [K("c-1")]: "accept" });
+  check(!sent && waitsAgain === 1 && !!(await answers())[1] && saidOf(n("1")) === "yes", "au17 no yes is sent for a change the draft no longer holds: it waits again, and is answered once it does", [sent, waitsAgain, saidOf(n("1"))]);
+
+  lay(); await took(n("1"), changes(["c-1", "Hello."], ["c-2", "Good evening."])); await decide(n("1"), { [K("c-1")]: "accept", [K("c-2")]: "reject" });
+  const part = (await answers())[1], lens = ["yes", "no", "part"].map((w) => Pass.sealAnswer(w, Pass.replyBox(key1, n("1")).public, RT, O, n("1"), "s")), opened = lens.map((x) => Pass.openAnswer(x, key1, RT, O, n("1"), "s"));
+  check(!!part && saidOf(n("1")) === "part" && same16(opened, ["yes", "no", "part"]) && new Set(lens.map((x) => x.length)).size === 1, "au17 one accepted and one rejected is said to be accepted in part, in a sealed answer of the same length", [saidOf(n("1")), opened, lens.map((x) => x.length)]);
+
+  /* Half decided, then taken back and passed on again in the same words. */
+  const halves = {};
+  for (const [first, then, want] of [["accept", "reject", "part"], ["reject", "accept", "part"], ["accept", "accept", "yes"], ["reject", "reject", "no"]]) {
+    lay(); const two = changes(["c-1", "Hello."], ["c-2", "Good evening."]); await took(n("1"), two); await decide(n("1"), { [K("c-1")]: first });
+    await Passed.tookFrom(home, O, { here: [], told: [], got: [] }, from); await took(n("1"), two, "6".repeat(64));
+    const asks = (await Studio.openProposal(home, fileAt(n("1")), {})).changes.filter((c) => !c.decided).map((c) => c.key).join(), early = !!(await answers())[1];
+    if (fs.existsSync(fileAt(n("1")))) await decide(n("1"), { [K("c-2")]: then });
+    await answers(); halves[first + " " + then] = asks === K("c-2") && !early && saidOf(n("1")) === want ? "" : [asks, early, saidOf(n("1"))];
+  }
+  check(Object.values(halves).every((x) => x === ""), "au18 half decided and passed on again, only the rows left over are asked, nothing is answered before they are, and the rows decided first count", halves);
+
+  /* Both decided, the first undone: its row is open again, whether the text goes before or after that Undo. */
+  const reopen = [];
+  for (const goneFirst of [false, true]) {
+    lay(); const two = changes(["c-1", "Hello."], ["c-2", "Good evening."]), gone = () => Passed.tookFrom(home, O, { here: [], told: [], got: [] }, from); await took(n("1"), two);
+    const first = await decide(n("1"), { [K("c-1")]: "reject" }); await decide(n("1"), { [K("c-2")]: "reject" });
+    if (goneFirst) await gone(); await Studio.undoAnswer(home, first.answer, {}); if (!goneFirst) await gone();
+    await took(n("1"), two, "5".repeat(64)); reopen.push([await waits(n("1")), !!(await answers())[1]]);
+  }
+  check(same16(reopen, [[1, false], [1, false]]), "au18 a row whose answer was undone is asked again when the text is passed on again", reopen);
+
+  const edit = (f) => { const at = path.join(home, "draft.json"), d = JSON.parse(fs.readFileSync(at, "utf8")); f(d); fs.writeFileSync(at, JSON.stringify(d)); }, own = {};
+  const kinds = { "a reply's text": [changes(["c-1", "Hello."]), (d, v) => { d.cards[0].body.en = v; }, "Thank you."], "a category's name": [Object.assign(Pass.changesItem(CAT, [{ scope: "tag", op: "change", id: "s1", path: "label.en", to: "Hello." }], base), { to: box }), (d, v) => { d.tags[0].label.en = v; }, "Opening"],
+    "the quick facts": [Object.assign(Pass.changesItem(CAT, [{ scope: "header", op: "change", id: null, path: "facts", to: "Hello." }], base), { to: box }), (d, v) => { if (v === undefined) delete d.facts; else d.facts = v; }, undefined] };
+  for (const [what, [item, set, was]] of Object.entries(kinds)) for (const back of [false, true]) {
+    lay(); await took(n("1"), item); const keys = (await Studio.openProposal(home, fileAt(n("1")), {})).changes.map((c) => c.key);
+    await decide(n("1"), Object.fromEntries(keys.map((k) => [k, "accept"]))); edit((d) => set(d, back ? was : "Hello, and welcome.")); await answers();
+    own[what + (back ? " put back" : " improved")] = back ? saidOf(n("1")) === "" && (await waits(n("1"))) === 1 : saidOf(n("1")) === "yes" && (await waits(n("1"))) === 0;
+  }
+  check(Object.values(own).every(Boolean), "au18 accepted and then improved by the author the answer is yes, and only a draft back at what stood before is asked again", own);
+
+  lay(); edit((d) => { d.tags = [{ id: "s2", kind: "shelf", label: { en: "Other" } }]; d.cards.forEach((c) => { c.shelf = "s2"; }); });
+  await took(n("1"), kinds["a category's name"][0]); await decide(n("1"), { "tag+:s1": "accept" }); await answers();
+  check(saidOf(n("1")) === "yes" && (await waits(n("1"))) === 0, "au18 a change to a category the author had removed, accepted, is answered without a publish", [saidOf(n("1")), await waits(n("1"))]);
+  lay(); edit((d) => { d.tags = [{ id: "s2", kind: "shelf", label: { en: "Other" } }]; d.cards.forEach((c) => { c.shelf = "s2"; }); });
+  await took(n("1"), kinds["a category's name"][0]); await decide(n("1"), { "tag+:s1": "accept" });
+  const next = path.join(home, "archive", rev1.date + "-2"); fs.mkdirSync(next); fs.copyFileSync(path.join(home, "draft.json"), path.join(next, "catalog.ec")); edit((d) => { d.tags = d.tags.filter((t) => t.id !== "s1"); }); await answers();
+  check(saidOf(n("1")) === "yes" && (await waits(n("1"))) === 0, "au18 a category accepted, published and then removed again by the author is answered yes", [saidOf(n("1")), await waits(n("1"))]);
+
+  lay(); await took(n("1"), changes(["c-1", "Hello."])); await Passed.tookFrom(home, O, { here: [], told: [], got: [] }, from);
+  const left = [fs.existsSync(fileAt(n("1"))), readPassedIn(home).items.map((x) => [x.gone === true, !!x.item])];
+  await took(n("1"), changes(["c-1", "Hello."])); const shown = await waits(n("1")); await took(n("1"), changes(["c-1", "Hello."]), "d".repeat(64));
+  check(same16(left, [false, [[true, false]]]) && shown === 0 && (await waits(n("1"))) === 1, "au17 the server showing again a text the leader took back is not believed, and the leader passing it on again is", [left, shown]);
+
+  lay(); await took(n("1"), changes(["c-1", "Hello."])); const did = await decide(n("1"), { [K("c-1")]: "accept" });
+  await Passed.tookFrom(home, O, { here: [], told: [], got: [] }, from); const undone = await Studio.undoAnswer(home, did.answer, {});
+  check(undone.undone === true && undone.withdrawn === true && !fs.existsSync(fileAt(n("1"))) && JSON.parse(fs.readFileSync(path.join(home, "draft.json"), "utf8")).cards[0].body.en === "Thank you.", "au17 an answer undone after the leader took the text back restores the draft, leaves nothing waiting and says so", undone);
+
+  lay(); const deep = JSON.stringify({ ...changes(["c-1", "x"]), changes: [{ scope: "card", op: "add", id: "c-9", to: { id: "c-9", shelf: "s1", title: { en: "x" }, body: { en: "x" }, steps: 0 } }] }).replace('"steps":0', '"steps":' + "[".repeat(20000) + "]".repeat(20000));
+  const read = [deep, JSON.stringify({ ...changes(["c-1", "x".repeat(Pass.ITEM_MAX)]) }), JSON.stringify(changes(["c-1", "[[[ {{{ \\\" ".repeat(40)]))].map((t) => { try { return !!Pass.itemRead(t, CAT); } catch (e) { return String(e); } });
+  const bad = Object.assign(changes(["c-1", "x"]), { changes: 5 });
+  await Passed.tookFrom(home, O, { here: [n("1"), n("2")], told: [], got: [{ id: n("1"), sha: "e".repeat(64), item: bad }, { id: n("2"), sha: "f".repeat(64), item: changes(["c-1", "Hello."]) }] }, from);
+  check(same16(read, [false, false, true]) && (await waits(n("2"))) === 1, "au17 a text nested past any reply or over its size is refused before it is copied, brackets in words are not nesting, and one bad text stops none of the others", read);
+
+  lay(); fs.writeFileSync(path.join(home, "passed-in.json"), '{"items": ['); const damaged = await Studio.listProposals(home, {}); fs.rmSync(path.join(home, "passed-in.json"));
+  check(same16(damaged.passedUnread, ["passed-in.json"]) && (await Studio.listProposals(home, {})).passedUnread === undefined, "au17 a record of what was passed on that does not read is named to Review, and one that is not there is not", damaged.passedUnread);
+
+  const homes = ["bad", "sound"].map((x) => ({ catalog: x, home: path.join(lab, x) })), told = [], got = { id: n("4"), offer: O, sha: "s", sent: true, at: 1, until: 9 };
+  homes.forEach((h) => { fs.mkdirSync(h.home, { recursive: true }); fs.writeFileSync(path.join(h.home, "passed.json"), h.catalog === "bad" ? '{"items": [' : JSON.stringify({ kind: "etiuda-studio-passed", schema: 1, items: [got], list: [] })); });
+  const each = Passed.heardEach(homes, [{ id: n("4"), offer: O, sha: "s", at: 1, until: 9, said: "yes" }], [{ id: O, catalog: "sound" }], Date.now(), (h) => told.push(h.catalog));
+  check(each === true && same16(told, ["bad"]) && JSON.parse(fs.readFileSync(path.join(homes[1].home, "passed.json"), "utf8")).items[0].said === "yes" && fs.readFileSync(path.join(homes[0].home, "passed.json"), "utf8") === '{"items": [', "au17 a leader's record that does not read is left as it is and told, and the catalog after it hears its answer", [each, told]);
+
+  const bare = Pass.flagItem(CAT, { card: "c-1", lang: "en", seen: "e".repeat(64), note: "Wrong" });
+  check(!!bare && !("base" in bare) && !!Pass.itemRead(JSON.stringify(bare), CAT) && Pass.itemRead(JSON.stringify({ ...changes(["c-1", "x"]), base: undefined }), CAT) === null, "au17 a flag names no revision and is read without one, a change is not", bare);
+  check(Passed.cut(Array.from({ length: 120 }, (_, i) => ({ id: String(i), ct: "x" }))).map((l) => l.length).join() === "50,50,20", "au17 what is passed on goes in as many calls as its number needs too");
+
+  /* The leader's list: an answer kept past its permission, or given under the key before this one. */
+  const C = Engine.relayRules().core, lead = open(), later = open(), writer = open(), stranger = open(), sign = (k, b) => crypto.sign(null, b, k.privateKey).toString("hex"), id = n("a"), sha = "s".repeat(64);
+  const rowBy = (l, a, keyOf) => { const said = Pass.sealAnswer("no", Pass.replyBox(keyOf, id).public, RT, O, id, sha); return { id, offer: O, sha, at: 1, until: 9, by: sign(l, C.passedItemBytes(RT, O, id, sha)), said, sig: sign(a, C.passedAnswerBytes(RT, O, id, sha, said)) }; };
+  const kept = new Map([[id, { offer: O, lead: lead.public, author: writer.public, seed: Pass.replySeed(key1, id), catalog: CAT }]]), say = (row, authors, pub, know) => Passed.listOf([row], authors, RT, pub, () => key2, know).map((x) => x.said || (x.unread ? "unread" : "")).join();
+  const stands = [{ id: O, public: writer.public, catalog: CAT }], heardAs = { over: say(rowBy(lead, writer, key1), [], lead.public, kept), "a new key": say(rowBy(lead, writer, key1), stands, later.public, kept), "keys nobody here knew": say(rowBy(stranger, stranger, key1), [], lead.public, kept), "no record": say(rowBy(lead, writer, key1), [], lead.public, new Map()), "a stranger's answer": say(rowBy(lead, stranger, key1), [], lead.public, kept) };
+  check(same16(Object.values(heardAs), ["no", "no", "", "", "unread"]), "au17 an answer is heard after its permission is over and after the leader's key is replaced, held to the keys this computer kept and never to the server's", heardAs);
+  const there = path.join(lab, "leader"), day = 24 * HOUR, NOW = Date.now(), backOf = (more) => { fs.mkdirSync(there, { recursive: true }); fs.writeFileSync(path.join(there, "passed.json"), JSON.stringify({ kind: "etiuda-studio-passed", schema: 1, items: [Object.assign({ id, offer: O, sha, sent: true, at: NOW - 40 * day, seen: NOW - day, until: NOW - 1 }, more)], list: [] })); Passed.heard(there, [], O, NOW); return JSON.parse(fs.readFileSync(path.join(there, "passed.json"), "utf8")).items[0].back; };
+  check(same16([backOf({}), backOf({ seen: NOW - 40 * day }), backOf({ unread: true })], [true, "late", "late"]), "au17 what left the server says nobody answered it only where an answer would still have been there to read", [backOf({}), backOf({ seen: NOW - 40 * day }), backOf({ unread: true })]);
+  /* The leader's records on two computers, and the server handing back an answer to a text that is no more. */
+  const L = [path.join(lab, "one"), path.join(lab, "two")], by = { rt: RT, id: O, lead: lead.public, author: { box: rawPub(crypto.generateKeyPairSync("x25519").publicKey), public: writer.public } }, it = [{ id, item: Pass.flagItem(CAT, { card: "c-1", lang: "en", seen: "e".repeat(64), note: "Wrong" }), card: "c-1", f: ["2".repeat(64)] }];
+  const press = (h) => { fs.mkdirSync(h, { recursive: true }); return Passed.prepared(h, it, by, key1, Date.now()).send[0].sha; }, rowIs = (sha, said) => [{ id, offer: O, sha, at: 1, until: Date.now() + 30 * day, ...(said ? { said } : {}) }], state = (h) => { const s = JSON.parse(fs.readFileSync(path.join(h, "passed.json"), "utf8")); return (stateOf({ items: s.items, list: s.list || [] }, id) || {}).state || ""; };
+  const sha1 = press(L[0]); Passed.heard(L[0], rowIs(sha1), O, Date.now()); press(L[1]); Passed.heard(L[1], rowIs(sha1), O, Date.now()); const beside = state(L[1]); Passed.heard(L[1], rowIs(sha1, "yes"), O, Date.now());
+  check(beside === "with" && state(L[1]) === "yes", "au18 a press on the second computer for a row the first passed on takes the first one's text, and hears its answer", [beside, state(L[1])]);
+  Passed.takenBack(L[0], [id]); const sha2 = press(L[0]); Passed.heard(L[0], rowIs(sha2), O, Date.now()); Passed.heard(L[0], rowIs(sha1, "no"), O, Date.now()); const old1 = state(L[0]); Passed.heard(L[0], rowIs(sha2, "yes"), O, Date.now());
+  check(sha1 !== sha2 && old1 === "with" && state(L[0]) === "yes", "au18 a genuine answer to the text that was taken back says nothing of the same words passed on again, and the one to that text does", [old1, state(L[0])]);
+  /* The first one's sending landed and its answer was lost; the second took it back, and the first presses again. */
+  const M = ["three", "four", "five"].map((x) => path.join(lab, x)), lost1 = press(M[0]); press(M[1]); Passed.heard(M[1], rowIs(lost1), O, Date.now()); Passed.takenBack(M[1], [id]);
+  const lost2 = press(M[0]); for (const h of M.slice(0, 2)) { Passed.heard(h, rowIs(lost2), O, Date.now()); Passed.heard(h, rowIs(lost2, "yes"), O, Date.now()); }
+  check(lost1 !== lost2 && same16(M.slice(0, 2).map(state), ["yes", "yes"]), "au18 a press whose sending was never heard of goes again as a new text, so the computer that took the first one back hears its answer", [lost1 === lost2, ...M.slice(0, 2).map(state)]);
+  press(M[2]); for (const [x, y] of [["a"], ["b"], ["a", "no"]]) Passed.heard(M[2], rowIs(x.repeat(64), y), O, Date.now());
+  check(state(M[2]) === "with", "au18 a text replaced by another of this leader's while this computer looked on is answered no more", state(M[2]));
+  Passed.heard(there, [], "", Date.now()); const ends = () => { fs.writeFileSync(path.join(there, "passed.json"), JSON.stringify({ kind: "etiuda-studio-passed", schema: 1, items: [{ id, offer: O, sha, sent: true, at: Date.now(), seen: Date.now(), until: Date.now() + day }], list: [] })); Passed.heard(there, [], "", Date.now()); return JSON.parse(fs.readFileSync(path.join(there, "passed.json"), "utf8")).items[0].back; };
+  check(ends() === "late", "au18 what came back with its permission does not say that no answer was given", ends());
+  /* The catalog removed while its server was still asked. */
+  const away = path.join(lab, "Removed meanwhile");
+  const wrote = [await Passed.tookFrom(away, O, { here: [n("1"), n("2")], told: [], got: [{ id: n("1"), sha: "1".repeat(64), item: changes(["c-1", "Hello."]) }, { id: n("2"), sha: "2".repeat(64), item: Object.assign(Pass.flagItem(CAT, { card: "c-1", lang: "en", seen: "e".repeat(64), note: "" }), { to: box }) }] }, from), fs.existsSync(away)];
+  check(same16(wrote, [false, false]), "au19 a server's answer that comes after the catalog was removed makes its folder again by nothing", wrote);
+
+  /* THE LOOK AND AN ENDING, as the shell runs them, each server and the thread standing in. */
+  const text = fs.readFileSync(new URL("../shell/main.js", import.meta.url), "utf8"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const body2 = text.slice(text.indexOf("let passedBusy = null;"), text.indexOf("/* An offer said to be over at the licence service")).replace('await import("../src/relay-known.mjs")', "{ relayKnown: () => true }");
+  const shell = (slow) => {
+    const log = [], at = new Map(), env = { process, relayClosed: false, offersFresh: true, offersNow: { made: ["A", "B", "C"].map((x) => ({ offer: x, url: "u", team: x })) }, holdBlocks: () => false, projectsRoot: () => "", listOpts: () => ({}), keyFileNow: async () => "", relaySecret: async () => "", leadSeatNow: () => null, wire: {}, offersTell: () => {},
+      relayLib: async () => ({ leadOpened: () => ({ open: {}, box: {} }) }), thread: { call: async (verb, root, of, o) => { if (verb === "passedKept") { await wait(30); log.push("back " + of.join()); } return verb === "passedDue" ? ((o && o.last) || ["A", "B", "C"]).map((x) => ({ dir: "d", offer: x, known: [], answers: o && o.last ? ["last " + x] : [] })) : false; } },
+      authoredLib: async () => ({ passedLook: async (o) => { at.set(o.offer, (at.get(o.offer) || 0) + 1); if (at.get(o.offer) > 1) log.push("two at once at " + o.offer); await wait(slow(o.offer)); at.set(o.offer, at.get(o.offer) - 1); log.push(o.offer + (o.answers.length ? " " + o.answers.join() : "")); return { ok: true }; } }) };
+    return Object.assign(new Function(...Object.keys(env), body2 + "; return { passedGo, passedEnds };")(...Object.values(env)), { log });
+  };
+  const two = shell(() => 60), looks = two.passedGo(); await wait(20);
+  await Promise.all(["B", "C"].map((x) => two.passedEnds([x], async () => { two.log.push("over " + x); }))); await looks;
+  check(["B", "C"].every((x) => two.log.includes(x + " last " + x) && two.log.indexOf(x + " last " + x) < two.log.indexOf("over " + x) && !two.log.includes(x)) && !two.log.some((l) => /two at once/.test(l)), "au19 two offers ended while a look runs each send their last answers first, and the look leaves both to them", two.log);
+  const same1 = shell(() => 60), look1 = same1.passedGo(); await wait(20); await same1.passedEnds(["A"], async () => { same1.log.push("over A"); }); await look1;
+  check(same1.log.filter((l) => /A$/.test(l) && l !== "over A").join() === "A,A last A" && same1.log.indexOf("A last A") < same1.log.indexOf("over A"), "au19 an offer ended while the look is asking about it waits for that, and is never asked twice at once", same1.log);
+  const silent = shell((x) => (x === "A" ? 20000 : 60)), t0 = Date.now(); silent.passedGo(); await wait(20);
+  await silent.passedEnds(["B"], async () => { silent.log.push("over B"); }); const spent = Date.now() - t0;
+  check(same16(silent.log, ["B last B", "over B"]) && spent < 3000, "au19 another team's silent server holds up no ending", [silent.log, spent]);
+  const fails = shell(() => 10), why = await fails.passedEnds(["B"], async () => { throw new Error("no network"); }).then(() => "", (e) => e.message);
+  check(why === "no network" && same16(fails.log, ["B last B", "back B"]), "au19 an ending that fails says so, and what was readied for it is put back", [why, fails.log]);
+
+  fs.rmSync(lab, { recursive: true, force: true });
 }
 
 console.log("\n  RESULT: " + (failed ? "FAIL " + failed + " of " : "PASS of ") + asserted);

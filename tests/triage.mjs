@@ -605,7 +605,7 @@ async function main(argv) {
   const stkParts = get(P, "stkParts");
   const group = { key: "kept:g", kind: "team", verdict: "yes", card: { title: "Shared", clash: true, sig: "s" },
     members: [{ file: "a.ec", row: "r1", sig: "s1" }, { file: "b.ec", row: "r2", sig: "s2" }] };
-  if (!P.S.stack) P.S.stack = { files: {}, answers: {}, items: [] };
+  if (!P.S.stack) P.S.stack = { files: {}, answers: {}, items: [], passing: new Set() };
   const parts14 = typeof stkParts === "function" ? stkParts([group]) : [];
   check(parts14.length === 2 && parts14.every((x) => x.card && x.card.clash === true && x.group === group),
     "wy14 every keeper's part of a shared card changed since carries that, so a yes lands over it: " + JSON.stringify(parts14.map((x) => x.card)));

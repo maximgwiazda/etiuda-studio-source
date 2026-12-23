@@ -46,14 +46,20 @@ import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
 import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
 import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile, folderHere, placesOf, placeFor, askedOf, askedLetIn, askedDoorDesks,
-  REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
+  REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam, relayTeams } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
-import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
+import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags, flagDigest, passedEntries,
   writeFlagStore, flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered, removedAt } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
 import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, sendOwed, takeIn, otherStands } from "./publish.mjs";
 import { keepAsks } from "./authored.mjs";
+import { baseHeld as revisionHeld } from "./authored-place.cjs";
+import { authoredHomes } from "./authored-home.mjs";
+import { PASSED_FILE, PASSED_IN, readPassedIn, passedUnread } from "./passed-store.mjs";
+import * as Passed from "./authored-passed.mjs";
+import * as Pass from "./authored-pass.mjs";
+import { ANSWERS_FILE, answeredElsewhere, answersKey, flagsSent, homesOf, keepFormer, setAsideAnswers } from "./authored-answers.mjs";
 import { DESK_FILE_HEADER, unmarked } from "./format-fields.mjs";
 import { OTHERS_STAY, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown, othersOf, withOthers, othersTold, othersShown } from "./on-teams.cjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
@@ -463,6 +469,16 @@ function listProjects(root, o) {
   return made ? { root, projects: out } : { root, made: false, projects: out };
 }
 
+/** THE CATALOGS SOMEBODY ELSE WRITES ON THE TEAMS LED HERE (src/authored-home.mjs), each laid out for Review and Statistics and listed apart from this
+ *  leader's own, which `root` holds: [{dir, id, name, rev, edition, team, author, ended}]. */
+async function authoredCatalogs(root, o) {
+  const opts = o || {}, at = teamsFile(opts.userData), rows = relayTeams(at);
+  if (!rows.length) return [];
+  const teams = [];
+  for (const w of rows) { const read = await readTeam(w.folder); teams.push({ team: w.team, folder: w.folder, rt: w.rt, url: w.url, file: (read && read.team) || null }); }
+  return authoredHomes({ teamsFile: at, teams, teamKeys: opts.teamKeys, offers: opts.offers, own: listProjects(root, opts).projects.map((p) => p.id).filter(Boolean) });
+}
+
 /* ---- the projects open in tabs -------------------------------------------------------------- */
 
 /* THE BAND'S OPEN PROJECTS AS STUDIO'S STORE KEEPS THEM: folders, the name and rev each tab last
@@ -552,6 +568,8 @@ async function openProject(dir, o) {
     + " one draft an import wrote", { DIR: home }, "no catalog in {DIR}; a catalog folder holds"
     + " project.json, or one <id>.draft.json that node tools/import.mjs wrote");
   let draft = readOrRefuse(path.join(home, found.draftName));
+  /* A catalog somebody else writes is opened as it stands: nothing in it is this leader's to rename or to mend. */
+  if (found.project.author) o = Object.assign({}, o, { noStamp: true }); /* plant:ah-open-still */
   /* {PAX} BECOMES {NAME_VOCATIVE} AS THE CATALOG OPENS, one change the undo bar and Changes take back like any other; an open
      that writes nothing (noStamp) leaves it, and so does a catalog whose rename was undone (namesKeep). A {PAX} left in place is
      said on Changes once, in the rename's own line or, where nothing was renamed, in a line of its own (namesSaid). */
@@ -607,10 +625,10 @@ async function openProject(dir, o) {
     /* How many revisions the Archive shows, another computer's and those that never reached the team among them. */
     kept: revisionsIn(home).length,
     publishedCards: Array.from((await historiesOf(home)).have.keys()),
-    lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers),
-    awaiting: awaits.rows,
+    lint: project.author ? noFindings() : findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers),
+    awaiting: project.author ? [] : awaits.rows,
     tokens: Engine.cardTokens().tokens,
-    likely: likelyAll(draft, project.notPromises),
+    likely: project.author ? {} : likelyAll(draft, project.notPromises),
     looks: looksOf(draft),
     /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks). */
     offered: (LOOKS || (LOOKS = Engine.catLooks())).offered,
@@ -994,6 +1012,9 @@ function findings(draft, classed, awaits, dismissed, left, changedNumbers, publi
     studioFault: damaged ? [] : faultLines(r.errors.filter(l => kindOf(l) === "studio")),
   };
 }
+
+/** What is found in a catalog somebody else writes: nothing, since only its author can mend it. */
+const noFindings = () => ({ errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [], damaged: false, studioFault: [] });
 
 function numbersWarnings(draft) {
   const rawLangs = Array.isArray(draft && draft.langs) && draft.langs.length
@@ -2065,7 +2086,7 @@ async function reviewCounts(dir, o) {
   const home = path.resolve(String(dir || ""));
   if (!projectAt(home)) throw refuse("no catalog in {DIR}", { DIR: home });
   const inbox = await listProposals(home, o);
-  const lint = await lintProject(home);
+  const lint = projectAt(home).project.author ? noFindings() : await lintProject(home);
   const on = !!(inbox && inbox.flagsCounted);
   const files = ((inbox && inbox.proposals) || []).filter(p => p && p.ok && (p.pending | 0) > 0)
     .reduce((n, p) => n + Math.max(0, (p.pending | 0) - (on ? (p.flags | 0) : 0)), 0); /* plant:rc-files */
@@ -2125,6 +2146,15 @@ function collapseProposals(rows, identities) {
 /* The largest inbox file read, the workbook reader's own ceiling (src/workbook.mjs), and the mark of one larger. */
 const INBOX_MAX = 64 * 1024 * 1024;
 const TOO_BIG = Symbol("too big");
+/* What this author has answered to another team's leader: once it has gone, the text is no longer theirs to ask about, so none of it is taken back. */
+const answersTold = (home) => {
+  try { const gone = readPassedIn(home).items.filter((x) => x.answer || x.told); return { files: gone.filter((x) => x.file).map((x) => x.file), flags: gone.filter((x) => !x.file).map((x) => flagDigest(x.id)) }; } catch { return { files: [], flags: [] }; }
+};
+/* Whether what an answer was given to is open no longer: taken back by its leader, past its keep, or its permission over. Undone then, it waits for nobody. */
+const withdrawnSince = (home, rec) => {
+  try { return readPassedIn(home).items.some((x) => x.gone && (x.file ? !!rec.source && x.file === path.basename(rec.source) : rec.kept.includes(flagDigest(x.id)))); } catch { return false; }
+};
+const flagsSentOf = (home) => { try { return flagsSent(home); } catch { return []; } };
 async function readInbox(home, teamKeys, removed, o) {
   const at = path.join(home, INBOX);
   putAwayLate(home);
@@ -2141,6 +2171,7 @@ async function readInbox(home, teamKeys, removed, o) {
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
   let look = null, headStamp = null, desks = [], cardsById = new Map(), cardIds = new Set(), settled = new Set();
+  const elsewhere = answeredElsewhere(home);
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
@@ -2163,7 +2194,7 @@ async function readInbox(home, teamKeys, removed, o) {
       stamped.push(at.team, JSON.stringify(formerly), read && read.at ? stampOf(read.at) : "-");
     }
     headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
-      stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)),
+      stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)), stampOf(path.join(home, ANSWERS_FILE)), stampOf(path.join(home, PASSED_FILE)), stampOf(path.join(home, PASSED_IN)),
       countFlags ? "flags1" : "flags0",
       stampOf(path.join(home, ARCHIVE)),
       stampOf(path.join(home, DECIDED)), keysStamp(teamKeys), stamped.join("|")].join("|");
@@ -2223,10 +2254,11 @@ async function readInbox(home, teamKeys, removed, o) {
       return d && d.grew && d.grew.id === ownId ? d : null;
     })() : undefined;
     if (desk === null) { if (key) kept.rows.set(at0, { key, row: null }); continue; }
-    let deskFlags = [];
+    let deskFlags = [], onFlags = [];
     if (desk && doc.flags !== undefined && deskAllowedForFlags(desk.id, gone, from.roster)) {
       const validated = validateDeskFlags(doc.flags, desk.id, cardIds);
       deskFlags = unsettledDeskFlags(validated.flags, settled);
+      onFlags = validated.flags.filter((x) => elsewhere.flag(flagDigest(x.r)));
     }
     try {
       r = await reviewProposal(Object.assign({ project: home, file, rules: [], write: false },
@@ -2274,11 +2306,15 @@ async function readInbox(home, teamKeys, removed, o) {
       /* WHOSE OWN FILE IT IS, where it is a desk's: the name it goes by here and its id. */
       desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
       /* THE TEAM IT CAME FROM, {id, name}, where it is a desk's. */
-      team: from ? from.from : null,
+      team: from ? from.from : r && r.ok && r.passedIn ? { id: r.passedIn.team, name: r.passedIn.label } : null,
+      /* What another team's leader passed on to this author: that leader's name. And how each row of a desk's file this leader passed on stands. */
+      ...(r && r.ok && r.passedIn ? { passedIn: { leader: r.passedIn.leader } } : {}),
+      ...(r && r.ok && r.changes.some((c) => c.passed && !c.passed.old) ? { passed: r.changes.filter((c) => c.passed && !c.passed.old).map((c) => c.passed.state).sort() } : {}),
     };
     if (gone) row.removed = true; /* plant:f2-queue-mark */
     const identity = desk && doc && typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : null;
     const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: deskLabel(desk, rosterName(team, desk.id)), team: from.from, flags: deskFlags } : null;
+    if (onFlags.length) row.onFlags = { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: deskLabel(desk, rosterName(team, desk.id)), team: from.from, flags: onFlags };
     proposals.push(row);
     identities.push(identity);
     flagEntries.push(flagEntry);
@@ -2291,8 +2327,14 @@ async function readInbox(home, teamKeys, removed, o) {
   let out = proposals;
   out = collapseProposals(out, identities); /* plant:f3-one-proposal */
   const keptRows = new Set(out);
-  const keptFlags = flagEntries.filter((e, i) => e && keptRows.has(proposals[i]));
-  return { inbox: at, proposals: out, flags: aggregateWaitingFlags(keptFlags, cardsById), flagsCounted: countFlags };
+  const keptFlags = flagEntries.filter((e, i) => e && keptRows.has(proposals[i])).concat(look ? passedEntries(home, cardIds, settled) : []);
+  /* Each reply whose flags are with the author, or answered by them, with how they stand: one row a reply and an answer. */
+  const onBy = new Map();
+  for (const p of out) if (p.onFlags) { for (const x of p.onFlags.flags) { const s = elsewhere.flag(flagDigest(x.r)), k = s.state; if (s.old) continue; if (!onBy.has(k)) onBy.set(k, []); onBy.get(k).push(Object.assign({}, p.onFlags, { flags: [x], s })); } }
+  const passedFlags = [...onBy].flatMap(([state, list]) => aggregateWaitingFlags(list, cardsById).map((g) => Object.assign(g, { state, ids: [...new Set(list.filter((e) => e.flags[0].card === g.card).map((e) => e.s.id))] })));
+  const cameFlags = keptFlags.flatMap((e) => e.flags.map((x) => ({ card: x.card, how: elsewhere.cameFlag(flagDigest(x.r)) })).filter((x) => x.how).map((x) => (x.how === "late" ? { card: x.card, late: true } : x.card)));
+  out = out.map((p) => { if (!p.onFlags) return p; const q = Object.assign({}, p); delete q.onFlags; return q; });
+  return { inbox: at, proposals: out, flags: aggregateWaitingFlags(keptFlags, cardsById), flagsCounted: countFlags, flagsSent: flagsSentOf(home).concat(answersTold(home).flags), filesSent: answersTold(home).files, ...(passedFlags.length ? { passedFlags } : {}), ...(passedUnread(home).length ? { passedUnread: passedUnread(home) } : {}), ...(cameFlags.length ? { cameFlags } : {}) };
 }
 
 /* WHAT A ROW IS ABOUT, IN THE WORDS THE CATALOG ITSELF USES (539, the queue being frame E). A
@@ -2488,7 +2530,10 @@ async function openProposal(dir, file, o) {
     desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
     deskName: r.desk ? deskLabel(r.desk, rosterName(team, r.desk.id)) : null,
     /* The team it came from, {id, name}, where it is a desk's. */
-    team: team ? { id: team.id, name: teamNameOf(team) } : null,
+    team: team ? { id: team.id, name: teamNameOf(team) } : r.passedIn ? { id: r.passedIn.team, name: r.passedIn.label } : null,
+    ...(r.passedIn ? { passedIn: { leader: r.passedIn.leader } } : {}),
+    /* Whether the revision a desk's file was made from is on this computer: without it nothing of it is passed on. */
+    based: !!r.desk && !r.unshown && !!revisionHeld(home, r.desk.grew && r.desk.grew.sha),
     /* The head pane's four facts. `fromCatalog` is null where the file is this project's own
        catalog come back from a desk, and the pane says so in its own words rather than showing
        an empty cell. */
@@ -2510,7 +2555,7 @@ async function openProposal(dir, file, o) {
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
-               was, becomes, decided: known.has(c.key), conflict: !!c.conflict, fingerprint: c.fingerprint,
+               was, becomes, decided: known.has(c.key), ...(c.passed ? { passed: c.passed } : {}), ...(c.came ? { came: c.came } : {}), ...(Pass.mayGo(c) ? { goes: true } : {}), conflict: !!c.conflict, fingerprint: c.fingerprint,
                also: alsoOf(c, lang, head, r.proposal, named),
                cardLang, origLang: cardLang, from: copyOf(c.from), to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
@@ -2699,6 +2744,9 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const seen = sent != null ? sent : null;
   const home = path.resolve(dir);
   const d = decisions || {};
+  /* A CATALOG SOMEBODY ELSE WRITES takes no change here: the text is its author's, and this copy is never sent. */
+  if (Object.values(d).includes("accept") && ((projectAt(home) || {}).project || {}).author)
+    throw refuse("This catalog is written by somebody else, so a change to it cannot be accepted here."); /* plant:ah-no-accept */
   /* Sorted by key, which changes no outcome - the patterns are exact and share no key, so the
      last-match rule never fires - and makes the call the screen builds reproducible. */
   const rules = Object.keys(d).sort()
@@ -2981,7 +3029,9 @@ async function undoAnswer(dir, id, o) {
   const found = projectAt(home);
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
   if (!rec || found.project.id !== rec.project) throw undoOver(refuse("Studio no longer remembers this change, so it cannot be undone"));
-  const back = fileBack(home, rec);
+  const told = answersTold(home), sent = rec.kept.length ? flagsSent(home).concat(told.flags) : [];
+  if (rec.kept.some((f) => sent.includes(f)) || (rec.source && told.files.includes(path.basename(rec.source)))) { ANSWERS.delete(String(id)); throw undoOver(refuse("This answer has already been sent, so it cannot be undone.")); } /* plant:aa-undo-over */
+  const back = fileBack(home, rec), withdrawn = withdrawnSince(home, rec);
   if (rec.change) {
     try { revertAnswer(readOrRefuse(path.join(home, found.draftName)), rec.change, same, broughtBy(rec.project)); }
     catch (e) { if (!e || !e.said) throw e; ANSWERS.delete(String(id)); throw undoOver(e); }
@@ -3029,7 +3079,8 @@ async function undoAnswer(dir, id, o) {
       && await changesCount(home) === 0 && !unlistedIn(changesOf(home), out.hash))
       stampProject(home, now.project, (cur) => { const p = Object.assign({}, cur); delete p.edited; delete p.editedFirst; delete p.editedOther; return p; });
   }
-  return Object.assign({ undone: true, file: moved || null }, listed ? {} : { unlisted: true });
+  if (withdrawn && moved) { fs.rmSync(moved, { force: true }); moved = ""; Passed.reopened(home, path.basename(rec.source)); } /* plant:pa-withdrawn */
+  return Object.assign({ undone: true, file: moved || null }, withdrawn ? { withdrawn: true } : {}, listed ? {} : { unlisted: true });
 }
 const answeredDecide = answering(decideProposal), answeredFlagKeep = answering(flagKeep), answeredCommit = answering(commitCards),
   answeredNotPromises = answering(dismissMany), answeredNumber = answering(dismissChangedNumber), answeredLeave = answering(leaveFinding),
@@ -6217,7 +6268,7 @@ async function handoverTeamOnce(dir, o) {
   step.sig.value = crypto.sign(null, bytes, oldOpen.privateKey).toString("hex");
   if (!blob.handoverGenuine(step, heldOld.team.id, oldOpen)) throw new Error("handover step could not be verified");
 
-  let teamDoc = withHandover(heldOld.team, step, newLead);
+  let teamDoc = withHandover(heldOld.team, step, newLead, opts.same === true);
 
   /* Reseal recovery and leadBook under new recovery secret */
   /* plant:handover-rebind */
@@ -6256,6 +6307,11 @@ async function handoverTeamOnce(dir, o) {
   raiseRevFloor(opts.key, Object.assign({}, heldOld.team, hadFloor));
 
   if (tf && heldOld.team.channel) keepAsks(tf, heldOld.team, heldOld.team.channel.rt); /* plant:handover-authors */
+  /* What was answered here is the same person's, or somebody else's before them; where the service could not say which, it is left as it is. */
+  if (tf) for (const h of homesOf(tf, heldOld.team.id)) {
+    if (opts.same === true) keepFormer(h.home, oldOpen.keyId, answersKey(oldOpen, heldOld.team.id, h.catalog)); /* plant:aa-former */
+    else if (opts.same === false) setAsideAnswers(h.home, oldOpen.keyId); /* plant:aa-other */
+  }
   const written = (await writeTeam(folder, teamDoc, Object.assign({ key: opts.key, passphrase: opts.passphrase }, readFirst ? { was: readFirst } : {}))).team; /* plant:handover-was */
   return finishHandover({ home, found, folder, opts, oldRead, newOpen, written, held: heldOld.team, tk, box: boxSaid, desks: atHandover });
 }
@@ -6833,6 +6889,28 @@ function othersSent(dir, offer, edition, why) {
   stampProject(home, p.project, (cur) => withOthers(cur, othersOf(cur).map((r) => (r.offer !== offer ? r : why ? Object.assign({}, r, { why }) : sentRow(r, rev, edition))))); /* plant:au-row-own */
   return true;
 }
+/** WHAT OTHER TEAMS' LEADERS PASSED ON TO THIS AUTHOR (src/authored-passed.mjs), before each of their servers is asked: `made` the offers the licence service
+ *  lists of this Studio's. Each catalog's own items of an offer that is over leave its Review; of the others: [{dir, offer, known, answers}]. `opts.last` names
+ *  offers that end now: those alone, and what was decided in the last minute with them, since no Undo is left to wait for. */
+async function passedDue(root, made, opts) {
+  const out = [];
+  for (const x of listProjects(root, opts).projects) {
+    const mine = x.unreadable ? [] : made.filter((o) => o.catalog === x.id);
+    if (!mine.length) continue;
+    const on = mine.filter((o) => o.accepted && !o.ended && o.rt);
+    try {
+      const gone = Passed.endedOf(x.dir, on.map((o) => o.offer));
+      const last = opts && opts.last;
+      for (const o of on) if (!last || last.includes(o.offer)) out.push(Object.assign({ dir: x.dir, offer: o.offer, moved: gone }, await Passed.dueTo(x.dir, o.offer, o.rt, Date.now(), !!last))); /* plant:pa-last */
+    } catch (e) { process.stderr.write("studio  what was passed on to " + x.id + " is left for the next look: " + String(e && e.message || e) + "\n"); }
+  }
+  return out;
+}
+/** The offers `last` ends after all not: what was readied for them within its minute and not told waits for that minute again, and its Undo with it. */
+function passedKept(root, last, opts) {
+  for (const x of listProjects(root, opts).projects) if (!x.unreadable) try { Passed.unready(x.dir, last); } catch (e) { process.stderr.write("studio  what was passed on to " + x.id + " could not be put back: " + String(e && e.message || e) + "\n"); }
+}
+const passedTook = (dir, offer, r, from) => Passed.tookFrom(path.resolve(dir), offer, r, from);
 /** THE TEAMS GOING TO ANOTHER LEADER LEAVE EVERY CATALOG'S LIST (src/move.mjs teamsGiven) the moment the order is heard: nothing is published or
  *  sent to one, and what it is owed waits with its row, which comes back where the order is put back and goes for good once the new
  *  leader has a team for it. Answers the folders of the catalogs it changed; each keeps its replies and its other teams. */
@@ -8569,7 +8647,7 @@ async function modelDraftAccept(dir, id, edit, o) {
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home).filter((x) => x.id !== d.id) });
 }
 
-export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
+export { listProjects, authoredCatalogs, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
          publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
@@ -8581,7 +8659,7 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          findPlaces, replacePlaces, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
          cardHistory, restoreText,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
-         archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, othersHeard, othersOwed, othersSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, othersHeard, othersOwed, othersSent, passedDue, passedKept, passedTook, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,

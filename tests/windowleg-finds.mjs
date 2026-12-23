@@ -136,7 +136,7 @@ if (want("wlf2")) {
 if (want("wlf3")) {
   const card = (lang, changed) => {
     const h = loadPage({ api: {}, uiLang: lang });
-    h.page.S.stack = { refused: {} };
+    h.page.S.stack = { refused: {}, passing: new Set() };
     return textOf(h.page.stkCardHtml({ kind: "team", tag: "", title: "Title", body: "<p>Body</p>", changed }));
   };
   const when = "2026-11-20T10:05:00";

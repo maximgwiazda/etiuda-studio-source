@@ -231,6 +231,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
      the proposal before the ticks land. A list of {card, lang, marks}. */
   proposalRevert: (dir, file, reverts) => ipcRenderer.invoke("studio:proposal-revert", dir, file, reverts),
   flagKeep: (dir, id) => ipcRenderer.invoke("studio:flag-keep", dir, id),
+  passOn: (dir, pick) => ipcRenderer.invoke("studio:pass-on", dir, pick),
+  passBack: (dir, ids) => ipcRenderer.invoke("studio:pass-back", dir, ids),
 
   addTag: (dir, kind, text, topic) => ipcRenderer.invoke("studio:tag-add", dir, kind, text, topic),
   renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),

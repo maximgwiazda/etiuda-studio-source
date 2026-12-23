@@ -1562,6 +1562,13 @@
       return;
     }
     const c = S.open.counts, f = S.open.lint;
+    if (authorOn()) { /* plant:ao-rail */
+      $("#rail").innerHTML = '<div class="grp">' + esc(T("The catalog")) + "</div>"
+        + railRow("proposals", T("Review"), reviewCount(), S.section === "proposals", I("review"))
+        + railRow("stats", T("Statistics"), "", S.section === "stats", I("statistics"))
+        + signInFootHtml();
+      return;
+    }
     $("#rail").innerHTML = '<div class="grp">' + esc(T("The catalog")) + "</div>"
       /* ONE ROW FOR THE REPLIES AND THEIR CATEGORIES: the list is the replies, shaped by their categories (the designer's values). */
       + railRow("cards", T("Replies"), c.cards, S.section === "cards", I("cards"), regInCats(c.cards, c.cats))
@@ -1610,7 +1617,14 @@
     + (dir.indexOf("/") >= 0 && dir.indexOf("\\") < 0 ? "/" : "\\") + file;
 
   /* THE LIST AS IT STANDS: every project but one removed a moment ago, whose Undo is still at the foot. */
-  const listedProjects = () => S.projects.filter((p) => !(S.removing && samePath(p.dir, S.removing.dir)));
+  /** WHO WRITES THE OPEN CATALOG, where that is somebody else ({name, ended}): it is then open for Review and Statistics alone, and nothing in it is
+   *  this leader's to accept, mend, publish or name (src/authored-home.mjs). Null on a catalog of one's own. */
+  const authorOn = () => { const a = S.open && S.open.project && S.open.project.author; return a && typeof a === "object" ? a : null; };
+  const authorSaid = (a) => a.ended ? (a.name ? T("{PERSON} no longer sends this catalog, so a change to it cannot be accepted.", { PERSON: a.name }) : T("The author no longer sends this catalog, so a change to it cannot be accepted."))
+    : a.name ? T("{PERSON} writes this catalog, so only they can accept a change to it.", { PERSON: a.name }) : T("Somebody else writes this catalog, so only they can accept a change to it.");
+  /* Each catalog on its way to the Recycle Bin, by its folder: off every list until the shell has answered, so none can be opened meanwhile. */
+  const binning = new Map();
+  const listedProjects = () => S.projects.filter((p) => !(S.removing && samePath(p.dir, S.removing.dir)) && ![...binning.keys()].some((d) => samePath(p.dir, d)));
   /* THE LIBRARY'S, OVERVIEW'S AND SETTINGS' SEARCH FOLD: Polish "ł" and "Ł" fold to "l", then lower case, NFD, and the
      combining marks dropped, so a Polish name typed without its marks or stroke still finds it. */
   const searchFold = (s) => String(s || "").replace(/[\u0141\u0142]/g, "l").toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); /* plant:txpr-pr19 */
@@ -6379,7 +6393,7 @@
     const keySpan = (uKey ? '<span class="key">' + esc(uKey) + "</span>" : "") + shut;
     /* A PROJECT REMOVED FROM THE LIST, while its folder has not gone yet (board 901). */
     if (S.screen === "projects" && S.removing) {
-      bar.innerHTML = I("delete") + "<span>" + esc(T("Removed “{NAME}”. Its folder goes to the Recycle Bin.", { NAME: S.removing.name }))
+      bar.innerHTML = I("delete") + "<span>" + esc(removedSaid(S.removing))
         + "</span>" + '<button class="btn sm" data-act="project-undo">' + esc(T("Undo")) + "</button>"
         + keySpan;
       bar.hidden = false;
@@ -12694,7 +12708,7 @@
     const dir = S.open.dir;
     let r = null;
     try { r = await API.proposals(dir); } catch (e) { r = null; }
-    if (r && !r.error && onDir(dir)) inboxTook(dir, r);
+    if (r && !r.error && onDir(dir)) { inboxTook(dir, r); stkFlagsSent(dir, r.flagsSent, r.filesSent); stkPassedMoved(dir, r); }
     inboxWatch();
   }
   /** A reading compared with the last: what came in is said, and the queue's list follows it. */
@@ -12872,7 +12886,7 @@
     Object.keys(refs || {}).forEach((k) => { h = h.split("{" + k + "}").join(refs[k]); });
     return h;
   }
-  const smCard = (id) => '<a class="sm-card" data-act="stats-card" data-id="' + esc(id) + '" tabindex="0">'
+  const smCard = (id) => authorOn() ? '<span class="sm-card">' + esc(titleShown(cardById(id))) + "</span>" : '<a class="sm-card" data-act="stats-card" data-id="' + esc(id) + '" tabindex="0">'
     + esc(titleShown(cardById(id)) || id) + "</a>";
   /** The team's pairs that are not links yet, most travelled first: the Paths map's rule (pathsTeam().of) over every card. */
   function statsPaths() {
@@ -12943,12 +12957,12 @@
       const more = paths.filter((p) => !pmSame(p, pr));
       rows.push({ key: "path", act: true,
         s: smSay(said, { A: smCard(pr.from), B: smCard(pr.to) })
-          + '<span class="sm-acts">' + (linked
+          + '<span class="sm-acts">' + (authorOn() ? "" : linked
             ? '<button class="btn sm" data-act="stats-unlink" data-from="' + esc(pr.from) + '" data-to="' + esc(pr.to) + '">'
               + I("undo") + esc(T("Undo")) + "</button>"
             : '<button class="btn sm" data-act="stats-link" data-from="' + esc(pr.from) + '" data-to="' + esc(pr.to) + '">'
               + I("accept") + esc(T("Link them")) + "</button>")
-          + (more.length ? '<button class="btn sm" data-act="paths-show" data-id="' + esc(more[0].from) + '">'
+          + (more.length && !authorOn() ? '<button class="btn sm" data-act="paths-show" data-id="' + esc(more[0].from) + '">'
             + I("paths") + esc(C(more.length, "{N} more path on the map", "{N} more paths on the map")) + "</button>" : "")
           + "</span>",
         f: '<span class="sm-twin" aria-hidden="true"><span class="nd">' + esc(titleShown(cardById(pr.from))) + "</span>"
@@ -12971,8 +12985,8 @@
           : T("{COUNT} replies were used by {WHO}, each published before the period began.", vars));
       rows.push({ key: "rot", act: true,
         s: smSay(said)
-          + '<span class="sm-acts"><button class="btn sm" data-act="stats-show-cards">' + I("cards")
-          + esc(n === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></span>",
+          + (authorOn() ? "" : '<span class="sm-acts"><button class="btn sm" data-act="stats-show-cards">' + I("cards")
+          + esc(n === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></span>"),
         f: '<ul class="st-names">' + first.map((r) => '<li class="tt">' + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1]) + "</li>").join("")
           + (n > first.length ? '<li class="more">' + esc(T("and {N} more", { N: stNum(n - first.length) })) + "</li>" : "") + "</ul>" });
     }
@@ -13608,7 +13622,7 @@
 
   /** The queue as this file holds it, in one shape and one place: the two doors that read the
    *  inbox - the screen's own and the corner's silent one - cannot then hold it differently. */
-  const rvState = (r) => ({ inbox: r.inbox || "", list: r.proposals || [], flags: r.flags || [], flagsCounted: !!r.flagsCounted, open: null,
+  const rvState = (r) => ({ inbox: r.inbox || "", list: r.proposals || [], flags: r.flags || [], flagsCounted: !!r.flagsCounted, passedFlags: r.passedFlags || [], cameFlags: r.cameFlags || [], passedUnread: r.passedUnread || [], open: null,
     reverted: {} });
 
   /* A PROPOSAL OPENED, IN ONE PLACE FOR THE DOORS THAT OPEN ONE (items 18 and 42). Its attribution is Review's, on the
@@ -15530,6 +15544,12 @@
       const where = el.getAttribute("data-where") || "row";
       const p = (S.projects || []).find((x) => x.dir === dir) || null;
       const tab = S.tabs.find((t) => t.dir === dir) || null;
+      if ((S.authored || []).some((x) => samePath(x.dir, dir))) { /* plant:ao-menu */
+        const its = (tab && tab.name) || "", on = S.screen === "project" && !!S.open && S.open.dir === dir;
+        const kept = (on ? [] : [ctxRow(T("Open"), I("open-project"), () => openDir(dir))]).concat(tab ? [ctxRow(T("Close catalog"), I("close"), () => closeTab(dir))] : [],
+          tab && where === "tab" && S.tabs.length > 1 ? [ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir))] : []);
+        return { copy: [[T("Copy the name"), its]], acts: kept, own: false };
+      }
       const some = where === "row" ? chosenFor("library", dir) : [];
       if (some.length > 1) return { head: SELECTS.library.head(some.length), copy: [], acts: ctxActs(libActs(some)), own: false };
       const name = projectSavedName(dir) || (tab ? tab.name : "") || (p ? p.name : "");
@@ -15962,25 +15982,42 @@
    * goes to the Recycle Bin when the Undo goes: at the next act, when the list is left, or when Studio closes. The shell
    * moves only the project's own folder, directly in the projects folder, and never one holding the folder it publishes to
    * (shell/main.js, studio:project-remove). A project open in a tab is closed first, every edit waiting sent. */
+  const removedSaid = (r) => (r.offered ? T("Removed “{NAME}”. Its folder goes to the Recycle Bin, and other leaders' teams stop receiving the catalog. Restoring the folder does not start that again.", { NAME: r.name })
+    : T("Removed “{NAME}”. Its folder goes to the Recycle Bin.", { NAME: r.name })); /* plant:txpr-offered */
   async function projectRemove(dir) { /* plant:txpr-pr4 */
-    if (S.removing) await removeCommit();
+    if (S.removing) removeCommit();
     const p = (S.projects || []).find((x) => x.dir === dir);
     if (!p) return false;
     if (S.tabs.some((t) => t.dir === dir) && !(await closeTab(dir))) return false;
     if (!(S.projects || []).some((x) => x.dir === dir)) { paint(); return false; }
-    S.removing = { dir, name: p.name || String(dir).split(/[\\/]/).pop() };
+    const mine = S.removing = { dir, name: p.name || String(dir).split(/[\\/]/).pop(), offered: false };
     S.err = null;
     paint();
-    tell(T("Removed “{NAME}”. Its folder goes to the Recycle Bin.", { NAME: S.removing.name }));
+    tell(removedSaid(mine));
     const row = document.querySelector('#main tr[data-ctx="project"]');
     if (row && row.focus) row.focus();
+    /* That the other teams stop is added once the shell says it will see to it, and only while this very removal can still be undone. */
+    const told = (p.others || []).some((o) => o.state === "on") && API.rowFacts ? await API.rowFacts(dir).catch(() => null) : null;
+    if (told && told.ends && S.removing === mine) { /* plant:txpr-offered-late */
+      const at = document.activeElement, held = !!at && !!at.getAttribute && at.getAttribute("data-act") === "project-undo";
+      mine.offered = true;
+      paintUndo();
+      const undo = held ? document.querySelector('#undo [data-act="project-undo"]') : null;
+      if (undo && undo.focus) undo.focus();
+      tell(removedSaid(mine));
+    }
     return true;
   }
   /** The removed project's folder to the Recycle Bin now; where the shell refuses, it is back in the list, said why. */
-  async function removeCommit() {
+  function removeCommit() {
     const was = S.removing;
-    if (!was) return true;
+    if (!was) return Promise.resolve(true);
     S.removing = null;
+    const going = removeGo(was).finally(() => { binning.delete(was.dir); });
+    binning.set(was.dir, going); /* plant:txpr-binning */
+    return going;
+  }
+  async function removeGo(was) {
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
     if (gone) imForget(was.dir);
@@ -15988,6 +16025,7 @@
     if (listed && !listed.error) {
       S.projects = listed.projects || [];
     }
+    binning.delete(was.dir);
     if (S.screen === "projects" && !S.removing) {
       if (!gone) S.err = errOf(r) || { frame: "{NAME} could not be moved to the Recycle Bin, so it stays where it is.",
         vars: { NAME: was.name } };
@@ -16300,6 +16338,7 @@
     const files = ((S.rv && S.rv.list) || []).filter((p) => p.ok && (p.pending | 0) > 0);
     files.forEach((p) => out.push({ kind: p.foreign || p.imported ? "import" : "team", key: "file:" + p.file, file: p.file,
       name: p.name, desk: p.desk || null, team: p.team || null, n: p.pending | 0, rows: stkRows(p.file) }));
+    if (authorOn()) return out; /* what Studio finds and a model drafts are the author's to answer */
     const drafts = aiSet() ? aiDrafts() : [];
     drafts.forEach((d) => out.push({ kind: "model", key: "draft:" + d.id, draft: d, n: 1 })); /* plant:door-model */
     const checks = ((S.open.lint && S.open.lint.rows) || []).filter((r) => doorCheck(r) && !findingGone(r));
@@ -16521,7 +16560,7 @@
       cs.forEach((y) => { const m = /^(title|body|note)\.(.+)$/.exec(y.change.path || ""); if (m && y.change.op === "change" && (!said.has(m[2]) || m[1] === "body")) said.set(m[2], y); });
       if (said.size > 1) first.pieces = langs().filter((l) => said.has(l)).map((l) => ({ lang: l, html: stkShort(said.get(l)) }));
       Object.assign(first, { members: cs.map((y) => ({ key: y.key, file, row: y.row, sig: y.sig, fp: y.fp, who: first.who })),
-        sig: JSON.stringify(cs.map((y) => y.sig)) });
+        sig: JSON.stringify(cs.map((y) => y.sig)), goes: cs.flatMap((y) => y.goes || []), came: (cs.find((y) => y.came === "late") || cs.find((y) => y.came) || {}).came });
       cs.forEach((y) => { if (y !== first) out.splice(out.indexOf(y), 1); });
     });
   }
@@ -16533,7 +16572,7 @@
         if (!o || !Array.isArray(x.rows)) return;
         /* A PASTE IS NAMED IN WORDS, never by the file the shell made of it (follow 7 of the paste triage): Review is where a
            paste's rows are decided since board 1016 item 7. */
-        const nameless = T("a person whose name is not known"), who = x.kind === "team" ? knownName(o.deskName) || knownName(x.desk && x.desk.name) || (x.desk ? nameless : x.name)
+        const nameless = T("a person whose name is not known"), who = x.kind === "team" ? o.passedIn ? o.passedIn.leader || nameless : knownName(o.deskName) || knownName(x.desk && x.desk.name) || (x.desk ? nameless : x.name)
           : o.paste ? T("Imported from pasted text") : o.importedFrom || x.name;
         x.rows.forEach((c) => {
           const sides = rvSides(c);
@@ -16546,7 +16585,7 @@
             nameless: x.kind === "team" && !!x.desk && who === nameless && !!joinedOf(x.desk.id), team: x.kind === "team" ? ctFrom("", x.team) : "", /* plant:ct-row-team */
             where: stkWhere(c), /* plant:stk-where */
             body: stkRowBody(c), names: stkNames(c),
-            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "", change: c, clash: !!c.conflict };
+            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "", change: c, clash: !!c.conflict, goes: [c.goes === true], came: c.came };
           const kf = x.kind === "team" && x.desk ? stkKeptFrom(c) : null;
           if (kf) {
             const body = Object.assign({}, c.to); delete body.id; delete body.from;
@@ -16613,7 +16652,7 @@
           src: ctFrom(deskName ? T("from {DESK}", { DESK: deskName }) : T("from a team member"), f.team),
           fromTeam: ctFrom("", f.team), /* plant:ct-flag-row */
           where: stkCardShelf(f.card),
-          body: stkFlagBody(f),
+          body: stkFlagBody(f), came: (S.rv.cameFlags || []).some((y) => y && y.card === f.card) ? "late" : (S.rv.cameFlags || []).includes(f.card),
         });
       });
     }
@@ -16682,7 +16721,7 @@
     stkAway.delete(dir);
     /* The sitting outlives a read, and another catalog's Review between two of its own: its answers, what can be undone and Later are
        carried as they are, by reference. */
-    const sit = { items: [], at: 0, hand: null, filter: "", seen: {}, changed: {}, answers: {}, refused: {}, back: {}, acts: [], later: {}, laterN: 0,
+    const sit = { items: [], at: 0, hand: null, filter: "", seen: {}, changed: {}, answers: {}, refused: {}, back: {}, acts: [], later: {}, laterN: 0, passing: new Set(),
       seq: 0, own: false, from: {}, order: [], open: new Set() };
     if (was) Object.keys(sit).forEach((k) => { sit[k] = was[k]; });
     stkOver = false;
@@ -16716,7 +16755,7 @@
   }
   /** Each waiting file Review has not read, read now; a file that will not open is left to the Proposals table. */
   async function stkReadFiles(dir) {
-    const st = S.stack, want = ((S.rv && S.rv.list) || []).filter((p) => p.ok && (p.pending | 0) > 0 && !st.files[p.file]);
+    const st = S.stack, want = ((S.rv && S.rv.list) || []).filter((p) => p.ok && ((p.pending | 0) > 0 || p.passed) && !st.files[p.file]);
     if (!want.length || st.asking || !API || !API.proposalOpen) return false;
     st.asking = true;
     const got = await Promise.all(want.map((p) => Promise.resolve(API.proposalOpen(dir, p.file, rvLang())).catch(() => null)));
@@ -16735,6 +16774,7 @@
    *  replies or no categories, the new one's editor it opens); null where nothing in Studio opens what the finding is about, and then
    *  the card offers Leave as it is and Later only, or Later alone where it cannot be left (stkLeaves). */
   function stkMendOf(x) {
+    if (authorOn()) return null; /* plant:ao-mend */
     if (x.kind === "flag") return { said: T("Correct the reply"), at: { "data-sec": "cards", "data-id": x.cardId || "", "data-fld": "body", "data-l": (x.langs && x.langs[0]) || "" } };
     if (x.kind !== "check") return null;
     const r = x.finding || {}, go = r.go;
@@ -16776,17 +16816,20 @@
     const yes = cmt ? T("Mark as a commitment") : own ? (mend ? mend.said : T("Leave as it is")) : T("Accept ##door");
     const no = cmt ? T("Not a commitment") : own ? T("Leave as it is") : T("Reject");
     const out = [];
+    if (authorOn() && stkGoes(x)) return [["pass", T("Pass on"), "A"], ["no", no, "R"]]; /* plant:stk-pass */
+    if (authorOn() && !own) return [["no", no, "R"]]; /* plant:ao-no-accept */
     if (!(own && !mend && !leaves)) out.push([own && !mend ? "no" : "yes", yes, "A"]);
     if (!((own && !mend) || !leaves)) out.push(["no", no, "R"]);
     return out;
   }
-  const stkKey = (x, a, words, key, cls) => '<button type="button" class="stk-k' + (cls ? " " + cls : "") + '" data-act="stk-a" data-a="' + a + '" data-key="' + esc(x.key) + '">'
+  const stkKey = (x, a, words, key, cls) => '<button type="button" class="stk-k' + (cls ? " " + cls : "") + '" data-act="stk-a" data-a="' + a + '" data-key="' + esc(x.key) + '"' + (S.stack && S.stack.passing.has(x.key) ? " disabled" + (a === "pass" ? ' aria-busy="true"' : "") : "") + ">"
     + (key ? "<kbd>" + key + "</kbd>" : "") + esc(words) + "</button>";
   /** A card's chips: what needs a look, then what kind of thing it is where its heading does not say. */
   const stkChips = (x) => (x.held ? '<span class="chip stk-warn">' + esc(T("Check first ##card")) + "</span>" : "")
     + (x.changed ? '<span class="chip stk-warn" data-changed="1">' + esc(T("Changed since you saw it")) + "</span>" : "")
+    + (x.came ? '<span class="chip stk-warn" data-came="1">' + esc(x.came === "late" ? T("Came back, answer not known") : T("Came back unanswered")) + "</span>" : "")
     + (x.tag ? '<span class="chip stk-tag">' + esc(x.tag) + "</span>" : "");
-  const stkSrc = (x) => (x.file ? '<button type="button" class="ba-src" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(x.src) + "</button>"
+  const stkSrc = (x) => (x.file && !authorOn() ? '<button type="button" class="ba-src" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(x.src) + "</button>"
     : x.src ? '<span class="ba-src">' + esc(x.src) + "</span>" : "");
   /** The card in hand, as replyCardHtml takes it. */
   function stkCardOf(x) {
@@ -16848,7 +16891,7 @@
 
   /** How many of a group show before Show all, and the group a card stands in: its file, its finding's kind, or Later. */
   const STK_FEW = 6;
-  const stkGroup = (x) => (x.later ? "later" : x.kind === "check" ? (stkCmt(x) ? "promise" : "check") : x.members && !x.reply ? "kept:" + x.who : x.file || x.kind);
+  const stkGroup = (x) => (x.passed ? "passed" : x.later ? "later" : x.kind === "check" ? (stkCmt(x) ? "promise" : "check") : x.members && !x.reply ? "kept:" + x.who : x.file || x.kind);
   /** What the sitting has answered, by card key: the card as answered and, where it can still be taken back, its act. */
   function stkGiven(st) {
     const out = new Map();
@@ -16873,6 +16916,7 @@
     const waits = (k) => live.has(k) && !Object.prototype.hasOwnProperty.call(st.answers, k);
     const found = searchFold(S.q) ? (x) => barHit(stkText(x)) : () => true;
     const all = st.order.map((k) => (waits(k) ? live.get(k) : given.has(k) ? given.get(k).rec.card : null)).filter((x) => x && found(x));
+    const foot = stkGone(st.items.concat([...given.keys()].map((key) => ({ key })))).filter(found);
     all.sort((a, b) => (b.changed && waits(b.key) ? 1 : 0) - (a.changed && waits(a.key) ? 1 : 0));
     const groups = new Map();
     all.forEach((x) => {
@@ -16881,15 +16925,17 @@
       if (!groups.has(g)) groups.set(g, { id: g, rows: [] });
       groups.get(g).rows.push(x);
     });
-    const later = groups.get("later");
+    foot.forEach((x) => { if (!st.filter || x.kind === st.filter) { all.push(x); if (!groups.has("passed")) groups.set("passed", { id: "passed", rows: [] }); groups.get("passed").rows.push(x); } });
+    const later = groups.get("later"), passed = groups.get("passed");
     if (later) { groups.delete("later"); later.rows.sort((a, b) => a.later - b.later); groups.set("later", later); }
+    if (passed) { groups.delete("passed"); groups.set("passed", passed); }
     const walk = [];
     groups.forEach((gr) => {
       gr.shut = gr.rows.length > STK_FEW + 2 && !st.open.has(gr.id);
       gr.shown = gr.rows;
       if (gr.shut) {
         const few = new Set(gr.rows.filter((x) => waits(x.key)).slice(0, STK_FEW));
-        gr.shown = gr.rows.filter((x) => few.has(x) || (x.key === st.hand && waits(x.key)));
+        gr.shown = gr.id === "passed" ? gr.rows.slice(0, STK_FEW) : gr.rows.filter((x) => few.has(x) || (x.key === st.hand && waits(x.key)));
       }
       gr.shown.forEach((x) => { if (waits(x.key)) walk.push(x); });
     });
@@ -16899,7 +16945,7 @@
   const stkPile = () => stkView().walk;
   /** A group's cards that one press takes: an import's or a teammate's, never a row held for checking first or a shared card
    *  kept by several desks. */
-  const stkMany = (g) => stkSeen().filter((y) => (!S.stack.filter || y.kind === S.stack.filter) && stkGroup(y) === g
+  const stkMany = (g) => (authorOn() ? [] : stkSeen()).filter((y) => (!S.stack.filter || y.kind === S.stack.filter) && stkGroup(y) === g
     && (y.kind === "team" || y.kind === "import") && !y.held && (!y.members || y.reply)); /* plant:stk-held */
 
   /* A figure in a sentence is bold and keeps to the word after it (smFig). */
@@ -16918,7 +16964,7 @@
     const n = Object.keys(by).reduce((s, k) => s + by[k].length, 0);
     let done = 0, turned = 0, left = 0;
     v.all.forEach((x) => {
-      if (v.waits(x.key)) return;
+      if (v.waits(x.key) || x.passed) return;
       const r = v.given.get(x.key).rec, yes = r.verdict === "yes", own = (x.kind === "check" || x.kind === "flag") && !stkCmt(x);
       if (own || r.stayed || (!yes && stkCmt(x))) left++; else if (yes) done++; else turned++;
     });
@@ -16933,7 +16979,7 @@
     if (n) return stkBold(n === 1 ? T("{N} decision waits", { N: smFig(n) }) : T("{N} decisions wait", { N: smFig(n) })) + (parts ? ": " + parts : ".") + tail;
     if (!tally) {
       if (searchFold(S.q) && st.acts.length) return '<span class="lede" data-none>' + esc(T("Nothing that waits matches this search.")) + "</span>";
-      return esc(T("Nothing waits for you.")) + '<span class="rvw-sub">' + esc(T("Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here.")) + "</span>";
+      return esc(T("Nothing waits for you.")) + '<span class="rvw-sub">' + esc(authorOn() ? T("Changes the team suggests and replies it says are wrong are shown here.") : T("Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here.")) + "</span>";
     }
     return esc(T("Everything is decided.")) + tail + (done ? ' <button type="button" class="stk-k yes rvw-pub" data-act="stk-publish">' + esc(T("Publish")) + "</button>" : "");
   }
@@ -16956,6 +17002,7 @@
   function stkHeadHtml(gr) {
     const x = gr.rows[0], n = gr.rows.length, SLOT = String.fromCharCode(4);
     if (gr.id === "later") return "<b>" + esc(T("Left for later")) + "</b>";
+    if (gr.id === "passed") return "<b>" + esc(T("Passed on to the author")) + "</b>";
     if (x.members && !x.reply) return "<b>" + esc(x.src.charAt(0).toUpperCase() + x.src.slice(1)) + "</b>";
     const say = (said, name) => esc(said).split(SLOT).join(name);
     const bold = (name) => "<b>" + esc(name) + "</b>";
@@ -16963,7 +17010,7 @@
     if (x.kind === "team" || x.kind === "import") {
       const who = x.paste ? T("Pasted text") : x.who === T("a person whose name is not known") ? T("A person whose name is not known ##desk") : x.who;
       /* The name opens the whole file, while a row of it still waits there. */
-      const name = gr.rows.some((y) => S.stack.files[y.file] && S.stack.files[y.file].ok && !Object.prototype.hasOwnProperty.call(S.stack.answers, y.key))
+      const name = !authorOn() && gr.rows.some((y) => S.stack.files[y.file] && S.stack.files[y.file].ok && !Object.prototype.hasOwnProperty.call(S.stack.answers, y.key))
         ? '<button type="button" class="rvw-who" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(who) + "</button>" : bold(who);
       const replies = x.kind === "import" ? gr.rows.filter((y) => y.reply) : [];
       const rest = replies.length ? gr.rows.filter((y) => !y.reply) : [];
@@ -16979,6 +17026,7 @@
   }
   /** One row: answered, with its Undo; waiting, its words and its two answers; in hand, the card. */
   function stkRowPart(x, v) {
+    if (x.passed) return stkPassedPart(x);
     const attrs = { "data-key": x.key };
     if (!v.waits(x.key)) {
       const g = v.given.get(x.key), r = g.rec, own = (x.kind === "check" || x.kind === "flag") && !stkCmt(x), yes = r.verdict === "yes";
@@ -17002,15 +17050,15 @@
   /** A group: its heading with what is decided and its one press for many, its rows, and Show all. */
   function stkGroupPart(gr, v) {
     const g = esc(gr.id), waiting = gr.rows.filter((x) => v.waits(x.key)), gone = gr.rows.length - waiting.length;
-    const many = gr.id === "later" ? [] : stkMany(gr.id), held = many.length ? waiting.filter((x) => x.held).length : 0;
-    const undo = gr.shut && gone && gr.rows.some((x) => !v.waits(x.key) && v.given.get(x.key).act);
+    const many = gr.id === "later" || gr.id === "passed" ? [] : stkMany(gr.id), held = many.length ? waiting.filter((x) => x.held).length : 0;
+    const foot = gr.id === "passed", undo = !foot && gr.shut && gone && gr.rows.some((x) => !v.waits(x.key) && v.given.get(x.key).act);
     /* The press for many stands right after the heading's words, clear of the round buttons at every scroll position. */
-    const lead = gr.rows[0], unshown = gr.id !== "later" && lead.kind === "team" && !!(S.stack.files[lead.file] || {}).unshown;
+    const lead = gr.rows[0], unshown = gr.id !== "later" && gr.id !== "passed" && lead.kind === "team" && !!(S.stack.files[lead.file] || {}).unshown;
     const head = "<h2>" + stkHeadHtml(gr) + "</h2>"
       + (many.length > 1 ? '<button type="button" class="stk-k rvw-many" data-act="stk-a" data-a="rest" data-g="' + g + '">'
         + (waiting.some((x) => x.key === S.stack.hand) ? "<kbd>Shift A</kbd>" : "")
         + esc(held ? T("Accept {N}, leave {M} to check", { N: many.length, M: held }) /* plant:wy-clean-words */ : T("Accept all {N}", { N: many.length })) + "</button>" : "")
-      + (gr.shut && gone ? '<span class="rvw-gone">' + esc(T("Decided: {N}", { N: gone })) + "</span>" : "")
+      + (gr.shut && gone && !foot ? '<span class="rvw-gone">' + esc(T("Decided: {N}", { N: gone })) + "</span>" : "")
       + (undo ? '<button type="button" class="rvw-link" data-act="stk-undo-group" data-g="' + g + '">' + esc(T("Undo")) + "</button>" : "")
       + (unshown ? stkUnshownHtml() : "");
     const kids = [{ k: "#head", tag: "header", cls: "", html: head }].concat(gr.shown.map((x) => stkRowPart(x, v)));
@@ -17191,7 +17239,11 @@
   function stkBareParts() {
     const st = S.stack;
     if (searchFold(S.q)) return [];
-    return ((S.rv && S.rv.list) || []).filter((p) => p.ok && p.dropped && !p.decided && !(p.pending > 0)
+    /* What was passed on, where its record does not read: said where its rows would stand. */
+    const unread = ((S.rv && S.rv.passedUnread) || []).map((name) => ({ k: "unread:" + name, tag: "section", cls: "rvw-g", kids: [
+      { k: "#head", tag: "header", cls: "", html: "<h2><b>" + esc(authorOn() ? T("Passed on to the author") : T("Passed on by other teams' leaders")) + "</b></h2>" },
+      { k: "#none", cls: "rvw-none", attrs: { "data-unread": name }, html: esc(T("{FILE} could not be read, so what was passed on may be missing here or shown as still waiting.", { FILE: name })) }] })); /* plant:stk-passed-unread */
+    return unread.concat(((S.rv && S.rv.list) || []).filter((p) => p.ok && p.dropped && !p.decided && !(p.pending > 0)
       && (!st.filter || st.filter === (p.foreign || p.imported ? "import" : "team"))).map((p) => {
       const who = p.desk ? knownName(p.desk.name) || T("A person whose name is not known ##desk") : p.name;
       const head = '<h2><button type="button" class="rvw-who" data-act="stk-src" data-file="' + esc(p.file) + '">' + esc(who) + "</button>"
@@ -17199,7 +17251,7 @@
         + (p.unshown ? stkUnshownHtml() : "");
       return { k: "bare:" + p.file, tag: "section", cls: "rvw-g", kids: [{ k: "#head", tag: "header", cls: "", html: head },
         { k: "#none", cls: "rvw-none", html: esc(T("Nothing to accept.")) }] };
-    });
+    }));
   }
   function stkDraw(held, was) {
     const st = S.stack, list = $("#stkList"), lede = $("#stkLede");
@@ -17212,7 +17264,9 @@
       if (held >= 0) st.at = held;
       st.at = Math.max(0, Math.min(st.at, walk.length - 1));
       st.hand = walk.length && !(stkOver && st.unhand) ? walk[st.at].key : null;
-      const v = stkView(), said = stkLedeHtml(v);
+      const v = stkView(), said = stkLedeHtml(v), by = $("#stk .rvw-by");
+      /* Who may accept is said over rows that wait, and not over none. */
+      if (by) by.hidden = !st.items.some((x) => !x.passed && v.waits(x.key)); /* plant:stk-by-waits */
       if (lede.__sig !== said) { lede.__sig = said; lede.innerHTML = said; }
       const parts = [...v.groups.values()].map((gr) => stkGroupPart(gr, v)).concat(stkBareParts());
       const folded = (k) => { const x = v.all.find((y) => y.key === k); return x && stkRowPart(x, v); };
@@ -17238,6 +17292,7 @@
     main.innerHTML = '<div class="pad stk" id="stk"><div class="rvw-page" id="stkStage" tabindex="-1"><h1 class="rvw-h">' + esc(T("Review")) + "</h1>"
       + '<div class="rvw-ask" id="stkAsk">' + stkAskHtml() + "</div>"
       + '<p class="rvw-lede" id="stkLede"></p>'
+      + (authorOn() ? '<p class="rvw-by" hidden>' + esc(authorSaid(authorOn())) + "</p>" : "")
       + (S.err ? '<div class="dashed rvw-err">' + esc(errText()) + "</div>" : "")
       + '<div id="stkList"></div></div></div>';
     if (lay) $("#stkList").style.paddingBottom = lay.pad ? lay.pad + "px" : "";
@@ -17280,7 +17335,7 @@
     if (ref && ref.half) return { lead: "", reason: T("Only part was saved, and that part could not be undone: {PARTS}.", { PARTS: ref.half }), tail: "" };
     const r = String(stkRefusalReason(ref) || "").trim().replace(/\.$/, "");
     if (!r) return null;
-    const says = !!ref.said && /\bnot (been )?saved\b/.test(ref.said.frame || "");
+    const says = !!ref.alone || !!ref.said && /\bnot (been )?saved\b/.test(ref.said.frame || "");
     return { lead: says ? "" : T("Not saved."), reason: r.charAt(0).toUpperCase() + r.slice(1) + ".", tail: says ? "" : T("The decision can be made again.") };
   }
   const stkRefusedLine = (ref) => { const p = stkRefusedParts(ref); return p ? [p.lead, p.reason, p.tail].filter(Boolean).join(" ") : ""; };
@@ -17390,7 +17445,7 @@
     if (!r || r.error) { S.err = errOf(r); paint(); return; }
     inboxBase(dir, r);
     S.rv = rvState(r);
-    const waiting = (S.rv.list || []).filter((p) => p.ok && (p.pending | 0) > 0);
+    const waiting = (S.rv.list || []).filter((p) => p.ok && ((p.pending | 0) > 0 || p.passed)); /* plant:stk-passed-kept */
     const got = await Promise.all(waiting.map((p) => Promise.resolve(API.proposalOpen(dir, p.file, rvLang())).catch(() => null)));
     if (stkSending || S.stack !== st || !stkShown()) return;
     const files = {};
@@ -17422,9 +17477,12 @@
     }
     /* E: a commitment's reply opened at the promise; A on any other finding or flag opens it at the finding. Either leaves it waiting. */
     if (a === "edit") { if (stkCmt(x)) stkMend(x); return; }
+    if (S.stack.passing.has(x.key)) return;
+    if (authorOn() && (a === "yes" || a === "pass") && stkGoes(x)) { stkPass(x); return; }
     /* A with nothing to open leaves the finding as it is, the card's first key. */
     if ((x.kind === "check" || x.kind === "flag") && a === "yes" && !stkCmt(x)) { if (stkMendOf(x)) { stkMend(x); return; } a = "no"; }
     if (a === "no" && !stkLeaves(x)) return;
+    if (authorOn() && a !== "no") return; /* plant:ao-key */
     let took = [x];
     if (a === "rest") {
       const g = stkGroup(x);
@@ -17494,6 +17552,76 @@
     }
     if (act) stkUndo(st.dir, act, keep);
   }
+  /** AN ANSWER THAT HAS GONE IS NO LONGER TAKEN BACK (a flag's to the team, and an author's to the leader who passed it on): it leaves what Undo reaches, on its row, under
+   *  its heading and in the line at the foot. */
+  function stkFlagsSent(dir, list, files) {
+    const st = stkOf(dir), sent = new Set(list || []), gone = new Set(files || []);
+    const over = (r) => !!r.done && (r.kind === "flag" ? (r.f || []).some((f) => sent.has(f)) : !!r.file && gone.has(String(r.file).split(/[\\/]/).pop()));
+    if (!st || !(sent.size + gone.size) || !st.acts.some((a) => a.recs.some(over))) return;
+    st.acts.forEach((a) => { a.ids = a.ids.filter((it) => !over(it.rec)); a.recs = a.recs.filter((r) => !over(r)); });
+    st.acts = st.acts.filter((a) => a.recs.length); /* plant:stk-flag-sent */
+    if (S.undo && S.undo.review && S.undo.act && !st.acts.includes(S.undo.act)) { S.undo = null; paintUndo(); }
+    stkRefresh();
+  }
+  /* What is with the author, or answered, as one line to compare: the listing says it whenever it moves, with no file come or gone. */
+  const stkPassedSaid = (r) => JSON.stringify([((r && (r.proposals || r.list)) || []).filter((p) => p.passed || p.passedIn).map((p) => [p.file, p.passed || "in", p.pending | 0]), (r && r.passedFlags) || [], (r && r.cameFlags) || [], (r && r.passedUnread) || []]);
+  function stkPassedMoved(dir, r) {
+    if (!S.rv || !onDir(dir) || stkPassedSaid(S.rv) === stkPassedSaid(r)) return;
+    Object.assign(S.rv, { list: r.proposals || [], flags: r.flags || [], flagsCounted: !!r.flagsCounted, passedFlags: r.passedFlags || [], cameFlags: r.cameFlags || [], passedUnread: r.passedUnread || [] }); /* plant:stk-passed-moved */
+    onScreen("chrome");
+    const num = $('#rail a[data-v="proposals"] .num');
+    if (num) rollTo(num, String(reviewCount()));
+    if (S.stack && !S.stack.reading && !S.stack.passing.size) { S.stack.stale = true; if (stkShown()) paintMain(); }
+  }
+  /** PASS ON: the agent's change or flag goes to the catalog's author, as this leader's. The row says so once the team's server has it, and until then stays as
+   *  it is, with why where it did not go. `x` a waiting row of Review. */
+  const stkGoes = (x) => {
+    const a = authorOn(), o = x.file ? S.stack.files[x.file] : null;
+    return !!a && !a.ended && (x.kind === "flag" || (x.kind === "team" && !!o && o.based === true && (x.goes || []).length > 0 && x.goes.every(Boolean)));
+  };
+  async function stkPassing(key, ask, done) {
+    const st = S.stack;
+    if (!st || st.passing.has(key)) return;
+    st.passing.add(key); /* plant:stk-pass-each */
+    delete st.refused[key];
+    stkRefresh();
+    let r = null;
+    try { r = await ask(movedTo(st.dir)); } catch (e) { r = { error: String((e && e.message) || e) }; }
+    st.passing.delete(key);
+    /* The sitting's own sets go on in the stack a read makes anew, so what came of a press is said on whichever stands. */
+    const on = S.stack && S.stack.dir === st.dir ? S.stack : null;
+    if (!r || r.error || r.ok !== true) { st.refused[key] = { why: (r && r.error) || "refused", said: r ? errOf(r) : null, alone: true }; if (on) { on.stale = true; paintMain(); } return; } /* plant:stk-pass-said */
+    if (!on) return;
+    done();
+    await stkLoad();
+  }
+  const stkPass = (x) => stkPassing(x.key, (dir) => API.passOn(dir, x.kind === "flag" ? { card: x.cardId, f: x.f }
+    : { file: x.file, seen: Object.fromEntries((x.members || [x]).map((m) => [m.row, m.fp])) }), () => tell(T("Passed on to the author: {TITLE}", { TITLE: x.title })));
+  const stkPassBack = (x) => stkPassing(x.key, (dir) => API.passBack(dir, x.passed.ids), () => tell(T("Taken back: {TITLE}", { TITLE: x.title })));
+  /** What was passed on, a row an item, under one heading at the page's foot: with the author, or as they answered. It waits for nobody here. */
+  function stkGone(waiting) {
+    if (!authorOn() || !S.rv) return [];
+    const out = [], had = new Set(waiting.map((x) => x.key));
+    const add = (x) => { let k = x.key, n = 1; while (had.has(k)) k = x.key + ":" + (++n); had.add(k); out.push(Object.assign(x, { key: k })); };
+    S.rv.list.forEach((p) => {
+      const o = S.stack.files[p.file], by = new Map();
+      if (!p.passed || !o || !Array.isArray(o.changes)) return;
+      o.changes.forEach((c) => { if (c.passed && !c.passed.old) by.set(c.passed.id, (by.get(c.passed.id) || []).concat([c])); });
+      by.forEach((cs, id) => {
+        const c = cs.find((y) => y.scope === "card" && /^body\./.test(y.path || "")) || cs.find((y) => y.scope === "card") || cs[0];
+        add({ key: "row:" + (p.desk ? "desk:" + p.desk.id : p.file) + ":" + c.key, kind: "team", title: c.title || rvOrder(c) || (c.scope === "header" ? rvWhat(c) : c.id), who: knownName(o.deskName), src: "", body: "", passed: { ids: [id], state: c.passed.state } });
+      });
+    });
+    (S.rv.passedFlags || []).forEach((f) => { const c = cardById(f.card); add({ key: "flag:" + f.card, kind: "flag", cardId: f.card, title: c ? titleShown(c) : f.card, src: "", body: "", notes: [], passed: { ids: f.ids || [], state: f.state } }); });
+    return out;
+  }
+  function stkPassedPart(x) {
+    const s = x.passed.state, refused = S.stack.refused[x.key], flag = x.kind === "flag";
+    const said = s === "yes" ? (flag ? T("Changed by the author") : T("Accepted by the author")) : s === "part" ? T("Accepted in part by the author") : s === "no" ? (flag ? T("Left as it is by the author") : T("Rejected by the author")) : T("With the author");
+    return { k: x.key, cls: "rvw-row done" + (s === "yes" || s === "part" ? "" : " no"), attrs: { "data-key": x.key, "data-passed": s },
+      html: '<span class="rvw-t">' + namedHtml(x.title) + '</span><span class="rvw-said">' + esc(said) + (refused ? " " + stkRefusedHtml(refused) : "") + "</span>"
+        + (s === "with" ? '<button type="button" class="rvw-link" data-act="stk-pass-back" data-key="' + esc(x.key) + '"' + (S.stack.passing.has(x.key) ? ' disabled aria-busy="true"' : "") + ">" + esc(T("Undo")) + "</button>" : "") }; /* plant:stk-passed-undo */
+  }
   /** A category or scenario another standing reply needs stays answered, with that reply's press. */
   function stkHandOn(st, act) {
     act.recs.filter((r) => r.brought).forEach((r) => {
@@ -17539,7 +17667,7 @@
   const stkFrom = (st, file, o) => String((st.from[file] || "").trim() || stkWho(o));
   /** The name a file starts from: its import, else the desk's own or its roster's, else the file's name. A desk with no name
    *  starts from nothing, never from its id or its file's name, so the lead is asked whose it is. */
-  function stkWho(o) { return (o && (o.importedFrom || o.deskName || (o.desk ? "" : o.name))) || ""; }
+  function stkWho(o) { return (o && (o.importedFrom || (o.passedIn ? o.passedIn.leader : "") || o.deskName || (o.desk ? "" : o.name))) || ""; }
   /** What a draft's Accept sends beside the folder and the draft's id, the fields as the lead holds them at the press. */
   function aiAcceptArgs(d, over) {
     const ls = d.job === "language" ? [d.lang] : langs();
@@ -17730,6 +17858,7 @@
   async function stkUnwrite(st, act) {
     const dir = movedTo(act.dir), wrote = act.ids.length, many = act.recs.length > 1;
     const failed = [], taken = new Map(), held = new Set(), half = [];
+    let withdrawn = false;
     const call = (f) => Promise.resolve(f()).catch((e) => ({ error: String((e && e.message) || e) }));
     /* Newest first, and a refused one does not stop the rest, except within a joined card: it is taken back whole or not at
        all, so what was already taken back of it is written again. */
@@ -17737,6 +17866,7 @@
       if (held.has(it.rec)) continue;
       const r = await call(() => API.answerUndo(dir, it.id));
       if (r && !r.error) {
+        withdrawn = withdrawn || r.withdrawn === true;
         if (it.rec.members) taken.set(it.rec, [it].concat(taken.get(it.rec) || []));
         if (r.unlisted === true && onDir(dir)) { listedTook(r); paintStatus(); }
         continue;
@@ -17785,6 +17915,11 @@
         const was = onScreen("queue");
         try { return T("Undone: {TITLE}", { TITLE: undone.map((x) => x.card.title).join(", ") }); } finally { onScreen(was); }
       }, true);
+    }
+    /* Withdrawn meanwhile, no row comes back to say it was undone, so the line at the foot does, here too. */
+    if (withdrawn && onDir(dir)) {
+      const say = () => T("Undone. This is no longer open, so it does not wait here again.");
+      S.undo = worded({ dir, bulk: true, undone: true }, say); paintUndo(); tell(say()); /* plant:stk-withdrawn */
     }
   }
   function stkMove(d) {
@@ -17878,7 +18013,7 @@
       edRoomAgain();
       return;
     }
-    ["#discNew", "#discImport", "#discPublish"].forEach((s) => { if ($(s)) $(s).hidden = !cat; });
+    ["#discNew", "#discImport", "#discPublish"].forEach((s) => { if ($(s)) $(s).hidden = !cat || !!authorOn(); }); /* plant:ao-discs */
     /* what the page holds: a scenario on Scenarios, a variable on Variables, a reply everywhere else */
     const makes = S.section === "intents" ? ["tag-new", T("New scenario")] : S.section === "variables" ? ["vr-new", T("New variable")] : ["card-new", T("New reply")];
     $("#discNew").setAttribute("data-act", makes[0]);
@@ -18014,6 +18149,7 @@
     /* "import" stands only while the catalog has one, and the pages that went (Checks, Changes) are no place: they are the replies. */
     if (S.screen === "project" && S.open && ((S.section === "import" && !S.imps[S.open.dir]) || S.section === "lint" || S.section === "changes"))
       S.section = "cards";
+    if (S.screen === "project" && authorOn() && S.section !== "stats") S.section = "proposals"; /* plant:ao-section */
     /* THE BAND'S TWO WORDS ARE PAINTED HERE AND NOT AT BOOT. They used to be written once, in
        boot(), before the language was decided; a word that is written once cannot follow a
        table that is read later, and these two are as much of the interface as any other. */
@@ -18311,7 +18447,7 @@
     }
     const presses = !closeSent && rvLeave(); /* plant:wy-close */
     const waiting = presses || rvSending > 0 || stkSending > 0 || pending || unsaved.size || factsPending || factsKept.size || tagPending || tagsKept.size
-      || projPending || namesKept.size || S.removing || S.saving > 0;
+      || projPending || namesKept.size || S.removing || binning.size || S.saving > 0;
     /* A SAVE THE PROGRAM REFUSED HOLDS THE CLOSE ONCE TOO: its edit snapped back and is in no slot, so nothing above says so, and
        the sentence was on screen only for as long as the window stayed (the editing review of 2026-11-22). The close after it goes. */
     if (closeSent || !(waiting || (saveRefused && !closeForced))) return; /* plant:esv-close-refused */
@@ -18346,7 +18482,8 @@
       paint();
     }
     /* A project removed from the list goes to the Recycle Bin as the window closes, as its bar said it would. */
-    if (S.removing) await removeCommit();
+    if (S.removing) removeCommit();
+    await Promise.all([...binning.values()]);
     return !!(sent && marks);
   }
   /* SIGN OUT SENDS WHAT WAITS BEFORE THE SHELL IS ASKED ANYTHING, as a close does: what the disk or the program refused holds the
@@ -18983,7 +19120,7 @@
     if (API && typeof API.projects === "function") {
       const r = await API.projects();
       if (r && !r.error) {
-        S.root = r.root; S.rootMissing = r.made === false; S.projects = r.projects || [];
+        S.root = r.root; S.rootMissing = r.made === false; S.projects = r.projects || []; S.authored = r.authored || [];
         S.err = null;
       } else S.err = errOf(r);
     }
@@ -19166,15 +19303,17 @@
         edBind();
       }
     }
+    if (authorOn() && S.section !== "stats") S.section = "proposals";
     const tab = { dir: r.dir, name: r.name, rev: r.project.rev | 0, id: String((r.project && r.project.id) || (at >= 0 && S.tabs[at].id) || "") };
     /* Every catalog opens in a tab of its own. */
     if (at < 0) S.tabs.push(tab);
     else S.tabs[at] = tab;
     paint();
-    const reading = was && !(S.section === "proposals" && S.rv) ? readOnEntry(S.section) : null;
-    if (reading) { reading.then((landed) => { if (landed) putScroll(was.scroll); }); }
+    const reading = (was || authorOn()) && !(S.section === "proposals" && S.rv) ? readOnEntry(S.section) : null;
+    if (reading) { reading.then((landed) => { if (landed) putScroll(was && was.scroll); }); }
     else putScroll(was && was.scroll);
     rvPeek();
+    if (authorOn()) { keepTabs(); arriveHide(); inboxWatch(); return; }
     aiPeek(r.dir);   /* a model's drafts waiting beside the catalog (board 992), read where a service is set */
     deskPeek();
     keepTabs();
@@ -20659,6 +20798,7 @@
     },
     /* One card's answer taken back: its row's Undo, and the tour's own decision. */
     "stk-unanswer": (el) => stkUndoRow(el.getAttribute("data-key"), stkOver).then(stkWritten),
+    "stk-pass-back": (el) => { const x = S.stack ? stkView().all.find((y) => y.passed && y.key === el.getAttribute("data-key")) : null; if (x) stkPassBack(x); },
     "stk-undo-group": (el) => stkUndoGroup(el.getAttribute("data-g"), stkOver),
     "stk-more": (el) => { if (S.stack) { stkOver = false; S.stack.open.add(el.getAttribute("data-g")); stkRefresh(); } },
     "stk-publish": () => { const b = $("#discPublish"); if (b) b.click(); },

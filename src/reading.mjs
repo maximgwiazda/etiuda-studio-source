@@ -219,7 +219,7 @@ async function readImport(o) {
     const said = noCategoryNote(n);
     report.findings[told] = Object.assign({}, report.findings[told], { what: said.message, said: said.said });
   }
-  if (landing.length !== doc.cards.length) countOver(F, doc, report, landing, take);
+  if (landing.length !== doc.cards.length) countOver(F, doc, report, landing);
   return {
     replies, out, same, foreign, take, primary, unsure, changed, matched, byId: byOwnId,
     shelves: Array.from(new Set(replies.filter((r) => r.shelfNew).map((r) => r.shelfNew))), doubled: made.doubled,
@@ -233,8 +233,8 @@ async function readImport(o) {
   };
 }
 
-/* The counts of what would land alone: what the engine says of those replies, and the replies with no text in a language. */
-function countOver(F, doc, report, cards, take) {
+/* The counts of what would land alone: what the engine says of those replies. */
+function countOver(F, doc, report, cards) {
   const used = new Set();
   cards.forEach((c) => { used.add(c.shelf); (c.requests || []).forEach((id) => used.add(id)); });
   const sub = Object.assign({}, doc, { cards, tags: doc.tags.filter((t) => used.has(t.id)) });
@@ -243,15 +243,7 @@ function countOver(F, doc, report, cards, take) {
   const twins = new Set((report.duplicates.exact || []).map((d) => d.twin).filter((id) => ids.has(id)));
   const { found, engineLint, awaits } = cards.length ? engineFindings(F, Engine.lint().lintCatalog, sub, twins)
     : { found: [], engineLint: null };
-  const MISSING = "Replies with no {LANG} text";
-  report.findings = report.findings.filter((f) => !f.engine && !(f.said && f.said.frame.startsWith(MISSING))).concat(found);
-  (doc.langs || []).map((l) => l.code).filter((code) => code !== report.primary && take.includes(code)).forEach((code) => {
-    const n = cards.filter((c) => !(c.body || {})[code]).length, filled = cards.length - n;
-    if (!n || !filled) return;
-    const said = noteOf("Replies with no {LANG} text: {N} of {TOTAL}. They can be published as they are.",
-      { LANG: code.toUpperCase(), N: n, TOTAL: cards.length });
-    report.findings.push({ severity: "warning", what: said.message, said: said.said, where: code });
-  });
+  report.findings = report.findings.filter((f) => !f.engine).concat(found);
   if (engineLint) report.engineLint = lintBlock(engineLint, awaits);
   report.errors = report.findings.filter((f) => f.severity === "error").length;
   report.warnings = report.findings.filter((f) => f.severity === "warning").length;

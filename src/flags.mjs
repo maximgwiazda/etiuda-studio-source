@@ -9,6 +9,8 @@ import { deskOf, openedDeskFile, deskLabel, deskFilesIn, recordFlagKept } from "
 import { removedHeld } from "./removed.mjs";
 import { conflictSiblingName, relayOf } from "./team.mjs";
 import { folderHere, placesOf } from "./team-store.mjs";
+import { answeredElsewhere } from "./authored-answers.mjs";
+import { flagsPassedIn, passedFlagIds } from "./passed-store.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { writeWhole } from "./whole-write.cjs";
 import { catalogFromText } from "./diff.mjs";
@@ -127,12 +129,15 @@ function storeOf(text) {
  *  writes over the answers it holds. */
 function readFlagStore(dir) {
   const at = path.join(path.resolve(String(dir || "")), FLAGS_FILE);
-  const empty = { kind: FLAGS_KIND, schema: 1, answered: [] };
+  /* `elsewhere`: what the leader answered on another computer, or passed on, about a catalog somebody else writes. Read with the store and never written in it. */
+  const other = answeredElsewhere(dir), elsewhere = other.flags.concat(other.passedFlags), more = elsewhere.length ? { elsewhere } : {};
+  const empty = { kind: FLAGS_KIND, schema: 1, answered: [], ...more };
   if (!fs.existsSync(at)) return empty;
   let text;
   try { text = fs.readFileSync(at, "utf8"); }
   catch (e) { if (e && e.code === "ENOENT") return empty; throw e; } /* plant:flag-store-read */
-  return storeOf(text) || empty;
+  const store = storeOf(text);
+  return store ? Object.assign(store, more) : empty;
 }
 
 /* A STORE WHOSE BYTES ARE NO STORE IS SET ASIDE, NEVER WRITTEN OVER: copied beside itself as flags.unreadable-<time>.json before the
@@ -157,6 +162,7 @@ function writeFlagStore(dir, store) {
 
 function settledSetOf(store) {
   const settled = new Set((store && Array.isArray(store.answered) ? store.answered : []).map((e) => e.f)); /* plant:flag-keep-store */
+  for (const f of (store && store.elsewhere) || []) settled.add(f); /* plant:aa-flag-there */
   return settled;
 }
 
@@ -248,6 +254,10 @@ function removedAt(removed, team) {
   return removed.byTeam ? removed.byTeam[team] || {} : removed;
 }
 
+/** What leaders of other teams passed on to this author, held to a desk's own rules and less what is settled. */
+function passedEntries(home, cardIds, settled) {
+  return flagsPassedIn(home).map((e) => Object.assign({}, e, { flags: unsettledDeskFlags(validateDeskFlags(e.flags, e.deskId, cardIds).flags, settled) })).filter((e) => e.flags.length);
+}
 /** Collect validated, unsettled desk flags for `dir`, picking the winning file per `(desk.id, doc.id)` as `readInbox` does. */
 function collectDeskFlags(dir, opts) {
   const o = opts || {};
@@ -269,7 +279,8 @@ function collectDeskFlags(dir, opts) {
     const teamRoster = o.teamRoster !== undefined ? o.teamRoster : teamRosterSync(p.folder);
     return deskFilesIn(p.folder).map(([rel, file]) => ({ rel, file, team: p.team, formerly, teamRoster }));
   });
-  if (!desks.length) return { home, project, draft, cardsById, store, refused, entries: [] };
+  const entries = passedEntries(home, cardIds, settled);
+  if (!desks.length) return { home, project, draft, cardsById, store, refused, entries };
   const D = Engine.deskRules();
   const S = o.teamKeys ? Engine.sealRules() : null;
   const byId = new Map();
@@ -290,7 +301,6 @@ function collectDeskFlags(dir, opts) {
     if (!byId.has(identity)) byId.set(identity, []);
     byId.get(identity).push(cand);
   }
-  const entries = [];
   for (const list of byId.values()) {
     const names = list.map((x) => x.name);
     let best = list[0];
@@ -389,6 +399,7 @@ function answeredForCatalog(project, catalogDoc, opts) {
       }
     }
   }
+  for (const id of passedFlagIds(home)) byF.delete(flagDigest(id)); /* plant:pa-not-published */
   const answered = Array.from(byF.values()).sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
   return { home, answered, newlyChanged };
 }
@@ -431,6 +442,7 @@ export {
   unsettledDeskFlags,
   aggregateWaitingFlags,
   collectDeskFlags,
+  passedEntries,
   removedAt,
   answeredForCatalog,
   commitPublishedFlags,

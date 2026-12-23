@@ -321,7 +321,19 @@ function withoutCatalog(team, catalog) {
   if (Array.isArray(out.adopted) && !out.adopted.length) delete out.adopted;
   if (Array.isArray(out.authors)) out.authors = out.authors.filter((a) => !a || String(a.catalog) !== id); /* plant:without-catalog-author */
   if (Array.isArray(out.authors) && !out.authors.length) delete out.authors;
-  return hold(out);
+  return hold(answersListed(out));
+}
+/* What was answered about a catalog leaves with it. */
+function answersListed(out) {
+  if (Array.isArray(out.answers)) out.answers = out.answers.filter((a) => a && out.catalogs.includes(a.catalog)); /* plant:aa-listed */
+  if (!Array.isArray(out.answers) || !out.answers.length) delete out.answers;
+  return out;
+}
+
+/** The held team with `rows` as what its leader answered about the catalogs somebody else writes (src/authored-answers.mjs). Nothing is written. */
+function withAnswers(team, rows) {
+  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
+  return hold(answersListed(Object.assign(JSON.parse(JSON.stringify(team)), { answers: JSON.parse(JSON.stringify(rows || [])) })));
 }
 
 /** The held team saying how its desks prove their persons (board 980, stage 3): `hint` as src/desk-seat.mjs hintOf reads one,
@@ -371,6 +383,8 @@ function editsAgain(base, lost, team) {
   if (ringDoc(out.ring)) out.ring.keys = list((t) => t.ring && t.ring.keys, (k) => [k.catalog, k.keyId, k.public].join(" ")).filter(listed);
   const adopted = list((t) => t.adopted, (a) => String(a.catalog)).filter(listed);
   if (adopted.length) out.adopted = adopted; else delete out.adopted;
+  out.answers = list((t) => t.answers, (a) => [a.catalog, a.f, a.o, a.n].join(" ")); /* plant:aa-edit-again */
+  answersListed(out);
   /* A member's name, which each computer fills in by itself, is nobody's edit: the standing one holds, and one side's alone is kept. */
   const idOf = (e) => e.desk.id, bare = (e) => Object.assign({}, e, { wrap: undefined }), find = (t, id) => (t.roster || []).find((e) => idOf(e) === id);
   for (let e of lost.roster || []) {
@@ -458,8 +472,9 @@ function withAuthors(team, rows, catalogs) {
   return hold(out);
 }
 
-/** The held team with handover step `step` appended and lead set to `newLead`. Nothing is written. */
-function withHandover(team, step, newLead) {
+/** The held team with handover step `step` appended and lead set to `newLead`. `same`: the licence service names this very person as the team's leader
+ *  still, so what they answered stands. Nothing is written. */
+function withHandover(team, step, newLead, same) {
   if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
   const out = JSON.parse(JSON.stringify(team));
   const list = Array.isArray(out.handover) ? out.handover.slice() : [];
@@ -492,6 +507,10 @@ function withHandover(team, step, newLead) {
   out.handover = list.concat([step]);
   /* A permission to write a catalog here is the leader's who signed it, and the new one is asked afresh. */
   delete out.authors; /* plant:au-handover */
+  /* What the leader before answered is not a new one's word: every change and flag waits before them afresh. The same person's stands under their new
+     key, each change named by the key it was named under until a computer of theirs names it again (src/authored-answers.mjs). */
+  if (same === true && Array.isArray(out.answers)) out.answers = out.answers.map((a) => (a && a.n && !a.k ? Object.assign({}, a, { k: team.lead.keyId }) : a)); /* plant:aa-same */
+  else delete out.answers; /* plant:aa-handover */
   out.lead = Object.assign({}, newLead);
   return hold(out);
 }
@@ -719,6 +738,8 @@ async function writeTeam(folder, team, o) {
   if (!back.team || back.problems.length || await T.v2TeamSigState(back.team) !== T.states.valid)
     throw new Error("the engine does not read this team file whole, so nothing was written: "
       + JSON.stringify(back.problems));
+  /* No desk and no Studio reads a team file over this, so one is never written: what stands goes on being read. */
+  if (Buffer.byteLength(json(signed)) > TEAM_READ_MAX) throw refuse("The team's file has grown past {N} MB, more than Etiuda reads, so this change was not saved.", { N: TEAM_READ_MAX / (1024 * 1024) }); /* plant:team-too-large */
   const at = teamPath(folder);
   if (landing && landing.at === "last") { const land = landing.fn; landing = null; await land(folder); }
   /* ANOTHER WRITER LANDED ACROSS AN AWAIT ABOVE (a sync taking the relay's newer file in): signing over it would undo that change
@@ -776,5 +797,5 @@ function rosterName(team, deskId) {
   return null;
 }
 
-export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
+export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withAnswers, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
   writeTeam, landBeforeNextWrite, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };

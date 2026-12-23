@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import * as Engine from "./engine.mjs";
+import { openItem } from "./authored-pass.mjs";
 import { signCatalog, signatureHolds, keyIdFor } from "./sign.mjs";
 
 const { writeWhole, refusedRead, patiently, readOwn } = createRequire(import.meta.url)("./whole-write.cjs");
@@ -94,7 +95,7 @@ function openedText(raw, keys) {
   if (doc.kind !== S.SEALED_KIND) return String(raw);
   const key = keys ? keys[doc.epoch] : null;
   if (!key) return "";
-  try { const t = S.openSealed(key, doc); return typeof t === "string" ? t : ""; } catch { return ""; }
+  try { const t = S.openSealed(Buffer.from(key), doc); return typeof t === "string" ? t : ""; } catch { return ""; }
 }
 /** The catalog's file in the team's folder, {name, raw, text, doc}, under whatever name it has, or null. `strict` throws the refusal of a read
  *  where the catalog is in none of the files that could be read. */
@@ -200,7 +201,7 @@ async function authorHello(o) {
   if (!ID_RE.test(challenge)) return { ok: false, why: hello.why || "server" };
   const seat = typeof o.seat === "function" ? o.seat() : null, body = { challenge, key: o.open.keyId, pub: o.open.public, sig: crypto.sign(null, C.helloBytes(o.rt, challenge, o.open.keyId), o.open.privateKey).toString("hex") };
   const r = await ask(o, "POST", "session", type, Buffer.from(JSON.stringify(seat ? Object.assign(body, { seat }) : body)));
-  return r.status === 200 && r.json && HEX64.test(String(r.json.session)) ? { ok: true, session: r.json.session, authors: Array.isArray(r.json.authors) ? r.json.authors : [] } : { ok: false, why: r.why || "server" };
+  return r.status === 200 && r.json && HEX64.test(String(r.json.session)) ? { ok: true, session: r.json.session, authors: Array.isArray(r.json.authors) ? r.json.authors : [], passed: Array.isArray(r.json.passed) ? r.json.passed : [] } : { ok: false, why: r.why || "server" };
 }
 /* The author's own row for this offer, held to what the licence service said of the team: a permission another key signed, or one for another
    key, team or catalog, is none, so nothing is ever sealed to a box the team's leader did not sign for. */
@@ -209,6 +210,39 @@ function rowFor(rows, o) {
   const r = rows.find((x) => x && x.by && x.by.slot === slot && x.by.id === o.offer);
   if (!r || !(o.leads || []).includes(r.by.lead) || !B.authorGenuine(r.by, r.by.lead)) return null; /* plant:au-lead-known */
   return r.by.team === o.team && r.by.rt === o.rt && r.by.author.public === o.open.public && r.by.author.box === o.box.public ? r : null;
+}
+/**
+ * One look at what a team's leader passed on to this author under `o.offer`, and the author's answers left there. `o` as sendAuthored's, with `box` this key's
+ * own {public, secretKey}, `known` and `answers` as src/authored-passed.mjs dueTo gives them. {ok: true, here: [id], got: [{id, sha, item}], told: [id]}: an
+ * item is taken only under that leader's own signature of its very text, so none the server made or changed is ever shown. {ok: false} says nothing of any.
+ */
+async function passedLook(o) {
+  const C = Engine.relayRules().core, s = await authorHello(o), row = s.ok ? rowFor(s.authors, o) : null;
+  if (!row) return { ok: false, over: !s.ok ? s.why === "bad-signature" || s.why === "author-ended" : true };
+  const act = (body) => ask(o, "POST", "passed/item", { authorization: "Bearer " + s.session, "content-type": "application/json" }, Buffer.from(JSON.stringify(body)));
+  const here = s.passed.filter((m) => m && m.offer === o.offer && ID_RE.test(String(m.id))).map((m) => m.id), out = { ok: true, here, got: [], told: [] };
+  /* The hash the list names is a reason to fetch and no more: what was fetched is held to the leader's signature below. */
+  const now = new Map(s.passed.filter((m) => m).map((m) => [m.id, m.sha]));
+  for (const a of o.answers || []) {
+    if (!here.includes(a.id) || now.get(a.id) !== a.sha) continue; /* plant:pa-answer-now */
+    const r = await act({ id: a.id, said: a.answer, sig: crypto.sign(null, C.passedAnswerBytes(o.rt, o.offer, a.id, a.sha, a.answer), o.open.privateKey).toString("hex") });
+    /* Answered already, on this author's other computer or before an answer was lost: it is over either way. */
+    if (r.status === 200 || r.why === "superseded") out.told.push(a.id);
+  }
+  for (const id of here) {
+    if ((o.known || []).some((k) => k.id === id && k.sha === now.get(id))) continue; /* plant:pa-fetch-new */
+    const r = await act({ id });
+    if (r.status !== 200 || !r.json || typeof r.json.ct !== "string") continue;
+    const sum = sha(r.json.ct);
+    if (!signedBy(row.by.lead, C.passedItemBytes(o.rt, o.offer, id, sum), r.json.by)) continue; /* plant:pa-lead-signed */
+    const item = openItem(r.json.ct, row.by, id, o.catalog, o.box.secretKey);
+    if (item && item.to) out.got.push({ id, sha: sum, item });
+  }
+  return out;
+}
+const PUB_SPKI = Buffer.from("302a300506032b6570032100", "hex");
+function signedBy(pub, bytes, sig) {
+  try { return /^[0-9a-f]{128}$/.test(String(sig)) && crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.concat([PUB_SPKI, Buffer.from(pub, "hex")]), format: "der", type: "spki" }), Buffer.from(sig, "hex")); } catch { return false; }
 }
 /** A refusal of the team's server in the row's own word; an answer without one is no answer. */
 const REFUSED_AS = { "not-enrolled": "leader", "author-ended": "leader", epoch: "leader", "team-lapsed": "licence", revoked: "licence", capped: "licence", "trial-over-paid": "licence",
@@ -250,4 +284,4 @@ async function sendAuthored(o) {
   return { ok: false, why: "refused" };
 }
 
-export { authorFile, readBook, writeBook, dropBook, booksOf, keepRevision, keepAsks, openedText, standing, choices, copyable, permission, permissionsNow, signedByLead, authorHello, rowFor, sendAuthored };
+export { authorFile, readBook, writeBook, dropBook, booksOf, keepRevision, keepAsks, openedText, standing, choices, copyable, permission, permissionsNow, signedByLead, authorHello, rowFor, passedLook, sendAuthored };

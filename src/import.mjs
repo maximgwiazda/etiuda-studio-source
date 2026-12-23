@@ -674,10 +674,6 @@ async function importCsv(opts) {
       note("error", noteOf("the column {NAME} is headed {CODE} and reads as {READS}; the header"
         + " was kept, so either the heading or the content is wrong and only a person can say"
         + " which", { NAME: quoted(header), CODE: code, READS: said.verdict }));
-    /* A reply with no primary text is the engine's own error, said by its checks; any other language is optional. */
-    if (header && filled && filled < t.rows.length && code !== primary)
-      note("warning", noteOf("Replies with no {LANG} text: {N} of {TOTAL}. They can be published as they are.",
-        { LANG: code.toUpperCase(), N: t.rows.length - filled, TOTAL: t.rows.length }), code);
     return { code, column: header, rows: filled, detected: said.verdict,
              why: said.why, override: o.primary && code === primary ? "primary given by hand"
                : (readAs && code === primary ? "primary read from the text" : null) };

@@ -20,7 +20,7 @@
  *   clean:    1 ["warning"]
  *   dupid:    2 ["warning","error"]
  *   orphan:   2 ["warning","warning"]
- *   missing:  3 ["warning","warning","awaiting"]
+ *   missing:  2 ["warning","awaiting"]
  *   encoding: 3 ["warning","warning","note"]
  *   oneLang:  2 ["warning","awaiting"]
  *   f10a:     4 ["warning","warning","note","awaiting"]
@@ -909,7 +909,7 @@ async function rule3() {
     clean: ["warning"],
     dupid: ["warning", "error"],
     orphan: ["warning", "warning"],
-    missing: ["warning", "warning", "awaiting"],
+    missing: ["warning", "awaiting"],
     encoding: ["warning", "note"],
     oneLang: ["warning", "awaiting"],
     f10a: ["warning", "warning", "note", "awaiting"],

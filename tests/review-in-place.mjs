@@ -266,7 +266,7 @@ async function main(argv) {
     Q.S.section = "proposals";
     const o = await S.openProposal(c.dir, west2, { lang: "en" });
     Q.S.rv.open = o;
-    Q.S.stack = { refused: {} };
+    Q.S.stack = { refused: {}, passing: new Set() };
     const of = (id) => o.changes.find((x) => x.id === id && x.scope === "card") || {};
     const body = (id) => plain(Q.__get("stkRowBody")(of(id)));
     const asRow = (id) => { const x = of(id), v = Q.__get("rvSides")(x); return { op: x.op, was: v.was, becomes: v.becomes }; };

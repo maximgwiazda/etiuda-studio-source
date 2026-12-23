@@ -264,8 +264,6 @@
     "Sheets not read: {NAMES}.": "Pominięte arkusze: {NAMES}.",
     "Replies with no category in the file: {N}. They are in \"No category\".":
       "Odpowiedzi bez kategorii w pliku:\u00a0{N}. Są w kategorii „Bez kategorii”.",
-    "Replies with no {LANG} text: {N} of {TOTAL}. They can be published as they are.":
-      "Odpowiedzi bez tekstu w języku {LANG}:\u00a0{N}\u00a0z\u00a0{TOTAL}. Można je opublikować w tej postaci.",
     "Rows {A} and {B} hold the same reply.": "Wiersze\u00a0{A}\u00a0i\u00a0{B}\u00a0zawierają tę samą odpowiedź.",
     "Similar replies: {N}.": "Podobne odpowiedzi:\u00a0{N}.",
     "Too many replies to look for similar ones. Identical ones were checked.":
@@ -1509,10 +1507,11 @@
     /* THE TOUR'S FURNITURE, EIGHT PAIRS (board 720), from the desk's tour so the two read alike.
        Five are the engine's at the pin, checked with
            grep -o '"Skip tour":"[^"]*"' engine/pinned/src/modules/ui-lang.js
-       and the same for Next, Finish, Back and Not now; the counter, "New here?" and "Show tour"
+       and the same for Next, Finish, Back and Not now; the count's two, "New here?" and "Show tour"
        are not on the pin (the desk's menu says "Show tour…"), so those three are Studio's own.
        The 30 steps' words below are the designer's, in both languages. */
-    "Tour {N} / {TOTAL}": "Przewodnik {N} / {TOTAL}",
+    "{N} of {OF}": "{N}\u00a0z\u00a0{OF}",
+    "Step {N} of {OF}": "Krok\u00a0{N}\u00a0z\u00a0{OF}",
     "Skip tour": "Pomiń przewodnik",
     "Next": "Dalej",
     "Finish": "Zakończ",
@@ -2857,6 +2856,52 @@
       "plik zmienił się od czasu podglądu, więc nic z niego nie trafiło; wybrany jeszcze raz pokaże, co zawiera teraz",
     /* An Undo whose proposal file is gone from the catalog. Words: placeholder. */
     "{P} is no longer there, so this change cannot be undone": "Nie ma już pliku {P}, więc tej zmiany nie można cofnąć",
+    "This catalog is written by somebody else, so a change to it cannot be accepted here.":
+      "Ten katalog pisze ktoś inny, więc nie można tu przyjąć w nim zmiany.",
+    "This answer has already been sent, so it cannot be undone.":
+      "Ta odpowiedź została już wysłana, więc nie można jej cofnąć.",
+    "Pass on": "Przekaż autorowi",
+    "Passed on to the author": "Przekazane autorowi",
+    "With the author": "U autora",
+    "Accepted by the author": "Autor przyjął",
+    "Accepted in part by the author": "Autor przyjął część zmian",
+    "Rejected by the author": "Autor odrzucił",
+    "Changed by the author": "Autor zmienił",
+    "Left as it is by the author": "Autor zostawił bez zmian",
+    "Came back unanswered": "Wróciło bez odpowiedzi",
+    "Came back, answer not known": "Wróciło, odpowiedź nieznana",
+    "Undone. This is no longer open, so it does not wait here again.":
+      "Cofnięto. Ta sprawa nie jest już otwarta, więc nie będzie tu ponownie czekać.",
+    "Passed on by other teams' leaders": "Przekazane przez liderów innych zespołów",
+    "{FILE} could not be read, so what was passed on may be missing here or shown as still waiting.":
+      "Nie udało się odczytać pliku {FILE}, więc przekazane sprawy mogą być tu niewidoczne albo pokazane jako nadal czekające.",
+    "Passed on to the author: {TITLE}": "Przekazano autorowi: {TITLE}",
+    "Taken back: {TITLE}": "Wycofano: {TITLE}",
+    "Etiuda's servers did not answer, so nothing was passed on. Try again in a moment.":
+      "Serwery Etiudy nie odpowiedziały, więc nic nie zostało przekazane. Należy spróbować ponownie za chwilę.",
+    "Etiuda's servers did not answer, so this is still with the author. Try again in a moment.":
+      "Serwery Etiudy nie odpowiedziały, więc to nadal czeka u autora. Należy spróbować ponownie za chwilę.",
+    "The author has already answered, so this cannot be taken back.":
+      "Autor już odpowiedział, więc nie można tego wycofać.",
+    "The author no longer sends this catalog to the team, so nothing was passed on.":
+      "Autor nie wysyła już tego katalogu zespołowi, więc nic nie zostało przekazane.",
+    "The revision this belongs to is not on this computer, so it cannot be passed on from here.":
+      "Na tym komputerze nie ma wersji, której to dotyczy, więc nie można tego stąd przekazać.",
+    "This has changed since it was shown, so nothing was passed on. The current text is shown now.":
+      "Treść zmieniła się po wyświetleniu, więc nic nie zostało przekazane. Teraz widać aktualną.",
+    "This is too large to pass on.": "Treść jest zbyt długa, aby ją przekazać.",
+    "This cannot be passed on.": "Tego nie można przekazać.",
+    "Etiuda's servers refused this, so nothing was passed on.": "Serwery Etiudy odmówiły przyjęcia, więc nic nie zostało przekazane.",
+    "Etiuda's servers refused this, so it is still with the author.": "Serwery Etiudy odmówiły wycofania, więc to nadal czeka u autora.",
+    "The record of what was passed on could not be read, so nothing was changed.": "Nie udało się odczytać zapisu przekazanych spraw, więc niczego nie zmieniono.",
+    "Flags passed on: {N} of {M}. The others still wait here and can be passed on later.":
+      "Przekazane zgłoszenia: {N} z {M}. Pozostałe nadal tu czekają i można je przekazać później.",
+    "Etiuda's servers hold as much from this team as they can at one time, so nothing was passed on. Try again in a few days.":
+      "Serwery Etiudy przechowują już tyle spraw tego zespołu, ile mogą naraz, więc nic nie zostało przekazane. Należy spróbować ponownie za kilka dni.",
+    "Too much already waits for this author. This can be passed on once they have answered some of it.":
+      "U tego autora czeka już zbyt wiele spraw. Tę będzie można przekazać, gdy odpowie na część z nich.",
+    "The team's file has grown past {N} MB, more than Etiuda reads, so this change was not saved.":
+      "Plik zespołu przekroczył {N} MB, a większego Etiuda nie odczyta, więc tej zmiany nie zapisano.",
     "Studio no longer remembers this change, so it cannot be undone":
       "Studio nie pamięta już tej zmiany, więc nie da się jej cofnąć",
     "the catalog has changed since, so this change can no longer be undone":
@@ -3520,6 +3565,11 @@
     "rejected: {N}": "odrzucone:\u00a0{N}",
     "left as they are: {N}": "bez zmian:\u00a0{N}",
     "Nothing waits for you.": "Nic nie czeka na decyzję.",
+    "Changes the team suggests and replies it says are wrong are shown here.": "Tu pojawiają się zmiany proponowane przez zespół i zgłoszone odpowiedzi.",
+    "{PERSON} writes this catalog, so only they can accept a change to it.": "Autor: {PERSON}. Zmianę w tym katalogu może przyjąć tylko autor.",
+    "{PERSON} no longer sends this catalog, so a change to it cannot be accepted.": "Autor: {PERSON}. Nowe wersje tego katalogu już nie przychodzą, więc nie można przyjąć w nim zmiany.",
+    "The author no longer sends this catalog, so a change to it cannot be accepted.": "Autor nie wysyła już nowych wersji tego katalogu, więc nie można przyjąć w nim zmiany.",
+    "Somebody else writes this catalog, so only they can accept a change to it.": "Ten katalog pisze ktoś inny. Zmianę może w nim przyjąć tylko autor.",
     "Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here.": "Tu pojawiają się zmiany proponowane przez zespół, zgłoszone odpowiedzi, odpowiedzi z importu i to, co znajdzie Studio.",
     "Everything is decided.": "Wszystko rozstrzygnięte.",
     "Left for later": "Na później",
@@ -3691,6 +3741,8 @@
     "Reply title": "Tytuł odpowiedzi",
     "Enter keeps the name, Esc leaves it as it was.": "Enter zatwierdza nazwę, Esc zostawia ją bez zmian.",
     "Removed “{NAME}”. Its folder goes to the Recycle Bin.": "Usunięto „{NAME}”. Folder katalogu trafi do Kosza.",
+    "Removed “{NAME}”. Its folder goes to the Recycle Bin, and other leaders' teams stop receiving the catalog. Restoring the folder does not start that again.":
+      "Usunięto „{NAME}”. Folder katalogu trafi do Kosza, a zespoły innych liderów przestaną otrzymywać ten katalog. Przywrócenie folderu tego nie wznowi.",
     "“{NAME}” is back.": "Katalog „{NAME}” wrócił na listę.",
     "{NAME} could not be moved to the Recycle Bin, so it stays where it is.":
       "Nie udało się przenieść katalogu {NAME} do Kosza, więc został na miejscu.",

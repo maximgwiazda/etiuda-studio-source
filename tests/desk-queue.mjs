@@ -507,7 +507,7 @@ async function main(argv) {
      same of the stack's (stkFrom, the name a file's accepted rows are attributed to). */
   await leg("dq6a the stack attributes a desk's file to the name the desk goes by, and a name typed is kept", async () => {
     const { page } = loadPage({ api: {} });
-    page.S.stack = { from: {} };
+    page.S.stack = { from: {}, passing: new Set() };
     const stkFrom = page.__get("stkFrom");
     const first = stkFrom(page.S.stack, "desk.ec", { deskName: "Front desk", importedFrom: null, name: "desk.ec" });
     page.S.stack.from["desk.ec"] = "Typed by hand";
@@ -526,7 +526,7 @@ async function main(argv) {
   await leg("dq6c the stack starts a nameless desk's attribution from nothing, neither its file's name nor its id, and a"
     + " file with no desk from its name as before", async () => {
     const { page } = loadPage({ api: {} });
-    page.S.stack = { from: {} };
+    page.S.stack = { from: {}, passing: new Set() };
     const stkFrom = page.__get("stkFrom");
     return stkFrom(page.S.stack, "k.ec", { deskName: "", desk: { id: "k-0123456789abcdef", name: "" }, importedFrom: null, name: "k.ec" }) === ""
       && stkFrom(page.S.stack, "plain.ec", { importedFrom: null, name: "plain.ec" }) === "plain.ec";

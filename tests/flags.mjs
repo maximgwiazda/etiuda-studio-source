@@ -197,7 +197,7 @@ function runPinnedSettleFlags(editionDoc, deskFlags) {
   const layer = { Flags: JSON.stringify(deskFlags), FlagEnds: "{}" };
   const body = v2Src + "\n" + cfSrc + "\nreturn { catalogFromV2, settleFlags, readEnds };";
   /* the module reads and writes the layer in view through storage.js (lsGet, lsSet, lsDel under eLayer()); the layer here is "" */
-  const fn = new Function("lsGet", "lsSet", "lsDel", "eLayer", "cardFieldKey", "cardLang", "findCard", "eHasBranch", "eBranchReach", "hooks",
+  const fn = new Function("lsGet", "lsSet", "lsDel", "eLayer", "cardFieldKey", "cardLang", "findCard", "eHasBranch", "eBranchReach", "hooks", "eTeamSaid", "eLayers", "layerNsOf",
     body);
   const mod = fn(
     (k) => (Object.prototype.hasOwnProperty.call(layer, k) ? layer[k] : null),
@@ -212,7 +212,8 @@ function runPinnedSettleFlags(editionDoc, deskFlags) {
     () => null,
     () => true,
     () => true,
-    { scheduleDeskBranch: () => {}, rebuildCards: () => {} }
+    { scheduleDeskBranch: () => {}, rebuildCards: () => {} },
+    () => ({ leads: [], catalogs: null, answers: [] }), () => [], () => ""
   );
   const runtimeCat = mod.catalogFromV2(editionDoc);
   const moved = mod.settleFlags(runtimeCat, editionDoc);
@@ -304,7 +305,7 @@ async function main(argv) {
     page.S.screen = "project";
     page.S.section = "proposals";
     page.S.rv = page.rvState(clone(listedOn));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {} };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), passing: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {} };
     page.paintRail();
     page.paintDiscs();
     page.paintProposalList();
@@ -469,7 +470,7 @@ async function main(argv) {
     page.S.open = await S.openProject(p.dir);
     page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
     page.S.rv = page.rvState(clone(listedOn));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {} };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), passing: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {} };
     const rcOn = page.__get("reviewCount")();
     const gathered = page.__get("stkGather")();
 
@@ -760,7 +761,7 @@ async function main(argv) {
     page.S.screen = "project";
     page.S.section = "cards";
     page.S.rv = page.rvState(clone(listed));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), passing: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
     page.S.stack.items = items;
     const record = page.__get("stkRecord");
@@ -1007,7 +1008,7 @@ async function main(argv) {
     page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
     page.S.screen = "project";
     page.S.rv = page.rvState(clone(listed));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), passing: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
     const SAID = "This reply has changed since it was flagged.";
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
@@ -1043,7 +1044,7 @@ async function main(argv) {
     page.S.screen = "project";
     page.S.section = "cards";
     page.S.rv = page.rvState(clone(listed));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), passing: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
     page.S.stack.items = items;
     const record = page.__get("stkRecord");

@@ -24,8 +24,12 @@
  *         what goes back; an administrator stops the catalog on every team in Settings
  *   cp16  that leader makes a copy of their own from the row, no catalog open, and it opens; the row then opens that copy; there is none to make
  *         before a revision has come or once the offer is over, and the author and the leader are each told of it before they answer
- *   cp17  a leader invited to another team reads it once in a bubble under the menu and in Settings: who, to which team, until when, that the desk stays,
+ *   cp20  a leader invited to another team reads it once in a bubble under the menu and in Settings: who, to which team, until when, that the desk stays,
  *         what the other leader can do instead and who can remove the role; Close leaves the row, Decline takes both away, and one found to be over says so
+ *   cp19  what a leader of another team passed on, as its author has it in Review
+ *   cp18  what that leader passes on to the author: the press, no answer, the row with the author and its Undo, the author's answer, and what came back
+ *   cp17  that leader, with no catalog of their own, opens the author's catalog from its row on the Overview, which counts what waits in it: Review and
+ *         Statistics alone, each change with Reject and no Accept by press or key, a flag with Leave as it is alone, and who writes it said once
  * CATALOG_TEAMS_SHOTS=<folder> writes the states, and adds no check.
  */
 import "./licensed-env.mjs";
@@ -78,6 +82,7 @@ const PEOPLE = ["Ada Birch", "Ben Quay", "Cleo Marsh", "Dev Rowe", "Eve Lind", "
 const team = (i, on, computers) => ({ id: id(i), name: NAMES[i], sealed: true, led: true, relay: { rt: "0".repeat(32) }, catalogs: on ? [CAT] : [], projects: on ? [{ id: CAT, dir, name: "Harbour Lamps", rev: REV }] : [],
   teammates: Array.from({ length: computers }, (_, k) => ({ id: "k-" + (i * 100 + k).toString(16).padStart(16, "0"), name: PEOPLE[k % PEOPLE.length], admitted: true,
     catalog: { title: "Harbour Lamps", rev: k * 5 < computers * 3 || i === 0 ? NEXT : REV, foreign: false, current: true } })) });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const row = (i, more) => Object.assign({ team: id(i), relay: true, rev: REV, owed: false, why: "", folder: "C:/u/relay/" + "a".repeat(32), keyId: "k1" }, more || {});
 /** `on` the teams' rows, `led` how many teams are led, `answer` what a publish says of each team. */
 function world(on, led, more) {
@@ -110,7 +115,12 @@ async function open(w, o) {
     window.STUDIO = new Proxy({
       host: async () => ({ version: "0.1.0", lang, uiLang: lang, tabs: w.tabs ? { open: w.tabs.map((d) => ({ dir: d, name: "Harbour Lamps", rev: 1 })), on: "" } : undefined, theme: "light", signIn: ["microsoft"], tour: { offered: true, taken: true, at: 0 } }),
       baseTake: async (team, catalog) => { window.CALLS.push(["baseTake", String(team), String(catalog)]); if (w.copyNo) return { error: w.copyNo }; w.projects.push(w.copy.row); return Object.assign({ error: null }, copy(w.copy.opened)); },
-      projects: async () => ({ root: "C:/studio", projects: copy(w.projects), sample: "" }),
+      projects: async () => ({ root: "C:/studio", projects: copy(w.projects), authored: copy(w.authored || []), sample: "" }), reviewCount: async () => copy(w.count || { error: "none" }),
+      proposalDecide: async (...a) => { window.CALLS.push(["decide", ...a]); return { error: null, ok: true, applied: [], rejected: Object.keys(a[2]), pending: [], decidedTo: null, answer: "a1" }; },
+      passOn: async (...a) => { window.CALLS.push(["passOn", ...a]); if (w.passWaits) await new Promise((r) => (window.GO = (window.GO || []).concat([r]))); if (w.passNo) { const said = { frame: w.passNo, vars: {} }; w.passNo = ""; return { error: said.frame, said }; } Object.assign(w, w.after); return { error: null, ok: true, ids: ["i1"] }; },
+      passBack: async (...a) => { window.CALLS.push(["passBack", ...a]); Object.assign(w, w.before); return { error: null, ok: true }; },
+      answerUndo: async () => ({ error: null, undone: true, file: null, withdrawn: true }),
+      flagKeep: async (...a) => { window.CALLS.push(["keep", ...a]); return { error: null, ok: true, settled: 1, answer: "a2" }; },
       open: async () => copy(w.opened), teams: async () => ({ teams: copy(w.teams) }), publishPlan: async () => copy(w.plan),
       licence: async () => ({ error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft"], account: "iga@example.test", accountName: "Iga Northfield", holdsLicence: true }),
       desks: async () => (w.desks ? copy(w.desks) : { error: "asked for a team by a catalog on several" }),
@@ -257,7 +267,8 @@ await leg("cp6", async () => {
   const place = await p.evaluate(() => window.CALLS.find((c) => c[0] === "publish")[1].coverFolder), cancel = await p.$eval("#prCancel", (b) => b.hidden);
   check(title === "Revision " + NEXT + " is published to 2 of 3 teams" && line === "Studio sends it to the remaining team by itself. This window can be closed." && head === "Where it went"
     && went[0] === "Evening team not sent yet The folder cannot be reached just now. Studio tries again by itself." && went[2] === "Harbour team 12 of 12", "cp6 the team without it first, with its reason, and the title counts", [title, line, head, went]);
-  check(after[0] === before[0] && after[1] === before[1] && after[2] === "Close" && cancel && note === "The reply on broken glass is new." && tab === "rev " + NEXT && new RegExp("^12 replies went out in rev " + NEXT).test(out) && place === "the place",
+  /* The date above has a width of its own each day, so an edge may round to the next pixel. */
+  check(Math.abs(after[0] - before[0]) <= 1 && Math.abs(after[1] - before[1]) <= 1 && after[2] === "Close" && cancel && note === "The reply on broken glass is new." && tab === "rev " + NEXT && new RegExp("^12 replies went out in rev " + NEXT).test(out) && place === "the place",
     "cp6 Close stands where Confirm stood, the note beside it as text, the tab on the new revision", [before, after, cancel, note, tab, out, place]);
   await p.close();
 });
@@ -427,6 +438,118 @@ await leg("cp15", async () => {
   }
 });
 
+await leg("cp17", async () => {
+  const AT = "C:/u/authored/" + id(0) + "/tide-tables", FILE = "C:/u/relay/desks/k-1/Tide.ec", card = opened.draft.cards.find((c) => c.id === first);
+  const change = (n, path, was, becomes) => ({ key: "card:" + n + ":" + path, op: "change", scope: "card", kind: "card", id: n, path, title: "Opening, again", was, becomes, decided: false, conflict: false, fingerprint: "p" + path, goes: true, also: null, cardLang: "en", origLang: "en", from: was, to: becomes });
+  const rows = [change(first, "body.en", "Thank you for writing.", "Thank you for writing to us.")], second = opened.draft.cards[1].id;
+  const w = () => Object.assign(world([], 1), { projects: [], authored: [{ dir: AT, id: "tide-tables", name: "Tide tables", rev: 5, edition: "2026-12-20", team: id(0), author: "Marta Quill", ended: "" }], count: { error: null, files: 1, flags: 1, findings: 0, drafts: 0 },
+    opened: Object.assign({}, opened, { dir: AT, name: "Tide tables", lint: { errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [] }, project: { id: "tide-tables", rev: 5, edition: "2026-12-20", teams: [row(0)], author: { name: "Marta Quill", offer: OFFER } } }),
+    review: { error: null, inbox: "", flagsCounted: true, proposals: [{ file: FILE, name: "Tide.ec", ok: true, pending: 1, flags: 0, desk: { id: "k-1", name: "Dev Rowe" }, team: { id: id(0), name: NAMES[0] } }], flags: [{ card: second, title: "Opening 2", langs: ["en"], count: 1, notes: [{ name: "Ada Birch", note: "The day is wrong." }], f: ["f1"] }] },
+    files: { [FILE]: { error: null, ok: true, file: FILE, name: "Tide.ec", desk: { id: "k-1", name: "Dev Rowe" }, deskName: "Dev Rowe", team: { id: id(0), name: NAMES[0] }, notes: [], based: true, changes: rows, pending: rows.map((r) => r.key) } } });
+  for (const lang of ["en", "pl"]) for (const width of [1440, 900]) {
+    const en = lang === "en" && width === 1440, p = await open(w(), { lang, width, overview: true }), at = "leader-reads-" + lang + "-" + width;
+    await waitFor(p, "[data-in-author] .cc"); await settle(p); await shoot(p, at + "-overview");
+    const line = await said(p, "[data-in-author]"), disc = await p.$eval("#discReview b", (b) => b.textContent);
+    await press(p, "[data-in-author]"); await waitFor(p, "#stkList .rvw-row"); await settle(p); await shoot(p, at + "-review");
+    const rail = await list(p, "#rail a[data-v]"), by = await said(p, ".rvw-by"), keys = await p.$$eval("#stkList [data-act='stk-a']", (l) => l.map((b) => b.textContent.trim())), discs = await p.evaluate(() => ["#discNew", "#discImport", "#discPublish"].every((x) => document.querySelector(x).hidden));
+    if (!en) { await press(p, '#rail a[data-v="stats"]'); await settle(p); const wide = await p.evaluate(() => [...document.querySelectorAll("#main *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).length); check(!wide && by, "cp17 nothing of it runs past the window, " + lang + " " + width, wide); await p.close(); continue; }
+    check(/^Tide tables Review: 2 rev 5$/.test(line) && disc === "2", "cp17 the author's catalog stands on the Overview of a leader with none of their own, with what waits in it", [line, disc]);
+    check(rail.join("|") === "Review 2|Statistics" && discs, "cp17 it opens with Review and Statistics alone, and no way to write, import or publish", [rail, discs]);
+    check(by === "Marta Quill writes this catalog, so only they can accept a change to it." && keys.map((k) => k.replace(/^[ARS](?=[A-Z])/, "")).join() === "Pass on,Reject,Pass on,Leave as it is,Later", "cp17 a change offers Pass on and Reject, a flag Pass on and Leave as it is, nothing accepts either, and the page says who writes it", [by, keys]);
+    await p.keyboard.down("Shift"); await p.keyboard.press("A"); await p.keyboard.up("Shift"); await settle(p);
+    const none = (await p.evaluate(() => window.CALLS)).filter((c) => c[0] === "decide");
+    await p.evaluate(() => [...document.querySelectorAll("#stkList [data-act='stk-a']")].find((b) => /Reject/.test(b.textContent)).click()); await settle(p);
+    const did = (await p.evaluate(() => window.CALLS)).filter((c) => c[0] === "decide");
+    check(!none.length && did.length === 1 && Object.values(did[0][3]).join() === "reject", "cp17 no key accepts it, and one press puts it aside", [none, did]);
+    await press(p, '#rail a[data-v="stats"]'); await settle(p); await shoot(p, at + "-stats");
+    check(/Statistics/.test(await said(p, "#main h1")), "cp17 Statistics opens beside it"); await p.close();
+  }
+  /* PASS ON: what the page asks, what it says of each answer, and where the row stands then. */
+  const flagRow = w().review.flags[0], fileNow = (state) => ({ [FILE]: Object.assign({}, w().files[FILE], { changes: rows.map((r) => Object.assign({}, r, state ? { decided: true, passed: { id: "i1", state, at: 1 } } : {})), pending: [] }) });
+  const reviewNow = (state, flag) => ({ error: null, inbox: "", flagsCounted: true, proposals: [Object.assign({}, w().review.proposals[0], state ? { pending: 0, passed: [state] } : {})], flags: flag ? [] : [flagRow], ...(flag ? { passedFlags: [{ card: second, count: 1, f: ["f1"], ids: ["i2"], state: flag }] } : {}) });
+  const lines = (p) => p.$$eval("#stkList .rvw-g", (gs) => gs.map((g) => g.querySelector("h2").textContent.trim() + ": " + [...g.querySelectorAll(".rvw-row")].map((r) => (r.querySelector(".rvw-said") || { textContent: "waits" }).textContent.trim() + (r.querySelector(".rvw-link") ? " +Undo" : "")).join("; ")));
+  const NO = "Etiuda's servers did not answer, so nothing was passed on. Try again in a moment.";
+  for (const lang of ["en", "pl"]) for (const width of [1440, 900]) {
+    const en = lang === "en" && width === 1440, first1 = w(), p = await open(Object.assign(first1, { passNo: NO, before: { review: first1.review, files: first1.files }, after: { review: reviewNow("with"), files: fileNow("with") } }), { lang, width, overview: true }), at = "leader-passes-" + lang + "-" + width;
+    await waitFor(p, "[data-in-author] .cc"); await press(p, "[data-in-author]"); await waitFor(p, "#stkList .rvw-row"); await settle(p);
+    const passes = () => p.evaluate(() => document.querySelector('#stkList [data-key^="row:"] [data-a="pass"]').click());
+    await passes(); await settle(p);
+    const no = await said(p, "#stkList .rvw-row.hand"), stays = await lines(p); await shoot(p, at + "-refused");
+    await (en ? p.keyboard.press("a") : passes()); await settle(p);
+    const asked = (await p.evaluate(() => window.CALLS)).filter((c) => c[0] === "passOn"), on = await lines(p), waits = await said(p, "#stkLede"); await shoot(p, at + "-with");
+    if (!en) { const wide = await p.evaluate(() => [...document.querySelectorAll("#main *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).length); check(!wide && (lang === "en" || !on.some((l) => /author|Passed|With/.test(l))), "cp18 passed on, nothing of it runs past the window or stays in English, " + lang + " " + width, [wide, on]); await p.close(); continue; }
+    check(no.includes(NO) && !/Not saved/.test(no) && stays.length === 2 && stays.every((l) => /: waits$/.test(l)), "cp18 with no answer the change stays where it was and says why", [no, stays]);
+    check(asked.length === 2 && JSON.stringify(asked[1][2]) === JSON.stringify({ file: FILE, seen: { [rows[0].key]: "pbody.en" } }) && on.length === 2 && on[1] === "Passed on to the author: With the author +Undo" && /1 decision waits/.test(waits), "cp18 passed on, the change stands under its own heading with the author, and waits no more", [asked, on, waits]);
+    await p.evaluate(() => document.querySelector('[data-act="stk-pass-back"]').click()); await settle(p);
+    const back = (await p.evaluate(() => window.CALLS)).filter((c) => c[0] === "passBack"), again = await lines(p);
+    check(back.length === 1 && JSON.stringify(back[0][2]) === '["i1"]' && again.length === 2 && again.every((l) => /: waits$/.test(l)), "cp18 Undo takes it back, and it waits for the leader again", [back, again]);
+    /* Two presses, the second before the first is answered: both are asked, each on its own row, and both rows say they are at work. */
+    await p.evaluate(() => { window.W.passWaits = true; window.CALLS.length = 0; });
+    const busy = () => p.$$eval("#stkList [data-act='stk-a']", (l) => l.filter((b) => b.getAttribute("aria-busy") === "true" && b.disabled).map((b) => b.getAttribute("data-key").split(":")[0]).join());
+    await passes(); const at1 = await busy(); await p.evaluate(() => document.querySelector('#stkList [data-key^="flag:"] [data-a="pass"]').click()); await shoot(p, at + "-busy");
+    const at2 = await busy(), both = (await p.evaluate(() => window.CALLS)).filter((c) => c[0] === "passOn").length;
+    await p.evaluate(() => { window.W.passWaits = false; window.GO.forEach((r) => r()); }); await settle(p);
+    check(at1 === "row" && at2 === "row,flag" && both === 2 && (await busy()) === "", "cp18 a second row is passed on while the first is still asked, and each shows it is at work", [at1, at2, both, await busy()]);
+    const heard = {};
+    for (const [state, flag] of [["yes", "no"], ["no", "yes"]]) {
+      await p.evaluate((r, f) => Object.assign(window.W, { review: r, files: f }), reviewNow(state, flag), fileNow(state));
+      await p.waitForFunction((want) => (document.querySelector("#stkList") || { textContent: "" }).textContent.includes(want), { timeout: 15000 }, state === "yes" ? "Accepted by the author" : "Rejected by the author").catch(() => {}); await settle(p);
+      heard[state] = await lines(p); await shoot(p, at + "-answered-" + state);
+    }
+    check(same(heard, { yes: ["Passed on to the author: Accepted by the author; Left as it is by the author"], no: ["Passed on to the author: Rejected by the author; Changed by the author"] }), "cp18 the author's answers are heard while the page is open, and none is taken back then", heard);
+    await p.evaluate((r, f) => Object.assign(window.W, { review: r, files: f }), reviewNow("part", "no"), fileNow("part"));
+    await p.waitForFunction(() => /in part/.test(document.querySelector("#stkList").textContent), { timeout: 15000 }).catch(() => {}); await settle(p); await shoot(p, at + "-answered-part");
+    check((await lines(p)).join() === "Passed on to the author: Accepted in part by the author; Left as it is by the author", "cp18 a change of which the author accepted some says so", await lines(p));
+    const byline = () => p.$eval(".rvw-by", (e) => !e.hidden), idle = await byline();
+    await p.evaluate((r, f) => Object.assign(window.W, { review: r, files: f }), Object.assign(reviewNow("", ""), { cameFlags: [{ card: second, late: true }], passedUnread: ["passed.json"] }), { [FILE]: Object.assign({}, w().files[FILE], { changes: rows.map((r) => Object.assign({}, r, { came: "late" })) }) });
+    await p.waitForFunction(() => document.querySelectorAll("#stkList [data-came]").length === 2, { timeout: 15000 }).catch(() => {}); await settle(p); await shoot(p, at + "-late");
+    check(await p.$$eval("#stkList [data-came]", (l) => l.map((x) => x.textContent).join()) === "Came back, answer not known,Came back, answer not known", "cp18 what the server let go too long after it was last read does not claim that nobody answered");
+    check(/^passed\.json could not be read, so what was passed on may be missing here or shown as still waiting\.$/.test(await said(p, "#stkList [data-unread]")), "cp18 a record of what was passed on that does not read is named in Review", await said(p, "#stkList [data-unread]"));
+    await p.evaluate((r, f) => Object.assign(window.W, { review: r, files: f }), Object.assign(reviewNow("", ""), { cameFlags: [second] }), { [FILE]: Object.assign({}, w().files[FILE], { changes: rows.map((r) => Object.assign({}, r, { came: true })) }) });
+    await p.waitForFunction(() => [...document.querySelectorAll("#stkList [data-came]")].filter((x) => /unanswered/.test(x.textContent)).length === 2, { timeout: 15000 }).catch(() => {});
+    check(await p.$$eval("#stkList [data-came]", (l) => l.map((x) => x.textContent).join()) === "Came back unanswered,Came back unanswered", "cp18 what came back unanswered waits again and says so");
+    check(idle === false && (await byline()) === true, "cp18 who writes the catalog is said over rows that wait, and not where none does", [idle, await byline()]);
+    await p.evaluate((r, f) => { document.querySelector('#stkList [data-key^="flag:"] [data-a="no"]').click(); Object.assign(window.W, { review: r, files: f }); }, Object.assign(reviewNow("with", ""), { flags: [] }), fileNow("with")); await settle(p);
+    const beside = await lines(p);
+    const could = await p.evaluate(() => document.querySelectorAll('#stkList [data-act="stk-unanswer"]').length);
+    await p.evaluate((r) => Object.assign(window.W, { review: r }), Object.assign(reviewNow("with", ""), { flags: [], flagsSent: ["f1"] }));
+    await p.waitForFunction(() => !document.querySelector('#stkList [data-act="stk-unanswer"]'), { timeout: 15000 }).catch(() => {});
+    check(could === 1 && beside.some((l) => /With the author/.test(l)) && !(await p.$('#stkList [data-act="stk-unanswer"]')), "cp18 an answer given beside what is with the author leaves that row in place, and offers no Undo once the team has received it", [could, beside]); await p.close();
+  }
+  const keysOf = async (more) => { const x = w(); more(x); const p = await open(x, { overview: true }); await waitFor(p, "[data-in-author] .cc"); await press(p, "[data-in-author]"); await waitFor(p, "#stkList .rvw-row"); await settle(p); const k = await p.$$eval("#stkList [data-act='stk-a']", (l) => l.map((b) => b.getAttribute("data-a")).filter((a) => a !== "later").join()); await p.close(); return k; };
+  const only = { "the author has stopped": await keysOf((x) => { x.opened.project.author.ended = 1; }), "no revision to compare": await keysOf((x) => { x.files[FILE].based = false; }), "a field that does not go": await keysOf((x) => { x.files[FILE].changes = [Object.assign({}, rows[0], { goes: false })]; }) };
+  check(same(only, { "the author has stopped": "no,no", "no revision to compare": "no,pass,no", "a field that does not go": "no,pass,no" }), "cp18 where it cannot go to the author, Pass on is not offered", only);
+  const x = w(); x.opened.project.author.ended = 1; const p = await open(x, { overview: true }); await waitFor(p, "[data-in-author] .cc"); await press(p, "[data-in-author]"); await waitFor(p, "#stkList .rvw-row"); await settle(p);
+  const saysNow = () => p.$eval(".rvw-by", (e) => (e.hidden ? "" : e.textContent)), over = await saysNow();
+  await p.evaluate(() => { window.W.review = Object.assign({}, window.W.review, { proposals: [], flags: [] }); }); await p.waitForFunction(() => !document.querySelector("#stkList .rvw-row"), { timeout: 15000 }).catch(() => {}); await settle(p);
+  check(over === "Marta Quill no longer sends this catalog, so a change to it cannot be accepted." && !(await p.$("#stkList .rvw-row")) && (await saysNow()) === "", "cp18 that the author has stopped is said over rows that wait, and not where none does", [over, await saysNow()]); await p.close();
+});
+/* What a leader of another team passed on, as its author has it: the rows of Review as any other's, under that leader's name and team. */
+await leg("cp19", async () => {
+  const IN = dir + "/inbox/passed-" + "1".repeat(32) + ".ec", c = opened.draft.cards[0].id, from = { id: id(5), name: "Quay team" };
+  const rows = [{ key: "card:" + c + ":body.en", op: "change", scope: "card", kind: "card", id: c, path: "body.en", title: "Opening, again", was: "Thank you.", becomes: "Thank you for writing.", decided: false, conflict: false, fingerprint: "p1", goes: true, also: null, cardLang: "en", origLang: "en", from: "Thank you.", to: "Thank you for writing." }];
+  for (const lang of ["en", "pl"]) {
+    const p = await open(Object.assign(world([row(0)], 1), { review: { error: null, inbox: dir + "/inbox", flagsCounted: true, proposals: [{ file: IN, name: "passed-1.ec", ok: true, pending: 1, flags: 0, desk: null, team: from, passedIn: { leader: "Iga Northfield" } }], flags: [{ card: opened.draft.cards[1].id, title: "Opening 2", desk: "Iga Northfield", team: from, langs: ["en"], count: 1, notes: [{ name: "Iga Northfield", team: from, note: "The day is wrong." }], f: ["f7"] }] },
+      files: { [IN]: { error: null, ok: true, file: IN, name: "passed-1.ec", desk: null, deskName: "", team: from, passedIn: { leader: "Iga Northfield" }, based: false, notes: [], changes: rows, pending: rows.map((r) => r.key) } } }), { lang });
+    await press(p, '#rail a[data-v="proposals"]'); await waitFor(p, "#stkList .rvw-row"); await settle(p); await shoot(p, "author-has-" + lang);
+    const text = await said(p, "#stkList"), acts = await p.$$eval('#stkList [data-key^="row:"] [data-act="stk-a"]', (l) => l.map((b) => b.getAttribute("data-a")).join()), asks = !!(await p.$("#stk .stk-from"));
+    if (lang === "en") check(/Iga Northfield suggests a change ?Quay team/.test(text) && /The day is wrong/.test(text) && /^yes,no/.test(acts) && !/passed-|\.ec/.test(text) && !asks, "cp19 the author has a passed change and flag under that leader's name and team, to accept or reject as any other", [text, acts, asks]);
+    else check(/Iga Northfield/.test(text) && !/suggests|passed-/.test(text), "cp19 and in Polish", text);
+    if (lang === "en") {
+      await p.evaluate(() => { document.querySelector('#stkList [data-key^="row:"] [data-a="no"]').click(); window.W.review = Object.assign({}, window.W.review, { proposals: [] }); }); await settle(p);
+      const could = await p.evaluate(() => document.querySelectorAll('#stkList [data-act="stk-unanswer"]').length), did = (await calls(p)).find((x) => x[0] === "decide");
+      await p.evaluate((f) => { window.W.review = Object.assign({}, window.W.review, { filesSent: [f] }); }, IN.split("/").pop());
+      await p.waitForFunction(() => !document.querySelector('#stkList [data-act="stk-unanswer"]'), { timeout: 15000 }).catch(() => {});
+      check(could === 1 && did && did[4] === "Iga Northfield" && !(await p.$('#stkList [data-act="stk-unanswer"]')), "cp19 it is decided as that leader's, and offers no Undo once the answer has gone", [could, did]);
+      await p.evaluate(() => { document.querySelector('#stkList [data-key^="flag:"] [data-a="no"]').click(); window.W.review = Object.assign({}, window.W.review, { flags: [] }); }); await settle(p);
+      await p.evaluate(() => { [...document.querySelectorAll('#stkList [data-act="stk-unanswer"]')].pop().click(); }); await settle(p); await shoot(p, "author-withdrawn");
+      const line = await said(p, "#undo"), seen = await p.$eval("#undo", (e) => !e.hidden && e.getClientRects().length > 0);
+      check(seen && /^Undone\. This is no longer open, so it does not wait here again\./.test(line) && !/Undo$/.test(line), "cp19 an answer undone after its leader took the text back says that nothing waits any more", [seen, line]);
+    }
+    await p.close();
+  }
+});
+
 await leg("cp16", async () => {
   const COPY = "C:/studio/Tide tables 2", led = (more) => [Object.assign({ team: id(0), catalog: "tide-tables", offer: OFFER, name: "Tide tables", author: "Marta Quill", rev: 5, back: 4, ended: null }, more || {})];
   const base = { heard: true, made: [], got: [], led: led(), teams: [{ team: OT, label: "Lighthouse team", leader: "Marta Quill" }] };
@@ -462,7 +585,7 @@ await leg("cp16", async () => {
   check(!some.length, "cp16 nothing is cut", some);
 });
 
-await leg("cp17", async () => {
+await leg("cp20", async () => {
   const W = { id: "f".repeat(32), name: "Marta Quill", label: "Lighthouse team", until: Date.UTC(2027, 0, 12, 12), owner: false, same: true, closed: false };
   const base = { heard: true, made: [], got: [], led: [], teams: [] }, on = (more, extra) => world([row(0)], 1, Object.assign({ offers: Object.assign({}, base, { waiting: [Object.assign({}, W, more)] }) }, extra));
   const some = [], cutIn = (p) => p.evaluate(() => Array.from(document.querySelectorAll("#invBub *, [data-row^=invite] *")).filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + ":" + e.textContent.slice(0, 50)));
@@ -472,35 +595,35 @@ await leg("cp17", async () => {
     await waitFor(p, "#invBub"); await settle(p); await shoot(p, "invited-bubble-" + lang);
     const bub = await said(p, "#invBub"), focus = await p.evaluate(() => !!document.activeElement.closest("#invBub")), at = await p.evaluate(() => { const b = document.querySelector("#invBub"), q = b.getBoundingClientRect(), m = document.querySelector("#btnMenu").getBoundingClientRect();
       return { shown: getComputedStyle(b).visibility === "visible" && getComputedStyle(b).opacity === "1", under: q.top >= m.bottom - 1 && q.top < m.bottom + 24, inside: q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight }; });
-    check(at.shown && at.under && at.inside, "cp17 the bubble hangs under the menu button, whole and in view", at);
+    check(at.shown && at.under && at.inside, "cp20 the bubble hangs under the menu button, whole and in view", at);
     if (en) check(bub === "Invitation to Lighthouse team From Marta Quill. Open until 12 Jan 2027. A team leader cannot join another team, so your desk stays on its present team. "
-      + "The inviting leader can offer your team a catalog instead. An administrator can remove the team leader role. Decline Close" && !focus, "cp17 the bubble says the whole of it, and takes no focus", bub);
-    else check(/^Zaproszenie do zespołu Lighthouse team Od: Marta Quill\. Zaproszenie ważne do/.test(bub) && /Odrzuć/.test(bub), "cp17 and in Polish", bub);
+      + "The inviting leader can offer your team a catalog instead. An administrator can remove the team leader role. Decline Close" && !focus, "cp20 the bubble says the whole of it, and takes no focus", bub);
+    else check(/^Zaproszenie do zespołu Lighthouse team Od: Marta Quill\. Zaproszenie ważne do/.test(bub) && /Odrzuć/.test(bub), "cp20 and in Polish", bub);
     const gaps = await p.evaluate(() => { const q = (e) => e.getBoundingClientRect(), b = document.querySelector("#invBub"), t = [...b.querySelectorAll("h3,.vb-out")].map(q), a = b.querySelector(".tour-actions"), k = q(a.querySelector(".btn"));
       return { between: t.slice(1).map((r, i) => Math.round(r.top - t[i].bottom)), above: Math.round(q(a).top - t[t.length - 1].bottom), below: Math.round(k.top - q(a).top - 1) }; });
-    check(new Set(gaps.between).size === 1 && gaps.above === gaps.below, "cp17 one gap from title to last line, and the line above the buttons has the same space on both sides", gaps);
+    check(new Set(gaps.between).size === 1 && gaps.above === gaps.below, "cp20 one gap from title to last line, and the line above the buttons has the same space on both sides", gaps);
     some.push(...await cutIn(p));
     await press(p, '#invBub [data-act="invite-close"]'); await settle(p);
     const gone = !(await p.$("#invBub")); await settings(p); await shoot(p, "invited-row-" + lang);
     const line = await said(p, '[data-row="invite-0"]'); const inks = await p.evaluate(() => [...document.querySelectorAll('[data-row="invite-0"] :is(small,.sx-sub .n)')].map((e) => getComputedStyle(e).color));
-    check(inks.length === 3 && new Set(inks).size === 1, "cp17 the row's three lines are all the grey of a row's small text", inks); some.push(...await cutIn(p));
-    if (en) check(gone && /^Invitation to Lighthouse team Decline From Marta Quill|^Invitation to Lighthouse team From Marta Quill/.test(line) && /Decline/.test(line) && (await calls(p)).some((c) => c[0] === "inviteSeen" && c[1] === W.id), "cp17 closed, it is not said again and its row stands in Settings", line);
+    check(inks.length === 3 && new Set(inks).size === 1, "cp20 the row's three lines are all the grey of a row's small text", inks); some.push(...await cutIn(p));
+    if (en) check(gone && /^Invitation to Lighthouse team Decline From Marta Quill|^Invitation to Lighthouse team From Marta Quill/.test(line) && /Decline/.test(line) && (await calls(p)).some((c) => c[0] === "inviteSeen" && c[1] === W.id), "cp20 closed, it is not said again and its row stands in Settings", line);
     await p.evaluate(() => { window.W.next = { offers: { waiting: [] } }; }); await press(p, '[data-row="invite-0"] [data-act="invite-decline"]'); await settle(p);
-    if (en) check(!(await p.$('[data-row="invite-0"]')) && (await calls(p)).filter((c) => c[0] === "inviteDecline" && c[1] === W.id).length === 1, "cp17 one press declines, and the row goes");
+    if (en) check(!(await p.$('[data-row="invite-0"]')) && (await calls(p)).filter((c) => c[0] === "inviteDecline" && c[1] === W.id).length === 1, "cp20 one press declines, and the row goes");
     await p.close();
   }
   const over = await open(on(null, { inviteNo: "This invitation is no longer open. The leader who sent it can send a new one.", inviteOver: true }), { overview: true });
   await waitFor(over, "#invBub"); await press(over, '#invBub [data-act="invite-decline"]'); await settle(over);
-  check(await said(over, "#invBub") === "Invitation to Lighthouse team This invitation is no longer open. The leader who sent it can send a new one. Close", "cp17 one found to be over says so with Close alone", await said(over, "#invBub"));
-  await press(over, '#invBub [data-act="invite-close"]'); await settle(over); check(!(await over.$("#invBub")), "cp17 and Close takes it away");
+  check(await said(over, "#invBub") === "Invitation to Lighthouse team This invitation is no longer open. The leader who sent it can send a new one. Close", "cp20 one found to be over says so with Close alone", await said(over, "#invBub"));
+  await press(over, '#invBub [data-act="invite-close"]'); await settle(over); check(!(await over.$("#invBub")), "cp20 and Close takes it away");
   const no = await open(on(null, { inviteNo: "Etiuda's servers did not answer." }), { overview: true });
   await waitFor(no, "#invBub"); await press(no, '#invBub [data-act="invite-decline"]'); await settle(no);
-  check(/stays on its present team/.test(await said(no, "#invBub")) && /did not answer\. Decline Close$/.test(await said(no, "#invBub")), "cp17 one that could not be sent keeps its words and its press", await said(no, "#invBub"));
+  check(/stays on its present team/.test(await said(no, "#invBub")) && /did not answer\. Decline Close$/.test(await said(no, "#invBub")), "cp20 one that could not be sent keeps its words and its press", await said(no, "#invBub"));
   const far = await open(on({ same: false, owner: true, name: null, label: null }), { overview: true }); await waitFor(far, "#invBub");
   check(await said(far, "#invBub") === "Invitation to another team Open until 12 Jan 2027. A team leader cannot join another team, so your desk stays on its present team. Decline Close",
-    "cp17 with no name, from another licence, to an owner: nothing that would not be true", await said(far, "#invBub"));
-  const shut = await open(on({ closed: true }), { overview: true }); await settle(shut); check(!(await shut.$("#invBub")), "cp17 one closed before is not said at the next start");
-  check(!some.length, "cp17 nothing is cut", some);
+    "cp20 with no name, from another licence, to an owner: nothing that would not be true", await said(far, "#invBub"));
+  const shut = await open(on({ closed: true }), { overview: true }); await settle(shut); check(!(await shut.$("#invBub")), "cp20 one closed before is not said at the next start");
+  check(!some.length, "cp20 nothing is cut", some);
 });
 
 await leg("cp12", async () => {
@@ -518,7 +641,7 @@ await leg("cp12", async () => {
 
 await browser.close(); server.close();
 if (errors.length) check(false, "the page threw nothing", errors.slice(0, 3)); else check(true, "the page threw nothing");
-const EXPECTED = 58;
+const EXPECTED = 86;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

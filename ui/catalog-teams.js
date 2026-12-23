@@ -149,10 +149,10 @@
   }
 
   /* ---- the publish window ---- */
-  /** What came from a person of one of the open catalog's teams, `said` with that team's name where the catalog is on several.
-      `team` is {id, name} or the id. */
+  /** What came from a person of one of the open catalog's teams, `said` with that team's name where the catalog is on several, or
+      where it is another leader's. `team` is {id, name} or the id. */
   function ctFrom(said, team) {
-    const id = team && typeof team === "object" ? team.id : team, on = ctRows(S.open).length > 1; /* plant:ct-from-several */
+    const id = team && typeof team === "object" ? team.id : team, t = ctTeam(id), on = ctRows(S.open).length > 1 || (Array.isArray(S.teams) && !(t && t.led !== false)); /* plant:ct-from-several */
     const name = on && id ? (ctTeam(id) ? ctName(id) : (team && team.name) || "") : "";
     return name ? (said ? said + " (" + name + ")" : name) : said || "";
   }

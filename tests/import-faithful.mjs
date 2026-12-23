@@ -604,8 +604,8 @@ async function legQuiet() {
   const gap = await read(put("i9", "gap.csv", csvOfRows([["Title", "Text_en", "Text_pl"], ["A", "One.", "Jeden."],
     ["B", "Two.", ""], ["C", "Three.", "Trzy."]])));
   const g = saidOf(gap);
-  check(g.includes("Replies with no PL text: 1 of 3. They can be published as they are.") && !g.some(x => /refuses/.test(x)),
-    "i9 a reply without the second language is said as publishable: " + JSON.stringify(g.filter(x => /text/i.test(x)).map(x => x.slice(0, 60))));
+  check(g.filter(x => /with no \S+ text/.test(x)).join() === "replies with no Polish text: 1 of 3. Only the primary language is required, so the catalog can be published as it is." && !g.some(x => /refuses/.test(x)),
+    "i9 a reply without the second language is said once, by the language's name, as publishable: " + JSON.stringify(g.filter(x => /text/i.test(x)).map(x => x.slice(0, 60))));
 }
 
 async function legTwice() {

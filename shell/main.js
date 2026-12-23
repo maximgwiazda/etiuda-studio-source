@@ -676,6 +676,15 @@ async function placeFor(home) {
 function projectPlace(dir, nameOnly) {
   try { return projectDir(dir, nameOnly); } catch { return null; }
 }
+/* A CATALOG SOMEBODY ELSE WRITES ON A TEAM LED HERE (src/authored-home.mjs) has a folder of its own in Studio's data, and Review and Statistics
+   read it as they read any catalog. Only their verbs take it; every other asks projectDir, which refuses it as a folder Studio does not list,
+   so nothing in it is edited, published, renamed or exported. */
+const { authoredAt } = require(path.join(ROOT, "src", "authored-place.cjs"));
+const authoredPlace = (dir) => authoredAt(path.join(app.getPath("userData"), "teams.json"), dir);
+function reviewDir(dir, nameOnly, opening) {
+  const other = authoredPlace(dir);
+  return other ? other.dir : projectDir(dir, nameOnly, opening); /* plant:ah-shell-place */
+}
 /* AN IMPORT'S TARGET IS EMPTY, OR A CATALOG THIS STUDIO LISTS. Empty is the importer's own
    choice. Anything the page names is confined the same way as a directory, and the absolute
    path is what the importer is given. */
@@ -1278,7 +1287,7 @@ const CLOSED_STOPPED = new Set([
   /* The archive's diff and rollback, the audit, publishing and statistics. */
   "studio:archive-story", "studio:diff", "studio:edition-restore", "studio:audit", "studio:publish-plan", "studio:publish", "studio:stats-span", "studio:stats",
   /* Proposals and flags. */
-  "studio:proposals", "studio:review-count", "studio:proposal-open", "studio:proposal-decide", "studio:proposal-revert", "studio:flag-keep", "studio:answer-undo",
+  "studio:proposals", "studio:review-count", "studio:proposal-open", "studio:proposal-decide", "studio:proposal-revert", "studio:flag-keep", "studio:answer-undo", "studio:pass-on", "studio:pass-back",
   /* A project's team, its desks, people and seats, and the relay licence's lapse notice, which names projects. */
   "studio:desks",
   "studio:policy-save", "studio:policy-copy", "studio:catalog-import", "studio:copy-import",
@@ -2139,11 +2148,11 @@ function confinedTabs(kept) {
   if (!raw || !Array.isArray(raw.open)) return raw;
   const open = [];
   for (const t of raw.open) {
-    const home = t && typeof t.dir === "string" ? projectPlace(t.dir, true) : null;
+    const other = t && typeof t.dir === "string" ? authoredPlace(t.dir) : null, home = other ? other.dir : t && typeof t.dir === "string" ? projectPlace(t.dir, true) : null;
     if (!home) continue;
     open.push(Object.assign({ dir: home, name: t.name, rev: t.rev }, typeof t.id === "string" && t.id ? { id: t.id } : {}));
   }
-  const onHome = typeof raw.on === "string" ? projectPlace(raw.on, true) : null;
+  const onHome = typeof raw.on === "string" ? (authoredPlace(raw.on) || {}).dir || projectPlace(raw.on, true) : null;
   const on = onHome && open.some((t) => pathsSame(t.dir, onHome)) ? onHome : "";
   return { open, on };
 }
@@ -2675,8 +2684,16 @@ answer("studio:projects", async () => guard(async () => {
   /* Studio's own folder, never yet found, has not gone missing: the first catalog makes it. */
   const s = readStore();
   if (listed && listed.made === false && !s.root && !s.folderFound && !testOnly("STUDIO_PROJECTS")) delete listed.made;
-  return listed;
+  /* What others write on the teams led here stands beside the leader's own catalogs, never among them; unread, it is left out of this answer alone. */
+  let authored = [];
+  try { authored = await authoredList(); }
+  catch (err) { process.stderr.write("studio  the catalogs others write here could not be read: " + String(err && err.message || err) + "\n"); }
+  return Object.assign(listed, { authored });
 }));
+async function authoredList() {
+  if (!(await worksNow())) return [];
+  return thread.call("authoredCatalogs", projectsRoot(), Object.assign(listOpts(), { teamKeys: (await teamsNow()).teamKeys, offers: offersNow ? offersNow.got : null }));
+}
 
 answer("studio:teams", async () => guard(async () => {
   const readNow = async () => thread.call("readAllTeams", withHere({
@@ -2795,6 +2812,8 @@ answer("studio:point-catalog", async (e, title, want) => guard(async () => {
 }));
 
 answer("studio:open", async (e, dir) => guard(async () => {
+  const other = authoredPlace(dir);
+  if (other) { await authoredList(); return thread.call("openProject", other.dir, withHere({ noStamp: true })); }
   const home = projectDir(dir, false, true), owes = holdOwes; /* plant:txic-open */
   if (!pathsSame(path.dirname(home), path.resolve(projectsRoot()))) holdPlaced(home, true);
   await bringBack(home);
@@ -2856,7 +2875,8 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
   if (!home) return { changes: null, checks: null, findings: null, damaged: false };
-  return thread.call("rowFacts", home);
+  /* `ends`: its removal ends the offers of it to other leaders' teams. */
+  return Object.assign(await thread.call("rowFacts", home), { ends: !!endsWith(home) }); /* plant:pa-removal-ends */
 }));
 
 /* THE IMPORT WIZARD'S THREE VERBS. Pick a file, plan what would happen, land it. The plan is a
@@ -2956,7 +2976,8 @@ const FLAGS_WAIT = "Answering flags waits for sign-in.";
 answer("studio:proposals", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT); /* plant:f5-proposals */
   await notPaused();
-  return thread.call("listProposals", projectDir(dir), withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(projectDir(dir)), key: await keyFileNow() }));
+  const home = reviewDir(dir);
+  return thread.call("listProposals", home, withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(home), key: await keyFileNow() }));
 }));
 
 /* What waits in a catalog's Review, in parts, for the Overview's cards: the same listing the Review reads and the same wait for sign-in, and
@@ -2964,14 +2985,14 @@ answer("studio:proposals", async (e, dir) => guard(async () => {
 answer("studio:review-count", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT);
   await notPaused();
-  const home = projectDir(dir), removed = await removedFor(home); /* plant:txic-review */
+  const home = reviewDir(dir), removed = await removedFor(home); /* plant:txic-review */
   return thread.call("reviewCounts", home, withHere({ teamKeys: (await teamsNow()).teamKeys, removed }));
 }));
 
 answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT);
   await notPaused();
-  const home = projectDir(dir);
+  const home = reviewDir(dir);
   return thread.call("openProposal", home, await proposalFile(home, file, true),
     withHere({ lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() }));
 }));
@@ -2990,7 +3011,7 @@ answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, see
   guard(async () => {
     await signInWaits(PROPOSALS_WAIT);
     await notPaused();
-    const home = projectDir(dir);
+    const home = reviewDir(dir);
     return thread.call("decideProposal", home, await proposalFile(home, file, true), decisions || {},
       String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow(), by: accountFullName(), seen: shownFingerprints(seen) }); /* plant:decide-seen-wall */
   }));
@@ -2999,13 +3020,55 @@ answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, see
 answer("studio:answer-undo", async (e, dir, id) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT);
   await notPaused();
-  return thread.call("undoAnswer", projectDir(dir), String(id || ""), { by: accountFullName() });
+  return thread.call("undoAnswer", reviewDir(dir), String(id || ""), { by: accountFullName() });
 }));
+
+/* AN AGENT'S CHANGE OR FLAG PASSED ON TO THE AUTHOR OF THE CATALOG, and taken back while they have not answered: only of a catalog somebody else writes on a team
+   led from here. A row is with the author only once the team's server said so; without its answer everything stays where it was. */
+const PASS_SAID = {
+  key: "The signing key does not open on this computer, so nothing was changed.",
+  record: "The record of what was passed on could not be read, so nothing was changed.",
+  unreached: "Etiuda's servers did not answer, so nothing was passed on. Try again in a moment.",
+  "back-unreached": "Etiuda's servers did not answer, so this is still with the author. Try again in a moment.",
+  answered: "The author has already answered, so this cannot be taken back.",
+  gone: "The author no longer sends this catalog to the team, so nothing was passed on.",
+  "author-ended": "The author no longer sends this catalog to the team, so nothing was passed on.",
+  base: "The revision this belongs to is not on this computer, so it cannot be passed on from here.",
+  changed: "This has changed since it was shown, so nothing was passed on. The current text is shown now.",
+  size: "This is too large to pass on.",
+  "blob-size": "This is too large to pass on.",
+  not: "This cannot be passed on.",
+  refused: "Etiuda's servers refused this, so nothing was passed on.",
+  "back-refused": "Etiuda's servers refused this, so it is still with the author.",
+  part: "Flags passed on: {N} of {M}. The others still wait here and can be passed on later.",
+  "passed-full": "Etiuda's servers hold as much from this team as they can at one time, so nothing was passed on. Try again in a few days.",
+  "recipient-full": "Too much already waits for this author. This can be passed on once they have answered some of it.",
+};
+async function passAsked(dir, act) {
+  await signInWaits(PROPOSALS_WAIT);
+  await notPaused();
+  const at = authoredPlace(reviewDir(dir));
+  if (!at || !relayRunner || typeof relayRunner.passOn !== "function") throw (await refusal()).refuse(PASS_SAID.not);
+  /* Looked at again whatever came of it: a press whose answer was lost may have reached the server. */
+  const r = await asTeamLead(at.team, () => act(at)).finally(() => { relaySync(); }); /* plant:pa-look-again */
+  if (r && r.ok === true) return r;
+  if (r && r.went) throw (await refusal()).refuse(PASS_SAID.part, { N: r.went, M: r.of }); /* plant:pa-part-went */
+  throw (await refusal()).refuse((r && r.said) || PASS_SAID[r && r.reason] || PASS_SAID.refused);
+}
+answer("studio:pass-on", async (e, dir, pick) => guard(async () => {
+  const p = pick && typeof pick === "object" ? pick : {}, home = reviewDir(dir);
+  const file = p.file ? await proposalFile(home, String(p.file), true) : "";
+  return passAsked(dir, (at) => relayRunner.passOn(at.team, at.catalog, file ? { file, seen: shownFingerprints(p.seen) || {} } : { card: String(p.card == null ? "" : p.card), f: (Array.isArray(p.f) ? p.f : []).slice(0, 4096).map(String) }));
+}));
+answer("studio:pass-back", async (e, dir, ids) => guard(async () => passAsked(dir, async (at) => {
+  const r = await relayRunner.passBack(at.team, at.catalog, (Array.isArray(ids) ? ids : []).map(String).filter(offerIdOf).slice(0, 64));
+  return r && !r.ok && !["answered", "key", "record"].includes(r.reason) ? { ok: false, reason: r.reason === "unreached" ? "back-unreached" : "back-refused", said: r.said } : r;
+})));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
   await signInWaits(FLAGS_WAIT);
   await notPaused();
-  const home = projectDir(dir);
+  const home = reviewDir(dir);
   /* The page names the card and the digests of the flags it showed; a bare id is the card's alone. */
   const pick = id && typeof id === "object"
     ? { card: String(id.card == null ? "" : id.card), f: (Array.isArray(id.f) ? id.f : []).slice(0, 4096).map(String) }
@@ -4290,7 +4353,9 @@ async function offersBeside(now) {
   const got = () => JSON.stringify(offersNow && offersNow.got), was = got();
   await offersHeard(now);
   if (got() !== was && (was || offersNow.got.length || await authoredHere())) relaySync(); /* plant:au-shell-again */
+  if (endsOwed().length) await offersEnd();
   await othersGo();
+  await passedGo();
 }
 /* Whether somebody else writes, or wrote, a catalog on a team led from here. */
 async function authoredHere() {
@@ -4326,6 +4391,59 @@ function othersGo() {
   })().catch((err) => { othersLook = true; process.stderr.write("studio  a revision could not be sent to a team of another leader: " + String(err && err.message || err) + "\n"); })
     .finally(() => { othersBusy = null; });
   return othersBusy;
+}
+/* WHAT THE LEADERS OF THOSE TEAMS PASSED ON TO THIS AUTHOR, asked at each such team's server at the same look, with the answers given here (src/authored-passed.mjs).
+   A server that does not answer says nothing of any, so what waits here goes on waiting. */
+let passedBusy = null;
+/* One offer at a time, whoever asks: its answers readied, its server asked, and what came of it kept, before the next begins. So the look and an ending never
+   work on one offer together, and one team's silent server holds up no other's. The records themselves are written by the thread, one call after another. */
+const passedRounds = new Map(), passedEnding = new Set();
+function passedRound(offer, act) {
+  const mine = (passedRounds.get(offer) || Promise.resolve()).then(act);
+  passedRounds.set(offer, mine.catch(() => {}));
+  return mine;
+}
+/* One such server asked under `w` (src/studio.mjs passedDue); whether anything here changed. One that fails keeps nothing of another's back. */
+async function passedAsk(w) {
+  const A = await authoredLib(), Rl = await relayLib(), { relayKnown } = await import("../src/relay-known.mjs"), x = Rl.leadOpened(await keyFileNow(), await relaySecret());
+  const o = offersNow.made.find((y) => y.offer === w.offer);
+  if (!x || !x.box || !o || !relayKnown(o.url)) return false;
+  const r = await A.passedLook({ url: o.url, rt: o.rt, leads: o.leads, team: o.team, catalog: o.catalog, offer: o.offer, open: x.open, box: x.box, seat: () => leadSeatNow(), request: wire.relayRequest, known: w.known, answers: w.answers })
+    .catch((err) => { process.stderr.write("studio  what waits at team " + o.team + " for this author could not be read: " + String(err && err.message || err) + "\n"); return { ok: false }; });
+  return r.ok && !holdBlocks(projectsRoot()) ? await thread.call("passedTook", w.dir, w.offer, r, { team: o.team, label: o.label, leader: o.leader }) === true : false; /* plant:pa-held */
+}
+const passedCan = () => !relayClosed && !!offersNow && offersNow.made.length > 0 && !holdBlocks(projectsRoot());
+const offersOf = (is) => ((offersNow && offersNow.made) || []).filter((x) => !x.ended && is(x)).map((x) => x.offer);
+/* `end` ends `offers`, and what this author has decided and not sent goes before it, since nothing goes under them after: each asked by itself, and the ending
+   held up five seconds at most. Where the ending fails, what was readied early and never told is dropped, so its Undo works on. */
+async function passedEnds(offers, end) {
+  if (!offers.length || !passedCan()) return end();
+  passedEnding.add(offers);
+  const each = (act) => Promise.all(offers.map((id) => passedRound(id, () => act(id)).catch((err) => { process.stderr.write("studio  what was decided under an offer that ends could not be sent: " + String(err && err.message || err) + "\n"); return false; })));
+  let timer = null, over = false;
+  const last = each(async (id) => { const due = await thread.call("passedDue", projectsRoot(), offersNow.made, Object.assign(listOpts(), { last: [id] })); let moved = false; for (const w of due) moved = await passedAsk(w) || w.moved || moved; return moved; })
+    .then((l) => { over = true; if (l.some(Boolean)) offersTell(); });
+  await Promise.race([last, new Promise((r) => { timer = setTimeout(r, 5000); })]);
+  clearTimeout(timer);
+  try { const r = await end(); passedEnding.delete(offers); return r; }
+  catch (err) {
+    const kept = each((id) => thread.call("passedKept", projectsRoot(), [id], listOpts())).then(() => { passedEnding.delete(offers); }); /* plant:pa-end-failed */
+    if (over) await kept;
+    throw err;
+  }
+}
+function passedGo() {
+  if (passedBusy) return passedBusy;
+  if (!offersFresh || !passedCan()) return Promise.resolve();
+  passedBusy = (async () => {
+    const due = await thread.call("passedDue", projectsRoot(), offersNow.made, listOpts());
+    let moved = due.some((w) => w.moved);
+    /* One that ends meanwhile is asked by its ending alone. */
+    for (const w of due) moved = await passedRound(w.offer, () => ([...passedEnding].some((l) => l.includes(w.offer)) ? false : passedAsk(w))) || moved; /* plant:pa-ending-own */
+    if (moved) offersTell();
+  })().catch((err) => { process.stderr.write("studio  what was passed on to this author could not be read: " + String(err && err.message || err) + "\n"); })
+    .finally(() => { passedBusy = null; });
+  return passedBusy;
 }
 /* An offer said to be over at the licence service, which tells the team's server; true once it has taken it. */
 async function offerOver(id) {
@@ -4423,6 +4541,8 @@ answer("studio:offers", async (e, now) => guard(async () => { if (now === true |
 answer("studio:offer-make", async (e, dir, team) => guard(async () => {
   const home = projectDir(dir), p = (await thread.call("listProjects", projectsRoot(), listOpts())).projects.find((x) => path.resolve(x.dir) === path.resolve(home));
   if (!p || !p.id || !/^t-[0-9a-f]{16}$/.test(String(team))) await offerRefused({ reason: "team" });
+  /* An ending still owed for this catalog is said before a new offer of it is made, so it never ends the new one. */
+  if (endsOwed().some((x) => x.catalog === p.id)) { await offersEnd(); if (endsOwed().some((x) => x.catalog === p.id && x.who === endWho())) await offerRefused({ reason: "unreached" }); }
   await offerCall(async (C, open) => {
     const S = await signLib(), box = S.ensureLeadBox(S.readKeyFile(await keyFileNow()), open);
     return C.catalogOffer(wire.licenceRequest, open, { catalog: p.id, name: p.name, team: String(team), box: box.public }, Date.now());
@@ -4448,9 +4568,37 @@ answer("studio:offer-answer", async (e, offer, say) => guard(async () => {
   return offersShown();
 }));
 /* The author stops sending to one team; the team keeps what it has until its leader says otherwise. */
-answer("studio:offer-stop", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(String(offer)), false, Date.now())); return offersShown(); }));
+answer("studio:offer-stop", async (e, offer) => guard(async () => {
+  const id = offerIdOf(String(offer));
+  await passedEnds(offersOf((x) => x.offer === id), () => offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, id, false, Date.now()))); /* plant:pa-last-stop */
+  return offersShown();
+}));
+/* A CATALOG REMOVED BY ITS AUTHOR IS OFFERED NO MORE: every team of another leader hears that its author has stopped, and what was passed on and waits comes
+   back to its leader. What is owed is kept until the service has taken it, so a removal with no network is told at a later look: {catalog, who}. */
+const endsOwed = () => (readStore().offersEnding || []).filter((x) => x && x.catalog);
+const endWho = () => String(readServiceState().signinPerson || "");
+/* The catalog in `home` whose offers its removal will end: "" where it is not the folder this account's catalog travels as, or nobody is signed in to end them. */
+const endsWith = (home) => (leadStoreMade && endWho() ? workStoreMade.catalogCounted(home) : "");
+let endingBusy = null;
+function offersEnd() {
+  if (endingBusy) return endingBusy;
+  endingBusy = (async () => {
+    for (const owed of endsOwed().filter((x) => x.who === endWho())) {
+      if (!(await offersHeard(true)) || !offersNow) return;
+      for (const o of offersNow.made.filter((x) => x.catalog === owed.catalog && !x.ended)) if (!(await offerOver(o.offer))) return;
+      writeStore(Object.assign({}, readStore(), { offersEnding: endsOwed().filter((x) => x.catalog !== owed.catalog || x.who !== owed.who) })); /* plant:pa-ends-owed */
+      await offersHeard(true);
+    }
+  })().catch((err) => { process.stderr.write("studio  the offer of a removed catalog could not be stopped: " + String(err && err.message || err) + "\n"); })
+    .finally(() => { endingBusy = null; });
+  return endingBusy;
+}
 /* An administrator stops that catalog on every team it was offered to. */
-answer("studio:offer-stop-all", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(String(offer)), true, Date.now())); return offersShown(); }));
+answer("studio:offer-stop-all", async (e, offer) => guard(async () => {
+  const id = offerIdOf(String(offer)), own = ((offersNow && offersNow.made) || []).find((x) => x.offer === id);
+  await passedEnds(own ? offersOf((x) => x.catalog === own.catalog) : [], () => offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, id, true, Date.now())));
+  return offersShown();
+}));
 /* The team's leader stops an author, or says what stands once one is over: `how` "back" or "keep". */
 answer("studio:author-stop", async (e, team, catalog, how) => guard(async () => {
   const id = String(team);
@@ -4586,7 +4734,7 @@ async function dropDoorsRefused(team, refused) {
    Studio last wrote names again; empty where it is on no team this Studio leads. */
 async function removedFor(dir) {
   const K = await teamStore(), at = await teamsAt(), byTeam = {};
-  for (const { team } of OnTeams.teamsOf(projectRecord(projectDir(dir)))) {
+  for (const { team } of OnTeams.teamsOf(projectRecord(reviewDir(dir)))) {
     if (!K.watchedTeams(at).some((w) => w.team === team)) continue;
     const kept = K.keptTeam(at, team), all = K.removedOf(at, team), out = {};
     const on = new Set(((kept && kept.file && kept.file.roster) || []).filter((e) => e && e.desk).map((e) => String(e.desk.id)));
@@ -5152,6 +5300,14 @@ function noteFreshBox(teamId, r) {
   rows[teamId] = { epoch: r.written.epoch, desks: Array.isArray(r.desks) ? r.desks.map(String) : [] }; /* plant:lb-note */
   writeStore(Object.assign({}, cur, { freshBox: rows }));
 }
+/* WHETHER THE PERSON SIGNED IN HERE IS THE TEAM'S LEADER BY THE LICENCE SERVICE'S OWN RECORD, asked before a new key takes it: what they answered then stands
+   (src/team.mjs withHandover). False where the record names another person or none, null where the service did not answer. A key held here says nothing of it. */
+async function teamStillMine(team) {
+  try {
+    const open = await leadOpen(), a = open && team ? await (await licenceClient()).myTeams(wire.licenceRequest, open, Date.now()) : null;
+    return a && a.ok === true ? a.teams.some((t) => t.team === team) : null; /* plant:aa-record */
+  } catch { return null; }
+}
 /* The page's press: a team named by its id is handed at its own place, and a catalog's at the one team it is on. */
 async function handoverAsked(home, why) {
   const tp = await teamPlaceOf(home);
@@ -5224,7 +5380,8 @@ async function runHandover(dir, why, own) {
     newKeyId: currentKeyDoc.keyId,
     t: Date.now(),
     grant,
-    reason
+    reason,
+    same: await teamStillMine(teamId)
   };
   writeStore(Object.assign({}, readStore(), { handover: ho })); /* plant:handover-ho-assigned */
 
@@ -5269,6 +5426,7 @@ async function runHandover(dir, why, own) {
     key: currentKeyFile,
     passphrase: currentSecret,
     teamKeys: (await teamsNow()).teamKeys,
+    same: ho.same,
     reason
   });
   if (r && r.team) noteFreshBox(r.team.id, r);
@@ -5383,6 +5541,7 @@ async function resumeHandover(o) {
         key: currentKeyFile,
         passphrase: currentSecret,
         teamKeys: (await teamsNow()).teamKeys,
+        same: ho.same,
         reason: handoverReason(ho.reason) /* plant:lb-resume-reason */
       });
       if (r && r.team) noteFreshBox(r.team.id, r);
@@ -10523,7 +10682,7 @@ function studioSpanToken(span) {
 }
 answer("studio:stats-span", async (e, dir, span) => guard(async () => {
   const token = studioSpanToken(span) || "rolling-30";
-  return thread.call("setStatsSpan", projectDir(dir), token, withHere({
+  return thread.call("setStatsSpan", reviewDir(dir), token, withHere({
     key: await keyFileNow(), passphrase: await keySecret(),
   }));
 }));
@@ -10533,7 +10692,7 @@ answer("studio:stats-span", async (e, dir, span) => guard(async () => {
 answer("studio:stats", async (e, dir) => guard(async () => {
   await signInWaits("Statistics wait for sign-in."); /* plant:f5-stats */
   await notPaused();
-  const project = projectDir(dir);
+  const project = reviewDir(dir);
   const facts = await thread.call("statsFor", project, withHere({
     key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(project),
   }));
@@ -10564,13 +10723,13 @@ answer("studio:stats-export", async (e, dir, file, words) => !chosen.took("stats
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) said = parsed;
   } catch { said = {}; }
   const cell = (k, n) => String(said[k] == null ? "" : said[k]).slice(0, n);
-  return thread.call("exportStatsBook", projectDir(dir), String(file || ""), {
+  return thread.call("exportStatsBook", reviewDir(dir), String(file || ""), {
     cards: cell("cards", 31), searches: cell("searches", 31), intents: cell("intents", 31),
     title: cell("title", 80), category: cell("category", 80), status: cell("status", 80), retired: cell("retired", 80),
     copies: cell("copies", 80),
     copiesLang: cell("copiesLang", 80), count: cell("count", 80), intent: cell("intent", 80),
     times: cell("times", 80), totals: cell("totals", 80), unranked: cell("unranked", 80), lang: cell("lang", 16),
-  }, withHere({ key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(projectDir(dir)) }));
+  }, withHere({ key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(reviewDir(dir)) }));
 }));
 
 /* THE ADMINISTRATION PAGE'S WORKBOOK: the page builds the .xlsx of the people it lists and hands its bytes, a suggested name and the dialog's
@@ -10707,12 +10866,20 @@ answer("studio:project-remove", async (e, dir) => guard(async () => {
     : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });
   /* Only the folder the catalog travels as is its removal: not a second folder of one id, nor another account's catalog. */
   const id = leadStoreMade ? workStoreMade.catalogCounted(gone) : ""; /* plant:ct-removed-counted */
-  try { await shell.trashItem(gone); } /* plant:txpr-pr9 */
+  const ends = endsWith(gone);
+  const bin = async () => {
+    await shell.trashItem(gone); /* plant:txpr-pr9 */
+    if (fs.existsSync(gone)) throw new Error("the folder stayed");
+  };
+  try { await passedEnds(ends ? offersOf((x) => x.catalog === ends) : [], bin); } /* plant:pa-last-removed */
   catch { return projectStays(PROJECT_STAYED, gone); } /* plant:txpr-pr11 */
-  if (fs.existsSync(gone)) return projectStays(PROJECT_STAYED, gone);
   placedDrop((d) => pathsSame(d, gone)); /* plant:point-drop-removed */
   /* Removed with Remove: the removal travels to the person's other computers (THE CATALOGS IN THE ACCOUNT'S COPY). */
   if (id && leadStoreMade) workStoreMade.catalogRemoved(id);
+  if (ends) {
+    writeStore(Object.assign({}, readStore(), { offersEnding: endsOwed().concat([{ catalog: ends, who: endWho() }]) }));
+    await Promise.race([offersEnd(), new Promise((r) => setTimeout(r, 5000))]); /* plant:pa-removed-ends */
+  }
   return { removed: true, dir: gone };
 }));
 

@@ -58,7 +58,7 @@ const PRE_TO = 'open: (dir) => ipcRenderer.invoke("studio:open", String(dir || "
    it makes whatever object the page's text describes. */
 const GUARD_LAST = new Set(["String", "Number", "Boolean", "OPTS", "LIST", "keptTabs", "folderAt",
   "applyTheme", "catalogKind", "took", "stringify", "isArray", "studioSpanToken",
-  "projectDir", "projectPlace", "teamKeyFor", "confinedTabs", "proposalFile", "importInto", "shownPath", "shownFingerprints"]);
+  "projectDir", "projectPlace", "teamKeyFor", "confinedTabs", "proposalFile", "importInto", "shownPath", "shownFingerprints", "authoredPlace", "reviewDir"]);
 /* The sinks: the thread (thread.call, and bringBack and desksNow, which call it), a file read or
    write, a child process, the shell, the clipboard, the dialogs, and the key and the vault, which
    are the team store's and the signing library's calls (src/team-store.mjs, src/sign.mjs) that main

@@ -694,8 +694,8 @@ async function main(argv) {
   const plantedMissing = missing.manifest.planted.missingSecondLanguage.length;
   /* The sentence is a frame, its count behind a
      colon so the Polish can say it; the leg asks the same count of the new words. */
-  check(findingsSaying(m6.report, new RegExp("^Replies with no PL text: " + plantedMissing
-    + " of 40\\. They can be published")).length === 1,
+  check(findingsSaying(m6.report, new RegExp("^replies with no Polish text: " + plantedMissing
+    + " of 40\\. Only the primary language is required")).length === 1,
     "6c the rows with no second language are counted exactly, " + plantedMissing + " of 40");
   const m6Awaiting = m6.report.findings.filter(f => f.severity === "awaiting");
   check(CLASSES_AWAITING

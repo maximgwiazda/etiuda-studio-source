@@ -215,9 +215,9 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + (until ? '<p class="fh-dir">' + esc(T("The trial runs until {DATE}.", { DATE: until })) + "</p>" : "")
       + "</div></div>";
   }
-  /* The question stands in Overview's place while no catalog is listed, or only the practice one with no team led, and in
+  /* The question stands in Overview's place while no catalog is listed, another author's among them, or only the practice one with no team led, and in
      Library's while none is listed at all. */
-  const overviewAsks = () => !listedProjects().length || (listedProjects().every((p) => p.practice) && !ovLed().length);
+  const overviewAsks = () => !(S.authored || []).length && (!listedProjects().length || (listedProjects().every((p) => p.practice) && !ovLed().length)); /* plant:ao-no-own */
   const homeAsks = () => S.screen === "projects" && (S.home === "library" ? !listedProjects().length : S.home === "overview" && overviewAsks());
 
   /* ---- THE OVERVIEW IS THE CANVAS (the designer's layout) ---------------------------------------------------------------
@@ -273,6 +273,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     })();
   }
   /** The Review's number from the parts studio:review-count read: waiting rows, flags, findings, and the model's drafts only where a service is set. */
+  /** The catalogs whose Review is counted: the leader's own, and each somebody else writes on a team led here. */
+  const ovCounted = () => listedProjects().concat(S.authored || []);
   const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (aiSet() ? r.drafts | 0 : 0); /* plant:rv-draft */
   /** What the read of this catalog left, for its present folder facts: { key, gen (the visit it landed in), failed, parts }. */
   const ovReviewEntry = (p) => { const e = ovReview.get(p.dir); return e && e.key === ovFactsKey(p) ? e : null; };
@@ -309,7 +311,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   function ovFillReview() {
     if (!API || typeof API.reviewCount !== "function" || ovPass) return; /* plant:rv-join */
     let tried = new Set(), at = ovRevGen, moved = false;
-    const listed = () => listedProjects(); /* plant:rv-added */
+    const listed = () => ovCounted(); /* plant:rv-added */
     const next = () => listed().find((x) => !x.unreadable && !tried.has(x.dir) && (ovReviewPending(x) || ovReviewFailed(x))); /* plant:rv-retry */
     if (!next()) return;
     ovPass = (async () => {
@@ -330,12 +332,12 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
    *  { dir, n }, the open catalogs first in the band's order, then the rest in the Library's. */
   function homeWaiting() {
     if (!Array.isArray(S.projects)) return [];
-    const all = listedProjects().filter((p) => !p.unreadable);
+    const all = ovCounted().filter((p) => !p.unreadable);
     const open = S.tabs.map((t) => all.find((p) => samePath(p.dir, t.dir))).filter(Boolean);
     return open.concat(all.filter((p) => open.indexOf(p) < 0)).map((p) => ({ dir: p.dir, n: ovReviewN(p) | 0 })).filter((x) => x.n > 0); /* plant:ce-home-count */
   }
   /** Whether any listed catalog's count is still to come in this visit to the Overview. */
-  const homeCounting = () => Array.isArray(S.projects) && listedProjects().some(ovReviewPending);
+  const homeCounting = () => Array.isArray(S.projects) && ovCounted().some(ovReviewPending);
   /** The teams of S.teams, as the Team screen lists them (the old map drew each too). */
   const ovLed = () => (S.teams || []).filter(Boolean);
   const ovTeamOf = (p) => ovLed().find((t) => teamCarries(t, p) && !teamGoes(t)) || null;
@@ -432,7 +434,11 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const say = T("{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.", { TEAM: name, N, K });
     let body;
     {
-      const wrote = core.ctLed(t.id).map((o) => '<span class="tr" data-in-author><span class="tn">' + esc(o.name || "") + '</span><span class="mono">' + esc(o.rev ? T("rev {N}", { N: o.rev }) : T("not published yet")) + "</span></span>").join("");
+      /* One somebody else writes opens for its Review and Statistics (data-dir); one with no revision yet is only named. */
+      const laid = (S.authored || []).filter((a) => a.team === t.id), waits = (a) => { const n = ovReviewN(a); return ovReviewFailed(a) ? T("Review: not counted") : n > 0 ? T("Review: {N}", { N: n }) : ""; };
+      const wrote = laid.map((a) => '<a class="tr" data-in-author data-act="ov-sec" data-v="proposals" data-dir="' + esc(a.dir) + '" tabindex="0"><span class="tn">' + esc(a.name || "") + "</span>"
+        + (waits(a) ? '<span class="cc look">' + I("review") + "<span>" + esc(waits(a)) + "</span></span>" : "") + '<span class="mono">' + esc(T("rev {N}", { N: a.rev })) + '</span><i class="arr">' + I("forward") + "</i></a>").join("")
+        + core.ctLed(t.id).filter((o) => !laid.some((a) => a.id === o.catalog)).map((o) => '<span class="tr" data-in-author><span class="tn">' + esc(o.name || "") + '</span><span class="mono">' + esc(o.rev ? T("rev {N}", { N: o.rev }) : T("not published yet")) + "</span></span>").join("");
       const rows = cats.length || wrote ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '">' + (teamGoes(t) ? "" : '<span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
         + '" data-port-in="' + esc(p.dir) + '"></span>') + '<span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
         : '<a class="tr none" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("This team holds no catalog.")) + '<i class="arr">' + I("forward") + "</i></a>";

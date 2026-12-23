@@ -63,6 +63,9 @@ import { DESK_FILE_HEADER, RETIRED_MARKS, unmarked } from "./format-fields.mjs";
 /* A DATE IS NEVER A ROW (board 982, src/dated.mjs): a desk dates the agent's own cards, so its file differs from the
    edition by those dates; the diff leaves them out, and so does every comparison below that reads a whole card or tag. */
 import { undated } from "./dated.mjs";
+import { baseHeld } from "./authored-place.cjs";
+import { answeredElsewhere } from "./authored-answers.mjs";
+import { passedFileIn } from "./passed-store.mjs";
 /* THE ONE THING THIS FILE TAKES FROM THE TEXT IMPORTER: the name its report goes out
    under. A sidecar this file read without checking the kind would be any JSON file
    somebody happened to leave under that stem. */
@@ -472,6 +475,14 @@ function valueAt(card, dotted) {
   return at;
 }
 
+/** What `doc` holds at the place a row's key names, as a hash; "" where there is no such reply, category or scenario. */
+function placeAt(F, doc, key) {
+  const k = parseKey(key);
+  if (k.scope === "header") return valueHash(F, valueAt(doc, k.path));
+  const at = ((k.scope === "card" ? doc.cards : doc.tags) || []).find(x => x && String(x.id) === String(k.id));
+  return !at ? "" : valueHash(F, k.op === "change" ? valueAt(at, k.path) : at.id);
+}
+
 /** The engine's hash over the engine's canonical form of the pair this change would make, a whole card's or tag's date
  *  left out, so a desk that only dated it again is not asked about afresh. */
 function fingerprint(F, from, to) {
@@ -673,7 +684,9 @@ function baseOf(dir, proposal, origin, imported, F, Publish, D) {
       if (e.sha === undefined) e.sha = D.signedSha(e.doc);
       if (e.sha === g.sha) found = e;
     }
-    return { primary: found ? found.doc : null, others: [], seen: seen.concat(found ? [found.doc] : []) };
+    /* A catalog somebody else writes keeps each revision it has seen by that hash (src/authored-home.mjs): one may stand under two signatures. */
+    const doc = found ? found.doc : baseHeld(dir, g.sha);
+    return { primary: doc, others: [], seen: seen.concat(doc ? [doc] : []) };
   }
   if (origin.foreign) {
     const home = path.join(dir, DECIDED);
@@ -967,6 +980,9 @@ function markPublished(dir, mark) {
   return true;
 }
 
+/** What a passed-on item's decisions are kept under: that item as it was put before the author, so the same words from anybody else are asked, and asked again
+ *  they are a new question. */
+const passedAs = (x) => "passed:" + x.id + ":" + x.at;
 /** What was decided before about this desk's proposals, or about files from no desk, as key ->
  *  { decision, fingerprint, from }. The last word wins. */
 function decidedBefore(log, desk) {
@@ -1147,13 +1163,17 @@ async function reviewProposal(o) {
     return { ok: false, refusal: origin.refusal, said: origin.said, changes: [], notes: [] };
 
   const deskId = origin.desk ? origin.desk.id : null;
-  const before = decidedBefore(opts.log || readLog(dir), deskId);
+  /* What a leader of another team passed on names its revision, as a desk's file does. */
+  const passedIn = imported || origin.desk || origin.foreign ? null : passedFileIn(dir, opts.file);
+  const under = deskId || (passedIn ? passedAs(passedIn) : null); /* plant:pa-under */
+  const before = decidedBefore(opts.log || readLog(dir), under);
   const read = imported && opts.file && opts.beside !== false ? readFromBeside(opts.file) : null;
   /* A category or scenario a waiting reply names and the catalog has lost since the read is offered again: it leaves the base,
      and an earlier yes to it does not stand. */
   const lost = read ? lostTags(read.primary, proposal, draft, before) : new Set();
   if (lost.size) read.primary = Object.assign({}, read.primary, { tags: (read.primary.tags || []).filter(t => !lost.has(String(t.id))) });
-  const base = read || baseOf(dir, proposal, origin, imported, F, Publish, D);
+  const named = passedIn ? (await import("./authored-passed.mjs")).baseOfItem(dir, passedIn.item, F) : null;
+  const base = named ? { primary: named, others: [], seen: [named] } : read || baseOf(dir, proposal, origin, imported, F, Publish, D);
   const changes = proposalChanges(draft, proposal, F, { foreign: origin.foreign, base,
                                                         desk: !!origin.desk });
   const held = changes.filter(c => c.conflict).length;
@@ -1177,12 +1197,17 @@ async function reviewProposal(o) {
   const wanted = new Set();
   changes.filter(c => !before.has(c.key) || before.get(c.key).fingerprint !== c.fingerprint)
     .forEach(c => namedBy(c).forEach(t => wanted.add(t)));
-  const known = [], fresh = [];
+  const known = [], fresh = [], there = deskId ? answeredElsewhere(dir) : null;
   changes.forEach(c => {
-    const was = before.get(c.key);
+    const was = before.get(c.key), on = !opts.again && there ? there.passed(deskId, c.key, c.fingerprint) : null;
+    if (on) { c.passed = on; known.push({ c, was: { key: c.key, decision: "passed", fingerprint: c.fingerprint, from: "", by: "", at: "", desk: deskId } }); return; } /* plant:pa-row */
+    const came = there ? there.came(deskId, c.key, c.fingerprint) : "";
+    if (came) c.came = came;
     const back = !!was && was.decision === "accept" && c.scope === "tag" && c.op === "add"
       && (lost.has(String(c.id)) || wanted.has(String(c.id)));
     if (!opts.again && !back && was && was.fingerprint === c.fingerprint) known.push({ c, was });
+    /* Put aside on the leader's other computer, which alone keeps when and by whom. */
+    else if (!opts.again && there && there.aside(deskId, c.key, c.fingerprint)) known.push({ c, was: { key: c.key, decision: "reject", fingerprint: c.fingerprint, from: "", by: "", at: "", desk: deskId } }); /* plant:aa-aside-there */
     else fresh.push(c);
   });
 
@@ -1252,7 +1277,7 @@ async function reviewProposal(o) {
                    applied: landed.applied, skipped: landed.skipped, draftAt: p.draftAt,
                    wrote: [], project: p.project, proposal,
                    foreign: !!origin.foreign, foreignId: origin.foreignId || null,
-                   desk: origin.desk || null,
+                   desk: origin.desk || null, passedIn,
                    proposalAt: path.resolve(opts.file),
                    reworded, marksAt: marks ? marks.at : null, model: marks ? marks.model : null };
 
@@ -1294,26 +1319,28 @@ async function reviewProposal(o) {
        file's name is not that: an inbox is a folder anybody can drop a renamed file into. */
     fromCatalog: origin.foreign ? origin.foreignId : null,
     /* THE DESK WHOSE OWN FILE IT WAS, where it was one: what the decisions below are kept under. */
-    ...(deskId ? { desk: deskId } : {}),
+    ...(deskId ? { desk: deskId } : {}), ...(passedIn ? { passed: under } : {}),
     /* THE ENGLISH SENTENCE, NOT THE FRAME: see the note at checkOrigin. */
     notes: origin.notes.map(n => n.message),
     accepted: accepted.map(c => c.key), rejected: rejected.map(c => c.key),
     pending: pending.map(c => c.key),
     applied: landed.applied, skipped: landed.skipped, proved,
+    /* What the draft held there before, of a passed-on item: back at it, the author has undone the change. */
+    ...(passedIn ? { stood: Object.fromEntries(accepted.map(c => [c.key, placeAt(F, draft, c.key)])) } : {}),
   };
   log.reviews.push(entry);
   const decided = new Map((log.decided || []).map(d => [(d.desk || "") + " " + d.key, d]));
-  accepted.concat(rejected).forEach(c => decided.set((deskId || "") + " " + c.key, Object.assign({
+  accepted.concat(rejected).forEach(c => decided.set((under || "") + " " + c.key, Object.assign({
     key: c.key, decision: acceptedKeys.has(c.key) ? "accept" : "reject",
     fingerprint: c.fingerprint, from, by, at, source: entry.source,
-  }, deskId ? { desk: deskId } : {})));
+  }, under ? { desk: under } : {})));
   /* A reply landed without its category or scenario still differs from the file there: that is settled with its acceptance. */
   if (without.size) {
     const cards = new Set(changes.filter(c => without.has(c.key)).map(c => String(c.id)));
     proposalChanges(landed.catalog, proposal, F, { foreign: origin.foreign, base, desk: !!origin.desk })
       .filter(c => c.scope === "card" && cards.has(String(c.id)) && (c.path === "shelf" || c.path === "requests"))
-      .forEach(c => decided.set((deskId || "") + " " + c.key, Object.assign({ key: c.key, decision: "accept",
-        fingerprint: c.fingerprint, from, by, at, source: entry.source }, deskId ? { desk: deskId } : {})));
+      .forEach(c => decided.set((under || "") + " " + c.key, Object.assign({ key: c.key, decision: "accept",
+        fingerprint: c.fingerprint, from, by, at, source: entry.source }, under ? { desk: under } : {})));
   }
   log.decided = Array.from(decided.values())
     .sort((a, b) => a.key.localeCompare(b.key) || String(a.desk || "").localeCompare(String(b.desk || "")));
@@ -1362,9 +1389,9 @@ function recordFlagKept(dir, cardId, fList, desks, account) {
 }
 
 export { REVIEW_LOG, LOG_KIND, DECIDED, DESKS, deskLabel, deskFilesIn, deskOf, openedDeskFile, teamKeyOf, putAway, unknownHeadKeys, besideOf, recordAccepted, recordFlagKept,
-         NEVER, ACCOUNT_STATEMENT, whoDecides, keyFor, parseKey,
-         fingerprint, valueHash, valueAt, checkOrigin, importedAs, proposalChanges, baseOf, classify, marksBeside,
+         NEVER, ACCOUNT_STATEMENT, whoDecides, keyFor, namedBy, parseKey,
+         fingerprint, valueHash, valueAt, placeAt, checkOrigin, importedAs, proposalChanges, baseOf, classify, marksBeside,
          attachMarks,
-         changeLine, applyChanges, setPath, insertNear, readLog, writeLog, decidedBefore,
+         changeLine, applyChanges, setPath, insertNear, readLog, writeLog, decidedBefore, passedAs,
          acceptancesSince, markPublished,
          parseDecisions, globToRe, resolveDecisions, reviewProposal, sha256, json, clone };

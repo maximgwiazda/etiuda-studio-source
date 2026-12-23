@@ -336,6 +336,31 @@ const CHECKS = {
     if (w.P.listedProjects().map((p) => p.name).join() !== "Harbour lamps") return no("pr4", "listed " + w.P.listedProjects().map((p) => p.name));
     if (/Quay ropes/.test(html)) return no("pr4", "the removed row is still painted");
     if (!/Removed “Quay ropes”\. Its folder goes to the Recycle Bin\./.test(bar) || !/data-act="project-undo"/.test(bar)) return no("pr4", "no Undo: " + bar.slice(0, 200));
+    if (/other leaders/.test(bar)) return no("pr4", "a catalog offered to nobody speaks of other teams");
+    /* Offered to another leader's team: that it stops is said where the shell answers that the removal ends it, and only there. */
+    for (const ends of [true, false]) {
+      const o = await page("pr4"), offered = o.P.listedProjects().find((p) => p.dir === o.ropes.dir);
+      offered.others = [{ offer: "1".repeat(32), team: "t-" + "2".repeat(16), state: "on" }];
+      o.P.__get("API").rowFacts = async () => ({ error: null, ends });
+      await o.P.projectRemove(o.ropes.dir);
+      const line = o.pg.node("#undo").innerHTML.replace(/&#39;|&#x27;/g, "'"), says = /and other leaders' teams stop receiving the catalog\. Restoring the folder does not start that again\./.test(line);
+      if (says !== ends) return no("pr4", "an ending " + (ends ? "to come" : "nobody makes") + " reads: " + line.slice(0, 300));
+    }
+    /* The shell slow to say so: the row is gone at once, and what was undone and opened meanwhile stays open. */
+    const slow = async () => { const o = await page("pr4"), p = o.P.listedProjects().find((x) => x.dir === o.ropes.dir), api = o.P.__get("API"); p.others = [{ offer: "1".repeat(32), team: "t-" + "2".repeat(16), state: "on" }];
+      const asked = []; api.rowFacts = () => new Promise((r) => { asked.push(r); }); return Object.assign(o, { api, say: () => asked.splice(0).forEach((r) => r({ error: null, ends: true })), going: o.P.projectRemove(o.ropes.dir), bar: () => o.pg.node("#undo").innerHTML.replace(/&#39;|&#x27;/g, "'"), listed: () => o.P.listedProjects().map((x) => x.name).join() }); };
+    const u = await slow();
+    if (u.listed() !== "Harbour lamps" || !u.P.S.removing || !/Removed “Quay ropes”\. Its folder goes to the Recycle Bin\.</.test(u.bar())) return no("pr4", "Remove waits for the shell: " + u.listed() + " " + u.bar().slice(0, 300));
+    u.P.ACTS["project-undo"]();
+    u.fire("click", ev("click", node("button", { "data-act": "open", "data-dir": u.ropes.dir }))); await sleep(150); u.say(); await u.going;
+    u.fire("click", ev("click", node("a", { "data-act": "section", "data-v": "recent", tabindex: "0" }))); await sleep(150);
+    if (u.P.S.removing || !u.P.S.open || u.P.S.open.dir !== u.ropes.dir || sent(u.calls, "removeProject").length || !fs.existsSync(u.ropes.dir)) return no("pr4", "a catalog undone and opened during the wait went: " + JSON.stringify(u.calls.slice(-4)));
+    /* A second one removed during it: each by its own press, and the first is on no list while its folder is on its way. */
+    const t = await slow(), bin = t.api.removeProject; let go = null; t.api.removeProject = async (d) => { if (d === t.ropes.dir) await new Promise((r) => { go = r; }); return bin(d); };
+    await t.P.projectRemove(t.lamps.dir); t.say(); await t.going;
+    if (t.listed() !== "" || t.P.S.removing.dir !== t.lamps.dir || !/Removed “Harbour lamps”/.test(t.bar()) || /other leaders/.test(t.bar())) return no("pr4", "the second Remove reads: " + t.listed() + " " + t.bar().slice(0, 300));
+    go(); await sleep(150); await t.P.__get("removeCommit")(); await sleep(150);
+    if (fs.existsSync(t.ropes.dir) || fs.existsSync(t.lamps.dir) || t.listed() !== "") return no("pr4", "of two removed one stayed: " + t.listed());
     if (sent(w.calls, "removeProject").length || !fs.existsSync(w.ropes.dir)) return no("pr4", "the folder went before its Undo");
     return true;
   },
@@ -777,7 +802,7 @@ const PLANTS = [
   ["pr1", "ui/app.js", "data-ctx=\"project\" data-where=\"row\" data-act=\"row-pick\"", "data-ctx=\"project\" data-where=\"row\""],
   ["pr2", "ui/app.js", "libBtn(\"open\", p, \"open-project\", T(\"Open\"))", "\"\""],
   ["pr3", "ui/app.js", "(naming(\"row\", p.dir) && !p.unreadable", "(true"],
-  ["pr4", "ui/app.js", "  async function projectRemove(dir) {\n    if (S.removing) await removeCommit();", "  async function projectRemove(dir) {\n    return false;"],
+  ["pr4", "ui/app.js", "  async function projectRemove(dir) {\n    if (S.removing) removeCommit();", "  async function projectRemove(dir) {\n    return false;"],
   ["pr5", "ui/app.js", "      S.removing = null; S.err = null;\n      paint();\n      const row", "      S.err = null;\n      paint();\n      const row"],
   ["pr6", "ui/app.js", "    if (S.removing && act !== \"project-undo\") removeCommit();\n", ""],
   /* moved 2026-11-29: the slice of Opened recently is gone; the canvas's large cards are the open tabs */
@@ -795,10 +820,9 @@ const PLANTS = [
   ["pr22", "ui/app.js", "        if (r && r.dir && S.tour == null) await core.openDir(r.dir);\n", ""],
   ["pr23", "ui/app.js", "(list.length ? '<div class=\"pane lib-pane\">", "(kept.length ? '<div class=\"pane lib-pane\">"],
   ["pr16", "ui/app.js", "      + pill(\"published\", T(\"Published\"), kept.filter(isPublished).length, S.pfilter === \"published\")", ""],
-  ["pr9", "shell/main.js", "  try { await shell.trashItem(gone); }", "  try { await shell.trashItem(path.dirname(gone)); }"],
+  ["pr9", "shell/main.js", "    await shell.trashItem(gone);", "    await shell.trashItem(path.dirname(gone));"],
   ["pr10", "shell/main.js", "  if (team) return pathsSame(team.dir, gone) ? projectStays(PROJECT_HOLDS_TEAM, gone)\n    : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });\n", ""],
-  ["pr11", "shell/main.js", "  catch { return projectStays(PROJECT_STAYED, gone); }\n  if (fs.existsSync(gone)) return projectStays(PROJECT_STAYED, gone);",
-    "  catch { /* planted: the refusal forgotten */ }"],
+  ["pr11", "shell/main.js", "  catch { return projectStays(PROJECT_STAYED, gone); }", "  catch { /* planted: the refusal forgotten */ }"],
   ["pr12", "shell/main.js", "  clipboard.writeText(said);\n", ""],
   ["pr13", "shell/main.js", "  const home = projectPlace(asked);\n  if (!home) return projectStays(PROJECT_OUTSIDE, named);",
     "  const home = path.resolve(asked);\n  if (!home) return projectStays(PROJECT_OUTSIDE, named);"],
