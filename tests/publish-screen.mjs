@@ -348,6 +348,12 @@ async function main(argv) {
     ["the report", path.join(a.dir, ARCHIVE, edA[0], REPORT_IN_ARCHIVE),
      path.join(b.dir, ARCHIVE, edB[0], REPORT_IN_ARCHIVE)],
   ];
+  /* The window names its press in the report and the command line has none, so that one line is read apart and the rest compared. */
+  const own = JSON.parse(fs.readFileSync(pairs[4][1], "utf8")), press = own.press;
+  delete own.press;
+  fs.writeFileSync(path.join(a.dir, "report-without-press.json"), json(own), "utf8");
+  check(typeof press === "string" && press && JSON.parse(fs.readFileSync(pairs[4][2], "utf8")).press === undefined, "3p the window's report names its press, the command line's none");
+  pairs[4][1] = path.join(a.dir, "report-without-press.json");
   for (const [what, x, y] of pairs) {
     const sx = fs.existsSync(x) ? sha(x) : "absent";
     const sy = fs.existsSync(y) ? sha(y) : "absent";

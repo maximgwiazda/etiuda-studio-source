@@ -325,7 +325,7 @@ const DEVICES_PER_SEAT = 3, TRIAL_DAYS = 14;
 const HOUR = 3600000, DAY = 24 * HOUR;
 const BODY_MAX = 8192, PROOFS_MAX = 32;
 /* A team's list (team/key): as many people, and as many computers taken off it, as a relay team holds keys, and the larger body they need. */
-const TEAM_LIST_MAX = 1000, BODY_MAX_OF = Object.freeze({ "team/key": 160 * 1024, "person/picture": 12 * 1024 });
+const TEAM_LIST_MAX = 1000, BODY_MAX_OF = Object.freeze({ "team/key": 160 * 1024, "person/picture": 12 * 1024, "seat/stay": 1024 * 1024 }); /* seat/stay names every person kept */
 /* The people one person/pictures names at most. */
 const PICTURES_MAX = 50;
 /* A picture's hash beside a name, where a picture is kept. */
@@ -365,7 +365,7 @@ const LIMITS = Object.freeze({
   "person/withdraw": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
   /* Studio's team watch reads it once for each desk that joins (shell/main.js joinedFresh), so its backstop is the Studios': a rollout's
      joins behind one address, one read each, stay under it. */
-  "person/list": { ip: ADDRESS_LEADS, signed: ADDRESS_STUDIOS_SIGNED, lead: 60 },
+  "person/list": { ip: ADDRESS_LEADS, signed: ADDRESS_STUDIOS_SIGNED, lead: 60, page: 3000 },
   /* A person's own picture, from a desk or a Studio, only when it changed; and a Studio asking the pictures of its lists it does not hold. */
   "person/picture": { ip: ADDRESS_DESKS, signed: ADDRESS_DESKS_SIGNED, lead: 20 },
   "person/pictures": { ip: ADDRESS_LEADS, signed: ADDRESS_STUDIOS_SIGNED, lead: 600 },
@@ -763,6 +763,8 @@ const TEAM_MEMBERS_MAX = 60;
 const LIST_PAGE = 1000, LIST_PAGES = 100;
 /* The seats' list read a page at a time (core.mjs seatPage): SEAT_PAGE rows a page. */
 const SEAT_PAGE = 100;
+/* A page of person/list read by cursor: up to LIST_ROWS of its people, of its asks and of its invitations each. */
+const LIST_ROWS = 250;
 /* The organisation read a page at a time (org/teams, org/people): ORG_PAGE rows a page; a change of team leader that lapsed is shown on its
    team for ORG_LAPSED_DAYS. */
 const ORG_PAGE = 1000, ORG_LAPSED_DAYS = 14;
@@ -993,12 +995,7 @@ async function cursorPlace(hmacKey, text) {
     return JSON.parse(new TextDecoder().decode(plain));
   } catch { return null; }
 }
-async function cursorOpen(hmacKey, text) {
-  const v = await cursorPlace(hmacKey, text);
-  return Array.isArray(v) && v.length === 5 && Number.isSafeInteger(v[0]) && Number.isSafeInteger(v[1]) && Number.isSafeInteger(v[2])
-    && typeof v[3] === "string" && typeof v[4] === "string" ? v : null;
-}
-/* An organisation read's place (org/teams, org/people): [licence, route, the last row's key], or null. */
+/* A read's place (seat/list, org/teams, org/people): [licence, route, the last row's key], or null. */
 async function orgCursorOpen(hmacKey, text) {
   const v = await cursorPlace(hmacKey, text);
   return Array.isArray(v) && v.length === 3 && Number.isSafeInteger(v[0]) && typeof v[1] === "string" && typeof v[2] === "string" ? v : null;
@@ -3300,49 +3297,42 @@ function makeService(o) {
         address: to && typeof to.address === "string" ? to.address : null, asked: dayOf(move.asked_at), lapses: dayOf(move.asked_at + PENDING_MS) } } : {});
   }
 
-  /* THE LIST OF SEATS A PAGE AT A TIME (seat/list with `page`): SEAT_PAGE rows of what the whole list answers the same asker, in one order,
-     the owner, the team leaders, the people on no team, everyone else, then the seats released (none proved), each group by folded name (a
-     nameless one last) and then by person, so the seats in use come before any released one.
-     Each row is placed by that key, so a seat taken or freed between two pages moves no other row across a page's edge; `next` seals the last
-     row's key, absent on the last page. An administrator's row also names the person's team ({team, label} or null, as the search's rows),
-     and only the first page carries seatListExtras. `total` is the rows of the whole list. */
+  /* THE LIST OF SEATS A PAGE AT A TIME (seat/list with `page`): SEAT_PAGE rows of what the whole list answers the same asker, by the person's own
+     key, which nothing changes, so whoever is on the licence throughout is on exactly one page whatever joins, leaves or moves between two.
+     `next` seals the last row's key, absent on the last page. An administrator's row also names the person's team ({team, label} or null, as
+     the search's rows), and the first page alone carries `counts` and seatListExtras, so a later page reads its own rows and no more. */
   async function seatPage(c, lead, mine, dir, page) {
-    const L = mine.licence, after = page === "" ? null : await cursorOpen(c.cfg.hmac, page);
-    if (page !== "" && (!after || after[0] !== L)) return malformed(); /* plant:seat-page-cursor */
+    const L = mine.licence, after = page === "" ? [L, "seat/list", ""] : await orgCursorOpen(c.cfg.hmac, page);
+    if (!after || after[0] !== L || after[1] !== "seat/list") return malformed(); /* plant:seat-page-cursor */
     const row = await c.db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE id = ?1").bind(L).first();
     const admin = dir || await adminOf(c, lead, mine, READS);
     /* A team leader is answered the leaders and the co-administrators alone, as the whole list answers one. */
     const VIEW = admin ? "" : " WHERE x.proved_at > 0 AND (x.leader = 1 OR x.coadmin = 1)"; /* plant:seat-page-view */
     const ROWS = "SELECT s.person AS person, s.code AS code, s.seen_at AS seen_at, s.proved_at AS proved_at, p.name AS name, p.address AS address, "
-      + "COALESCE(p.search_name, '') AS sn, " + leadsOn("s.person", "s.licence") + " AS leader, "
+      + leadsOn("s.person", "s.licence") + " AS leader, "
       + "EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = s.licence AND a.person = s.person AND a.became_at IS NOT NULL) AS coadmin, "
       + "(SELECT MIN(t.team) FROM admitted_by t WHERE t.licence = s.licence AND t.person = s.person) AS team "
-      + "FROM seats s LEFT JOIN persons p ON p.person = s.person WHERE s.licence = ?1";
-    const KEYS = "SELECT x.*, CASE WHEN x.person = ?2 THEN 0 WHEN NOT (x.proved_at > 0) THEN 4 /* plant:seat-page-released */ "
-      + "WHEN x.leader = 1 THEN 1 WHEN x.team IS NULL THEN 2 ELSE 3 END AS rk, "
-      + "CASE WHEN x.sn = '' THEN 1 ELSE 0 END AS nk FROM (" + ROWS + ") x" + VIEW; /* plant:seat-page-order */
-    const got = (await c.db.prepare("SELECT y.* FROM (" + KEYS + ") y WHERE ?3 IS NULL OR (y.rk, y.nk, y.sn, y.person) > (?3, ?4, ?5, ?6) " /* plant:seat-page-after */
-      + "ORDER BY y.rk, y.nk, y.sn, y.person LIMIT " + (SEAT_PAGE + 1))
-      .bind(L, row.owner, after ? after[1] : null, after ? after[2] : null, after ? after[3] : null, after ? after[4] : null).all()).results;
-    const total = (await c.db.prepare("SELECT COUNT(*) AS n FROM (" + ROWS + ") x" + VIEW).bind(L).first()).n;
+      + "FROM seats s LEFT JOIN persons p ON p.person = s.person WHERE s.licence = ?1 AND s.person > ?2"; /* plant:seat-page-after */
+    const got = (await c.db.prepare("SELECT x.* FROM (" + ROWS + ") x" + VIEW + " ORDER BY x.person LIMIT " + (SEAT_PAGE + 1)).bind(L, after[2]).all()).results;
     const rows = got.slice(0, SEAT_PAGE), last = rows[rows.length - 1];
-    const teams = await teamSizes(c.db, row, c.now), counts = await seatCounts(c.db, row, c.now), seats = [];
+    const made = new Map((await c.db.prepare("SELECT person, at FROM lead_names WHERE licence = ?1").bind(L).all()).results.map(n => [n.person, n.at]));
+    /* The owner's team counts everyone no other leader admitted, so it alone reads the whole licence; another leader's reads its own admissions. */
+    const teams = await teamSizes(c.db, row, c.now, rows.some(r => r.person === row.owner) ? null : rows.filter(r => made.has(r.person)).map(r => r.person));
+    const seats = [];
     if (!admin) {
       for (const r of rows) seats.push(Object.assign({ person: await personOutOf(c.cfg, L, r.person), you: r.person === mine.person, leader: r.leader === 1 },
         r.person === row.owner ? { owner: true } : {}, r.person === mine.person ? { team: teams.get(r.person) || 0 } : {}, r.coadmin === 1 ? { coadmin: true } : {}));
     } else {
-      const made = new Map((await c.db.prepare("SELECT person, at FROM lead_names WHERE licence = ?1").bind(L).all()).results.map(n => [n.person, n.at]));
       const named = await teamNames(c.db, c.env, rows.map(r => [L, r.team]));
       for (const r of rows) seats.push(Object.assign(await adminSeatRow(c, mine, row, teams, made, r),
         { onTeam: typeof r.team === "string" ? { team: r.team, label: named(L, r.team) } : null })); /* plant:seat-page-team */
     }
-    let extras = {};
+    const first = page === "" ? { counts: await seatCounts(c.db, row, c.now) } : {};
     if (admin && page === "") { /* plant:seat-page-extras */
       await c.db.batch(pendingLapse(c.db, c.now, L));
-      extras = await seatListExtras(c, mine, admin, row);
+      Object.assign(first, await seatListExtras(c, mine, admin, row));
     }
-    return answer(200, Object.assign({ ok: true, seats, total, counts }, extras,
-      got.length > SEAT_PAGE ? { next: await cursorSeal(c.cfg.hmac, [L, last.rk, last.nk, last.sn, last.person]) } : {}));
+    return answer(200, Object.assign({ ok: true, seats }, first, got.length > SEAT_PAGE ? { next: await cursorSeal(c.cfg.hmac, [L, "seat/list", last.person]) } : {}));
   }
 
   /* THE ORGANISATION'S READS (org/teams, org/people): the gate team/list keeps, the owner, a co-administrator or the directory's administrator
@@ -3391,10 +3381,14 @@ function makeService(o) {
   }
   /* WHO IS ON WHICH TEAM of L: (person, team) pairs, an admission naming a team, or naming none where its leader's team counts it (looseOf);
      of every admission, or of the persons in the JSON list `persons` alone. */
-  const ORG_ON = persons => "SELECT a.person AS person, a.team AS team FROM admitted_by a WHERE a.licence = ?1 AND a.team IS NOT NULL"
-    + (persons ? " AND a.person IN (SELECT value FROM json_each(?3))" : "")
-    + " UNION SELECT a.person AS person, json_extract(j.value, '$[1]') AS team FROM json_each(?2) j JOIN admitted_by a ON a.licence = ?1 "
-    + "AND a.lead = json_extract(j.value, '$[0]') AND a.team IS NULL" + (persons ? " AND a.person IN (SELECT value FROM json_each(?3))" : "");
+  /* For named persons each arm starts from them: started from the leaders it reads every person once for each leader. */
+  const ORG_ON = persons => persons
+    ? "SELECT a.person AS person, a.team AS team FROM json_each(?3) p CROSS JOIN admitted_by a ON a.licence = ?1 AND a.person = p.value WHERE a.team IS NOT NULL"
+      + " UNION SELECT a.person AS person, json_extract(j.value, '$[1]') AS team FROM json_each(?3) p CROSS JOIN admitted_by a ON a.licence = ?1 AND a.person = p.value "
+      + "AND a.team IS NULL CROSS JOIN json_each(?2) j ON json_extract(j.value, '$[0]') = a.lead"
+    : "SELECT a.person AS person, a.team AS team FROM admitted_by a WHERE a.licence = ?1 AND a.team IS NOT NULL"
+      + " UNION SELECT a.person AS person, json_extract(j.value, '$[1]') AS team FROM json_each(?2) j JOIN admitted_by a ON a.licence = ?1 "
+      + "AND a.lead = json_extract(j.value, '$[0]') AND a.team IS NULL";
 
   /* A SEAT FREED, the statements seat/free writes in one batch, for person P on mine.licence as mine.person frees it (FREES_DESK): the seat
      unseen (the first statement, RETURNING the person where it was this asker's to free), the gate's row for `act`, its desks named freed
@@ -4791,7 +4785,10 @@ function makeService(o) {
 
   /* WHAT A LEADER'S LIST READS (person/list), one reading for the list and for who may be handed their pictures (person/pictures): the rows,
      whether the asker is answered for the whole licence (own) and the oldest ask still open (cut). */
-  async function listRows(c, mine, b) {
+  async function listRows(c, mine, b, at) {
+    /* `at` {after, n}: the rows past the person `after` in their keys' order, at most n and `more`; else the window's newest LIST_MAX and
+       every joined row, as pictures and the unpaged list read them. */
+    const size = at ? at.n + 1 : LIST_MAX;
     /* THE ASKER'S OWN TEAM (a team is its lead's own): the people it admitted by name; for the owner also those a lead no longer
        leading admitted, and the organisation's colleagues no lead now leading admitted. `added`: seated by name, or by the
        organisation where the owner's switch seats colleagues; a colleague not added waits for an Add. */
@@ -4813,7 +4810,8 @@ function makeService(o) {
       + "OR (?9 = 1 AND (EXISTS (SELECT 1 FROM admitted_by x WHERE x.licence = ?1 AND x.person = d.person AND NOT " + STANDING + ") " /* plant:list-orphans */
       + "OR (l.org_desks = 1 AND " + VIA_ORG + " AND NOT EXISTS (SELECT 1 FROM admitted_by x WHERE x.licence = ?1 AND x.person = d.person AND " + STANDING + "))))) " /* plant:list-owner-org */
       + "AND (EXISTS (SELECT 1 FROM admits WHERE licence = ?1 AND provider = p.provider AND org = ?5 || d.person) OR (l.org_desks = 1 AND " + VIA_ORG + ")) " /* plant:list-no-unadded */
-      + "GROUP BY d.person ORDER BY at DESC, d.person LIMIT ?3").bind(mine.licence, c.now - LIST_DAYS * DAY, LIST_MAX, mine.person, PERSON, c.now - PROOF_MS, c.now, DAY, own).all(); /* plant:list-max */
+      + (at ? "AND d.person > ?10 " : "") /* plant:list-page-after */
+      + "GROUP BY d.person ORDER BY " + (at ? "d.person" : "at DESC, d.person") + " LIMIT ?3").bind(mine.licence, c.now - LIST_DAYS * DAY, size, mine.person, PERSON, c.now - PROOF_MS, c.now, DAY, own, ...(at ? [at.after] : [])).all(); /* plant:list-max */
     /* THE TEAM AND THE SEAT (board 1017, fold 95's B: a member seated by their own Join is let in at their relay team's door; the chief of staff's
        conditions of 2026-11-22: carried "only for teams the asking lead leads, never for a team of another lead on the same licence"): `team`
        is the door team the asker's own admission placed the person on (admitted_by.team, written by a Join, a confirm or a team-named
@@ -4832,20 +4830,30 @@ function makeService(o) {
       + "FROM admitted_by x JOIN persons p ON p.person = x.person JOIN person_desks d ON d.person = x.person JOIN licences l ON l.id = ?1 "
       + "WHERE x.licence = ?1 AND x.lead = ?4 " /* plant:list-joined-lead */
       + "AND x.team IN (SELECT team FROM teams WHERE person = ?4 AND ended_at = 0) " /* plant:list-joined-team */
-      + "GROUP BY x.person ORDER BY at DESC, x.person")
-      .bind(mine.licence, c.now - LIST_DAYS * DAY, LIST_MAX, mine.person, PERSON, c.now - PROOF_MS, c.now, DAY).all();
+      + (at ? "AND x.person > ?9 GROUP BY x.person ORDER BY x.person LIMIT ?3" : "GROUP BY x.person ORDER BY at DESC, x.person"))
+      .bind(mine.licence, c.now - LIST_DAYS * DAY, size, mine.person, PERSON, c.now - PROOF_MS, c.now, DAY, ...(at ? [at.after] : [])).all();
     for (const r of joinedRows.results) if (!inWindow.has(r.person)) rows.results.push(r); /* plant:list-joined-all */
-    return { rows, own, cut, ownTeams, STANDING };
+    if (!at) return { rows, own, cut, ownTeams, STANDING };
+    /* Each read gave its first n + 1, so the first n + 1 of the two together are among them. */
+    const page = pageOf(rows.results, "person", at.n);
+    rows.results = page.rows;
+    return { rows, own, cut, ownTeams, STANDING, more: page.more };
   }
   /* Whether a row of the list is someone added, whose name and address it says. */
   const listAdded = r => r.byName === 1 || (r.viaOrg === 1 && r.orgDesks === 1);
-  /* The open asks the list names, each with what is kept of its person. */
-  async function listAsks(c, mine, own, cut) {
+  /* One page of rows read by a key that nothing changes: in that key's order the first n, and whether any is past them. */
+  const pageOf = (rows, key, n) => {
+    const sorted = rows.slice().sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+    return { rows: sorted.slice(0, n), more: sorted.length > n };
+  };
+  /* The open asks the list names, each with what is kept of its person. `at` {after, n}: by the ask's own id, n + 1 of them. */
+  async function listAsks(c, mine, own, cut, at) {
     const askRows = await c.db.prepare("SELECT a.id AS id, a.person AS person, a.team AS team, a.source AS source, a.at AS at, p.name AS name, "
       + "p.address AS address, CASE WHEN a.source = 'unconfirmed' THEN NULL ELSE p.picture_hash END AS picture, p.vouched AS vouched, p.provider AS provider, p.domain AS domain, COALESCE((SELECT d.org FROM person_desks d WHERE d.person = a.person "
       + "ORDER BY d.signed_at DESC LIMIT 1), (SELECT s.org FROM seats s WHERE s.person = a.person)) AS org "
       + "FROM asks a LEFT JOIN persons p ON p.person = a.person WHERE a.licence = ?1 AND a.state = 'open' AND a.at > ?2 "
-      + "AND (a.lead = ?3 OR ?4 = 1) ORDER BY (a.lead = ?3) DESC, a.at DESC, a.id LIMIT ?5").bind(mine.licence, cut, mine.person, own, LIST_MAX).all(); /* plant:list-asks */
+      + "AND (a.lead = ?3 OR ?4 = 1) " + (at ? "AND a.id > ?6 ORDER BY a.id" : "ORDER BY (a.lead = ?3) DESC, a.at DESC, a.id") + " LIMIT ?5")
+      .bind(mine.licence, cut, mine.person, own, at ? at.n + 1 : LIST_MAX, ...(at ? [at.after] : [])).all(); /* plant:list-asks */
     return askRows.results;
   }
   /* WHOM person/pictures' "team" asker is shown by name, with a picture kept: {licence, people} or {no}, the list's own gate. */
@@ -4874,29 +4882,50 @@ function makeService(o) {
       .bind(admin.licence).all()).results;
     return { licence: admin.licence, people: rows.map(r => r.person) };
   }
+  /* The place a page of person/list starts at: {people, asks, invites}, each the last key read ("" for none yet), or null where the cursor is
+     not one this licence's list sealed. */
+  async function listPlace(cfg, licence, page) {
+    const v = page === "" ? [licence, "person/list", "", "", ""] : await cursorPlace(cfg.hmac, page);
+    return Array.isArray(v) && v.length === 5 && v[0] === licence && v[1] === "person/list" && v.slice(2).every(k => typeof k === "string") /* plant:list-page-cursor */
+      ? { people: v[2], asks: v[3], invites: v[4] } : null;
+  }
+  /* The `next` of a page, none once all three are read to their ends; "~" sorts past every key. */
+  async function listNext(cfg, licence, got) {
+    if (!got.some(g => g.more)) return {};
+    const keys = got.map(g => (g.more ? g.last : "~"));
+    return { next: await cursorSeal(cfg.hmac, [licence, "person/list", ...keys]) };
+  }
+  const lastOf = (page, key) => (page.rows.length ? page.rows[page.rows.length - 1][key] : "");
   async function memberList(c, mine, b) {
     /* A PAGE AT A TIME (the scale the ruling's licences reach, thousands of people and many teams): LIST_PAGE members and LIST_PAGE invitations
        from `page` (0 where the request names none), read through admitted_by_lead and invites_by_lead, `more` while a later page holds any;
        on any other licence `page` changes nothing. */
-    const from = (b.page || 0) * LIST_PAGE;
+    const paged = typeof b.page === "string", place = paged ? await listPlace(c.cfg, mine.licence, b.page) : null;
+    if (paged && !place) return malformed();
+    const from = paged ? 0 : (b.page || 0) * LIST_PAGE, size = paged ? LIST_ROWS : LIST_PAGE, first = paged ? b.page === "" : !b.page;
     const rows = (await c.db.prepare("SELECT x.person AS person, x.team AS team, x.placed_at AS placed, p.name AS name, p.address AS address, p.picture_hash AS picture, p.roles AS roles, "
       + "(SELECT MAX(d.signed_at) FROM person_desks d WHERE d.person = x.person) AS at, "
       + "EXISTS (SELECT 1 FROM seats s JOIN licences l ON l.id = s.licence WHERE s.person = x.person AND s.licence = ?1 "
       + "AND s.proved_at > ?3 AND s.seen_at > ?4 - l.grace_days * ?5) AS seated "
       + "FROM admitted_by x JOIN persons p ON p.person = x.person WHERE x.licence = ?1 AND x.lead = ?2 "
       + "AND x.team IN (SELECT team FROM teams WHERE person = ?2 AND ended_at = 0) "
-      + "ORDER BY x.person LIMIT ?6 OFFSET ?7").bind(mine.licence, mine.person, c.now - ENTRA_PROOF_MS, c.now, DAY, LIST_PAGE + 1, from).all()).results;
+      + (paged ? "AND x.person > ?7 ORDER BY x.person LIMIT ?6" : "ORDER BY x.person LIMIT ?6 OFFSET ?7"))
+      .bind(mine.licence, mine.person, c.now - ENTRA_PROOF_MS, c.now, DAY, size + 1, paged ? place.people : from).all()).results;
     const people = [];
-    for (const r of rows.slice(0, LIST_PAGE)) people.push({ person: await personOutOf(c.cfg, mine.licence, r.person), signedIn: dayOf(Number(r.at) || 0), added: true, ...pictureSaid(r.picture),
+    for (const r of rows.slice(0, size)) people.push({ person: await personOutOf(c.cfg, mine.licence, r.person), signedIn: dayOf(Number(r.at) || 0), added: true, ...pictureSaid(r.picture),
       name: typeof r.name === "string" ? r.name : null, address: typeof r.address === "string" ? r.address : null, team: r.team, seated: r.seated === 1, placed: r.placed,
       agent: ((Number(r.roles) || 0) & ROLE_BITS.agent) === ROLE_BITS.agent });
-    const inv = (await c.db.prepare("SELECT address, team, at, person, mail, mail_at, declined_at FROM invites WHERE licence = ?1 AND lead = ?2 AND at > ?3 ORDER BY at DESC, address LIMIT ?4 OFFSET ?5")
-      .bind(mine.licence, mine.person, c.now - INVITE_MS, LIST_PAGE + 1, from).all()).results;
-    const invites = [], elsewhere = await elsewhereOf(c, mine.licence, inv.slice(0, LIST_PAGE).filter(r => !r.declined_at));
-    for (const r of inv.slice(0, LIST_PAGE)) invites.push(Object.assign({ invite: await handleOf(c.cfg, "desk", mine.licence, r.address), team: r.team, until: r.at + INVITE_MS, claimed: 0 },
+    const inv = (await c.db.prepare("SELECT address, team, at, person, mail, mail_at, declined_at FROM invites WHERE licence = ?1 AND lead = ?2 AND at > ?3 "
+      + (paged ? "AND address > ?5 ORDER BY address LIMIT ?4" : "ORDER BY at DESC, address LIMIT ?4 OFFSET ?5"))
+      .bind(mine.licence, mine.person, c.now - INVITE_MS, size + 1, paged ? place.invites : from).all()).results;
+    const invites = [], elsewhere = await elsewhereOf(c, mine.licence, inv.slice(0, size).filter(r => !r.declined_at));
+    for (const r of inv.slice(0, size)) invites.push(Object.assign({ invite: await handleOf(c.cfg, "desk", mine.licence, r.address), team: r.team, until: r.at + INVITE_MS, claimed: 0 },
       mailSaid(r, c.now), declinedSaid(r), elsewhere.has(r) ? { elsewhere: true } : {}));
-    const moves = b.page ? [] : await movesListed(c, mine, b.lead), ended = b.page ? [] : await movesEnded(c, mine), orders = b.page ? {} : await ordersListed(c, mine);
-    return answer(200, Object.assign({ ok: true, people, asks: [], invites, notJoined: 0 }, rows.length > LIST_PAGE || inv.length > LIST_PAGE ? { more: true } : {},
+    const moves = first ? await movesListed(c, mine, b.lead) : [], ended = first ? await movesEnded(c, mine) : [], orders = first ? await ordersListed(c, mine) : {};
+    const further = paged ? await listNext(c.cfg, mine.licence, [{ more: rows.length > size, last: rows.length ? rows.slice(0, size).pop().person : "" },
+      { more: false }, { more: inv.length > size, last: inv.length ? inv.slice(0, size).pop().address : "" }])
+      : rows.length > size || inv.length > size ? { more: true } : {};
+    return answer(200, Object.assign({ ok: true, people, asks: [], invites, notJoined: 0 }, further,
       await mailingSaid(c, mine.person),
       orders,
       ended.length ? { movesEnded: ended } : {}, /* plant:list-ended-managed */
@@ -5699,17 +5728,22 @@ function makeService(o) {
     async "person/list"(c) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "sig"], ["page"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
-          || (b.page !== undefined && (!Number.isSafeInteger(b.page) || b.page < 1 || b.page > LIST_PAGES))) return malformed();
+          || (b.page !== undefined && (typeof b.page === "string" ? b.page !== "" && !CURSOR_RE.test(b.page) : !Number.isSafeInteger(b.page) || b.page < 1 || b.page > LIST_PAGES))) return malformed();
+      const paged = typeof b.page === "string";
       const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.personListBytes({ lead: b.lead, t: b.t, page: b.page })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
-      if (await keyOver(c, b.lead)) return slowDown();
+      if (await keyOver(c, b.lead, paged && b.page !== "" ? "page" : undefined)) return slowDown();
       if (await managedKey(c.db, b.lead)) { /* plant:managed-list */
         const lead = await managedLead(c.db, b.lead, c.now);
         return lead ? memberList(c, lead, b) : managed();
       }
       const mine = await leaderOrAdmin(c, b.lead);
       if (!mine) return gateRefused(c);
-      const { rows, own, cut, ownTeams, STANDING } = await listRows(c, mine, b);
+      const place = paged ? await listPlace(c.cfg, mine.licence, b.page) : null;
+      if (paged && !place) return malformed();
+      /* What the first page alone says: everything that is not a row of the three lists. */
+      const first = !paged || b.page === "";
+      const { rows, own, cut, ownTeams, STANDING, more: morePeople } = await listRows(c, mine, b, paged ? { after: place.people, n: LIST_ROWS } : null);
       const people = [];
       for (const r of rows.results) people.push({ person: await personOutOf(c.cfg, mine.licence, r.person), signedIn: dayOf(r.at),
         added: listAdded(r) }); /* plant:list-no-code */
@@ -5719,7 +5753,7 @@ function makeService(o) {
       rows.results.forEach((r, i) => { const on = people[i].added === true;
         Object.assign(people[i], { name: on ? r.name : null, address: on ? r.address : null }, on ? pictureSaid(r.picture) : {}); }); /* plant:picture-list-added */
       /* Count of same-organisation colleagues who signed in within LIST_DAYS and have not joined (org_desks = 0, not admitted by name or standing lead). */
-      const njRow = await c.db.prepare("SELECT COUNT(DISTINCT d.person) AS n FROM person_desks d JOIN persons p ON p.person = d.person JOIN licences l ON l.id = ?1 "
+      const njRow = !first ? null : await c.db.prepare("SELECT COUNT(DISTINCT d.person) AS n FROM person_desks d JOIN persons p ON p.person = d.person JOIN licences l ON l.id = ?1 "
         + "WHERE l.org_desks = 0 AND d.signed_at > ?2 " /* plant:list-not-joined */
         + "AND d.org IN (SELECT org FROM admits WHERE licence = ?1 AND provider = p.provider AND substr(org, 1, ?3) <> ?4 AND org <> ?5) "
         + "AND NOT EXISTS (SELECT 1 FROM admits WHERE licence = ?1 AND provider = p.provider AND org = ?4 || d.person) "
@@ -5729,7 +5763,8 @@ function makeService(o) {
       /* THE ONE ACT: the open asks naming this lead, or every open ask for the owner, each with the name and address kept of its person (shown
          because their own press sent them, the design's 2.2), where it came from, the team and when it ends; and the open
          invitations this lead made, or every one for the owner, each address with its team and end. */
-      const askRows = await listAsks(c, mine, own, cut);
+      const askRead = await listAsks(c, mine, own, cut, paged ? { after: place.asks, n: LIST_ROWS } : null);
+      const askPage = paged ? pageOf(askRead, "id", LIST_ROWS) : null, askRows = paged ? askPage.rows : askRead;
       const asks = [];
       /* WHAT THE PROVIDER SAYS OF THE PERSON BESIDE EVERY ASK (board 1017's rule 1: the person is confirmed "shown with what the provider says of
          them (name, provider, account kind)"): their name, the address their own sign-in gave, whether their provider vouched it, the provider,
@@ -5753,8 +5788,10 @@ function makeService(o) {
          finding 8): a Studio prunes its own address book to what this list names. */
       /* One row an address (INVITE_SHOWN), since a handle stands for the address: an administrator's own hides another leader's. */
       const inv = await c.db.prepare("SELECT address, team, at, person, lead, mail, mail_at, declined_at FROM (SELECT v.*, ROW_NUMBER() OVER (PARTITION BY v.address ORDER BY " + INVITE_SHOWN("v", "?3") + ") AS nth FROM invites v "
-        + "WHERE v.licence = ?1 AND v.at > ?2 AND (v.lead = ?3 OR ?4 = 1)) WHERE nth = 1 ORDER BY (lead = ?3) DESC, at DESC, address LIMIT ?5") /* plant:list-one-invite */
-        .bind(mine.licence, c.now - INVITE_MS, mine.person, own, LIST_MAX).all();
+        + "WHERE v.licence = ?1 AND v.at > ?2 AND (v.lead = ?3 OR ?4 = 1)" + (paged ? " AND v.address > ?6" : "") + ") WHERE nth = 1 ORDER BY " + (paged ? "address" : "(lead = ?3) DESC, at DESC, address") + " LIMIT ?5") /* plant:list-one-invite */
+        .bind(mine.licence, c.now - INVITE_MS, mine.person, own, paged ? LIST_ROWS + 1 : LIST_MAX, ...(paged ? [place.invites] : [])).all();
+      const invPage = paged ? pageOf(inv.results, "address", LIST_ROWS) : null;
+      if (paged) inv.results = invPage.rows;
       for (const r of inv.results) r.handle = await handleOf(c.cfg, "desk", mine.licence, r.address); /* plant:list-handle */
       for (const r of inv.results) r.claimed = claims.get(r.address) || 0; /* plant:invite-claimed */
       const elsewhere = await elsewhereOf(c, mine.licence, inv.results.filter(r => r.lead === mine.person && !r.declined_at));
@@ -5768,7 +5805,7 @@ function makeService(o) {
         const staySet = new Set(stayRows.results.map(r => r.person));
         people.forEach((p, i) => { p.stays = staySet.has(rows.results[i].person); }); /* plant:seat-stay-list-default */
         const listedIds = new Set(rows.results.map(r => r.person));
-        const keptRows = await c.db.prepare(
+        const keptRows = !first ? { results: [] } : await c.db.prepare(
           "SELECT st.person FROM seat_stays st JOIN seats s ON s.licence = st.licence AND s.person = st.person "
           + "WHERE st.licence = ?1 ORDER BY st.at ASC"
         ).bind(mine.licence).all();
@@ -5783,13 +5820,17 @@ function makeService(o) {
         const waitRows = await c.db.prepare("SELECT DISTINCT d.person AS person FROM person_desks d WHERE d.signed_at > ?2 "
           + "AND NOT EXISTS (SELECT 1 FROM seats s WHERE s.person = d.person AND s.licence = ?1 "
           + "AND ((s.seen_at > ?3 - (SELECT grace_days FROM licences WHERE id = ?1) * ?4 AND s.proved_at > ?5) OR s.proved_at = 0)) " /* plant:seat-stay-list-seated */
-          + "AND NOT EXISTS (SELECT 1 FROM seats o WHERE o.person = d.person AND o.licence <> ?1 AND o.seen_at > 0 AND o.proved_at > 0)")
-          .bind(mine.licence, c.now - LIST_DAYS * DAY, c.now, DAY, c.now - PROOF_MS).all();
+          + "AND NOT EXISTS (SELECT 1 FROM seats o WHERE o.person = d.person AND o.licence <> ?1 AND o.seen_at > 0 AND o.proved_at > 0)"
+          + (paged ? " AND d.person IN (SELECT value FROM json_each(?6))" : ""))
+          .bind(mine.licence, c.now - LIST_DAYS * DAY, c.now, DAY, c.now - PROOF_MS, ...(paged ? [JSON.stringify(rows.results.map(r => r.person))] : [])).all();
         const waitingIds = new Set(waitRows.results.map(r => r.person));
         people.forEach((p, i) => { if (waitingIds.has(rows.results[i].person)) p.waiting = true; }); /* plant:seat-stay-list-waiting */
       }
       const listed = { ok: true, people, asks, invites: inv.results.map(r => Object.assign({ invite: r.handle, team: r.team, until: r.at + INVITE_MS, claimed: r.claimed },
         mailSaid(r, c.now), declinedSaid(r), elsewhere.has(r) ? { elsewhere: true } : {})), notJoined };
+      if (paged) Object.assign(listed, await listNext(c.cfg, mine.licence, [{ more: morePeople, last: lastOf({ rows: rows.results }, "person") },
+        { more: askPage.more, last: lastOf(askPage, "id") }, { more: invPage.more, last: lastOf(invPage, "address") }]));
+      if (!first) return answer(200, listed);
       Object.assign(listed, await mailingSaid(c, mine.person));
       const moves = await movesListed(c, mine, b.lead);
       if (moves.length) listed.moves = moves; /* plant:list-moves */
@@ -6616,20 +6657,16 @@ function makeService(o) {
       const admin = await adminOf(c, b.lead, mine); /* plant:seat-stay-chooser */
       if (!admin) return answer(403, { ok: false, reason: "not-yours" });
       const held = await c.db.prepare("SELECT person FROM seats WHERE licence = ?1").bind(mine.licence).all();
-      const ids = [];
-      for (const pseudo of b.persons) {
-        let found = null;
-        for (const r of held.results) {
-          if (await keyedHash(c.cfg.hmac, KEYED.personOut, mine.licence + "\n" + r.person) === pseudo) { found = r.person; break; }
-        }
-        ids.push(found);
-      }
+      /* Each seat's pseudonym is made once, however many are chosen. */
+      const byName = new Map(await Promise.all(held.results.map(async r => [await personOutOf(c.cfg, mine.licence, r.person), r.person])));
+      const ids = b.persons.map(p => byName.get(p));
       if (ids.some(id => !id)) return noSeatHere(); /* plant:seat-stay-list-stranger */
       const room = await c.db.prepare("SELECT " + inForceCol("seats", "id", "?2") + " AS n FROM licences WHERE id = ?1").bind(mine.licence, c.now).first();
       if (b.persons.length > room.n) return noSeat(); /* plant:seat-stay-list-cap */
       const stmts = [c.db.prepare("DELETE FROM seat_stays WHERE licence = ?1").bind(mine.licence)];
-      for (let i = 0; i < ids.length; i++) stmts.push(c.db.prepare( /* plant:seat-stay-list-renew */
-        "INSERT INTO seat_stays (licence, person, at, by) VALUES (?1, ?2, ?3, ?4)").bind(mine.licence, ids[i], c.now + i, mine.person));
+      /* One statement whatever the choice's size, each at its place in the order chosen. */
+      stmts.push(c.db.prepare("INSERT INTO seat_stays (licence, person, at, by) SELECT ?1, j.value, ?2 + j.key, ?3 FROM json_each(?4) j") /* plant:seat-stay-list-renew */
+        .bind(mine.licence, c.now, mine.person, JSON.stringify(ids)));
       stmts.push(adminAct(c, admin, "seat/stay"));
       await c.db.batch(stmts);
       return answer(200, { ok: true, stays: ids.length });
@@ -7518,10 +7555,12 @@ function makeService(o) {
       if (!mine && !admin && !(was && await c.db.prepare("SELECT 1 AS w FROM catalog_offers WHERE author = ?1 AND licence = ?2 LIMIT 1").bind(b.lead, was.licence).first())) return noSeatHere(); /* plant:offers-author-was */
       const L = (mine || admin || was).licence, P = mine ? mine.person : null;
       const who = mine ? await askerOf(c.db, c.cfg, "studio", b.lead, c.now) : null, waiting = who ? await invitedOf(c.db, c.env, c.cfg, who, c.now, true) : [];
-      const rows = (await c.db.prepare(OFFER_ROWS + "WHERE o.licence = ?1 AND (?4 = 1 OR o.author = ?2 OR (?3 IS NOT NULL AND t.person = ?3 AND t.ended_at = 0)) ORDER BY o.at DESC, o.id LIMIT " + OFFERS_SHOWN)
+      const rows = (await c.db.prepare(OFFER_ROWS + "WHERE o.licence = ?1 AND (?4 = 1 OR o.author = ?2 OR (?3 IS NOT NULL AND t.person = ?3 AND t.ended_at = 0)) ORDER BY (o.ended_at > 0), o.at DESC, o.id LIMIT " + OFFERS_SHOWN) /* plant:offers-standing-first */
         .bind(L, b.lead, P, admin && admin.licence === L ? 1 : 0).all()).results; /* plant:offers-mine */
+      /* Standing ones take the places first, at most OFFERS_MAX of them, so only ended offers fall past OFFERS_SHOWN; said newest first. */
+      rows.sort((x, y) => y.at - x.at || (x.id < y.id ? -1 : 1));
       const teams = was ? [] : (await c.db.prepare("SELECT DISTINCT t.team AS team, p.name AS leader, (t.person IS ?2) AS own FROM teams t JOIN doors d ON d.team = t.team AND d.licence = ?1 "
-        + "JOIN persons p ON p.person = t.person WHERE t.licence = ?1 AND t.ended_at = 0 ORDER BY p.name, t.team LIMIT " + LIST_MAX).bind(L, P).all()).results;
+        + "JOIN persons p ON p.person = t.person WHERE t.licence = ?1 AND t.ended_at = 0 ORDER BY p.name, t.team").bind(L, P).all()).results; /* plant:offers-teams-all */
       const named = await teamNames(c.db, c.env, rows.concat(teams).map(r => [L, r.team])), keep = keepOf(c.env), keys = new Map();
       const said = await Promise.all(rows.map(async r => Object.assign({ offer: r.id, catalog: r.catalog, name: keep ? await openKeep(keep, catalogNameBound(r), r.sealed, r.sealed_by, keys) : null,
         team: r.team, label: named(L, r.team), leader: r.leader, author: r.author_name, via: r.via, at: r.at, accepted: r.accepted_at, ended: r.ended_at, by: r.ended_by })));
@@ -8575,8 +8614,13 @@ function makeService(o) {
   }
 
   /* EACH TEAM'S SIZE on a licence: its desk seats seen within the grace and proved within PROOF_DAYS, by lead (a person), each
-     counted for every lead now leading who admitted them by name, else for the owner. */
-  async function teamSizes(db, row, now) {
+     counted for every lead now leading who admitted them by name, else for the owner. Given `leads`, people who are not the owner, it reads
+     their own admissions alone, so its cost follows their teams, not the licence. */
+  async function teamSizes(db, row, now, leads) {
+    if (leads && !leads.length) return new Map();
+    if (leads) return new Map((await db.prepare("SELECT a.lead AS lead, COUNT(*) AS n FROM json_each(?4) j CROSS JOIN admitted_by a ON a.licence = ?1 AND a.lead = j.value "
+      + "CROSS JOIN seats s ON s.person = a.person AND s.licence = a.licence WHERE s.seen_at > ?2 AND s.proved_at > ?3 GROUP BY a.lead")
+      .bind(row.id, now - row.grace_days * DAY, now - PROOF_MS, JSON.stringify(leads)).all()).results.map(r => [r.lead, r.n]));
     const STANDING = "(a.lead = ?4 OR EXISTS (SELECT 1 FROM lead_names n WHERE n.licence = ?1 AND n.person = a.lead))";
     const LIVE = "s.licence = ?1 AND s.seen_at > ?2 AND s.proved_at > ?3";
     const got = await db.prepare("SELECT lead, COUNT(*) AS n FROM (SELECT a.lead AS lead FROM seats s JOIN admitted_by a ON a.licence = s.licence "
@@ -9010,7 +9054,7 @@ async function purgeRetention(db, now) {
   ]));
 }
 
-export { studioAsks, makeService, purgeRetention, keyedHash, KEYED, API, API_STAGING, relayOf, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
+export { studioAsks, makeService, purgeRetention, keyedHash, KEYED, API, API_STAGING, relayOf, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, LIST_ROWS, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
   LICENCE_KIND, LICENCE_FORMAT, TRIAL_KIND, TRIAL_FORMAT, PAID_ENDED,
   PROVIDER_DEFAULTS, CONSUMERS_TENANT, TRIAL_ONCE_PER, TRIAL_SEATS, TRIAL_PERSONAL_SEATS, RETENTION_DAYS, RETENTION_MS, KID_REFRESH_MS, KEYS_TTL_MIN,
   KEYS_TTL_MAX, NO_KEY, PERSON, PERSONAL, DESK_TRIAL, DESKS_PER_PERSON, PROOF_DAYS, PROOF_ASK_DAYS, RENEW_IAT_MS, CERT_KIND, CERT_FORMAT,

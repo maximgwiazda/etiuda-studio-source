@@ -1448,8 +1448,12 @@ let doorButtonsWere = false;
     const row = (mark, said, btn, warn) => '<div class="ac-n ac-act' + (warn ? " ac-warn" : "") + '"' + mark + "><p>" + esc(said) + "</p>" + btn + "</div>";
     if (r.state === "signin") return [row(" data-keys-halfway", T("The keys are only partly replaced. Studio on your other computers and Etiuda Desk on all of them are already signed out, and your teams and this computer go on working. Until it is finished, a computer that held the old keys may still open your files and act as the leader of teams that have not been moved yet. If you have not yet changed the password of your Google or Microsoft account, do that first. Then sign in again in the browser to finish; Studio carries on from where it stopped."),
       '<button class="btn sm" data-act="keys-replace-go"' + off + ">" + esc(T("Sign in to finish")) + "</button>", true)];
-    if (r.state === "running") return [row(" data-keys-running", T("Replacing the keys… Teams and this computer go on working meanwhile."), "")];
-    const named = kept.map((k) => k.name || teamName((Array.isArray(S.teams) ? S.teams : []).find((t) => t && t.id === k.team) || { id: k.team })).join(", ");
+    const names = (list) => list.map((k) => k.name || teamName((Array.isArray(S.teams) ? S.teams : []).find((t) => t && t.id === k.team) || { id: k.team })).join(", ");
+    const waits = (why) => names((Array.isArray(r.waits) ? r.waits : []).filter((w) => w.why === why));
+    if (r.state === "running") return [row(" data-keys-running", [T("Replacing the keys… Teams and this computer go on working meanwhile."),
+      waits("file") ? T("Teams still waiting: {NAMES}. A file has not arrived from Etiuda's servers yet.", { NAMES: waits("file") }) : "",
+      waits("licence") ? T("Teams still waiting: {NAMES}. Etiuda's servers accept no files, because the licence has ended.", { NAMES: waits("licence") }) : ""].filter(Boolean).join(" "), "")];
+    const named = names(kept);
     const missed = r.missed === true, copies = Array.isArray(r.copies) ? r.copies.length : 0;
     const out = missed ? [row(" data-keys-missed", T("The keys were not replaced, because the licence service did not answer in time. The old keys still work, also on a lost computer, so the replacement has to be started again."), ask, true)]
       : copies ? [row(" data-keys-copies", copies > 1
@@ -1458,8 +1462,10 @@ let doorButtonsWere = false;
           ? T("The teams have new keys, but the organisation's synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on.")
           : T("The teams have new keys, but your own synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on, or delete the synced copy in Etiuda Desk on such a computer."), "", true)]
       : r.done === true ? [row(" data-keys-done", T("The keys were replaced. Sign in again in Studio on your other computers, and in Etiuda Desk on every computer when it asks, which can take up to a day."), "")] : [];
+    if (waits("refused")) out.push(row(" data-keys-unsent", T("The new keys are in place, but these teams' files have not all been sent: {NAMES}. Etiuda's servers did not accept some of them.", { NAMES: waits("refused") }), "", true));
+    if (waits("licence")) out.push(row(" data-keys-unsent", T("The new keys are in place, but these teams' files have not all been sent: {NAMES}. Etiuda's servers accept no files, because the licence has ended.", { NAMES: waits("licence") }), "", true));
     if (kept.length) return out.concat(row(" data-keys-kept", T("These teams keep their old key, because they are on another licence or were being moved: {NAMES}. Until that changes, a computer that held the old key may still open these teams and act as their leader. Replace the keys again once it has changed.", { NAMES: named }), missed ? "" : ask, true));
-    return out.length && !(copies && !missed && r.done !== true) ? out : out.concat(row(" data-keys-ask", "", ask));
+    return (missed || copies || r.done === true) && !(copies && !missed && r.done !== true) ? out : out.concat(row(" data-keys-ask", "", ask));
   }
   /* The question, in a window. The teams another computer's key leads come back without their catalogs, so they are named before the press,
      and only where there are any; the sentence before them then speaks of this computer's teams alone. */

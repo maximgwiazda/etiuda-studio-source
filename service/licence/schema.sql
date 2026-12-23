@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS seats (
   cert_until INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS seats_by_licence ON seats (licence, seen_at);
+CREATE INDEX IF NOT EXISTS seats_by_licence_person ON seats (licence, person);
 CREATE UNIQUE INDEX IF NOT EXISTS seats_one_code ON seats (code) WHERE code IS NOT NULL;
 
 -- An invoice the admin script attached (scripts/attach-seats.mjs; migrations/0004_hardening.sql), by its tag, with the run

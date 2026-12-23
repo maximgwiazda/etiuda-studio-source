@@ -197,7 +197,7 @@
  *   si115 retired with one seat (lead/withdraw and lead/confirm gone)
  *   si116 (board 1017, fold 95's B) the client keeps a list row's team and seated; si117 the shell's people screen keeps a Join on its relay
  *        team, drops one missing or seated false, and takes a removed person back only by a list asked after the service answered the removal
- *   si118 the client keeps every row past 500 that names a team (600 members); si119 withdrawPerson with a team signs it; si120 Remove of a
+ *   si118 the client keeps every row, with a team or none (650); si119 withdrawPerson with a team signs it; si120 Remove of a
  *        person still in another of the lead's teams, on a relay team, takes them off that team at the service and marks when it answered
  *   si121 Remove's words say, before the press, that such a person is taken off this team only (the condition, 2026-11-22)
  *   si122 on a relay team a licence withdrawal is joined by the team's unplace; si123 the unplace goes after the relay removal has landed; si124 an unsure
@@ -1834,8 +1834,8 @@ await leg("si35", async () => {
   reply = { status: 404, body: { ok: false, reason: "no-seat" } };
   const listNo = await C.listPeople(ask, open, NOW + 4);
   const parts = {
-    listBody: sent[0] && sent[0].route === "person/list" && JSON.stringify(Object.keys(lb).sort()) === '["lead","sig","t"]' && lb.lead === open.public && lb.t === NOW
-      && verify(Q.personListBytes({ lead: open.public, t: NOW }), lb.sig),
+    listBody: sent[0] && sent[0].route === "person/list" && JSON.stringify(Object.keys(lb).sort()) === '["lead","page","sig","t"]' && lb.lead === open.public && lb.t === NOW && lb.page === ""
+      && verify(Q.personListBytes({ lead: open.public, t: NOW, page: "" }), lb.sig),
     /* Moved for board 1017: old keys code, person and day; new also the name the service gives (an added person's), the token's address and
        principal name never kept. MOVED (board 1017, Studio sends no person's code): newest first by pseudonym, the code kept nowhere, a row without one kept.
        Was: newest first by code, keys code, name, person, signedIn. */
@@ -1851,7 +1851,7 @@ await leg("si35", async () => {
     noName: !sent.some((x) => /Lovelace|kappa-tools|@/.test(JSON.stringify(x.body))),
   };
   check(Object.values(parts).every(Boolean),
-    "si35 listPeople posts person/list {lead, t, sig} over personListBytes and keeps code, person and day, newest first; admitPerson posts person/admit"
+    "si35 listPeople posts person/list {lead, page, t, sig} over personListBytes, the first page empty, and keeps code, person and day, newest first; admitPerson posts person/admit"
     + " {code, lead, t, sig} over personAdmitBytes, the code typed in any spacing or case made its 16 symbols, and something else no code sends nothing;"
     + " (MOVED, Studio sends no person's code: the list keeps person and day and no code, and admitPerson posts {person, lead, t, sig} over"
     + " personAdmitPersonBytes, the pseudonym the list gave, a code or a name sending nothing);"
@@ -4888,7 +4888,7 @@ await leg("si98", async () => {
     await co.press("seat-stay-save");
     return {
       noReductionNothingNew: !/data-people-reduction|data-person-stays|data-act="person-stay"|data-act="seat-stay-save"/.test(noneH),
-      reductionLine: /data-people-reduction/.test(ownH) && plainText(ownH).indexOf("From " + dayWords("2026-12-01", false) + ", seats on this licence: 2. Seated now: 3.") >= 0,
+      reductionLine: /data-people-reduction/.test(ownH) && ownH.includes('<div class="tp-hits tp-stay">') && plainText(ownH).indexOf("From " + dayWords("2026-12-01", false) + ", seats on this licence: 2. Seated now: 3.") >= 0,
       ownerRowLocked: /data-person-stays/.test(adaR) && !/data-act="person-stay"/.test(adaR) && !/data-act="person-admit"/.test(adaR),
       defaultMarked: /data-person-stays/.test(doraR) && new RegExp('data-act="person-stay"[^>]*data-v="' + PERSON_DORA + '"').test(doraR) && /aria-checked="true"/.test(doraR)
         && !/data-person-stays/.test(kitR) && new RegExp('data-act="person-stay"[^>]*data-v="' + PERSON_KIT + '"').test(kitR) && /aria-checked="false"/.test(kitR),
@@ -5892,21 +5892,13 @@ const run118 = async (CL) => {
   const ask = async () => ({ status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people: rows })) });
   const got = await CL.listPeople(ask, open, NOW);
   const onTeam = (got.people || []).filter((p) => p.team === TEAM_ID && p.seated === true).length;
-  return { all600: onTeam === 600, noTeamCapped: (got.people || []).length === 600 };
+  return { all600: onTeam === 600, noTeamKept: (got.people || []).length === 650 };
 };
 await leg("si118", async () => {
   const out = await run118(C);
-  const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
-  if (!planted.off) {
-    const t = plantedTree("jd-client-past-500", [[path.join("src", "licence-client.mjs"),
-      "const valid = valid0.slice(0, 500).concat(valid0.slice(500).filter((x) => TEAM_RE.test(String(x.team)))); /* plant:jd-client-past-500 */", "const valid = valid0.slice(0, 500);"]]);
-    planted["jd-client-past-500"] = !t ? "anchor" : !(await run118(await import(pathToFileURL(path.join(t, "src", "licence-client.mjs")).href + "?si118"))).all600 ? "red" : "held";
-  }
-  out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
-  out.planted = JSON.stringify(planted);
   check(Object.values(out).every(Boolean),
-    "si118 a large lead: of 600 members on a team and 50 rows naming none, listPeople keeps all 600 members, past the first 500, and caps the rest at 500"
-    + " in all: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    "si118 a large lead: of 600 members on a team and 50 rows naming none, listPeople keeps every one of the 650, past the first 500: "
+    + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 await leg("si119", async () => {
   const sent = [];
@@ -6627,10 +6619,12 @@ await leg("si136", async () => {
     const asked = [];
     const ask = async (route, bytes) => {
       const body = JSON.parse(Buffer.from(bytes).toString("utf8"));
-      const page = body.page === undefined ? 0 : body.page;
-      asked.push(page);
+      /* The first page is asked with an empty cursor, each next by the `next` the last gave. */
+      const page = body.page === "" ? 0 : Number(String(body.page).replace(/^cursor-/, ""));
+      asked.push(body.page === "" || String(body.page).startsWith("cursor-") ? page : "no-cursor");
       const out = page === refuseAt ? { ok: false, reason: "managed" }
-        : { ok: true, people: [row(page * 2 + 1), row(page * 2 + 2)], asks: [], invites: [], notJoined: 0, more: page < last, pad: page === 1 ? "x".repeat(300 * 1024) : "" };
+        : Object.assign({ ok: true, people: [row(page * 2 + 1), row(page * 2 + 2)], asks: [], invites: [], notJoined: 0, pad: page === 1 ? "x".repeat(300 * 1024) : "" },
+          page < last ? { next: "cursor-" + (page + 1) } : {});
       return { status: 200, bytes: Buffer.from(JSON.stringify(out)) };
     };
     const r = await CL.listPeople(ask, open, NOW);
@@ -6646,8 +6640,8 @@ await leg("si136", async () => {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
   const plants = [
-    ["list-pages-client", "a.more === true && page < LIST_PAGES; page++) { /* plant:list-pages-client */", "false; page++) {", "allPages"],
-    ["list-pages-bound", 'if (a.more === true) return { ok: false, reason: "untrusted" }; /* plant:list-pages-bound */', "", "boundRefused"],
+    ["list-pages-client", 'typeof next === "string" && page < LIST_PAGES; page++) { /* plant:list-pages-client */', "false; page++) {", "allPages"],
+    ["list-pages-bound", 'if (typeof next === "string") return { ok: false, reason: "untrusted" }; /* plant:list-pages-bound */', "", "boundRefused"],
   ];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const t = plantedTree(name, [[path.join("src", "licence-client.mjs"), from, to]]);
@@ -6659,8 +6653,8 @@ await leg("si136", async () => {
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
   check(Object.values(parts).every(Boolean),
-    "si136 listPeople reads every page while the service says more, a page past the general answer cap included, one refused page refuses the"
-    + " whole read, and a list still saying more after LIST_PAGES pages is refused, never kept short: "
+    "si136 listPeople reads every page by the cursor the last gave, a page past the general answer cap included, one refused page refuses the"
+    + " whole read, and a list still giving a cursor after LIST_PAGES pages is refused, never kept short: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
@@ -8340,6 +8334,8 @@ await leg("si170", async () => {
     missed = await row("en", { missed: true, kept }), missedPl = await row("pl", { missed: true }), missedGoing = await row("en", { state: "running", missed: true }),
     one = await row("en", { done: true, copies: ["own"] }), two = await row("en", { copies: ["own", "company"] }), org = await row("en", { done: true, copies: ["company"] }), onePl = await row("pl", { done: true, copies: ["own"] }), orgPl = await row("pl", { done: true, copies: ["company"] }), twoPl = await row("pl", { copies: ["own", "company"] }),
     copiesKept = await row("en", { copies: ["own"], kept });
+  const waits = (...why) => why.map((w) => ({ team: "t-" + "3".repeat(16), name: "Lantern", why: w })), late = await row("en", { state: "running", waits: waits("file", "licence") }), latePl = await row("pl", { state: "running", waits: waits("file") }),
+    unsent = await row("en", { done: true, waits: waits("refused") }), unsentPl = await row("pl", { waits: waits("licence") });
   const OWN = "The teams have new keys, but your own synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on, or delete the synced copy in Etiuda Desk on such a computer.",
     ORG = "The teams have new keys, but the organisation's synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on.",
     BOTH = "The teams have new keys, but both synced copies, your own and the organisation's, still have the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open them. To prevent this, replace the keys again on a computer where syncing is on.",
@@ -8367,6 +8363,10 @@ await leg("si170", async () => {
       && missedPl.t.indexOf("Klucze nie zostały wymienione, ponieważ usługa licencji nie odpowiedziała na czas. Dotychczasowe klucze nadal działają, także na utraconym komputerze, dlatego wymianę trzeba rozpocząć od nowa.") >= 0 && ASK.test(missedPl.h),
     copies: [[one, OWN], [org, ORG], [two, BOTH], [onePl, OWN_PL], [orgPl, ORG_PL], [twoPl, BOTH_PL], [copiesKept, OWN]].every(([x, said]) => /ac-warn" data-keys-copies/.test(x.h) && x.t.indexOf(said) >= 0 && !/data-keys-done/.test(x.h)) && !/data-keys-copies/.test(done.h + plain.h + missed.h)
       && !ASK.test(one.h) && [two, twoPl, copiesKept].every((x) => (x.h.match(/data-act="keys-replace-ask"/g) || []).length === 1),
+    waits: late.t.indexOf("go on working meanwhile. Teams still waiting: Lantern. A file has not arrived from Etiuda's servers yet. Teams still waiting: Lantern. Etiuda's servers accept no files, because the licence has ended.") >= 0 && !ASK.test(late.h)
+      && latePl.t.replace(/\u00a0/g, " ").indexOf("Zespoły, które jeszcze czekają: Lantern. Jeden z plików nie dotarł jeszcze z serwerów Etiudy.") >= 0 && !/Teams still waiting/.test(run.t),
+    unsent: /data-keys-done/.test(unsent.h) && /ac-warn" data-keys-unsent/.test(unsent.h) && unsent.t.indexOf("but these teams' files have not all been sent: Lantern. Etiuda's servers did not accept some of them.") >= 0
+      && unsentPl.t.indexOf("nie wszystkie pliki tych zespołów zostały wysłane: Lantern. Serwery Etiudy nie przyjmują plików, ponieważ licencja wygasła.") >= 0 && ASK.test(unsentPl.h) && !/data-keys-unsent/.test(done.h),
     plain: ASK.test(plain.h) && !/ac-warn|data-keys-done/.test(plain.h) && plain.t.indexOf("Replace the keys…") >= 0,
     teamPage: /data-lead-keys="apart"/.test(apartPage) && ASK.test(apartPage) && !!calm && !ASK.test(calm),
   };

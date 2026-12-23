@@ -528,18 +528,20 @@ async function postPassed(o, put, take) {
   const r = await post(o.request, base(o.url) + "/t/" + o.rt + "/passed", withLeadSeat(o, body));
   return r.status === 200 && r.json && Array.isArray(r.json.passed) ? { ok: true, passed: r.json.passed } : Object.assign(leadRefusedOf(r, o), { status: r.status });
 }
+/* What opens a session for the key `o.open` on the relay's challenge. On a team whose licence follows Entra it carries the lead's seat certificate;
+   with none held, nothing is sent. */
+function sessionBody(o, challenge) {
+  const C = Engine.relayRules().core, key = o.open.keyId, seat = typeof o.seat === "function" ? o.seat() : null;
+  return Object.assign(
+    { challenge, key, pub: o.open.public, sig: signHex(o.open, C.helloBytes(o.rt, challenge, key)) }, seat ? { seat } : {}); /* plant:c1-states-seat */
+}
 /* The lead's own session, opened for this call and kept nowhere. The channel's session stays its own. */
 async function leadSession(o) {
   try {
-    const C = Engine.relayRules().core;
     const hello = await post(o.request, base(o.url) + "/t/" + o.rt + "/hello", {});
     const challenge = hello.status === 200 && hello.json && typeof hello.json.challenge === "string" ? hello.json.challenge : "";
     if (!/^[0-9a-f]{32}$/.test(challenge)) return "";
-    const key = o.open.keyId;
-    /* On a team whose licence follows Entra the lead's session carries its seat's certificate; with none held, nothing is sent. */
-    const seat = typeof o.seat === "function" ? o.seat() : null;
-    const ses = await post(o.request, base(o.url) + "/t/" + o.rt + "/session",
-      Object.assign({ challenge, key, pub: o.open.public, sig: signHex(o.open, C.helloBytes(o.rt, challenge, key)) }, seat ? { seat } : {})); /* plant:c1-states-seat */
+    const ses = await post(o.request, base(o.url) + "/t/" + o.rt + "/session", sessionBody(o, challenge));
     return ses.status === 200 && ses.json && typeof ses.json.session === "string" ? ses.json.session : "";
   } catch {
     return "";
@@ -625,12 +627,13 @@ function editionsLed(folder, team, keys, o) {
 }
 
 /* The editions the head at `folder` names, where it is this team's and one of `leads` signed it, judged as the pinned desk judges a head
-   (channel.cjs headJudged: its signedBytes under HEAD_PREFIX, blob.cjs verifySigned, headEditions, which refuses the whole head for one
+   (`text`, a head the channel holds back, is read in its place;
+   channel.cjs headJudged: its signedBytes under HEAD_PREFIX, blob.cjs verifySigned, headEditions, which refuses the whole head for one
    entry out of shape); [] for no head, another team's, or a signature that does not hold. */
-function headNamed(folder, team, leads) {
+function headNamed(folder, team, leads, text) {
   const C = Engine.relayRules().channel, B = Engine.relayRules().blob;
   let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(path.join(folder, HEAD_NAME), "utf8").replace(/^\uFEFF/, "")); } catch { return []; }
+  try { doc = JSON.parse((typeof text === "string" ? text : fs.readFileSync(path.join(folder, HEAD_NAME), "utf8")).replace(/^\uFEFF/, "")); } catch { return []; }
   if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.v !== 1 || doc.team !== String(team.id) || !doc.sig || typeof doc.sig !== "object") return [];
   let bytes = null;
   try { bytes = C.signedBytes(doc); } catch { return []; }
@@ -2038,9 +2041,27 @@ function relayRunner(d) {
     return out;
   }
 
+  /* Whether the relay has taken every file this key owes the team: the team file, each desk's copy of it, and all beside it at the root.
+     One the relay refused is not owed again until it changes, and is not taken either; a copy kept apart never goes. */
+  function allSent(team) {
+    const p = programOf(team), x = opened(), t = Store.relayTeams(d.teamsFile).find((w) => w.team === team);
+    if (!p || !x || !t || !p.teamInStep()) return false;
+    if (p.owed({ place: "root" }, { mine: x.open.keyId, agree: x.box ? agreeFrom(x.box) : null, inviteKeys: [] }).length) return false; /* plant:rk-all-sent */
+    return !refusedAt(team);
+  }
+  /* Whether the relay refused a file at the team's root that stands there still. */
+  function refusedAt(team) {
+    const p = programOf(team), t = Store.relayTeams(d.teamsFile).find((w) => w.team === team);
+    if (!p || !t) return false;
+    const apart = new Set(p.keptApart()), refused = p.state().refused;
+    return fs.readdirSync(t.folder).some((n) => /\.(ec|json)$/i.test(n) && !apart.has(n) && !!refused[Engine.relayRules().channel.pathKey(n)]);
+  }
+
   return {
     sync,
     letGo,
+    allSent,
+    refusedAt,
     channel: (team) => (channels.has(team) ? channels.get(team).ch : null),
     idle: async () => { for (const c of channels.values()) await c.ch.idle(); },
     answer: answerOn,
@@ -2070,6 +2091,8 @@ function runnersJoined(main, make, leadOf) {
     sync: async (o) => { let out = []; for (const r of all()) await r.letGo(); for (const r of all()) out = out.concat(await r.sync(o)); return out; },
     channel: (team) => of(team).channel(team),
     idle: async () => { for (const r of all()) await r.idle(); },
+    allSent: (team) => of(team).allSent(team),
+    refusedAt: (team) => of(team).refusedAt(team),
     answer: (team, ...a) => of(team).answer(team, ...a),
     stopAuthor: (team, ...a) => of(team).stopAuthor(team, ...a),
     passOn: (team, ...a) => of(team).passOn(team, ...a),
@@ -2165,6 +2188,78 @@ async function catchUpBeforeMove(runner, teamId) {
   return { ok: true, offline: false };
 }
 
+/** What this computer knows the relay holds of the team at `folder`, by the channel's own record of what it sent and took: {catalogs, the ids of those at
+ *  the root in order; head, whether a head is among it}. A catalog connected and never published is not among them, nor is one the relay never took. */
+function relayHolds(folder, team, keys) {
+  const C = Engine.relayRules().channel, own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
+  let st = null, names = [];
+  try { st = C.stateOf(JSON.parse(fs.readFileSync(folder + ".json", "utf8")), Date.now()); names = fs.readdirSync(folder); } catch { return { catalogs: [], head: false }; }
+  const took = (n) => { const k = C.pathKey(n), s = own(st.sent, k); return (!!s && !s.del) || !!own(st.applied, k); };
+  const ids = names.filter((n) => /\.ec$/i.test(n) && took(n)).map((n) => catalogIn(folder, n, keys)).filter((c) => c && (team.catalogs || []).indexOf(c.id) >= 0).map((c) => String(c.id));
+  return { catalogs: Array.from(new Set(ids)).sort(), head: took(HEAD_NAME) };
+}
+
+/* The channel's record set to read the list from its start. The two keys' counters go too, or a file missed the first time would count as a replay beside the
+   later ones already taken; the head's time and the team file's own floor stay, so an older one of either is still refused. */
+function listAgain(file, writers) {
+  const st = JSON.parse(fs.readFileSync(file, "utf8")), c = st.counters || {};
+  const counters = Object.fromEntries(Object.keys(c).filter((k) => !writers.some((w) => k.startsWith("c\n" + w + "\n"))).map((k) => [k, c[k]]));
+  writeWhole(file, JSON.stringify(Object.assign(st, { seq: 0, counters })));
+}
+
+/** THE MIRROR OF A TEAM THE RELAY ALREADY GIVES THE NEW KEY, fetched before that key signs anything more of it. The former key's files are read as its own
+ *  Studio would read them, under its pin and record, and any the new key sent after them as that key's own, so each is known as sent and is
+ *  replaced later, never sent beside the old one. The session is the new key's throughout, since the relay lists nothing to the former one, and nothing
+ *  is sent. `o` {row, the team's row; former and here, the two keys as leadOpened opens them; seat(); keys, the team's keys by number; request; say}. "whole"
+ *  where everything the relay lists is here, each catalog the head names, and what the team's row says the relay had taken (`onRelay`, relayHolds); "file" where
+ *  one of these is missing, and the list is then read from its start the next time, since the channel never asks again for a file it passed over; "later" for
+ *  anything else. */
+async function handedMirror(o) {
+  const t = o.row, was = o.former.open, next = o.here.open, none = (status) => ({ status, header: () => null, bytes: Buffer.alloc(0) });
+  let more = false, ch = null, lacks = false;
+  const read = async (as, cut) => {
+    const request = async (method, url, headers, body) => {
+      if (method !== "GET" && !/\/(hello|session)$/.test(url)) return none(503);
+      if (method === "GET" || /\/hello$/.test(url)) {
+        const r = await o.request(method, url, headers, body);
+        if (!cut || r.status !== 200 || !/\/since\/\d+$/.test(url)) return r;
+        /* The former key could write nothing once the relay had the new one, so its files end where the new key's begin. */
+        const list = JSON.parse(Buffer.from(r.bytes).toString("utf8")), at = list.findIndex((e) => e && e.meta && e.meta.writer === next.keyId);
+        if (at < 0) return r;
+        more = true;
+        return { status: 200, header: (n) => r.header(n), bytes: Buffer.from(JSON.stringify(list.slice(0, at)), "utf8") };
+      }
+      const challenge = JSON.parse(Buffer.from(body).toString("utf8")).challenge;
+      return o.request(method, url, headers, Buffer.from(JSON.stringify(sessionBody({ rt: t.rt, open: next, seat: o.seat }, challenge)), "utf8"));
+    };
+    ch = leadChannel({ rt: t.rt, url: t.url, mirror: t.folder, team: t.team, lead: { keyId: was.keyId, public: was.public }, open: () => as.open,
+      agree: (peer) => (as.box ? agreeFrom(as.box)(peer) : null), box: () => (as.box ? as.box.public : ""), keyFor: (e) => o.keys[e] || null,
+      sealEpoch: () => null, request, connect: () => null, say: o.say, watch: false });
+    ch.start();
+    const up = await catchUpBeforeMove({ channel: () => ch }, t.team);
+    await ch.stop();
+    /* A file of either key sealed under a team key not held here waits for it. */
+    return up.ok === true && !ch.program.pending().some((p) => [was.keyId, next.keyId].indexOf(p.writer) >= 0 && !o.keys[p.epoch]);
+  };
+  try {
+    if (!(await read(o.former, true)) || (more && !(await read(o.here, false)))) return "later";
+    const team = teamInMirror(t.folder), leads = [was.public, next.public], late = ch.program.state().heldHead;
+    if (!team) { lacks = true; return "file"; }
+    const here = fs.readdirSync(t.folder).filter((n) => /\.ec$/i.test(n)).map((n) => catalogIn(t.folder, n, o.keys)).filter(Boolean);
+    const named = headNamed(t.folder, team, leads).concat(late ? headNamed(t.folder, team, leads, late.body) : []);
+    const known = t.onRelay || { catalogs: [], head: false }, sure = known.catalogs.filter((id) => (team.catalogs || []).indexOf(id) >= 0);
+    lacks = !named.every((e) => (team.catalogs || []).indexOf(e.catalog) < 0 || here.some((c) => c.id === e.catalog && c.rev >= e.rev));
+    if ((known.head && sure.length && !named.length) || !sure.every((id) => here.some((c) => c.id === id))) lacks = true; /* plant:rk-left-out */
+    return lacks ? "file" : "whole";
+  } catch (e) {
+    o.say("the team's files could not be fetched - " + String(e && e.message || e));
+    return "later";
+  } finally {
+    if (ch) await ch.stop();
+    if (lacks) listAgain(t.folder + ".json", [was.keyId, next.keyId]); /* plant:rk-list-again */
+  }
+}
+
 /** "joined" for each desk the watch let in at the team's standing door (board 980, A4): `o` {team, doors}, `doors` watchAdmit's
  *  ({desk, door, box}), each answer written at the relay's id its request named, sealed to the box it signed, as an invitation's.
  *  Nothing is dropped: enrolment ends that request's session. The refusals, each with its reason; empty where all went. */
@@ -2181,7 +2276,7 @@ async function answerDoors(runner, o) {
 
 export { postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, NO_GRANT_SAID, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
   grantRefusal, devicesOf, enrol, headOf, headGone, headNamed, leadChannel, listedMetas, ringIn, editionsLed,
-  relayRunner, runnersJoined, catchUpBeforeMove, invites as leadInvites, invitesSignedBytes,
+  relayRunner, runnersJoined, catchUpBeforeMove, handedMirror, relayHolds, invites as leadInvites, invitesSignedBytes,
   lapseRead, lapseOfHeader, owesGrant, renewGrant, handoverLead, leadSession, isDefiniteRefusal,
   LEAD_SEAT_SAID, LEAD_ROLE_SAID, seatAskedAgain, keepDoor, sayRefusal, HANDOVER_GONE_SAID, HANDOVER_NOGRANT_SAID, HANDOVER_COUNT_SAID, HANDOVER_CATCHALL_SAID, HANDOVER_OLD_KEY_SAID, handoverNeedsOldKey, lapseStep, goneFromRelay, OTHER_LEAD_SAID, TAKEN_SAID, TAKEN_SAID_FIRST, TAKEN_REASONS, REVOKED_SAID, REVOKED_NONE, FIRST_UNREAD_SAID, TEAM_COUNT_SAID,
   REVOKED_HOUR_MS, REVOKED_RETRY_MS };

@@ -1303,46 +1303,35 @@ function afterCheckBefore(a, s) {
  *  person's pseudonym is dropped, and a code the service sends is kept nowhere (board 1017). Read page by page (seatListPage) until the
  *  service gives no `next`: every row is kept, in the service's order, and a page refused or unread refuses the whole read, never a list
  *  shown short; a list still giving `next` after SEAT_PAGES pages is refused too. A service that knows no pages refuses the first as
- *  malformed: the list is then asked once whole, as before pages, and read alike. A row that moved back across the cursor between two
- *  pages (a leader made, a team left, a name changed) comes in no later page: where the last page's total is more than the rows kept, the
- *  list is read again from its first page, SEAT_REREADS times at most, and a read still short is refused. */
+ *  malformed: the list is then asked once whole, as before pages, and read alike. */
 async function seatList(ask, open, now) {
   const began = Date.now();
   let calls = 0;
-  /* Each call's t a step later than the last, so a first page asked again is never the same signed bytes (refused as replayed). */
+  /* Each call's t a step later than the last, so no two calls are the same signed bytes (refused as replayed). */
   const at = () => now + (Date.now() - began) + calls++;
-  for (let read = 0; read <= SEAT_REREADS; read++) {
-    let first = await seatListPage(ask, open, "", at());
-    if (first.ok !== true && first.reason === "malformed" && read === 0) first = await seatListRead(ask, open, undefined, at()); /* plant:seat-pages-old-service */
-    if (first.ok !== true) return first;
-    const seats = first.seats.slice(), had = new Set(seats.map((x) => x.person));
-    let next = first.next, total = first.total;
-    for (let n = 1; next && n < SEAT_PAGES; n++) { /* plant:seat-pages-client */
-      const a = await seatListPage(ask, open, next, at());
-      if (a.ok !== true) return a;
-      /* A row whose place moved forward between two pages comes twice: it is kept once. */
-      for (const x of a.seats) if (!had.has(x.person)) { had.add(x.person); seats.push(x); }
-      next = a.next;
-      total = a.total;
-    }
-    if (next) return { ok: false, reason: "untrusted" }; /* plant:seat-pages-bound */
-    if (total !== null && total > seats.length) continue; /* plant:seat-pages-short */
-    return Object.assign({ ok: true, seats, counts: first.counts, orgDesks: first.orgDesks }, first.admins);
+  let first = await seatListPage(ask, open, "", at());
+  if (first.ok !== true && first.reason === "malformed") first = await seatListRead(ask, open, undefined, at()); /* plant:seat-pages-old-service */
+  if (first.ok !== true) return first;
+  const seats = first.seats.slice(), had = new Set(seats.map((x) => x.person));
+  let next = first.next;
+  for (let n = 1; next && n < SEAT_PAGES; n++) { /* plant:seat-pages-client */
+    const a = await seatListPage(ask, open, next, at());
+    if (a.ok !== true) return a;
+    for (const x of a.seats) if (!had.has(x.person)) { had.add(x.person); seats.push(x); }
+    next = a.next;
   }
-  return { ok: false, reason: "untrusted" };
+  if (next) return { ok: false, reason: "untrusted" }; /* plant:seat-pages-bound */
+  return Object.assign({ ok: true, seats, counts: first.counts, orgDesks: first.orgDesks }, first.admins);
 }
-/* How often a read found short at its last page is read again from the first. */
-const SEAT_REREADS = 2;
 /* The person's team, on an administrator's row: {team, label}, or null for someone on no team; nothing on a row that does not say. */
 const onTeamOf = (x) => ("onTeam" in x ? { onTeam: x.onTeam && TEAM_RE.test(String(x.onTeam.team)) ? { team: x.onTeam.team, label: textOr(x.onTeam.label, 128) } : null } : {}); /* plant:seat-page-team-client */
 /* The pages of the seats' list read at most: SEAT_PAGES pages of the service's 100 rows (core.mjs SEAT_PAGE). */
 const SEAT_PAGES = 1000;
 const CURSOR_RE = /^[A-Za-z0-9_-]{22,4096}$/;
-/** One page of the list of seats (seat/list with `page`: "" for the first, then the `next` the last page gave): {ok, seats, total, counts,
- *  orgDesks, admins, next} or a refusal, `next` null on the last page and `admins` what adminsOf keeps of the first page. A `next` that is
- *  not a cursor refuses the page. A service that knows no pages answers the refusal as it came, "malformed": seatList reads the whole list.
- *  Pages read one at a time can miss a row that moved back across the cursor between them; seatList reads again where the total says so,
- *  and a caller reading pages itself is its own judge of that. */
+/** One page of the list of seats (seat/list with `page`: "" for the first, then the `next` the last page gave): {ok, seats, counts,
+ *  orgDesks, admins, next} or a refusal, `next` null on the last page; `counts`, `orgDesks` and `admins` (what adminsOf keeps) come with the
+ *  first page alone. A `next` that is not a cursor refuses the page. A service that knows no pages answers the refusal as it came,
+ *  "malformed": seatList reads the whole list. */
 const seatListPage = (ask, open, page, now) => seatListRead(ask, open, typeof page === "string" ? page : "", now);
 /* One read of seat/list: a page where `page` is a string, else the whole list as asked before pages, read alike (no `next`, one page). */
 async function seatListRead(ask, open, page, now) {
@@ -1356,7 +1345,7 @@ async function seatListRead(ask, open, page, now) {
     .map((x) => Object.assign({ seen: day(x.seen), proved: day(x.proved), you: x.you === true,
       leader: x.leader === true, team: count(x.team), owner: x.owner === true }, onTeamOf(x), x.coadmin === true ? { coadmin: true } : {}, whoOfRow(x))); /* plant:seat-list-client-coadmin */
   const counts = a.counts && count(a.counts.held) !== null && count(a.counts.of) !== null ? { held: a.counts.held, of: a.counts.of } : null;
-  return { ok: true, seats, total: count(a.total), counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null, admins: adminsOf(a, day),
+  return { ok: true, seats, counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null, admins: adminsOf(a, day),
     next: a.next === undefined ? null : a.next };
 }
 /* WHAT AN ADMINISTRATOR'S seat/list ADDS, each kept only whole: how the asker was admitted (`as`), the co-administrators (by pseudonym with
@@ -1880,27 +1869,27 @@ async function searchPeople(ask, open, q, now) {
  *  A code the service still sends is kept nowhere (board 1017). */
 async function listPeople(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
-  let a = await call(ask, "person/list", Object.assign({ lead, t, sig: signHex(open, Q.personListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+  const read = (page) => call(ask, "person/list", Object.assign({ lead, page, t, sig: signHex(open, Q.personListBytes(Object.assign({ lead, t, page }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+  let a = await read("");
   if (a.ok !== true) return a;
-  /* A PAGED LIST (a licence whose seats follow Entra answers its lead's own team a page at a time, `more` while a later page holds any): every
-     page is read until none is left, so no member past the first page drops out of the kept Joins. A refused page refuses the whole read, as
-     the Team screen has no state for a list read in part; a list still saying `more` after LIST_PAGES pages is refused too, never shown short. */
-  for (let page = 1; a.more === true && page < LIST_PAGES; page++) { /* plant:list-pages-client */
-    const next = await call(ask, "person/list", Object.assign({ lead, page, t, sig: signHex(open, Q.personListBytes(Object.assign({ lead, t, page }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
-    if (next.ok !== true) return next;
-    const more = (x, y) => (Array.isArray(x) ? x : []).concat(Array.isArray(y) ? y : []);
-    a = Object.assign({}, a, { people: more(a.people, next.people), invites: more(a.invites, next.invites), more: next.more === true });
+  /* A PAGE AT A TIME, by the cursor the last gave: every page is read until none is left, so nobody past a page drops out of the list or the
+     kept Joins. A refused page refuses the whole read, as the Team screen has no state for a list read in part; a list still giving `next`
+     after LIST_PAGES pages is refused too, never shown short. */
+  const more = (x, y) => (Array.isArray(x) ? x : []).concat(Array.isArray(y) ? y : []);
+  let people0 = more(a.people, []), asks0 = more(a.asks, []), invites0 = more(a.invites, []), next = a.next;
+  for (let page = 1; typeof next === "string" && page < LIST_PAGES; page++) { /* plant:list-pages-client */
+    const got = await read(next);
+    if (got.ok !== true) return got;
+    people0 = more(people0, got.people); asks0 = more(asks0, got.asks); invites0 = more(invites0, got.invites); next = got.next;
   }
-  if (a.more === true) return { ok: false, reason: "untrusted" }; /* plant:list-pages-bound */
-  const valid0 = (Array.isArray(a.people) ? a.people : []).filter((x) => x
-    && typeof x.person === "string" && /^[0-9a-f]{64}$/.test(x.person) && typeof x.signedIn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.signedIn));
+  if (typeof next === "string") return { ok: false, reason: "untrusted" }; /* plant:list-pages-bound */
+  /* Pages come in an order of their own, so each list is one row a person, a naming or an invitation, newest first below. */
+  const once = (list, key) => [...new Map(list.filter((x) => x && typeof x === "object").map((x) => [x[key], x])).values()];
+  const valid = once(people0, "person").filter((x) => typeof x.person === "string" && /^[0-9a-f]{64}$/.test(x.person)
+    && typeof x.signedIn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.signedIn));
   const keptSet = new Set(
     (Array.isArray(a.staysKept) ? a.staysKept : []).filter((p) => typeof p === "string" && /^[0-9a-f]{64}$/.test(p))
   );
-  for (const x of valid0.slice(500)) if (x.stays === true) keptSet.add(x.person);
-  /* Every row past the first 500 that names a team is kept too (board 1017's B; the test architect's read of ec990251): a large lead's members
-     past the cap would otherwise drop out of the kept Joins and be refused at the door. The service lists them all. */
-  const valid = valid0.slice(0, 500).concat(valid0.slice(500).filter((x) => TEAM_RE.test(String(x.team)))); /* plant:jd-client-past-500 */
   const people = valid.map((x) => Object.assign({ person: x.person, signedIn: x.signedIn }, x.added === false ? { added: false } : {},
       typeof x.name === "string" ? { name: textOr(x.name, 128) } : {}, typeof x.address === "string" ? { address: textOr(x.address, 254) } : {},
       x.waiting === true ? { waiting: true } : {} /* plant:seat-wait-client */,
@@ -1916,15 +1905,16 @@ async function listPeople(ask, open, now) {
   const staysKept = reduction ? [...keptSet].filter((p) => !shown.has(p)) : []; /* plant:seat-team-client-kept */
   /* The open asks (board 1017's member invitation: an unvouched Join waits, source "unconfirmed", for the lead's confirmation), each with what
      the provider says of its person, and the invitations by handle. */
-  const asks = (Array.isArray(a.asks) ? a.asks : []).filter((x) => x && HANDLE_RE.test(String(x.ask)) && PERSON_RE.test(String(x.person))).slice(0, 100)
+  const newest = (x, y) => (y.until || 0) - (x.until || 0);
+  const asks = once(asks0, "ask").filter((x) => HANDLE_RE.test(String(x.ask)) && PERSON_RE.test(String(x.person)))
     .map((x) => Object.assign(candidateOf(x), { ask: x.ask, address: textOr(x.address, 254), vouched: x.vouched === true,
       source: typeof x.source === "string" ? x.source.slice(0, 20) : null,
       team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null }, pictureSaid(x),
-      x.source === "unconfirmed" ? { claimants: count(x.claimants) } : {}));
-  /* Every invitation a paged list gave, with no cap of its own (the service caps each page). */
-  const invites = (Array.isArray(a.invites) ? a.invites : []).filter((x) => x && HANDLE_RE.test(String(x.invite)))
+      x.source === "unconfirmed" ? { claimants: count(x.claimants) } : {})).sort(newest);
+  /* Every invitation the pages gave, with no cap of its own. */
+  const invites = once(invites0, "invite").filter((x) => HANDLE_RE.test(String(x.invite)))
     .map((x) => Object.assign({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) },
-      mailOf(x), x.elsewhere === true ? { elsewhere: true } : {}, x.declined === true ? { declined: true } : {}));
+      mailOf(x), x.elsewhere === true ? { elsewhere: true } : {}, x.declined === true ? { declined: true } : {})).sort(newest);
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
   const movesEnded = parseEnded(a.movesEnded), orders = parseOrders(a.orders);
   /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when; and, for the
@@ -1989,7 +1979,7 @@ async function myTeams(ask, open, now) {
 const OFFER_ID_RE = /^[0-9a-f]{32}$/, OFFER_CATALOG_RE = /^[a-z0-9][a-z0-9-]{2,63}$/, OFFER_KEY_RE = /^[0-9a-f]{64}$/;
 async function catalogOffers(ask, open, now) {
   const lead = open.public, t = Math.floor(now), body = Object.assign({ lead, t }, namedLicence(open));
-  const a = await call(ask, "catalog/offers", Object.assign(body, { sig: signHex(open, Q.catalogOffersBytes(body)) }));
+  const a = await call(ask, "catalog/offers", Object.assign(body, { sig: signHex(open, Q.catalogOffersBytes(body)) }), LIST_ANSWER_MAX);
   if (a.ok !== true) return a;
   const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
   const row = (x) => ({ offer: x.offer, catalog: x.catalog, name: textOr(x.name, 128), team: x.team, label: textOr(x.label, 128), leader: textOr(x.leader, 128), author: textOr(x.author, 128),

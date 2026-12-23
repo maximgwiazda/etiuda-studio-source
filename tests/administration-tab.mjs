@@ -1369,6 +1369,27 @@ Object.assign(LEGS, {
     check(Object.values(f).every(Boolean), "ad97 an owner who does not sign in is shown to a co-administrator alone, with Request ownership: Cancel sends nothing, a refusal has its own"
       + " sentence, the request stands with its day and its email and takes no second press; what came of it is said at the start once, and Done closes it at the service; English and Polish", { f, start: f.startAsked && f.startPassed && f.startLeft ? null : start, out, other, unsent });
   },
+  async ad98(browser) {
+    const { page, errors } = await boot(browser, {});
+    const N = 5000;
+    /* The team page's list of who keeps a seat, by the class its drawing gives it (ui/team-page.js tpReductionHtml). */
+    const named = fs.readFileSync(path.join(ROOT, "ui", "team-page.js"), "utf8").includes('<div class="tp-hits tp-stay">');
+    const out = await page.evaluate(async (N) => {
+      const two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const host = document.querySelector("#main");
+      host.innerHTML = '<div class="tp-hits tp-stay">' + Array.from({ length: N }, (_, i) => '<div class="wrow"><div class="t"><b>Person ' + i + "</b><small>p" + i + "@example.test</small></div></div>").join("") + "</div>";
+      await two();
+      const rows = host.querySelectorAll(".wrow"), seen = (r) => r.querySelector("b").checkVisibility({ contentVisibilityAuto: true });
+      const first = seen(rows[0]), far = seen(rows[N - 1]);
+      rows[N - 1].scrollIntoView(); await two(); await two();
+      const reached = seen(rows[N - 1]), text = rows[N - 1].textContent;
+      host.innerHTML = "";
+      return { first, far, reached, text };
+    }, N);
+    await page.close();
+    check(named && out.first === true && out.far === false && out.reached === true && out.text.includes("Person 4999") && errors.length === 0,
+      "ad98 of 5,000 rows on who keeps a seat only those in sight are drawn, and the last is drawn when scrolled to: " + JSON.stringify({ named, out, errors }));
+  },
   async ad88(browser) {
     const { page, errors } = await boot(browser, {});
     const N = 10000, f = {}, seen = {};

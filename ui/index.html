@@ -3922,6 +3922,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .ofoot>.n{font-size:13px}
 .tp-hits{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tp-hits>.wrow:first-child{border-top:0}
+/* Who keeps a seat lists the whole licence: a row out of sight keeps its place and is not drawn. */
+.tp-stay>.wrow{content-visibility:auto;contain-intrinsic-size:auto 56px}
 /* THE STATE: a sentence a row, what it rests on beside it. */
 .tm-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 44px;padding:16px 20px;align-items:start}
 .tm-row+.tm-row,.tm-lines{border-top:1px solid var(--line)}

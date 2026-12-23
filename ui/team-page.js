@@ -1161,7 +1161,7 @@
     const list = P.list || [];
     const isOwner = (p) => p.owner === true; /* plant:seat-team-ui-owner */
     const stayOrder = Array.isArray(P.stayOrder) ? P.stayOrder : list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
-    const staying = (p) => isOwner(p) || stayOrder.indexOf(p.person) >= 0;
+    const kept = new Set(stayOrder), staying = (p) => isOwner(p) || kept.has(p.person);
     const choosesStays = !!(S.lic && S.lic.signinOwner === true); /* plant:seat-team-ui-colead */
     const rows = list.map((p) => '<div class="wrow" data-person="' + esc(p.person) + '">' + tpFace(p.name, "nosign", p.person) + '<div class="t"><b>' + esc(p.name || p.address || "") + "</b>"
       + (p.name && p.address ? "<small>" + esc(p.address) + "</small>" : "") + "</div>"
@@ -1170,7 +1170,7 @@
     const redLine = '<p class="n" data-people-reduction>' /* plant:seat-team-ui-line */
       + esc(T("From {DATE}, seats on this licence: {COUNT}. Seated now: {SEATED}.", { DATE: signDay(red.at), COUNT: String(red.seats), SEATED: String(red.seated) })) + "</p>";
     return redLine + '<p class="n" data-people-reduction-rest>' + esc(T("From {DATE}, the seats of those not chosen are not renewed: each of their desks and Studios works until its last confirmation runs out, then stops.", { DATE: signDay(red.at) })) + "</p>"
-      + (rows ? '<div class="tp-hits">' + rows + "</div>" : "")
+      + (rows ? '<div class="tp-hits tp-stay">' + rows + "</div>" : "")
       + (choosesStays ? '<div class="strip"><button class="btn sm" data-act="seat-stay-save">' + esc(T("Save who stays")) + "</button>"
         + (P.staySaved ? '<span class="n" data-seat-stay-saved>' + esc(T("Who stays is saved.")) + "</span>"
           : P.staySaid ? '<span class="n" data-seat-stay-refused>' + esc(saidText(P.staySaid)) + "</span>" : "") + "</div>" : "");

@@ -1796,7 +1796,7 @@ async function keyToRestore(facts) {
    left out, and a restore then uses the built-in relay address. */
 const RELAY_ROWS_MAX = 64;
 async function relayRows() {
-  const K = await teamStore(), T = await teamLib(), at = await teamsAt();
+  const K = await teamStore(), T = await teamLib(), Rl = await relayLib(), at = await teamsAt();
   const rows = [];
   let list = [];
   try { list = K.relayTeams(at); } catch { list = []; }
@@ -1819,7 +1819,11 @@ async function relayRows() {
     const row = { team: w.team, rt: w.rt, epoch: team.epoch, recovery: JSON.parse(JSON.stringify(team.recovery)) };
     if (typeof w.url === "string" && /^https:\/\//.test(w.url)) row.url = w.url;
     if (kept.sealed === true || kept.sealed === false) row.sealed = kept.sealed;
-    if (former) row.lead = former.pub;
+    if (former || w.handedBy) row.lead = former ? former.pub : w.handedBy; /* plant:rk-row-unsent */
+    if (row.lead) {
+      const now = Rl.relayHolds(w.folder, team, K.teamKeysOf(at, vault)[w.team] || {}), had = w.onRelay || { catalogs: [], head: false };
+      row.onRelay = { catalogs: Array.from(new Set(now.catalogs.concat(had.catalogs))).sort(), head: now.head || had.head };
+    }
     rows.push(row);
   }
   return rows;
@@ -1857,7 +1861,7 @@ async function relaysBack(rows) {
       made = !held;
       K.keepRelay(at, team, rt, url);
       if (typeof r.sealed === "boolean") K.chooseSealed(at, team, r.sealed);
-      if (r.lead) K.markRelay(at, team, { lead: r.lead }); /* plant:rk-row-lead */
+      if (r.lead) K.markRelay(at, team, { lead: r.lead, onRelay: r.onRelay || null }); /* plant:rk-row-lead */
       applied = true;
     } catch {
       if (made) { try { K.forgetTeam(at, team); } catch { /* already gone */ } }
@@ -4238,7 +4242,7 @@ async function relayOnceNow() {
       /* The open doors, set at the licence service so a desk its licence certifies finds its team (board 980, the door-finding). */
       serviceDoors: (doors, closed) => serviceDoorsSet(doors, closed), /* plant:sd-shell */
       serves: (t) => !t.lead || !formersNow().some((f) => f.pub === t.lead) })),
-    (f) => Rl.relayRunner(Object.assign({}, both, { keyFile: f.file, secret: () => relaySecret(f.file), seat: () => formerSeat(f), serves: (t) => t.lead === f.pub })),
+    (f) => Rl.relayRunner(Object.assign({}, both, { keyFile: f.file, secret: () => relaySecret(f.file), seat: () => formerSeat(f), serves: (t) => t.lead === f.pub && t.team !== handedFetch })),
     (team) => { const w = K.relayTeams(at).find((x) => x.team === team); return w ? w.lead : ""; });
   }
   relayRunner.formers(formersNow().filter((f) => K.relayTeams(at).some((w) => w.lead === f.pub)));
@@ -4257,6 +4261,8 @@ async function relayOnceNow() {
   catch (err) { process.stderr.write("studio  whether a team was ended could not be read: " + String(err && err.message || err) + "\n"); }
   try { await removalsOfGone(); }
   catch (err) { process.stderr.write("studio  the removals waiting on a team that is no longer this leader's are kept: " + String(err && err.message || err) + "\n"); }
+  try { await handoversSent(); await replaceWaitsTell(); }
+  catch (err) { process.stderr.write("studio  whether a team handed over is all sent could not be read: " + String(err && err.message || err) + "\n"); }
   if (!replacingNow()) { try { await formersLetGo(false); await formersCurrent(); } catch (err) { process.stderr.write("studio  a former key could not be let go: " + String(err && err.message || err) + "\n"); } }
   else setImmediate(() => { replaceGoes(true); });
   await owedSettled();
@@ -5343,9 +5349,19 @@ async function handoverAsked(home, why) {
   if (!tp) oneTeamOnly(projectRecord(home));
   return tp ? runHandover(tp.folder, why, tp) : runHandover(home, why);
 }
+/* The former key a team's row names as handed over from until everything signed at the handover is sent (handoversSent), "" for a key not kept as one. */
+const handedFrom = (pub) => (formersNow().some((f) => f.pub === pub) ? pub : "");
+/* A TEAM HANDED OVER COUNTS AS THE FORMER KEY'S UNTIL THE RELAY HAS TAKEN ALL OF IT, in the leader's copy (relayRows) and where a former key is let go: a
+   computer lost before that leaves the next one both keys, which is what finishing it takes. */
+async function handoversSent() {
+  const K = await teamStore(), at = await teamsAt(), sent = K.relayTeams(at).filter((w) => w.handedBy && relayRunner && relayRunner.allSent(w.team));
+  for (const w of sent) K.markRelay(at, w.team, { handedBy: "", onRelay: null });
+  if (sent.length) leadStoreOf().tend().catch(() => {});
+}
 /* HANDING A TEAM TO THE NEW SIGNING KEY (board 931 (7)): hands the team to this Studio's new key. */
 async function runHandover(dir, why, own) {
-  /* `own` {team, folder}: a team handed at its mirror, as Forget my other computers hands each team, with or without a catalog. */
+  /* `own` {team, folder}: a team handed at its mirror, as Forget my other computers hands each team, with or without a catalog. `own.from`, the former key
+     it is handed from: where its file is the new key's already, the rest of that handover is made. */
   const mirrorOnly = !!(own && own.team && own.folder);
   const keyToLock = mirrorOnly ? own.team : await teamKeyFor(dir);
   return teamAct(keyToLock, async () => {
@@ -5370,18 +5386,25 @@ async function runHandover(dir, why, own) {
 
   const facts = await thread.call("teamFacts", project, withHere(Object.assign({ key: currentKeyFile }, mirrorOnly ? { atFolder: project } : {})));
   if (!facts || !facts.folder) throw R.refuse("There is no team here to hand over.");
-  if (facts.file !== "theirs" || !facts.leadPub) {
+  const oldPub = mirrorOnly && own.from && facts.leadPub === currentKeyDoc.public ? own.from : facts.leadPub;
+  if (!facts.leadPub || (facts.file !== "theirs" && oldPub === facts.leadPub)) {
     throw R.refuse("This team is not led by another signing key.");
   }
 
   /* plant:handover-offer */
-  const oldKey = await findOldKey(facts.leadPub);
+  const oldKey = await findOldKey(oldPub);
   if (!oldKey) throw R.refuse("This Studio does not hold the old signing key for this team.");
 
   const K = await teamStore(), at = await teamsAt();
   const relayRow = K.relayTeams(at).find((w) => (facts.folder && path.resolve(w.folder) === path.resolve(facts.folder)) || (facts.mark && w.team === facts.mark) || (facts.id && w.team === facts.id));
   if (!relayRow) throw R.refuse("There is no team here to hand over.");
   const teamId = facts.team ? facts.team.id : relayRow.team;
+  /* A file from before the team's key last changed may name somebody taken off since: a former key hands none over. */
+  if (formersNow().some((f) => f.pub === oldPub)) {
+    const held = (await (await teamLib()).heldTeam(facts.folder, { key: oldPub === facts.leadPub ? oldKey.file : currentKeyFile })).team, unsent = K.unsentOf(at, teamId);
+    const newest = Object.keys(K.teamKeysOf(at, vault)[teamId] || {}).map(Number).filter((n) => unsent.indexOf(n) < 0).reduce((m, n) => Math.max(m, n), 0);
+    if (!held || held.epoch < newest) throw new Error("the team's file is older than its latest key"); /* plant:rk-older-file */
+  }
   const kept = teamId ? K.keptTeam(at, teamId) : null;
   /* plant:handover-preserve-plain */
   const sealed = (kept && typeof kept.sealed === "boolean") ? kept.sealed
@@ -5404,7 +5427,7 @@ async function runHandover(dir, why, own) {
     url: relayRow.url || Rl.RELAY_URL,
     step: "(ii)",
     oldKeyFile: oldKey.file,
-    oldPub: facts.leadPub,
+    oldPub,
     newPub: currentKeyDoc.public,
     newKeyId: currentKeyDoc.keyId,
     t: Date.now(),
@@ -5470,7 +5493,7 @@ async function runHandover(dir, why, own) {
       : (r.team && typeof r.team.sealed === "boolean" ? r.team.sealed : true)));
     K.chooseSealed(at, r.team.id, sealedFinal, facts.folder, r.written);
   }
-  K.markRelay(at, teamId, { lead: currentKeyDoc.public });
+  K.markRelay(at, teamId, { lead: currentKeyDoc.public, handedBy: handedFrom(oldPub) });
 
   /* Step (iv) and (v) */
   const cur = readStore();
@@ -5585,7 +5608,7 @@ async function resumeHandover(o) {
           : (r.team && typeof r.team.sealed === "boolean" ? r.team.sealed : true)));
         K.chooseSealed(at, r.team.id, sealedFinal, ho.folder, r.written);
       }
-      K.markRelay(at, ho.team, { lead: ho.newPub });
+      K.markRelay(at, ho.team, { lead: ho.newPub, handedBy: handedFrom(ho.oldPub) });
       const cur = readStore();
       delete cur.handover;
       writeStore(cur);
@@ -7346,7 +7369,7 @@ async function leadStoreRowsNow() {
   (await teamStore()).teamsRead(await teamsAt());
   for (const at of [teamPeopleAt(), seatBooksAt()]) bookRead(at);
   const rows = { relays: await relayRows(), epochs: await epochRows(), people: peopleRows() };
-  const more = replaceRows();
+  const K = await teamStore(), Rl = await relayLib(), more = replaceRows(K.relayTeams(await teamsAt()).some((w) => w.handedBy && !teamGone(Rl, w)));
   /* Asked again: the readers above take a file damaged since the first asking for one that holds no team. */
   (await teamStore()).teamsRead(await teamsAt()); /* plant:ls-rows-read */
   const digest = crypto.createHash("sha256").update(JSON.stringify({ pub: have.public, box: !!(have.doc && have.doc.box), rows, more })).digest("hex");
@@ -7394,9 +7417,10 @@ async function leadStoreAdoptNow(place, plan) {
   try {
     const ended = (await teamStore()).endedHere(await teamsAt()), open = (rows) => (rows || []).filter((r) => r && ended.indexOf(r.team) < 0); /* plant:ls-ended-here */
     pair.relays = open(pair.relays); pair.epochs = open(pair.epochs);
-    if (pair.formers || pair.replacing) await replaceBack(pair);
+    const goes = pair.formers || pair.replacing ? await replaceBack(pair) : false;
     if (pair.relays && pair.relays.length) await relaysBack(pair.relays);
     if (pair.epochs && pair.epochs.length) await epochsBack(pair.epochs);
+    if (goes) setImmediate(() => { replaceGoes(); });
     const books = pair.people ? peopleBack(pair.people) : true;
     all = books && await placeLanded(pair); /* plant:ls-landed */
   } catch { all = false; }
@@ -7459,7 +7483,7 @@ function replaceGoes(soon) {
   const r = relayClosed ? null : replacingNow();
   if (!r || (soon && (r.waits === "signin" || Date.now() - replaceTried < REPLACE_AGAIN_MS))) return Promise.resolve();
   replaceTried = Date.now();
-  return activeTeamActs.exit(() => asKeyHere(() => replaceRun().go())).catch((err) => { process.stderr.write("studio  the keys could not be replaced yet: " + String(err && err.message || err) + "\n"); });
+  return activeTeamActs.exit(() => asKeyHere(async () => { await replaceRun().go(); await replaceWaitsTell(); })).catch((err) => { process.stderr.write("studio  the keys could not be replaced yet: " + String(err && err.message || err) + "\n"); });
 }
 answer("studio:keys-replace", async (e) => guard(async () => {
   const R = await refusal(), st = readServiceState();
@@ -7494,16 +7518,40 @@ async function teamNames(ids) {
   return ids.map((id) => { const k = K.keptTeam(at, id); return k && k.file && typeof k.file.name === "string" ? k.file.name : ""; });
 }
 /* What Account says of it: `state` "running", "signin" or "", `done` once one ended in this run, `missed` where the last was let go before anything was replaced, the teams that still keep a former key, and the copies of the work
-   ("own", "company") that keep their former keys, as this computer's policy turns them off. */
+   ("own", "company") that keep their former keys, as this computer's policy turns them off. `waits`: each team it is not finished for, where why is known
+   (replaceWaits). */
 async function replaceShown() {
   const r = replacingNow(), kept = [];
   if (!r) {
     const K = await teamStore(), led = new Map(K.relayTeams(await teamsAt()).map((w) => [w.team, w.lead]));
     for (const f of formersNow()) kept.push(...Object.keys(f.spared).filter((t) => led.get(t) === f.pub));
   }
-  return { state: r ? (r.waits === "signin" ? "signin" : "running") : "", done: keysReplaced && !r, kept: (await teamNames(kept)).map((name, i) => ({ team: kept[i], name })),
+  const waits = await replaceWaits(), called = await teamNames(waits.map((w) => w.team));
+  return { waits: waits.map((w, i) => Object.assign({ name: called[i] }, w)), state: r ? (r.waits === "signin" ? "signin" : "running") : "", done: keysReplaced && !r, kept: (await teamNames(kept)).map((name, i) => ({ team: kept[i], name })),
     missed: !r && !!readStore().replaceMissed && readStore().replaceMissed === await leadPub(),
     copies: r ? [] : leadStoreLib.WORK_KINDS.filter((k) => (readStore().copiesLeft || {})[k]) };
+}
+/* The teams still under a former key while the replacement runs, and once it has ended those not all sent, each {team, why}: "file" one of its files
+   did not arrive, "refused" the server did not take one, "licence" it takes none since the licence ended. A team whose reason is not known is left out. */
+const handedLacks = new Set();
+async function replaceWaits() {
+  const r = replacingNow(), formers = formersNow().map((f) => f.pub), out = [];
+  if (!formers.length || (r && ["teams", "work", "doors"].indexOf(r.step) < 0)) return out;
+  /* A refusal that can pass is known by the last look's note alone, a lasting one by the channel's record. */
+  const Rl = await relayLib(), refused = (w) => (w.syncNote !== "" && w.syncNote !== "elsewhere") || (!!relayRunner && relayRunner.refusedAt(w.team));
+  for (const w of (await teamStore()).relayTeams(await teamsAt())) {
+    if (teamGone(Rl, w) || !(r ? formers.indexOf(w.lead) >= 0 && r.teams[w.team] === undefined : w.handedBy)) continue;
+    const lapse = Rl.lapseStep(w.lapse, Date.now());
+    const why = lapse && ["read-only", "lapsed", "gone"].indexOf(lapse.step) >= 0 ? "licence" : r ? (handedLacks.has(w.team) ? "file" : "") : refused(w) ? "refused" : "";
+    if (why) out.push({ team: w.team, why });
+  }
+  return out;
+}
+/* The page hears of it where it changed. */
+let waitsTold = "[]";
+async function replaceWaitsTell() {
+  const now = JSON.stringify(await replaceWaits());
+  if (now !== waitsTold) { waitsTold = now; licenceSignal(); }
 }
 /* THE PERSON'S OTHER COMPUTERS AND EVERY DESK OF THEIRS SIGNED OUT. Only the service's own word ends the step, and once it has come the step is never made
    again: a desk signed in since stays signed in. A sign-in no longer fresh here, with nothing replaced yet, leaves nothing to go on with, and Account says so
@@ -7555,8 +7603,12 @@ function formerKept(pub, spared) {
 async function copyAnew(ls, only) { return copyWaits(await ls.anew(only)); }
 const copyWaits = (why) => (!why ? true : LEAD_KEY_SIGNIN.indexOf(why) >= 0 ? "signin" : "later");
 /* The leader's copy, once the record names the store of each copy of the work, "" for none: it travels in that copy, so a computer going on with this from
-   there makes none of them anew a second time. */
+   there makes none of them anew a second time. The new key's box is made before it is written: a computer going on from a copy without one would make another
+   than the team's file names, and no desk opens a team key it seals with that. */
 async function replaceCopy(r) {
+  const S = await signLib(), open = await leadOpen();
+  if (!open) return "later";
+  S.ensureLeadBox(S.readKeyFile(await keyFileNow()), open); /* plant:rk-box-copy */
   if (!r.copies) {
     const copies = {};
     for (const kind of leadStoreLib.WORK_KINDS) {
@@ -7654,7 +7706,9 @@ async function replaceTeams() {
   return waits || true;
 }
 /* A team handed in place from the former key this computer holds: the same team, its members and its catalogs. "" once it is led by the key here, "later", or why
-   it keeps its key. Where the relay has the new key already, from a handover cut off or made on another computer, its file is fetched first. */
+   it keeps its key. Where the relay has the new key already, from a handover cut off here or on another computer, the team's files are fetched first, and what
+   that handover had still to sign is signed from them. */
+let handedFetch = "";
 async function handOver(team) {
   const K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), keyAt = await keyFileNow(), row = () => K.relayTeams(at).find((w) => w.team === team);
   const was = row(), doc = S.readKeyFile(keyAt), open = S.unlockKey(doc, await keySecret("handover"));
@@ -7662,19 +7716,24 @@ async function handOver(team) {
   /* One made here that the relay has not yet. A row that came in the copy says nothing of it. */
   const from = await formerOfTeam(team);
   if (!was.created && from && Rl.readGrant(from.file)) return "later";
-  const lit = () => Rl.leadSession({ request: wire.relayRequest, url: was.url || Rl.RELAY_URL, rt: was.rt, open, seat: () => leadSeatNow() });
-  if (/^[0-9a-f]{64}$/.test(await lit())) {
-    const factsNow = () => thread.call("teamFacts", was.folder, withHere({ key: keyAt, atFolder: was.folder })).catch(() => null);
-    let facts = await factsNow();
-    /* With the former leader's file still here, the rest of the handover is made below; else the file comes from the relay under the new key. */
-    if (!facts || facts.leadPub !== was.lead) {
-      K.markRelay(at, team, { lead: open.public, created: true, taken: false, takenFirst: false });
-      await relaySync();
-      return teamHanded(team);
-    }
+  const url = was.url || Rl.RELAY_URL, seat = () => leadSeatNow();
+  if (from && /^[0-9a-f]{64}$/.test(await Rl.leadSession({ request: wire.relayRequest, url, rt: was.rt, open, seat }))) {
+    const former = Rl.leadOpened(from.file, await asLead.run(from, () => keySecret("open"))), here = Rl.leadOpened(keyAt, await keySecret("open"));
+    let whole = "later";
+    /* No other channel stands on the mirror meanwhile. */
+    handedFetch = team;
+    try {
+      if (relayBusy) await relayBusy;
+      if (relayRunner) await relayRunner.stopTeam(team);
+      if (former && here) whole = await Rl.handedMirror({ row: Object.assign({}, was, { url }), former, here, seat, keys: K.teamKeysOf(at, vault)[team] || {}, request: wire.relayRequest,
+        say: (line) => { process.stderr.write("studio  team " + team + ": " + line + "\n"); } });
+    } finally { handedFetch = ""; }
+    if (whole === "file") handedLacks.add(team); else handedLacks.delete(team);
+    if (whole !== "whole") return "later";
+    K.markRelay(at, team, { created: true, taken: false, takenFirst: false });
   }
   for (let i = 0; ; i++) {
-    try { await runHandover(was.folder, "other-hands", { team, folder: was.folder }); return teamHanded(team); }
+    try { await runHandover(was.folder, "other-hands", { team, folder: was.folder, from: was.lead }); return teamHanded(team); }
     catch (err) {
       const why = String(err && err.why || "");
       process.stderr.write("studio  team " + team + " could not be handed to the new key: " + (why || String(err && err.message || err)) + "\n");
@@ -7741,8 +7800,10 @@ async function takeUp(t) {
   endsTell();
   return why === "licence" || why === "moving" ? why : "";
 }
-/* A FORMER KEY THAT LEADS NOTHING MORE IS LET GO: its doors at the licence service closed, which then releases it, and this computer and the copy rid of
-   it. One that still leads a team stays, its doors open, until that team has moved or ended; asked again after each sync. */
+/* A FORMER KEY THAT LEADS NOTHING MORE, with every team handed from it sent, IS LET GO: its doors at the licence service
+   closed, which then releases it, and this computer and the copy rid of
+   it. One that still leads a team stays, its doors open, until that team has moved or ended, and one a team is not all sent from yet stays too; asked again
+   after each sync. Neither holds the replacement: a file the relay never takes would keep each team's own key from being made new (keyMadeAgain). */
 async function formersLetGo(sync) {
   if (releasing || !formersNow().length) return true;
   releasing = true;
@@ -7753,6 +7814,7 @@ async function formersLetGo(sync) {
     for (const f of formersNow()) {
       const rows = K.relayTeams(at);
       if (rows.some((w) => w.lead === f.pub && !teamGone(Rl, w))) continue;
+      if (rows.some((w) => w.handedBy === f.pub && !teamGone(Rl, w))) continue; /* plant:rk-let-unsent */
       const open = await keyOpenAt(f.file), ids = rows.map((w) => w.team).slice(0, 64);
       if (open && ids.length) {
         const a = await C.setDoors(wire.licenceRequest, Object.assign({}, open, await computerHere()), [], Date.now(), ids);
@@ -7773,8 +7835,9 @@ async function formersLetGo(sync) {
    the sign-in is renewed under it at half their time, and at once under the key in place again, which this computer stands under at the service. */
 const formerAsked = new Map();
 async function formersCurrent() {
-  const C = await licenceClient(), Rl = await relayLib(), now = Date.now();
+  const C = await licenceClient(), Rl = await relayLib(), now = Date.now(), led = (await teamStore()).relayTeams(await teamsAt()).map((w) => w.lead);
   for (const f of formersNow()) {
+    if (led.indexOf(f.pub) < 0) continue;
     const half = (d) => !!d && now < (Number(d.issued) + Number(d.until)) / 2, st = readServiceState();
     if ((half(formerSeat(f)) && half(Rl.readGrant(f.file))) || now - (formerAsked.get(f.pub) || 0) < SEAT_RENEW_MS || st.by !== "signin") continue; /* plant:rk-former-half */
     formerAsked.set(f.pub, now);
@@ -7788,12 +7851,14 @@ async function formersCurrent() {
     await seatRenewNow(true); /* plant:rk-former-back */
   }
 }
-/* What the leader's copy carries of it: the former keys that lead a team still, so a computer signed in next can hand those teams over where this one is gone. */
-function replaceRows() {
+/* What the leader's copy carries of it: the former keys that lead a team still, so a computer signed in next can hand those teams over where this one is gone.
+   `unsent`: a team handed over is not all sent yet, and the next computer has it to finish, though the replacement has ended here. */
+function replaceRows(unsent) {
   const r = replacingNow(), again = readStore().keyAgain, formers = formersNow();
-  return Object.assign({}, formers.length ? { formers } : {}, again ? { again } : {}, r && ["copy", "teams", "work", "doors"].indexOf(r.step) >= 0 ? { replacing: { copies: r.copies || {} } } : {});
+  return Object.assign({}, formers.length ? { formers } : {}, again ? { again } : {}, r && ["copy", "teams", "work", "doors"].indexOf(r.step) >= 0 ? { replacing: { copies: r.copies || {} } } : unsent ? { replacing: { copies: {} } } : {}); /* plant:rk-rows-unsent */
 }
-/* And what a computer taking the copy does with them: the former keys kept as its own, and the replacement gone on with from its teams. */
+/* And what a computer taking the copy does with them: the former keys kept as its own, and the replacement taken up from its teams, which is answered: it
+   goes on once the teams and their keys are here too. */
 async function replaceBack(pair) {
   const rows = pair.relays || [], S = await signLib(), ud = app.getPath("userData");
   for (const f of pair.formers || []) {
@@ -7807,15 +7872,16 @@ async function replaceBack(pair) {
   for (const w of K.relayTeams(tf)) {
     const r = rows.find((x) => x.team === w.team);
     if (!r) continue;
-    if (r.lead && known.indexOf(r.lead) >= 0 && w.lead !== pair.public && w.lead !== r.lead) K.markRelay(tf, w.team, { lead: r.lead });
+    if (r.lead && known.indexOf(r.lead) >= 0 && w.lead !== pair.public && w.lead !== r.lead) K.markRelay(tf, w.team, { lead: r.lead, onRelay: r.onRelay || null });
     if (!r.lead && known.indexOf(w.lead) >= 0) K.markRelay(tf, w.team, { lead: "" });
   }
   if (pair.again) storeRows({ keyAgain: Object.assign({}, pair.again, readStore().keyAgain) });
   const copies = pair.replacing && pair.replacing.copies ? pair.replacing.copies : {};
   if (pair.replacing && !replacingNow() && (await leadPub()) === pair.public && (rows.some((r) => r.lead) || leadStoreLib.WORK_KINDS.some((k) => copies[k]))) {
     replacingKept({ step: "teams", next: pair.public, teams: {}, waits: "", at: Date.now(), copies });
-    setImmediate(() => { replaceGoes(); });
+    return true;
   }
+  return false;
 }
 /* What the page shows of the copies: `line` "keyring" where no keyring is open (Linux), "windows-seal" where Windows could not seal, "signin" where
    their keys wait for a sign-in in the browser here, "replaced" where another computer replaced them, which waits for the same, "" otherwise; `teams` "unsent" or "apart" (src/lead-store.cjs standing); `notice` the latest
@@ -9462,7 +9528,7 @@ answer("studio:seat-stay", async (e, dir, chosen) => guard(async () => {
   if (st.by !== "signin") throw R.refuse(licenceSaid("not-lead"));
   const teamId = await teamIdOf(project);
   if (!teamId) throw R.refuse(licenceSaid("not-lead"));
-  if (!Array.isArray(chosen) || chosen.length > 500) throw R.refuse(licenceSaid("stay-none"));
+  if (!Array.isArray(chosen)) throw R.refuse(licenceSaid("stay-none"));
   const open = await leadReady(R);
   const persons = [], seen = new Set();
   for (const raw of chosen) {

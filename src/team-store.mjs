@@ -486,7 +486,9 @@ function keepRelay(file, team, rt, url) {
    `syncNote`, the refusal the relay's last look gave this team's background sync (team-size, out-of-step, out-of-step-3
    or rate), "" once a later look succeeds, or "elsewhere" for a team whose relay this build does not reach (src/relay.mjs); `syncStreak`, how many out-of-step looks have followed one another;
    `licenceHeld`, true once the relay refused a trial's grant over the team's running paid licence ("trial-over-paid"), until it takes
-   a grant or none is owed; `serviceEnded`, true once the licence service said the team was ended there.
+   a grant or none is owed; `serviceEnded`, true once the licence service said the team was ended there; `handedBy`, the public half of the former
+   key a team was handed over from, until the relay has taken every file that handover signed; `onRelay`, what another computer's copy says the relay had
+   taken of such a team ({catalogs, head}, src/relay.mjs relayHolds), until then too, or null.
    Each is null or "" where nothing was kept, as for a team made before these were kept. */
 const HEX64 = /^[0-9a-f]{64}$/;
 /* `granted` also keeps the grant's `issued` and `news`, the digest of what the relay acts on beside the end (grantNews), so a grant of
@@ -523,8 +525,13 @@ const syncStreakKept = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
    "<64 hex>:<32 hex>,<32 hex>", or "" where this Studio never posted one. */
 const doorKept = (v) => (typeof v === "string" && /^[0-9a-f]{64}:(?:[0-9a-f]{32}(?:,[0-9a-f]{32}){0,3})?$/.test(v) ? v : "");
 
+function onRelayKept(v) {
+  if (!v || typeof v !== "object" || !Array.isArray(v.catalogs)) return null;
+  return { catalogs: v.catalogs.filter((c) => typeof c === "string" && c.length > 0 && c.length <= 200).slice(0, 256), head: v.head === true };
+}
+
 /** Every team on the relay: {team, rt, url, folder, created, devicesRev, enrolled, headAt, headStamp, granted, lapse, lapseShown, unsentShown, lead,
- *  refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, door, licenceHeld, serviceEnded}, `unsentShown`
+ *  refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, door, licenceHeld, serviceEnded, handedBy, onRelay}, `unsentShown`
  *  the revisions never sent that the lead was told of, one key a mark. */
 function relayTeams(file) {
   const doc = readTeams(file, false);
@@ -538,7 +545,8 @@ function relayTeams(file) {
       remade: r.remade === true, taken: r.taken === true, takenUntil: Number.isSafeInteger(r.takenUntil) ? r.takenUntil : 0,
       takenFirst: r.takenFirst === true, grantKey: HEX64.test(String(r.grantKey || "")) ? String(r.grantKey) : "", revoked: r.revoked === true, revokedNone: r.revokedNone === true,
       syncNote: syncNoteKept(r.syncNote), syncStreak: syncStreakKept(r.syncStreak),
-      door: doorKept(r.door), licenceHeld: r.licenceHeld === true, serviceEnded: r.serviceEnded === true };
+      door: doorKept(r.door), licenceHeld: r.licenceHeld === true, serviceEnded: r.serviceEnded === true,
+      handedBy: HEX64.test(String(r.handedBy || "")) ? String(r.handedBy) : "", onRelay: onRelayKept(r.onRelay) };
   });
 }
 
@@ -622,17 +630,18 @@ function askedDoorDesks(file, team) {
 }
 
 /** The lead's bookkeeping of the relay's calls for `team`, merged: created, devicesRev, enrolled, headAt, headStamp, granted, lapse,
- *  lapseShown, lead, refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, licenceHeld, serviceEnded. */
+ *  lapseShown, lead, refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, licenceHeld, serviceEnded, handedBy, onRelay. */
 function markRelay(file, team, patch) {
   const doc = readTeams(file, true);
   const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   if (!relayIn(e)) return false;
   const p = patch || {};
-  for (const k of ["created", "devicesRev", "enrolled", "headAt", "headStamp", "lapseShown", "lead", "refusedLead", "remade", "taken", "takenUntil", "takenFirst", "grantKey", "revoked", "revokedNone"]) if (p[k] !== undefined) e.relay[k] = p[k];
+  for (const k of ["created", "devicesRev", "enrolled", "headAt", "headStamp", "lapseShown", "lead", "refusedLead", "remade", "taken", "takenUntil", "takenFirst", "grantKey", "revoked", "revokedNone", "handedBy"]) if (p[k] !== undefined) e.relay[k] = p[k];
   if (p.unsentShown !== undefined) e.relay.unsentShown = (Array.isArray(e.relay.unsentShown) ? e.relay.unsentShown : []).concat([String(p.unsentShown)]).slice(-100);
   if (p.licenceHeld !== undefined) e.relay.licenceHeld = p.licenceHeld === true;
   if (p.serviceEnded !== undefined) e.relay.serviceEnded = p.serviceEnded === true;
   if (p.door !== undefined) e.relay.door = doorKept(p.door);
+  if (p.onRelay !== undefined) e.relay.onRelay = onRelayKept(p.onRelay);
   if (p.granted !== undefined) e.relay.granted = grantedOf(p.granted);
   if (p.lapse !== undefined) e.relay.lapse = lapseKept(p.lapse);
   if (p.syncNote !== undefined) e.relay.syncNote = syncNoteKept(p.syncNote);

@@ -121,6 +121,9 @@
  *   le57 no team's key is given to the service under the former key, and a new team is made here as before
  *   le48 a computer signed in afterwards has the new key, the teams and the catalog
  *   le50 the computer lost between two teams: another finishes from the copy, which names every team at every instant of a handover
+ *   THE COMPUTER LOST IN THE MIDDLE OF HANDING ITS TEAM OVER, the relay having the new key: another finishes it from the copy, and a desk new to the team
+ *        opens the catalog. le63 before anything the new key signs was sent; le64 signed and nothing of it sent, a copy written since; le65 the
+ *        team's file sent and its catalog not, with no copy written since, and le67 with one, written after the replacement ended with the catalog never taken; le68 the relay's list without the catalog and the head, le69 a catalog connected and never published, le70 a catalog damaged on its way; le66 a stranger's team file, and one from before the team's key last changed, are not taken
  *   le55 a former key named freed after the new key's certificate was issued: no team is handed over until a newer certificate is here
  *   le51 a team another computer's key leads is named before the press and taken up with its members
  *   le52 a team on another licence that runs keeps its key, which stays here and in the copy; le54 that key's seat and grant are kept current;
@@ -129,7 +132,7 @@
  *        leaves both and the answer names them; le60 a copy turned off everywhere stays off; le61 one let go before it began is said as not made
  *   PLANTS in a scratch copy (tests/plant-copy.mjs), each turning its leg red, the checkout unchanged after: ls-best (lp3),
  *        ls-own-later (lp3), ls-fresh-over (lp3), rk-seat-since (le55), rk-row-midway, rk-formers-back, rk-row-lead and rk-copy-formers (le50),
- *        rk-spared (le52), rk-former-half and rk-former-back (le54), rk-about (le51), rk-again-late and rk-again-desks (le49),
+ *        rk-older-file (le66), rk-row-unsent and rk-let-unsent (le64), rk-all-sent (le67), rk-box-copy (le65), rk-left-out (le68), rk-list-again (le70), rk-rows-unsent and rk-past-key (le67), rk-spared (le52), rk-former-half and rk-former-back (le54), rk-about (le51), rk-again-late and rk-again-desks (le49),
  *        store-studio-signed (ls1), store-studio-seat (ls2), store-studio-owner (ls3), store-studio-cert (ls1), ls-held-sent (le1),
  *        ls-unadopted (lp6), lk-unsent-makes-none and lk-unsent-writes-none (le41), lk-handed-first (le43), lk-team-waits (le44), ls-policy-off (lp8), ls-forgot-ids (lp9), ls-forgot-joined (lp9),
  *        ls-others-newest (lp9), fg-fresh (le5), fg-handover (le5), fg-mark (le10), clear-keys (le13),
@@ -159,7 +162,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 212; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
+const EXPECTED = 229; /* the handover cut in the middle (le63 to le70) and its four plants, and 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -198,7 +201,7 @@ const Engine = await import("../src/engine.mjs");
 const K = await import("../src/team-store.mjs");
 const Computer = await import("../src/computer-key.mjs");
 const Studio = await import("../src/studio.mjs");
-const { keyIdFor, makePair, osFile, readKeyFile, unlockKey, OS_WRAP } = await import("../src/sign.mjs");
+const { keyIdFor, makePair, osFile, readKeyFile, unlockKey, signDocument, signatureHolds, openLeadBox, OS_WRAP } = await import("../src/sign.mjs");
 const { withChannel, withDesk, writeTeam, heldTeam, withName } = await import("../src/team.mjs");
 const { seatEnv } = await import("./seated.mjs");
 const { licensedOpts } = await import("./licensed.mjs");
@@ -470,7 +473,7 @@ async function signedIn(svc, ud, keyAt, sub, o) {
   return signed;
 }
 /* Computer A: a team leader's Studio leading one relay team, a desk of the team on its roster holding its wrap, one edition published. */
-async function computerA(world, svc, lab) {
+async function computerA(world, svc, lab, unpublished) {
   const ud = path.join(lab, "a-ud");
   fs.mkdirSync(ud, { recursive: true });
   const keyAt = path.join(ud, "signing-key.json"), lead = await labLeadKey();
@@ -495,7 +498,7 @@ async function computerA(world, svc, lab) {
   team.roster.find((e) => e.desk.id === desk.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, desk.box.pub, teamId, 1, desk.keyId);
   const written = (await writeTeam(mirror, withChannel(team, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: pass })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
-  await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass, ...(await licensedOpts()) });
+  if (!unpublished) await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass, ...(await licensedOpts()) });
   const signed = await signedIn(svc, ud, keyAt, "quill-lead");
   /* The catalogs folder the shell lists, named in its store as a folder the person chose (the lab's environment is gone once it loads). */
   fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ root: path.join(lab, "a-projects") }));
@@ -2758,6 +2761,191 @@ async function keysLost() {
       + short({ carried, up, keyed, said: said.error || "", cut, half, took, done, ends: ends.map((l) => l === next), teams: teams.map((t) => t && (t.lead.public === next ? "next" : t.lead.public === was ? "was" : "?")), rows: K.relayTeams(C.teamsFile).map((r) => (r.lead === next ? "next" : r.lead === was ? "was" : r.lead)), r: C.shell.mod.replacingNow(), formers: C.shell.mod.formersNow().length, said2: C.shell.said.slice(-5) }));
   } finally { await w.done(); }
 }
+/* The live files at the root of the relay team `rt`, each opened under `keys` by whichever of `leads` wrote it: {path, writer, body, id, rec, ct}. */
+const TEAM_FILE = Engine.relayRules().channel.TEAM_NAME, HEAD_FILE = Engine.relayRules().channel.HEAD_NAME || Relay.HEAD_NAME;
+function openedBlob(rt, keys, leads, m, ct) {
+  const lead = leads.find((l) => keyIdFor(l) === m.writer);
+  return lead ? Engine.relayRules().blob.openBlob({ relayTeamId: rt, epoch: m.epoch, teamKey: keys[m.epoch], trust: { lead: { keyId: m.writer, public: lead }, desks: [] }, counters: {},
+    blob: { id: m.id, epoch: m.epoch, supersedes: m.supersedes == null ? null : m.supersedes, writerKeyId: m.writer, counter: m.counter, nonce: m.nonce, signature: m.sig, ciphertext: Buffer.from(ct || []) } }) : { ok: false };
+}
+function rootFiles(world, rt, keys, leads) {
+  const out = [];
+  for (const [k] of world.entries(rt)) {
+    if (!k.startsWith("blob:")) continue;
+    const { rec, ct } = world.recordOf(rt, k.slice(5)), r = ct && !rec.del ? openedBlob(rt, keys, leads, Object.assign({}, rec, { id: k.slice(5) }), ct) : { ok: false };
+    if (r.ok && r.path.indexOf("/") < 0) out.push({ path: r.path, writer: rec.writer, body: r.body, id: k.slice(5), rec, ct });
+  }
+  return out;
+}
+/* The team file the relay holds changed for another blob, as a hostile relay or one set back would serve it. */
+function rootSwapped(world, rt, from, to) {
+  const s = world.store(rt), gone = (id) => { s.del("seq:" + String(s.get("blob:" + id).seq).padStart(16, "0")); s.del("blob:" + id); };
+  gone(from.id);
+  /* The leader's own copy of the file and each desk's would bring the one that stands. */
+  for (const [k, v] of world.entries(rt)) if (k.startsWith("blob:") && String(v.place).startsWith("invite:")) gone(k.slice(5));
+  /* One that stood goes back to its own place in the list, any other comes last. */
+  if (to.back) { s.put("blob:" + to.id, to.rec); s.put("seq:" + String(to.rec.seq).padStart(16, "0"), to.id); }
+  else world.inject(rt, Object.assign({}, to.rec, { id: to.id }), to.ct);
+}
+/* THE KEYS REPLACED AND THE COMPUTER LOST IN THE MIDDLE OF HANDING ITS ONE TEAM OVER: the relay has the new key as its lead, and then
+   "nothing", the computer is off line from that answer on; "catalog", from the first catalog it sends, which is not taken; "files", it goes on and the
+   relay takes none of the team's files, or "catalogs", none of its catalogs. `before(A)` runs before the press. The computer is stopped at the end and never comes back. */
+async function halfHanded(w, stop, before, unpublished) {
+  const A = await computerA(w.world, w.svc, w.lab, unpublished);
+  w.shells.push(A.shell);
+  await lookUntil(A, heldNow(A), 30);
+  if (before) await before(A);
+  const was = keyPub(A), go = A.relayT.request, seen = { led: false, refused: 0, copies: 0 }, keysNow = () => K.teamKeysOf(A.teamsFile, A.vault)[A.teamId], catalogs = (await teamHeld(A, A.teamId)).catalogs.slice();
+  A.relayT.request = async (method, url, headers, body) => {
+    if (seen.led && method === "PUT" && String(url).indexOf("/t/" + A.rt + "/b/") > 0) {
+      const m = JSON.parse(Buffer.from(headers["etiuda-blob"], "base64url").toString("utf8")), r = openedBlob(A.rt, keysNow(), [keyPub(A)], m, body);
+      if (stop === "files" || (stop.startsWith("catalog") && r.ok && /\.ec$/.test(r.path))) { seen.refused++; if (stop === "catalog") A.relayT.down = true; return { status: 403, header: () => null, bytes: Buffer.from("{}") }; }
+    }
+    /* No copy of its own is written after the handover either. */
+    if (seen.led && stop === "catalog" && method === "PUT" && String(url).indexOf("/t/" + A.rt + "/") < 0) { seen.copies++; return { status: 503, header: () => null, bytes: Buffer.from("{}") }; }
+    const r = await go(method, url, headers, body);
+    if (method === "POST" && String(url).endsWith("/t/" + A.rt + "/lead") && r.status === 200) { seen.led = true; if (stop === "nothing") A.relayT.down = true; }
+    return r;
+  };
+  const said = await pressed(A), next = async () => (A.shell.mod.replacingNow() || {}).next || keyPub(A);
+  const led = await until(async () => { hourPassed(); if (seen.led) return true; await A.shell.mod.replaceGoes(); return seen.led; }, 40000), nextPub = await next();
+  let ended = true;
+  if (stop === "catalog") await until(async () => seen.refused > 0, 30000);
+  else if (stop !== "nothing") {
+    /* As far as it goes of itself, and its copy written after that. */
+    await until(async () => { hourPassed(); await A.shell.mod.replaceGoes(); await A.shell.mod.relaySync(); const r = A.shell.mod.replacingNow(); return !r || r.step === "doors"; }, 30000);
+    /* The replacement over all the same, and the team's key then made new on its thirty-first day. */
+    if (stop === "catalogs") {
+      ended = !A.shell.mod.replacingNow() && A.shell.mod.formersNow().length === 1 && (await A.shell.ask("studio:licence")).replacing.done === true;
+      const waits = async () => (await A.shell.ask("studio:licence")).replacing.waits.map((x) => x.team === A.teamId && x.why).join();
+      ended = ended && (await waits()) === "refused";
+      /* Off line meanwhile, or the relay's next answer says the licence runs. */
+      A.relayT.down = true;
+      await A.shell.mod.relaySync();
+      K.markRelay(A.teamsFile, A.teamId, { lapse: { state: "read-only", until: Date.now() - 40 * DAY, readOnly: Date.now() - DAY, swept: null, at: Date.now() } });
+      ended = ended && (await waits()) === "licence";
+      K.markRelay(A.teamsFile, A.teamId, { lapse: null });
+      A.relayT.down = false;
+      const at = storeNow(A);
+      fs.writeFileSync(path.join(A.ud, "studio.json"), JSON.stringify(Object.assign(at, { keyAgain: { [A.teamId]: { at: Date.now() - 31 * DAY, epoch: 1 } } })));
+      ended = (await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return ((await teamHeld(A, A.teamId)) || {}).epoch === 2; }, 15000)) && ended;
+      await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return rootFiles(w.world, A.rt, keysNow(), [nextPub]).some((f) => f.path === TEAM_FILE && f.rec.epoch === 2); }, 15000);
+    }
+    await lookUntil(A, async () => A.shell.mod.leadStoreOf().heldAll(), 12);
+  }
+  await A.shell.done();
+  A.relayT.down = true;
+  const keys = keysNow(), files = rootFiles(w.world, A.rt, keys, [was, nextPub]), byOf = (test) => files.filter((f) => test(f.path)).map((f) => (f.writer === keyIdFor(nextPub) ? "next" : "was")).join();
+  return { A, was, next: nextPub, keys, catalogs, ended, ok: !said.error && led && ended && nextPub !== was, left: { team: byOf((p) => p === TEAM_FILE), catalog: byOf((p) => /\.ec$/.test(p)), refused: seen.refused, copies: seen.copies, ended } };
+}
+/* Another computer of the person, signed in afterwards, and what it makes of the replacement. */
+async function goesOn(w, h, C) {
+  const took = await lookUntil(C, async () => keyPub(C) === h.next && !!K.keptTeam(C.teamsFile, h.A.teamId), 20);
+  const done = await until(async () => { hourPassed(); await C.shell.mod.replaceGoes(); await C.shell.mod.relaySync(); return !C.shell.mod.replacingNow() && !C.shell.mod.formersNow().length; }, 40000);
+  const team = await teamHeld(C, h.A.teamId), read = readKeyFile(C.keyAt), box = openLeadBox(read, unlockKey(read, labSecret(C.keyAt)));
+  return { box: !!team && !!box && team.lead.box === box.public, took, done, leads: (await leadsAt(C, h.A.rt)).join() === h.next, by: !!team && team.lead.public === h.next, people: !!team && team.roster.some((e) => e.desk.id === h.A.desk.keyId),
+    catalogs: !!team && h.catalogs.length === 1 && team.catalogs.join() === h.catalogs.join() };
+}
+/* A desk new to the team, which follows the leader there is now and has nothing yet: whether it opens the catalog as that leader's. */
+async function newDeskOpens(w, h, C) {
+  const A = h.A, keys = K.teamKeysOf(C.teamsFile, C.vault)[A.teamId] || {};
+  const D = deskProgram(w.world, w.lab, "desk-" + hex(3), A.desk, { channel: { rt: A.rt, url: Relay.RELAY_URL, pin: () => ({ teamId: A.teamId, rt: A.rt, lead: { keyId: keyIdFor(h.next), public: h.next } }),
+    keyFor: (e) => keys[e] || null, sealEpoch: () => 1, agree: agreeWith(A.desk.box), seat: deskSeat(A.desk.pub, { clock: () => w.world.R.clock.now, licence: svcState(C).licenceRef }) } });
+  D.ch.start();
+  let found = "";
+  try {
+    await until(async () => { await settle(D.ch); found = (() => { try { return fs.readdirSync(D.mirror).filter((n) => /\.ec$/.test(n)).join(); } catch { return ""; } })(); return !!found && !!read(D.mirror, HEAD_FILE); }, 15000);
+    const doc = JSON.parse(read(D.mirror, found)), seal = Engine.sealRules(), cat = doc.kind === seal.SEALED_KIND ? JSON.parse(seal.openSealed(keys[doc.epoch], doc)) : doc, head = JSON.parse(read(D.mirror, HEAD_FILE) || "{}");
+    return { opens: cat.id === h.catalogs[0] && signatureHolds(cat, h.next), named: (head.editions || []).some((e) => e.catalog === cat.id) };
+  } catch (e) { return { opens: false, found, why: String(e && e.message), said: D.said.slice(-3) }; } finally { await D.ch.stop(); }
+}
+/* le63 to le65: the three places a handover is cut in, each finished by a computer that signs in afterwards. */
+async function handedHalf(id, stop, left, what) {
+  const w = await workWorld(["quill-lead"]);
+  try {
+    const h = await halfHanded(w, stop), C = await computerOf(w.world, w.svc, w.lab, "c", "quill-lead");
+    w.shells.push(C.shell);
+    const cut = h.ok && h.left.team === left[0] && h.left.catalog === left[1], got = await goesOn(w, h, C), desk = await newDeskOpens(w, h, C);
+    check(cut && Object.values(got).every(Boolean) && desk.opens && desk.named, id + " " + what + ": another computer signed in afterwards leads the team, with its people and its catalog, the file signed by the new key and naming the box held there, "
+      + "and a desk new to the team opens the catalog: " + short({ cut, left: h.left, got, desk, r: C.shell.mod.replacingNow(), formers: C.shell.mod.formersNow().length, log: C.shell.said.slice(-6) }));
+  } finally { await w.done(); }
+}
+/* le68 and le70: the relay's list served without the catalog and the head, and the catalog damaged once on its way. le69: a team whose one catalog was
+   connected and never published, which has neither. */
+async function handedServed(id, kind) {
+  const w = await workWorld(["quill-lead"]);
+  try {
+    const h = await halfHanded(w, "nothing", null, kind === "unpublished"), A = h.A, files = rootFiles(w.world, A.rt, h.keys, [h.was, h.next]), idOf = (test) => (files.find((f) => test(f.path)) || {}).id;
+    const cat = idOf((p) => /\.ec$/.test(p)), head = idOf((p) => p === HEAD_FILE), C = await computerOf(w.world, w.svc, w.lab, "c", "quill-lead"), go = C.relayT.request, n = { cut: 0, bad: 0 };
+    w.shells.push(C.shell);
+    let on = true;
+    C.relayT.request = async (m, u, hd, b) => {
+      const r = await go(m, u, hd, b);
+      if (kind === "damaged" && !n.bad && m === "GET" && String(u).endsWith("/b/" + cat)) { n.bad++; const x = Buffer.from(r.bytes); x[x.length - 1] ^= 1; return { status: r.status, header: (k) => r.header(k), bytes: x }; }
+      if (kind === "left-out" && on && m === "GET" && String(u).includes("/t/" + A.rt + "/since/") && r.status === 200) {
+        n.cut++;
+        return { status: 200, header: (k) => r.header(k), bytes: Buffer.from(JSON.stringify(JSON.parse(Buffer.from(r.bytes).toString("utf8")).filter((e) => !(e && e.meta && [cat, head].includes(e.meta.id))))) };
+      }
+      return r;
+    };
+    const r = { cut: h.ok && (kind === "unpublished" ? !cat && !head : !!cat && !!head) };
+    if (kind === "left-out") {
+      await lookUntil(C, async () => keyPub(C) === h.next && !!K.keptTeam(C.teamsFile, A.teamId), 20);
+      await until(async () => { hourPassed(); await C.shell.mod.replaceGoes(); return n.cut > 1; }, 30000);
+      for (let i = 0; i < 2; i++) { hourPassed(); await C.shell.mod.replaceGoes(); await C.shell.mod.relaySync(); }
+      r.waits = (C.shell.mod.replacingNow() || {}).step === "teams" && C.shell.mod.formersNow().length === 1 && !rootFiles(w.world, A.rt, h.keys, [h.next]).length;
+      const said = async () => (await C.shell.ask("studio:licence")).replacing.waits.map((x) => x.team === A.teamId && x.why).join();
+      r.said = (await said()) === "file";
+      on = false;
+    }
+    const got = await goesOn(w, h, C), desk = kind === "unpublished" ? { opens: true, named: true } : await newDeskOpens(w, h, C);
+    if (kind === "damaged") r.bad = n.bad === 1;
+    check(Object.values(r).every(Boolean) && Object.values(got).every(Boolean) && desk.opens && desk.named, id + (kind === "left-out" ? " a list from the relay with neither the catalog nor the head the lost computer had sent is not taken for the whole: the team waits, Account naming it, nothing of it signed, and is finished once they are served: "
+      : kind === "damaged" ? " a catalog damaged on its way is asked for again, and the team is finished with it: " : " a team whose catalog was connected and never published is finished without it: ") + short({ r, n, got, desk, now: C.shell.mod.replacingNow(), log: C.shell.said.slice(-6) }));
+  } finally { await w.done(); }
+}
+/* le66: the same loss, the relay then serving a team file signed by a key held nowhere here, and one the former key signed before the team's key last changed. */
+async function handedNotTaken() {
+  const w = await workWorld(["quill-lead"]);
+  try {
+    let older = null;
+    const h = await halfHanded(w, "nothing", async (A) => {
+      const pub = keyPub(A), team = () => rootFiles(w.world, A.rt, K.teamKeysOf(A.teamsFile, A.vault)[A.teamId], [pub]).find((f) => f.path === TEAM_FILE);
+      older = team();
+      fs.writeFileSync(path.join(A.ud, "studio.json"), JSON.stringify(Object.assign(storeNow(A), { keyAgain: { [A.teamId]: { at: Date.now() - 31 * DAY, epoch: 1 } } })));
+      await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return ((await teamHeld(A, A.teamId)) || {}).epoch === 2 && (await relayOwed(A.teamsFile, pub)) === 0; }, 20000);
+      await lookUntil(A, heldNow(A), 20);
+    });
+    const A = h.A, now = () => rootFiles(w.world, A.rt, h.keys, [h.was, h.next]).find((f) => f.path === TEAM_FILE), true2 = now();
+    /* A stranger's: this team's file under a lead of their own, sealed with the team's key. */
+    const pair = await makePair(), at = path.join(w.lab, "stranger.json");
+    fs.writeFileSync(at, JSON.stringify(osFile(pair, SHELL_VAULT.encryptString(pair.der))));
+    const open = unlockKey(readKeyFile(at), labSecret(at)), doc = await signDocument(Object.assign(JSON.parse(true2.body), { lead: { keyId: open.keyId, public: open.public } }), open);
+    const b = Engine.relayRules().blob.seal({ relayTeamId: A.rt, epoch: 2, teamKey: h.keys[2], writer: { keyId: open.keyId, privateKey: open.privateKey }, path: TEAM_FILE, body: JSON.stringify(doc), counter: Date.now(), place: "root", kind: "file", supersedes: null, id: null });
+    const strange = { id: b.id, rec: { v: 1, supersedes: null, epoch: b.epoch, writer: b.writerKeyId, counter: b.counter, del: false, sig: b.signature, nonce: b.nonce, place: "root" }, ct: b.ciphertext };
+    rootSwapped(w.world, A.rt, true2, strange);
+    const C = await computerOf(w.world, w.svc, w.lab, "c", "quill-lead");
+    w.shells.push(C.shell);
+    const took = await lookUntil(C, async () => keyPub(C) === h.next && !!K.keptTeam(C.teamsFile, A.teamId), 20);
+    const tries = async () => { for (let i = 0; i < 3; i++) { hourPassed(); await C.shell.mod.replaceGoes(); await C.shell.mod.relaySync(); } };
+    /* Nothing of the team is signed by the new key, here or at the relay, and the replacement waits. */
+    const unsigned = async () => ({ here: !((await teamHeld(C, A.teamId)) || {}).handover && !fs.readdirSync(K.relayMirror(C.teamsFile, A.rt)).some((n) => n === TEAM_FILE && JSON.parse(read(K.relayMirror(C.teamsFile, A.rt), n)).lead.public === h.next),
+      there: rootFiles(w.world, A.rt, h.keys, [h.next]).length === 0, waits: (C.shell.mod.replacingNow() || {}).step === "teams", former: C.shell.mod.formersNow().length === 1 });
+    await tries();
+    const stranger = await unsigned();
+    rootSwapped(w.world, A.rt, strange, older);
+    await tries();
+    const old = await unsigned(), log = C.shell.said.slice(-4);
+    await C.shell.done();
+    rootSwapped(w.world, A.rt, older, Object.assign({ back: true }, true2));
+    const E = await computerOf(w.world, w.svc, w.lab, "e", "quill-lead");
+    w.shells.push(E.shell);
+    const got = await goesOn(w, h, E);
+    check(h.ok && !!older && older.rec.epoch === 1 && true2.rec.epoch === 2 && took && Object.values(stranger).every(Boolean) && Object.values(old).every(Boolean) && Object.values(got).every(Boolean),
+      "le66 a team file signed by a key not held here, and one the former key signed before the team's key last changed, are not taken: nothing is signed and the team waits; from the file that stands the next computer goes on: "
+      + short({ ok: h.ok, left: h.left, epochs: [older && older.rec.epoch, true2.rec.epoch], took, stranger, old, got, log, last: C.shell.said.slice(-3) }));
+  } finally { await w.done(); }
+}
 /* le55: a team whose door the service does not keep, so its former key is named freed as the last other computer under it is ended, after the new key's certificate
    was issued. The relay hears of it before the handover, here by the service's own notice, as a grant that names the key would tell it. */
 async function keysFreed() {
@@ -3079,6 +3267,14 @@ async function main() {
     if (only("le56", "le46", "le47", "le48", "le49", "le57")) await keysMadeNew();
     if (only("le58", "le59", "le60", "le61")) await keysOfBothCopies();
     if (only("le50")) await keysLost();
+    if (only("le63")) await handedHalf("le63", "nothing", ["was", "was"], "the computer lost once the relay had the new key as the team's and before anything it signs was sent");
+    if (only("le64")) await handedHalf("le64", "files", ["was", "was"], "the computer lost with the team signed anew and nothing of it sent, its copy written since");
+    if (only("le65")) await handedHalf("le65", "catalog", ["next", "was"], "the computer lost with the team's file sent and its catalog not, its copy from before the handover");
+    if (only("le67")) await handedHalf("le67", "catalogs", ["next", "was"], "the same once the replacement had ended there with the catalog never taken, as Account says, and the team's key made new since");
+    if (only("le68")) await handedServed("le68", "left-out");
+    if (only("le69")) await handedServed("le69", "unpublished");
+    if (only("le70")) await handedServed("le70", "damaged");
+    if (only("le66")) await handedNotTaken();
     if (only("le55")) await keysFreed();
     if (only("le51")) await keysTaken();
     if (only("le52", "le54", "le53")) await keysSpared();
@@ -3183,6 +3379,15 @@ async function main() {
       { mark: "rk-formers-back", leg: "le50", rel: SH, line: "" },
       { mark: "rk-row-lead", leg: "le50", rel: SH, line: "" },
       { mark: "rk-copy-formers", leg: "le50", rel: "src/studio.mjs", line: "" },
+      { mark: "rk-older-file", leg: "le66", rel: SH, line: "" },
+      { mark: "rk-row-unsent", leg: "le64", rel: SH, line: "    if (former) row.lead = former.pub;" },
+      { mark: "rk-let-unsent", leg: "le64", rel: SH, line: "" },
+      { mark: "rk-all-sent", leg: "le67", rel: "src/relay.mjs", line: "" },
+      { mark: "rk-box-copy", leg: "le65", rel: SH, line: "" },
+      { mark: "rk-left-out", leg: "le68", rel: "src/relay.mjs", line: "" },
+      { mark: "rk-list-again", leg: "le70", rel: "src/relay.mjs", line: "" },
+      { mark: "rk-rows-unsent", leg: "le67", rel: SH, line: "  return Object.assign({}, formers.length ? { formers } : {}, again ? { again } : {}, r && [\"copy\", \"teams\", \"work\", \"doors\"].indexOf(r.step) >= 0 ? { replacing: { copies: r.copies || {} } } : {});" },
+      { mark: "rk-past-key", leg: "le67", rel: "src/studio.mjs", line: "" },
       { mark: "rk-spared", leg: "le52", rel: SH, line: "" },
       { mark: "rk-former-half", leg: "le54", rel: SH, line: "    continue;" },
       { mark: "rk-former-back", leg: "le54", rel: SH, line: "" },

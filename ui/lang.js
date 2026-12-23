@@ -4127,6 +4127,14 @@
       "Klucze zostały wymienione. Należy zalogować się ponownie w Studiu na pozostałych komputerach, a w Etiudzie Desk na każdym komputerze, gdy o to poprosi, co może potrwać do jednego dnia.",
     "The keys were not replaced, because the licence service did not answer in time. The old keys still work, also on a lost computer, so the replacement has to be started again.":
       "Klucze nie zostały wymienione, ponieważ usługa licencji nie odpowiedziała na czas. Dotychczasowe klucze nadal działają, także na utraconym komputerze, dlatego wymianę trzeba rozpocząć od nowa.",
+    "Teams still waiting: {NAMES}. A file has not arrived from Etiuda's servers yet.":
+      "Zespoły, które jeszcze czekają: {NAMES}. Jeden z\u00a0plików nie dotarł jeszcze z\u00a0serwerów Etiudy.",
+    "Teams still waiting: {NAMES}. Etiuda's servers accept no files, because the licence has ended.":
+      "Zespoły, które jeszcze czekają: {NAMES}. Serwery Etiudy nie przyjmują plików, ponieważ licencja wygasła.",
+    "The new keys are in place, but these teams' files have not all been sent: {NAMES}. Etiuda's servers did not accept some of them.":
+      "Nowe klucze już działają, ale nie wszystkie pliki tych zespołów zostały wysłane: {NAMES}. Serwery Etiudy nie przyjęły części z\u00a0nich.",
+    "The new keys are in place, but these teams' files have not all been sent: {NAMES}. Etiuda's servers accept no files, because the licence has ended.":
+      "Nowe klucze już działają, ale nie wszystkie pliki tych zespołów zostały wysłane: {NAMES}. Serwery Etiudy nie przyjmują plików, ponieważ licencja wygasła.",
     "The teams have new keys, but your own synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on, or delete the synced copy in Etiuda Desk on such a computer.":
       "Zespoły mają nowe klucze, ale własna zsynchronizowana kopia ma nadal dotychczasowe, ponieważ organizacja nie pozwala na synchronizację na tym komputerze. Utracony komputer nadal może otworzyć tę kopię. Aby temu zapobiec, należy na komputerze z włączoną synchronizacją ponownie wymienić klucze albo usunąć zsynchronizowaną kopię w Etiudzie Desk.",
     "The teams have new keys, but the organisation's synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on.":

@@ -6451,6 +6451,9 @@ async function finishHandover(c) {
         const ours = String(parsed.team) === String(held.id) && Number(parsed.epoch) === Number(held.epoch);
         let text = null;
         if (tk) { try { text = seal.openSealed(tk, parsed); } catch { text = null; } }
+        /* One the team's key has moved on from, which a server that never took it leaves behind: opened by its own key, and sealed again by the present one. */
+        const past = !ours && String(parsed.team) === String(held.id) && opts.teamKeys && opts.teamKeys[held.id] ? opts.teamKeys[held.id][parsed.epoch] : null;
+        if (typeof text !== "string" && tk && past) { try { text = seal.openSealed(Buffer.from(past), parsed); parsed.epoch = written.epoch; } catch { text = null; } } /* plant:rk-past-key */
         if (typeof text !== "string") { if (ours) unsigned.push(ecFile); continue; }
         try { catDoc = JSON.parse(text); } catch { continue; }
       }
@@ -7462,6 +7465,8 @@ function relayRowsCarried(rows) {
     if (typeof row.sealed === "boolean") built.sealed = row.sealed;
     /* The former signing key that still leads it, where one does (src/replace-keys.cjs). */
     if (/^[0-9a-f]{64}$/.test(String(row.lead))) built.lead = row.lead;
+    /* What the relay had taken of that team, so the next computer waits for it (src/relay.mjs handedMirror). */
+    if (built.lead && plainObject(row.onRelay) && Array.isArray(row.onRelay.catalogs)) built.onRelay = { catalogs: row.onRelay.catalogs.filter((c) => typeof c === "string").slice(0, 256), head: row.onRelay.head === true };
     out.push(built);
   }
   return out;
