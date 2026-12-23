@@ -124,15 +124,17 @@ function pageLib() {
     const out = [], seen = new Set();
     const ctrlOf = (el) => { const c = el.closest(CTRL); return c && c !== root && root.contains(c) ? c : null; };
     const addCtrl = (c) => { if (seen.has(c) || !vis(c)) return; seen.add(c); out.push({ kind: "control", el: c }); };
+    /* Next replies: the heading stands on the header's own veil, which blurs the ground, and the svg is the diagram's lines, drawn on it. */
+    const drawn = (e) => !!e.closest(".nr-top, .nr-world > svg");
     for (const n of textNodes(root)) {
       const el = n.parentElement;
-      if (!el || !vis(el) || !onGround(el, root)) continue;
+      if (!el || !vis(el) || !onGround(el, root) || drawn(el)) continue;
       const c = ctrlOf(el);
       if (c) { addCtrl(c); continue; }
       const rg = document.createRange(); rg.selectNodeContents(n);
       if (lines([...rg.getClientRects()]).length) out.push({ kind: "text", el });
     }
-    root.querySelectorAll("svg,img").forEach((e) => { if (!vis(e) || !onGround(e, root) || !isIcon(e)) return; const c = ctrlOf(e); if (c) return addCtrl(c); out.push({ kind: "icon", el: e }); });
+    root.querySelectorAll("svg,img").forEach((e) => { if (!vis(e) || !onGround(e, root) || !isIcon(e) || drawn(e)) return; const c = ctrlOf(e); if (c) return addCtrl(c); out.push({ kind: "icon", el: e }); });
     root.querySelectorAll(CTRL).forEach((c) => { if (seen.has(c) || !vis(c) || !onGround(c, root)) return; if (alphaOf(getComputedStyle(c).backgroundColor) > 0) addCtrl(c); });
     return out;
   };
@@ -641,7 +643,9 @@ function report(result, eyes, late, cost, widths, themes, mark, own) {
     const css = fs.readFileSync(HTML_FILE, "utf8"), app = uiCode(path.resolve(path.dirname(HTML_FILE), ".."));
     const named = (/const DG_GROUND = "([^"]+)"/.exec(app) || [])[1];
     const grounds = named ? named.split(",").length : -1;
-    const painted = (css.match(/radial-gradient\(circle at center,var\(--dots-ink\) 0 \.7px/g) || []).length;
+    /* the diagram's own ground, which the pass leaves to it (data-dg-skip) */
+    const own = /\.nr-view\{[^}]*radial-gradient\(circle at center,var\(--dots-ink\) 0 \.7px/.test(css) && /class="nr" data-dg-skip/.test(app) ? 1 : 0;
+    const painted = -own + (css.match(/radial-gradient\(circle at center,var\(--dots-ink\) 0 \.7px/g) || []).length;
     check(grounds > 0 && grounds === painted, "dh7 the dot field is painted on exactly the grounds the pass names: " + painted + " painted, " + grounds + " named (" + named + ")");
   }
 }

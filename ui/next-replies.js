@@ -347,7 +347,7 @@
   function linesHtml(m) {
     const lines = m.links.map((a, i) => {
       const made = a.from === NEW || a.to === NEW;
-      return '<g class="nrl' + (a.sug ? " sug" : "") + (made ? " new" : "") + (P.line && P.line.i === i ? " on" : "") + '" data-i="' + i + '"><path class="a" d="' + a.d + '"/><path class="h" d="' + arrow(a.x1, a.y1)
+      return '<g class="nrl' + (a.sug ? " sug" : "") + (made ? " new" : "") + (P.line && P.line.i === i ? " held" : "") + '" data-i="' + i + '"><path class="a" d="' + a.d + '"/><path class="h" d="' + arrow(a.x1, a.y1)
         + '"/><path class="hit" d="' + a.d + '"/>' + (a.sug || made ? "" : '<g class="mid" transform="translate(' + r1(a.mid[0]) + " " + r1(a.mid[1]) + ')"><g class="mg"><title>' + esc(T("Add a reply between"))
         + '</title><circle r="16" class="big"/><circle r="10.5"/><path d="M-4.5 0h9M0 -4.5v9"/></g></g>') + "</g>";
     }).join("");
@@ -402,7 +402,7 @@
     const had = new Map(), wires = new Set(), act = document.activeElement, back = act && act.closest && act.closest("#nrWorld") && !act.matches("input");
     if (P.m) { P.m.nodes.forEach((n) => had.set(n.key, [n.x, n.y])); P.m.links.forEach((a) => wires.add(a.from + ">" + a.to)); }
     const test = testNow(), draft = S.open.draft;
-    saysOf = JSON.stringify([shown()[0], test, new Date().toDateString(), draft.variables, draft.greet, draft.langs]);
+    saysOf = JSON.stringify([shown()[0], test, new Date().setHours(0, 0, 0, 0), draft.variables, draft.greet, draft.langs]);
     /* with no tree at all the ground asks for its first reply, and shows what the team already copies */
     const none = !nextStarts().length && !P.loose.length, asked = P.slot && P.slot.kind === "start";
     P.empty = false;
@@ -501,7 +501,7 @@
       : P.empty ? said(T("No next replies yet"), () => T("Choose which reply can follow another. Etiuda Desk offers it as soon as the first is copied.")) : "";
     if (!html) return;
     const e = document.createElement("div");
-    e.id = "nrNone"; e.className = "nr-none" + (P.empty ? " on" : ""); e.innerHTML = html;
+    e.id = "nrNone"; e.className = "nr-none" + (P.empty ? " asks" : ""); e.innerHTML = html;
     if (!P.empty) { page().append(e); return; }
     e.style.maxWidth = view().clientWidth - 48 + "px";
     world().append(e);
@@ -1223,9 +1223,9 @@
     if (d.mid) { ask({ kind: "line", tree: a.tree, from: a.from, to: a.to }); return; }
     if (P.slot) { P.slot = null; draw(); return; }
     P.line = same ? null : { i, from: a.from, to: a.to, tree: a.tree };
-    document.querySelectorAll("#nrLines .nrl.on").forEach((g) => g.classList.remove("on"));
+    document.querySelectorAll("#nrLines .nrl.held").forEach((g) => g.classList.remove("held"));
     if (same) { bubOff(); return; }
-    d.line.classList.add("on");
+    d.line.classList.add("held");
     bub();
     const b = document.querySelector(".nr-bub .nr-main") || document.querySelector(".nr-bub .btn");
     if (b) b.focus({ preventScroll: true });

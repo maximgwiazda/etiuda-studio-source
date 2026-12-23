@@ -386,7 +386,7 @@ const HOLD_READ_AGAIN = "Studio is reading this catalog again, because another E
 let rootHold = null;
 /* A CATALOG POINTED AT OUTSIDE THE CATALOGS FOLDER (placedMap) IS HELD BY ITSELF, the same file in its own folder, while its tab is open:
    each page sends whole blocks (the variables, the facts) from what it read, so two with one catalog open put each other's work out. By
-   folder, lower case on Windows. */
+   folder, lower case on Windows. So is each open catalog of a catalogs folder that takes no hold of its own (rootClosed). */
 const placedHolds = new Map();
 const holdMe = RootHold.holder();
 /* QUIT SETS THIS BEFORE IT LETS THE HOLD GO, AND NO HOLD IS TAKEN AFTER IT (fold 100; the public runner's relay-studio b984c, "left interval
@@ -478,6 +478,8 @@ function holdLetGo() {
   rootHold = holdEnd(rootHold);
   placedHolds.forEach((h, k) => { holdEnd(h); placedHolds.set(k, holdOwed(h.root, holdCatalogError)); });
 }
+/** Whether the catalogs folder takes no new file, its hold among them: its catalogs' own folders may, so each is held as one pointed at is. */
+const rootClosed = () => !!rootHold && rootHold.state === "free" && !!rootHold.r && rootHold.r.closed === true && pathsSame(rootHold.root, projectsRoot());
 const holdKey = (home) => (process.platform === "win32" ? home.toLowerCase() : home);
 const holdCatalogError = (home, by) => (holdHere(by) ? holdError(HOLD_CATALOG_SAME, { DIR: home }) : holdError(HOLD_CATALOG, { COMPUTER: String(by.host), DIR: home }));
 /** Throws where another Studio holds `at`, the catalog's own folder or the one above it; takes nothing. One above it is that Studio's
@@ -507,7 +509,7 @@ function holdTabs(was, now) {
   const dirs = (t) => (t && Array.isArray(t.open) ? t.open : []).map((x) => path.resolve(String((x && x.dir) || "")));
   const on = dirs(now).map(holdKey);
   dirs(was).map(holdKey).filter((k) => on.indexOf(k) < 0).forEach((k) => { holdEnd(placedHolds.get(k)); placedHolds.delete(k); holdOwes.delete(k); });
-  dirs(now).filter((d) => placedDirs().some((p) => pathsSame(p, d))).forEach((d) => { try { holdPlaced(d, true); } catch { /* its next verb says so */ } });
+  dirs(now).filter((d) => placedDirs().some((p) => pathsSame(p, d)) || (rootClosed() && pathsSame(path.dirname(d), projectsRoot()))).forEach((d) => { try { holdPlaced(d, true); } catch { /* its next verb says so */ } });
 }
 
 /* THE HOLD BELONGS TO A STUDIO SOMEONE IS EDITING IN, never to one merely running (the test architect's
@@ -643,7 +645,7 @@ function projectDir(dir, nameOnly, opening) {
     if (!pathsSame(path.dirname(real), realOf(root))) throw outsideCatalog();
   }
   if (st && catalogTheirs(home)) throw outsideCatalog(); /* plant:ct-theirs-refused */
-  if (!nameOnly) { holdCatalogFree(home, home); holdReadAgain(home, opening); } /* another Studio may have it open by pointing at it */
+  if (!nameOnly) { if (rootClosed()) holdPlaced(home); else holdCatalogFree(home, home); holdReadAgain(home, opening); } /* another Studio may have it open by pointing at it */ /* plant:hold-closed */
   return home;
 }
 function holdReadAgain(home, opening) {
@@ -2313,7 +2315,7 @@ function resetStudioUserData(userDataDir) {
       if (kb && typeof kb === "object" && !Array.isArray(kb) && typeof kb.keyId === "string") kept.keyBackup = kb;
       if (storeToRewrite.folderFound === true) kept.folderFound = true; /* so a catalogs folder gone since is still said to be missing */
       const storeFile = path.join(ud, "studio.json");
-      Saved.writeSaved(storeFile, kept, (f, t) => fs.writeFileSync(f, t, "utf8"), app.getVersion() || Saved.studioVersion());
+      Saved.writeSaved(storeFile, kept, writeWhole, app.getVersion() || Saved.studioVersion());
     } catch {
       failedAny = true;
       if (blocked.indexOf("studio.json") < 0) blocked.push("studio.json");
@@ -2752,6 +2754,25 @@ answer("studio:team-end", async (e, teamId) => guard(async () => {
   return r;
 }));
 
+/* THE FOLDERS AN UNINSTALL TAKES, which no catalog may stand in: the program's own, which every uninstall deletes, and Studio's data
+   folder, which Remove my data deletes. "program", "data" or "". Judged as named and as the disk resolves it, so a link hides neither. */
+function takenByUninstall(dir) {
+  const forms = (p) => {
+    let real = path.resolve(p);
+    try { real = fs.realpathSync.native(p); } catch { /* not there, or not readable: judged by its name alone */ }
+    return [path.resolve(p), real].map((x) => (process.platform === "win32" ? x.toLowerCase() : x));
+  };
+  const within = (root) => forms(root).some((r) => forms(dir).some((d) => d === r || d.startsWith(r.endsWith(path.sep) ? r : r + path.sep)));
+  if (within(path.dirname(process.execPath))) return "program"; /* plant:taken-program */
+  return within(app.getPath("userData")) ? "data" : ""; /* plant:taken-data */
+}
+const TAKEN_PROGRAM = "That folder is inside Etiuda Studio's program folder, which an uninstall deletes, so nothing was changed.";
+const TAKEN_DATA = "That folder is inside Etiuda Studio's data folder, which an uninstall can delete, so nothing was changed.";
+async function refuseTaken(dir) {
+  const taken = takenByUninstall(dir);
+  if (taken) throw (await refusal()).refuse(taken === "program" ? TAKEN_PROGRAM : TAKEN_DATA);
+}
+
 /* STUDIO_TEST_ROOT answers the pick with a folder, as STUDIO_TEST_SAVE answers the export's. A
    project's own folder lands on its parent with the project open (src/studio.mjs, rootFor). */
 answer("studio:pick-root", async (e, title) => guard(async () => {
@@ -2764,6 +2785,7 @@ answer("studio:pick-root", async (e, title) => guard(async () => {
     if (r.canceled || !r.filePaths.length) return { root: projectsRoot(), projects: null };
     chosen = r.filePaths[0];
   }
+  await refuseTaken(chosen);
   const S = await studio();
   const to = S.rootFor(chosen);
   holdCheck(to.root, true); /* a folder another Studio has is not chosen: the old one stays */
@@ -2796,6 +2818,7 @@ answer("studio:point-catalog", async (e, title, want) => guard(async () => {
   /* A SHARE IS REFUSED HERE, BEFORE ANYTHING IS READ OR WRITTEN: projectDir bars a network name while the catalogs folder is a local one, so a
      folder recorded in `placed` would be a row that never opens and a tab dropped at the next launch. */
   if (uncBarred(String(picked), path.resolve(projectsRoot()))) throw (await refusal()).refuse(POINT_NETWORK); /* plant:point-unc */
+  await refuseTaken(String(picked));
   const found = await thread.call("pointCheck", picked, { id, name });
   const home = path.resolve(found.dir);
   if (others.some((d) => d && pathsSame(path.resolve(d), home))) throw (await refusal()).refuse(POINT_OPEN_TWICE);
@@ -6930,7 +6953,7 @@ function workMoverOf(userDataDir) {
   return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^signing-key.*\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
     state: [path.basename(serviceStateAt()), TOKEN_FILE],
     read: () => Saved.readWhole(at),
-    write: (next) => { Saved.writeSaved(at, next, (f, t) => fs.writeFileSync(f, t, "utf8"), app.getVersion() || Saved.studioVersion()); } });
+    write: (next) => { Saved.writeSaved(at, next, writeWhole, app.getVersion() || Saved.studioVersion()); } });
 }
 /* The account `person` recorded with the work here, at a sign-in under the key here. Work that stood here with no account recorded, as an
    earlier Studio left it, becomes that of the account signed in as it signs out or, with nobody signed in, the first to sign in. */
@@ -10320,9 +10343,10 @@ answer("studio:changed-since", async (e, dir) => guard(async () => {
   return thread.call("changedSince", projectDir(dir));
 }));
 
-answer("studio:change-undo", async (e, dir, n, spot, sure) => guard(async () => {
+answer("studio:change-undo", async (e, dir, n, spot, sure, print) => guard(async () => {
   return thread.call("undoChange", projectDir(dir), Number(n) | 0, spot == null ? null : spot === "order" ? "order" : Number(spot) | 0,
-    ...(sure && typeof sure === "object" ? [{ later: Number(sure.later) | 0, unlisted: sure.unlisted === true }] : []));
+    ...(sure && typeof sure === "object" ? [{ later: Number(sure.later) | 0, unlisted: sure.unlisted === true }] : typeof print === "string" ? [null] : []),
+    ...(typeof print === "string" ? [print] : []));
 }));
 
 answer("studio:cards-not-promise", async (e, dir, pairs) => guard(async () => {
@@ -10586,6 +10610,8 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
       notes: asked.notes, leadNotes: asked.leadNotes, override: asked.override, fileName: asked.fileName,
       /* Who publishes, kept in the revision's report for the Archive; nothing the desks receive says it. */
       by: accountFullName(),
+      /* The press's own name, by which the window knows its revision again after a stop. */
+      press: typeof asked.press === "string" ? asked.press.slice(0, 40) : undefined,
       /* The draft's print the cover was painted from (publishPlan's `print`): a draft changed since is refused as "changed". */
       coverShowed: typeof asked.coverShowed === "string" ? asked.coverShowed : undefined,
       /* The place the cover showed (publishPlan's `folder`): a catalog bound elsewhere since is refused as "changed" too. */

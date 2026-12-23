@@ -52,7 +52,7 @@ import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags, flagDigest, passedEntries,
   writeFlagStore, flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered, removedAt } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
-import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, sendOwed, takeIn, otherStands } from "./publish.mjs";
+import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, pressesIn, othersOwe, sendOwed, takeIn, otherStands } from "./publish.mjs";
 import { keepAsks } from "./authored.mjs";
 import { baseHeld as revisionHeld } from "./authored-place.cjs";
 import { authoredHomes } from "./authored-home.mjs";
@@ -563,6 +563,8 @@ async function lostRead(dir) {
 
 async function openProject(dir, o) {
   const home = path.resolve(dir);
+  /* Before anything here can be edited. One that cannot be finished now is asked again by the plan, and the catalog opens as it stands. */
+  if (!(o && o.noStamp)) try { await settlePublishing(home); } catch { /* the plan's */ } /* plant:ct-open-settles */
   const found = projectAt(home);
   if (!found) throw refuse("{DIR} holds no catalog: a catalog folder holds project.json, or the"
     + " one draft an import wrote", { DIR: home }, "no catalog in {DIR}; a catalog folder holds"
@@ -1210,12 +1212,13 @@ async function saveCardOnce(dir, id, patch) {
   const found = projectAt(home);
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
   const draftAt = path.join(home, found.draftName);
+  const F = await Engine.format();
   const seen = {};
   const draft = readOrRefuse(draftAt, seen);
   const card = (draft.cards || []).find(c => c.id === id);
   if (!card) throw refuse("no reply {ID} in {FILE}",
     { ID: JSON.stringify(id), FILE: draftAt });
-  const cardWas = JSON.parse(JSON.stringify(card)), hashWas = draft.hash;
+  const cardWas = JSON.parse(JSON.stringify(card)), hashWas = draft.hash && hashNow(draft, F);
 
   const tags = draft.tags || [];
   const known = (kind, tid) => tags.some(t => t.id === tid && t.kind === kind);
@@ -1297,7 +1300,6 @@ async function saveCardOnce(dir, id, patch) {
   delete card.allIntents;
   delete card.intentTop;
 
-  const F = await Engine.format();
   delete draft.hash; delete draft.sig;
   draft.hash = F.contentHash(draft);
   writeWhole(draftAt, json(draft), { was: seen.raw });
@@ -2783,7 +2785,7 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
      before dropping it. The draft before is the one the review read and applied over. */
   const did = { kind: "accept" }, when = r.entry && r.entry.at;
-  const listed = !r.catalog || journal(home, did, head.draft, r.catalog, await Engine.format(), null, when); /* plant:cl-accept-journal */
+  const F = await Engine.format(), listed = !r.catalog || journal(home, did, head.draft.hash ? Object.assign({}, head.draft, { hash: hashNow(head.draft, F) }) : head.draft, r.catalog, F, null, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
   const at = path.resolve(file);
@@ -3484,6 +3486,7 @@ async function withDraftOnce(dir, act, o) {
   if (o && o.seen) o.seen.raw = seen.raw; /* plant:esv-undo-landed */
   const F = await Engine.format();
   const before = o && o.journal === false ? null : JSON.parse(JSON.stringify(draft));
+  if (before && before.hash) before.hash = hashNow(draft, F);
   const out = act(draft, F) || {};
   if (out.refused) return Object.assign({ dir: home }, out);
   /* Every act but an Undo, which puts back what was here. */
@@ -3920,7 +3923,7 @@ function changesEdit(home, mutate) {
     }
   }
 }
-/* The list written whole on purpose: a publish starts it again, whatever it held, so nothing of it is read (journalFrom). False where it
+/* The list written whole on purpose: a publish starts it again where nothing was changed after it (journalFrom). False where it
    could not be written: a journal never fails the act it records, and the act's answer says so (`unlisted`). */
 const keepChanges = (home, j) => { try { writeWhole(path.join(home, CHANGES_FILE), json(j)); return true; } catch { return false; } };
 /* WHAT THE LIST DOES NOT HOLD. Every write of it names the draft it followed (`draft`, the draft's hash), so a change whose entry could
@@ -3930,6 +3933,7 @@ const keepChanges = (home, j) => { try { writeWhole(path.join(home, CHANGES_FILE
 function unlistedIn(j, hash, since) {
   return !!(j.draft && j.draft !== hash) || j.list.some(e => e.gap && (since == null || e.n > since));
 }
+/** What the draft holds, as a hash, whatever the one written in it says: another program can have changed the draft and left that as it was. */
 function hashNow(draft, F) {
   const bare = Object.assign({}, draft);
   delete bare.hash; delete bare.sig;
@@ -4023,7 +4027,7 @@ function journal(home, did, before, after, F, at, when) {
     const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
     if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
         && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
-        && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
+        && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join() && !unmarkedYet(home)) {
       last.cards[0].now = cards[0].now; last.at = stamp; last.hash = after.hash;
     } else {
       j.n = (j.n | 0) + 1;
@@ -4047,8 +4051,14 @@ function unjournal(home, hash, now) {
     if (!last.gap) j.draft = now;
   });
 }
-/** The list starts again from a new edition. */
-function journalFrom(home, rev) { return keepChanges(home, { kind: "etiuda-studio-changes", n: 0, list: [], since: rev }); }
+/** The list starts again from a new edition, with the changes made after the one numbered `to`, the last that edition holds. */
+function journalFrom(home, rev, to) {
+  const later = (j) => j.list.filter((e) => e.n > to);
+  if (!later(changesOf(home)).length) return keepChanges(home, { kind: "etiuda-studio-changes", n: 0, list: [], since: rev });
+  return changesEdit(home, (j) => { j.list = later(j); j.since = rev; delete j.earlier; }); /* plant:ct-later-listed */
+}
+/** A publish of this catalog that has not made its last mark: running, or cut off. An edit made now is never one entry with one it published. */
+const unmarkedYet = (home) => { if (PUBLISHING.has(home)) return true; try { return typeof projectAt(home).project.publishing === "string"; } catch { return false; } };
 
 /** Every change since the last edition, newest first, with the edition's rev and what the next publish makes. */
 async function changesSince(dir) {
@@ -4068,6 +4078,8 @@ async function changesSince(dir) {
   if (eds.length) {
     let base = null;
     try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; }
+    /* These have no number of their own that lasts, so each carries the print of what it says, and its Undo names it by that. */
+    const printed = (e) => Object.assign(e, { print: crypto.createHash("sha256").update(F.canonical({ cards: e.cards.map((c) => ({ id: c.id, was: c.was, now: c.now })), other: e.other || null })).digest("hex").slice(0, 24) });
     const known = new Set();
     list.forEach(e => e.cards.forEach(c => known.add(c.id)));
     const was = new Map(((base && base.cards) || []).map((c, i) => [c && c.id, { c, i }]));
@@ -4077,15 +4089,15 @@ async function changesSince(dir) {
       else if (!same(w.c, c)) elsewhere.push({ id: c.id, at: i, was: copyOf(w.c), now: copyOf(c) }); });
     const ids = new Set((draft.cards || []).map(c => c && c.id));
     was.forEach((w, id) => { if (!ids.has(id) && !known.has(id)) elsewhere.push({ id, at: w.i, was: copyOf(w.c), now: null }); });
-    elsewhere.forEach((c, i) => list.unshift({ n: -(i + 1), at: found.project.edited || "", cards: [c], hash: "", elsewhere: true }));
+    elsewhere.forEach((c, i) => list.unshift(printed({ n: -(i + 1), at: found.project.edited || "", cards: [c], hash: "", elsewhere: true })));
     /* and the rest of the catalog against the edition, where no change listed already holds the key: one line */
     const held = new Set();
     list.forEach(e => e.other && e.other.keys.forEach(k => held.add(k)));
     const rest = base ? otherMoved(base, draft, same) : null;
     const keys = rest ? rest.keys.filter(k => !held.has(k)) : [];
-    if (keys.length) list.unshift({ n: -(elsewhere.length + 1), at: found.project.edited || "", cards: [], hash: "", elsewhere: true,
+    if (keys.length) list.unshift(printed({ n: -(elsewhere.length + 1), at: found.project.edited || "", cards: [], hash: "", elsewhere: true,
       other: otherMoved(keys.reduce((m, k) => { if (k in base) m[k] = base[k]; return m; }, {}),
-        keys.reduce((m, k) => { if (k in draft) m[k] = draft[k]; return m; }, {}), same) });
+        keys.reduce((m, k) => { if (k in draft) m[k] = draft[k]; return m; }, {}), same) }));
   }
   return { rev, next: revAhead(home, found.project, {}).rev, published: record.published || null, list: list.slice().reverse(), n: j.n | 0, note: changesNote(home) || (unlistedIn(j, hash) ? { kind: "unlisted" } : null) };
 }
@@ -4109,11 +4121,13 @@ function changesNote(home) {
 function projectNow(home) { const f = projectAt(home); return f ? f.project : null; }
 /** One change undone on its own, one place of a replace, or ("order") the change's order of replies alone: refused where what it changed has changed since. `sure` is the person's yes to
  *  a rollback's Undo dropping the changes made after it, {later, unlisted} as they were counted for them: with more there than that, or none
- *  given, the answer is refused as "later" with the count, and nothing is written. */
-async function undoChange(dir, n, spot, sure) {
+ *  given, the answer is refused as "later" with the count, and nothing is written. `print` names a change found against the edition alone, as it
+ *  was shown: its number is only its place in that one reading. */
+async function undoChange(dir, n, spot, sure, print) {
   const home = path.resolve(dir);
   const listed = await changesSince(home);
-  const e = listed.list.find(x => x.n === +n);
+  const e = listed.list.find(x => (+n < 0 ? x.elsewhere && x.print === print : x.n === +n)); /* plant:es-undo-shown */
+  if (!e && +n < 0) throw refuse("the catalog has changed there since, so this change can no longer be undone on its own");
   if (!e) throw refuse("Studio no longer holds this change, so it cannot be undone");
   const orderOnly = spot === "order" && !!e.order; /* plant:undo-order */
   const one = !orderOnly && spot != null && e.did && Array.isArray(e.did.spots) ? e.did.spots[+spot] : null;
@@ -4312,8 +4326,8 @@ async function undoDelete(dir) {
   const home = path.resolve(dir);
   const gone = GONE.get(home);
   if (!gone) throw undoOver(refuse("Studio no longer remembers the deleted reply, so the deletion cannot be undone"));
-  const out = await withDraft(dir, (draft) => {
-    if (draft.hash !== gone.hash) {
+  const out = await withDraft(dir, (draft, F) => {
+    if (hashNow(draft, F) !== gone.hash) { /* plant:es-undo-outside */
       GONE.delete(home);
       throw undoOver(refuse("the catalog has changed since the reply was deleted, so the deletion can no longer be undone"));
     }
@@ -4722,8 +4736,8 @@ async function undoBulk(dir) {
   /* NOT JOURNALLED, as undoDelete and undoChange are not: the act taken back is the journal's last entry and leaves it
      below (unjournal), where a reversal journalled as a change of its own stayed on the Changes page beside it while
      the draft was as it had been (the test architect's read). */
-  const out = await withDraft(dir, (draft) => {
-    if (draft.hash !== u.hash) {
+  const out = await withDraft(dir, (draft, F) => {
+    if (hashNow(draft, F) !== u.hash) {
       UNDO.delete(home);
       throw undoOver(refuse("the catalog has changed since, so this change can no longer be undone"));
     }
@@ -4834,19 +4848,21 @@ async function cardHistory(dir, id) {
 }
 
 /** A text kept in a reply whose shape changes under it. It is ONE text first: steps joined, and of alternatives the first alone, since a
- *  customer is sent one of them and never the others after it. One text takes that as it is; steps or alternatives take it as one block. */
+ *  customer is sent one of them and never the others after it. One text takes that as it is; steps or alternatives take it as one block.
+ *  Answers the `text` and how many alternatives it leaves out, `left`, for the change to say. */
 function reshaped(value, shape) {
   const R = Engine.bodyRules(), isMark = (line) => R.V2_MARKER_RE.test(line.trim());
   const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n"), marks = lines.filter(isMark);
-  let one = String(value || "");
+  let one = String(value || ""), left = 0;
   if (marks.length) {
     const blocks = [[]];
     lines.forEach(l => (isMark(l) ? blocks.push([]) : blocks[blocks.length - 1].push(l)));
     const texts = blocks.map(b => b.join("\n").trim()).filter(Boolean);
+    if (/^\[alt/.test(marks[0].trim())) left = Math.max(0, texts.length - 1);
     one = (/^\[alt/.test(marks[0].trim()) ? texts.slice(0, 1) : texts).join("\n\n"); /* plant:cl-first-alt */
   }
-  if (shape !== "steps" && shape !== "alts") return one;
-  return (shape === "steps" ? "[step]" : "[alt]") + "\n" + one.replace(/\r\n?/g, "\n").replace(/\n\s*\n/g, "\n").trim();
+  if (shape !== "steps" && shape !== "alts") return { text: one, left };
+  return { text: (shape === "steps" ? "[step]" : "[alt]") + "\n" + one.replace(/\r\n?/g, "\n").replace(/\n\s*\n/g, "\n").trim(), left };
 }
 /** An older revision's title and bodies written into the draft's reply, as one change with its own Undo: each language the revision held a
  *  text in and the catalog still has. A translation written since in any other language stays, and the shape is the revision's. A retired
@@ -4876,7 +4892,7 @@ async function restoreText(dir, id, edition, shown) {
     for (const f of ["title", "body"]) {
       const held = Object.keys(was[f] || {}).filter(l => on(l) && String(was[f][l] || "").trim());
       if (f === "body" && from !== to) Object.keys(card.body || {}).filter(l => held.indexOf(l) < 0 && String(card.body[l] || "").trim())
-        .forEach((l) => { card.body[l] = reshaped(card.body[l], to); });
+        .forEach((l) => { const r = reshaped(card.body[l], to); card.body[l] = r.text; if (r.left) (did.left = did.left || []).push({ lang: l, n: r.left }); }); /* plant:cl-left-alts */
       if (held.length) card[f] = held.reduce((m, l) => Object.assign(m, { [l]: was[f][l] }), Object.assign({}, card[f])); /* plant:cl-restore-later */
     }
     if (was.bodyShape !== undefined) card.bodyShape = was.bodyShape;
@@ -7027,7 +7043,7 @@ async function sendOwedTo(dir, opts) {
 }
 /* The catalogs a publish is writing now, so that no read of one takes it for a publish a stop cut off. */
 const PUBLISHING = new Set();
-/** A PUBLISH A STOP CUT OFF BETWEEN ITS TEAMS IS FINISHED HERE BEFORE ANYTHING READS THE CATALOG: its marks (src/publish.mjs finishPublish), its day
+/** A PUBLISH A STOP CUT OFF BEFORE ITS END IS FINISHED HERE BEFORE ANYTHING READS THE CATALOG: its marks (src/publish.mjs finishPublish), its day
  *  and the Changes list. Its teams still owed it are sendOwedTo's. */
 async function settlePublishing(home) {
   if (PUBLISHING.has(home)) return false;
@@ -7037,9 +7053,11 @@ async function settlePublishing(home) {
   const edition = p.project.publishing, done = await finishPublish(home);
   stampProject(home, p.project, (cur) => {
     let next = Object.assign({}, cur);
-    delete next.publishing;
-    if (done && done.rev !== null) return Object.assign(next, { published: new Date().toISOString() });
-    /* The archive gave the edition back, so no team is owed it. */
+    delete next.publishing; delete next.listedTo;
+    if (done && done.rev !== null) return othersOwe(Object.assign(next, { published: new Date().toISOString() }), edition);
+    /* The archive gave the edition back, so no team is owed it, and the record is the one before it again. */
+    const last = editionsIn(home).pop() || "";
+    if (next.edition === edition) Object.assign(next, { edition: last, rev: last ? Number(archivedCatalog(home, last).rev) || 0 : 0 });
     for (const r of rowsOf(next)) {
       const owed = owedOf(r).filter((e) => e !== edition), row = Object.assign({}, r, { owed });
       if (!owed.length) { delete row.owed; delete row.why; }
@@ -7048,7 +7066,7 @@ async function settlePublishing(home) {
     return next;
   });
   if (done && done.rev !== null) {
-    try { journalFrom(home, done.rev); } catch { /* the list says what it still holds */ }
+    try { journalFrom(home, done.rev, Number(p.project.listedTo) || 0); } catch { /* the list says what it still holds */ }
     if (done.draftHash) undoFollows(home, done.draftHash);
   }
   return true;
@@ -7098,6 +7116,7 @@ async function publishPlan(dir, opts) {
     unchanged,
     /* The last revision has not arrived at the team: the window says so over its offer. */
     owed: owedLast(home, p.project),
+    presses: pressesIn(home, p.project),
     /* A revision the team holds that is newer than the one this draft was made from, which publishing goes over: {rev, from, opens, unsent}, or null. */
     newer,
     /* The draft's print as this plan read it, and `folder` below, the place: the cover hands both back with Confirm, and the press
@@ -7280,12 +7299,13 @@ async function publishNow(home, opts) {
   let done;
   try {
     done = await publishFull({
-      project: home,
+      project: home, marksAfter: true,
       ...(onTeams ? { places } : { folder: work }),
       notes: typeof opts.notes === "string" ? opts.notes : null,
       leadNotes: opts.leadNotes && typeof opts.leadNotes === "object" ? opts.leadNotes : null,
       override: typeof opts.override === "string" ? opts.override : null,
       by: typeof opts.by === "string" ? opts.by : "",
+      press: typeof opts.press === "string" ? opts.press : "",
       now: typeof opts.now === "string" ? opts.now : null,
       fileName: typeof opts.fileName === "string" ? opts.fileName : undefined,
       licenceFile: opts.licenceFile,
@@ -7319,11 +7339,9 @@ async function publishNow(home, opts) {
   let recordFault = done.recordFault || null, listed = true;
   try {
     const after = projectAt(home);
-    if (after) stampProject(home, after.project, (cur) => Object.assign({}, cur,
-      { draft: after.draftName, published: new Date().toISOString() }, teamsOf(cur).length || beside ? {} : { folder: work }));
-    /* Each team of another leader that has said yes is owed it too, and is sent it by the shell (othersOwed). */
-    if (after) stampProject(home, after.project, (cur) => withOthers(cur, othersOf(cur).map((r) => (r.state === "on" ? owingRow(r, done.edition, "") : r)))); /* plant:au-owed */
-    listed = journalFrom(home, done.rev);
+    listed = journalFrom(home, done.rev, done.listedTo);
+    if (after) stampProject(home, after.project, (cur) => { const next = Object.assign({}, cur,
+      { draft: after.draftName, published: new Date().toISOString() }, teamsOf(cur).length || beside ? {} : { folder: work }); delete next.publishing; delete next.listedTo; return next; }); /* last: a stop before it is finished at the next start (settlePublishing) */
   } catch (e) { recordFault = recordFault || String(e && e.message || e); }
   if (done.draftHash) undoFollows(home, done.draftHash);
   await tellNow(home, [done.edition]); await tellNow(home);

@@ -62,7 +62,7 @@ import { acceptancesSince, markPublished, parseKey, teamKeyOf, readLog,
 import { readTeam, heldTeam, conflictSiblingName } from "./team.mjs";
 import { clearKeyPending, teamsFile, teamForFolder, relayTeams, keptTeam } from "./team-store.mjs";
 import { unmarked } from "./format-fields.mjs";
-import { rowsOf, teamsOf, teamRow, withRow, owedOf, owedByAll, sentRow, owingRow, plainRow } from "./on-teams.cjs";
+import { rowsOf, teamsOf, teamRow, withRow, owedOf, owedByAll, sentRow, owingRow, plainRow, othersOf, withOthers } from "./on-teams.cjs";
 /* THE REFUSALS A PERSON MEETS AT A SCREEN GO THROUGH refuse(), which keeps the English as
    the Error's message and carries the frame and its variables beside it so the page can say
    the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
@@ -73,7 +73,7 @@ import { CHANGES_FILE, datesFor, datesIntoDraft, undatedDoc } from "./dated.mjs"
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { answeredForCatalog, commitPublishedFlags } from "./flags.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
-import { stampProject } from "./stamp-project.mjs";
+import { stampProject, readPatiently } from "./stamp-project.mjs";
 import { createRequire } from "node:module";
 /* Required, not imported, as src/studio.mjs takes it: a CommonJS file the shell does not load at start, reached only by
    an ES import, is linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
@@ -139,6 +139,8 @@ const COVER_ELSEWHERE_REFUSAL = "{FOLDER} already holds {FILE}, which is this ca
    and the next publish counts past it. The copywriter's words. */
 const MOVED_ON_REFUSAL = "{FILE} in the folder moved on to revision {REV} while this one was being made, so nothing was written"
   + " there. Publishing again goes out above it.";
+/* Another copy of Studio is writing the same file at this moment and does not let go of it. */
+const BUSY_THERE_REFUSAL = "Another copy of Studio is writing {FILE} just now, so nothing was published. Try again in a moment.";
 /* THE TEAM'S KEY MOVED ON WHILE THE EDITION WAS MADE. The copywriter's words. */
 const KEY_MOVED_REFUSAL = "The team's key changed while this revision was being made, so nothing was written over {FILE}. The next"
   + " publish seals it under the team's current key.";
@@ -278,6 +280,17 @@ function sentIn(home) {
 function owedLast(home, project) {
   const sent = sentIn(home), last = sent[sent.length - 1];
   return !!last && teamsOf(project).some((r) => owedOf(r).includes(last));
+}
+/** The presses of this computer behind its last revisions, {press: "sent" or "owed"}: "owed" one no team has yet. One another computer came
+ *  before, or whose revision never came to be, is not named (ui/publish-window.js keeps the press's note by it). */
+function pressesIn(home, project) {
+  const owed = owedByAll(project), beaten = teamsOf(project).every((r) => r.why === "other" || r.why === "again"), out = {};
+  for (const e of sentIn(home).slice(-20)) {
+    let r = null;
+    try { r = readJson(path.join(home, ARCHIVE, e, REPORT_IN_ARCHIVE)); } catch { continue; }
+    if (r && typeof r.press === "string" && !(owed.includes(e) && beaten)) out[r.press] = owed.includes(e) ? "owed" : "sent";
+  }
+  return out;
 }
 /** The teams a report's copies were sealed for, [{team, epoch}]. */
 const sealedIn = (report) => (report && Array.isArray(report.sealed) ? report.sealed : []);
@@ -1120,6 +1133,8 @@ async function catalogAsItStands(dir) {
  *               take the revision is owed it (its row, src/on-teams.cjs) and sent it later by sendOwed; where none can, nothing is published.
  *   o.fileName  the file's name on a project's first publish, as text: its slug is used. Handed
  *               once the name is fixed and different, it is a fault of the caller.
+ *   o.press     the name the window gave this press, kept in the revision's report.
+ *   o.marksAfter the caller has marks of its own to make, and takes `publishing` off the record after them.
  *   o.notes     the author's notes for this revision. Absent, the archive's are made of o.leadNotes (leadNoteText).
  *   o.leadNotes the lead's note for this edition, {code: text} over the catalog's languages. It is
  *               written into the edition itself, where a desk's offer shows it; o.notes is not.
@@ -1172,8 +1187,10 @@ async function publishFull(o) {
   if (!opts.project && !opts.csv)
     throw new Error("publish wants a project folder or a CSV");
 
-  let project, draft, home, draftAt = null, importReport = null;
+  let project, draft, home, draftAt = null, importReport = null, listedTo = 0;
   if (opts.project) {
+    /* The last change listed as the draft is read: one after it is not in this edition, and stays on the list (src/studio.mjs journalFrom). */
+    try { listedTo = Number(readJson(path.join(path.resolve(opts.project), CHANGES_FILE)).n) || 0; } catch { /* none, or none to be read: nothing is taken as published */ }
     const p = readProject(path.resolve(opts.project));
     project = p.project; draft = p.draft; home = p.dir; draftAt = p.draftAt;
   } else {
@@ -1343,9 +1360,8 @@ async function publishFull(o) {
   /* ---- write: the archive, then what each team is owed, then each team's place -----------------
      A desk is only ever given an edition the archive holds: it is staged beside the archive and
      renamed in whole, the places take it after, and where none does it is taken back out. For a catalog on
-     teams the project's record claims the edition, owed to every team, before the first place is written: a
-     cut anywhere after leaves each place whole and the rest to sendOwed, under the one number. A cut before
-     it, or on no team past the share, leaves an unclaimed edition that the rev above counts past. */
+     teams the project's record claims the edition, owed to every team, between the two: a cut before the claim
+     leaves the catalog as it was, and one after it the staged edition for finishPublish and the rest to sendOwed. */
   await each((p) => {
     if (fs.existsSync(p.ecAt) && !holdsId(p.ecAt, catalog.id, opts.teamKeys))
       throw refuse(TAKEN_REFUSAL, { FOLDER: p.folder, FILE: ecName });
@@ -1377,6 +1393,8 @@ async function publishFull(o) {
     id: catalog.id, rev, edition, hash: catalog.hash, file: ecName,
     /* The person who published it, by the name of the account signed in here; the desks' file says nothing of them. */
     ...(typeof opts.by === "string" && opts.by.trim() ? { by: opts.by.trim() } : {}),
+    /* The press that made it, as the window named it (pressesIn). */
+    ...(typeof opts.press === "string" && opts.press ? { press: opts.press } : {}),
     /* The teams and epochs its copies are sealed for, and null where it went out in the clear. */
     sealed: places.some((p) => p.sealing) ? places.filter((p) => p.sealing).map((p) => ({ team: p.sealing.team, epoch: p.sealing.epoch })) : null,
     /* What a desk will be told to trust, and null where the file went out unsigned. The
@@ -1399,30 +1417,14 @@ async function publishFull(o) {
           counts: importReport.counts }
       : null,
   };
-  /* The acceptances (read above, where they date what they landed) go into the edition, and the mark that stops them
-     being counted into a second one is set only once the share holds it. The review log lives in the project folder, so
-     the CSV shape has none and the record is written all the same, saying that nothing was decided. */
-  try {
-    dropFolder(staging);
-    fs.mkdirSync(staging, { recursive: true });
-    writeWhole(path.join(staging, CATALOG_IN_ARCHIVE), json(published));
-    fs.writeFileSync(path.join(staging, NOTES_IN_ARCHIVE), notesContent + "\n", "utf8");
-    fs.writeFileSync(path.join(staging, RELEASE_IN_ARCHIVE), notes, "utf8");
-    fs.writeFileSync(path.join(staging, REPORT_IN_ARCHIVE), json(report), "utf8");
-    fs.writeFileSync(path.join(staging, ACCEPTANCES_IN_ARCHIVE), json(acceptanceRecord({
-      id: catalog.id, rev, edition, previous, diff, acceptances })), "utf8");
-    fs.mkdirSync(path.join(archiveHome, ARCHIVE), { recursive: true });
-    renamePatiently(staging, archiveAt);
-  } catch (e) { dropFolder(staging); throw e; }
-
   /* THE CLAIM: this edition is the project's, owed to every team, with `publishing` until the last write below (finishPublish). */
-  const claims = opts.project && places.some((p) => p.team);
+  const claims = opts.project && (places.some((p) => p.team) || othersOf(project).some((r) => r.state === "on"));
   /* Made from the record as it stands at the write (src/stamp-project.mjs): only this publish's own fields and the rows of the teams it wrote
      to change, so a team added, given back or given away meanwhile keeps its row. */
   const rowIn = (cur, p) => (p.team ? rowsOf(cur).find((r) => r.team === p.team) : p.sealing ? { team: p.sealing.team, folder: p.folder } : null);
   const record = (cur, more) => {
     let next = Object.assign({}, cur, { rev, edition, id: catalog.id, fileName: ecName });
-    delete next.draftFrom; delete next.publishing;
+    delete next.draftFrom; delete next.publishing; delete next.listedTo;
     Object.assign(next, more);
     for (const p of places) {
       const row = rowIn(next, p);
@@ -1438,7 +1440,7 @@ async function publishFull(o) {
   /* The claim taken back: this publish's fields and rows as they were, and the edition owed to nobody. */
   const unclaimed = (cur) => {
     let next = Object.assign({}, cur);
-    for (const k of ["rev", "edition", "id", "fileName", "draftFrom", "publishing"]) if (project[k] === undefined) delete next[k]; else next[k] = project[k];
+    for (const k of ["rev", "edition", "id", "fileName", "draftFrom", "publishing", "listedTo"]) if (project[k] === undefined) delete next[k]; else next[k] = project[k];
     for (const r of rowsOf(next)) {
       const was = places.some((p) => p.team === r.team) ? rowsOf(project).find((x) => x.team === r.team) : null;
       const owed = owedOf(r).filter((e) => e !== edition), row = was || Object.assign({}, r, { owed });
@@ -1447,37 +1449,64 @@ async function publishFull(o) {
     }
     return next;
   };
+  /* The acceptances (read above, where they date what they landed) go into the edition, and the mark that stops them
+     being counted into a second one is set only once the share holds it. The review log lives in the project folder, so
+     the CSV shape has none and the record is written all the same, saying that nothing was decided. */
   let claimed = false;
-  if (claims) try { stampProject(home, project, (cur) => record(cur, { publishing: edition })); claimed = true; } catch { /* asked again at the end, and said there */ } /* plant:ct-claim */
+  const takeBack = () => { if (claimed) { try { stampProject(home, project, unclaimed); } catch { /* it owes an edition the archive does not have: the next start puts the record right */ } } };
+  try {
+    [...stagedOf(archiveHome, edition), ...stagedOf(archiveHome, edition, REFUSED)].forEach(dropFolder); /* one an earlier stop left is not this edition */
+    fs.mkdirSync(staging, { recursive: true });
+    writeWhole(path.join(staging, CATALOG_IN_ARCHIVE), json(published));
+    fs.writeFileSync(path.join(staging, NOTES_IN_ARCHIVE), notesContent + "\n", "utf8");
+    writeWhole(path.join(staging, RELEASE_IN_ARCHIVE), notes);
+    writeWhole(path.join(staging, REPORT_IN_ARCHIVE), json(report));
+    writeWhole(path.join(staging, ACCEPTANCES_IN_ARCHIVE), json(acceptanceRecord({ id: catalog.id, rev, edition, previous, diff, acceptances })));
+    fs.mkdirSync(path.join(archiveHome, ARCHIVE), { recursive: true });
+    if (claims) try { stampProject(home, project, (cur) => record(cur, { publishing: edition, listedTo })); claimed = true; } catch { /* asked again at the end, and said there */ } /* plant:ct-claim */
+    renamePatiently(staging, archiveAt);
+  } catch (e) { takeBack(); dropFolder(staging); throw e; }
+
   if (opts.stopAfter === 0) throw new Error("stopped after the claim, as the gate asked");
 
   let written = 0;
   try { await each(async (p) => {
     const { ecAt, sealing } = p;
     fs.mkdirSync(p.folder, { recursive: true });
-    /* Read again at the write: a newer edition that landed there since the rev above was counted is not written over. */
-    const nowRev = revHeld(ecAt, String(catalog.id), opts.teamKeys);
-    if (nowRev >= rev) throw Object.assign(refuse(MOVED_ON_REFUSAL, { FILE: ecName, REV: nowRev }), { other: true }); /* plant:r2-moved-on */
-    /* And the team file, for a sealed edition: a removal another Studio of the team made since the seal's epoch was chosen above
-       (a new epoch, the editions resealed) is not written over by a seal under the old epoch, which the removed desk still opens. Nothing is written, the archive gives the edition back, and the next publish seals under the
-       team's current key, or says this Studio does not hold it yet. */
-    if (sealing) {
-      const lead = opts.leadKey || opts.key;
-      const now = lead ? await heldTeam(p.folder, { key: lead }) : null;
-      if (!now || !now.team || String(now.team.id) !== String(sealing.team) || Number(now.team.epoch) !== Number(sealing.epoch))
-        throw refuse(KEY_MOVED_REFUSAL, { FILE: ecName }); /* plant:r1-key-moved */
-    }
-    /* Whole or not at all (src/whole-write.cjs). The sibling it goes through does not end in .ec,
-       so a desk listing the share never offers it. */
-    writeWhole(ecAt, sealing ? json(Engine.sealRules().sealCatalog(sealing.key, sealing.team, sealing.epoch, json(published)))
-      : json(published)); /* plant:ct-seal-each */
+    /* Read again at the write, and written only over the bytes this look was of: a revision that landed there since the rev above was counted,
+       another computer's of the same instant too, is not written over. */
+    await redoOnStale(async () => {
+      let was = null;
+      try { was = readPatiently(() => fs.readFileSync(ecAt)); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
+      const nowRev = revHeld(ecAt, String(catalog.id), opts.teamKeys);
+      if (nowRev >= rev) throw Object.assign(refuse(MOVED_ON_REFUSAL, { FILE: ecName, REV: nowRev }), { other: true }); /* plant:r2-moved-on */
+      /* And the team file, for a sealed edition: a removal another Studio of the team made since the seal's epoch was chosen above
+         (a new epoch, the editions resealed) is not written over by a seal under the old epoch, which the removed desk still opens. Nothing
+         is written, the archive gives the edition back, and the next publish seals under the team's current key, or says this Studio does not hold it yet. */
+      if (sealing) {
+        const lead = opts.leadKey || opts.key;
+        const now = lead ? await heldTeam(p.folder, { key: lead }) : null;
+        if (!now || !now.team || String(now.team.id) !== String(sealing.team) || Number(now.team.epoch) !== Number(sealing.epoch))
+          throw refuse(KEY_MOVED_REFUSAL, { FILE: ecName }); /* plant:r1-key-moved */
+      }
+      if (was && !holdsId(ecAt, catalog.id, opts.teamKeys)) throw refuse(TAKEN_REFUSAL, { FOLDER: p.folder, FILE: ecName });
+      /* Whole or not at all (src/whole-write.cjs). The sibling it goes through does not end in .ec,
+         so a desk listing the share never offers it. */
+      const put = (o) => writeWhole(ecAt, sealing ? json(Engine.sealRules().sealCatalog(sealing.key, sealing.team, sealing.epoch, json(published)))
+        : json(published), o); /* plant:ct-seal-each */
+      /* a lock left behind that this account may not remove guards nothing: the look above stands alone */
+      try { put({ was }); } catch (e) { if (!e || !e.stuck) throw e; put(); } /* plant:r2-same-instant */
+    }).catch((e) => { throw e && (e.stale || e.locked) ? refuse(BUSY_THERE_REFUSAL, { FILE: ecName }) : e; });
     p.done = true; written++;
     if (opts.stopAfter === written) throw Object.assign(new Error("stopped after " + written + " places, as the gate asked"), { stopped: true });
   }); } catch (e) {
     if (e && e.stopped) throw e;
-    /* Renamed out before it is removed, so a removal cut short leaves no part edition behind. */
-    try { renamePatiently(archiveAt, staging); dropFolder(staging); } catch { /* the rev counts past it */ }
-    if (claimed) { try { stampProject(home, project, unclaimed); } catch { /* it owes an edition the archive no longer has, and nothing is sent */ } }
+    /* Renamed out before it is removed, so a removal cut short leaves no part edition behind, and to a name finishPublish does not take up:
+       this edition was refused, and a stop before the claim is taken back must not send it. */
+    const out = path.join(archiveHome, REFUSED + "." + edition + "." + process.pid + ".tmp");
+    try { renamePatiently(archiveAt, out); } catch { /* the rev counts past it */ } /* plant:ct-refused-out */
+    takeBack();
+    dropFolder(out);
     throw e;
   }
   /* Beside the catalog and immediately after it, so that the two files a person carries to a
@@ -1515,7 +1544,7 @@ async function publishFull(o) {
      lags, and the next rev counts past the archive. */
   let recordFault = null;
   if (opts.project) {
-    try { stampProject(home, project, (cur) => joined(record(cur, {}))); } catch (e) { recordFault = String(e && e.message || e); } /* plant:pl2-record-after */
+    try { stampProject(home, project, (cur) => othersOwe(joined(record(cur, opts.marksAfter ? { publishing: edition, listedTo } : {})), edition)); } catch (e) { recordFault = String(e && e.message || e); } /* plant:pl2-record-after */
     if (recordFault) process.stderr.write("studio  the edition is out, but the project's record could not take it: " + recordFault + "\n");
   }
 
@@ -1525,7 +1554,15 @@ async function publishFull(o) {
            places: places.map((p) => ({ team: p.team || (p.sealing ? p.sealing.team : ""), folder: p.folder, ec: p.ecAt, written: !!p.done,
              ...(p.fault ? { why: whyOf(p, teamRow(project, p.team)), fault: String(p.fault && p.fault.message || p.fault) } : {}) })),
            sealed: sealedTo, ring, releaseNotes: path.join(archiveAt, RELEASE_IN_ARCHIVE),
-           draftHash, recordFault, marksFault, answersUnread: flagPlan.unread || null };
+           draftHash, listedTo, recordFault, marksFault, answersUnread: flagPlan.unread || null };
+}
+/** The record with `edition` owed to each team of another leader that has said yes: the shell sends it them (src/studio.mjs othersOwed). */
+const othersOwe = (cur, edition) => withOthers(cur, othersOf(cur).map((r) => (r.state === "on" && !(r.sent && r.sent.edition === edition) ? owingRow(r, edition, "") : r))); /* plant:au-owed */
+const REFUSED = ARCHIVE + ".refused";
+/** The folders `edition` was staged in beside the archive and not renamed into it, or, by the stem REFUSED, was taken out of it to. */
+function stagedOf(home, edition, of) {
+  const stem = (of || ARCHIVE) + "." + edition + ".";
+  try { return fs.readdirSync(home).filter((n) => n.startsWith(stem) && n.endsWith(".tmp")).map((n) => path.join(home, n)); } catch { return []; }
 }
 /** What kept a place from taking the revision, as its row keeps it: "folder" where a team's folder does not answer, else "team". A team on
  *  the server has no folder a person could reach, so for one it is always "team" here, and "server" is the shell's word. "other" is a place
@@ -1556,21 +1593,23 @@ async function draftTakes(draftAt, published, F) {
         delete next.hash; delete next.sig;
         next.hash = F.contentHash(next);
         writeWhole(draftAt, json(next), { was: raw }); /* plant:esv-dates-compare */
-        return { was: was.hash == null ? null : was.hash, now: next.hash };
+        /* the hash of what stood there, not the one written in it: another program can have changed the one without the other */
+        return { was: draftPrint(was, F), now: next.hash };
       });
       if (draftHash) listFollows(path.dirname(draftAt), draftHash);
     } catch (e) { process.stderr.write("studio  the draft could not take the edition's dates: " + String(e && e.message || e) + "\n"); }
     return draftHash;
 }
 /**
- * A PUBLISH CUT OFF BETWEEN ITS TEAMS, FINISHED: the project's record claims an edition (`publishing`) whose marks were never made. The
- * reviews it took in, the flags it answered and the draft's dates are marked from the archive's own copy of it, never from what was decided
- * since. Answers {rev, edition, draftHash} for the caller's own marks, or null where no publish stands unfinished.
+ * A PUBLISH CUT OFF BEFORE ITS END, FINISHED: the project's record claims an edition (`publishing`) whose marks were never made. It was
+ * staged whole before the claim, so one not in the archive yet is put there first. The reviews it took in, the flags it answered and the
+ * draft's dates are marked from the archive's own copy of it, never from what was decided since. Answers {rev, edition, draftHash} for the caller's own marks, or null where no publish stands unfinished.
  */
 async function finishPublish(home) {
   const { project, draftAt } = readProject(home), edition = project.publishing;
   if (typeof edition !== "string" || !edition) return null;
-  const at = path.join(home, ARCHIVE, edition);
+  const at = path.join(home, ARCHIVE, edition), staged = fs.existsSync(at) ? "" : stagedOf(home, edition).find((d) => fs.existsSync(path.join(d, CATALOG_IN_ARCHIVE)));
+  if (staged) { fs.mkdirSync(path.join(home, ARCHIVE), { recursive: true }); renamePatiently(staged, at); } /* plant:ct-staged */
   if (!fs.existsSync(path.join(at, CATALOG_IN_ARCHIVE))) return { rev: null, edition, draftHash: null };
   const published = archivedCatalog(home, edition), through = (() => { try { return Number(readJson(path.join(at, ACCEPTANCES_IN_ARCHIVE)).window.lastReview); } catch { return NaN; } })();
   const mark = (write) => { try { write(); } catch (e) { process.stderr.write("studio  a mark of an edition cut off could not be written: " + String(e && e.message || e) + "\n"); } };
@@ -1641,7 +1680,16 @@ async function carryEdition(o) {
   const entry = await entryFor(read, id);
   addToRing(ringPath(folder), entry, { dry: true });
   if (bytes === null) bytes = newest.text();
-  writeWhole(ecAt, json(Engine.sealRules().sealCatalog(sealing.key, sealing.team, sealing.epoch, bytes))); /* plant:r1-seal */
+  const sealed = json(Engine.sealRules().sealCatalog(sealing.key, sealing.team, sealing.epoch, bytes)); /* plant:r1-seal */
+  /* Looked at again, and written only over the bytes of that look, as a publish is. */
+  const stood = await redoOnStale(async () => {
+    let was = null;
+    try { was = readPatiently(() => fs.readFileSync(ecAt)); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
+    if (standsOver(ecAt, id, catalog, opts.teamKeys)) return true;
+    try { writeWhole(ecAt, sealed, { was }); } catch (e) { if (!e || !e.stuck) throw e; writeWhole(ecAt, sealed); }
+    return false;
+  });
+  if (stood) return null;
   const ring = addToRing(ringPath(folder), entry); /* plant:r1-ring */
   return { ec: ecAt, ring: ring.file, rev: catalog.rev, edition: catalog.date };
 }
@@ -1658,7 +1706,12 @@ async function sendOwed(o) {
   if (!row || !edition || !editionsIn(home).includes(edition)) return null; /* plant:ct-owed-only */
   const id = String(draft.id || project.id || ""), name = fixedName(home, project, id, home), mine = archivedCatalog(home, edition), rev = Number(mine.rev);
   const place = { team: row.team, ecAt: path.join(path.resolve(o.folder), name || ""), id, teamKeys: o.teamKeys }, kept = (why) => ({ written: false, rev, edition, why });
-  if (name && owedHeld(home, project, place) === edition) return row.relay ? { written: false, there: true, rev, edition } : { written: true, rev, edition };
+  if (name && owedHeld(home, project, place) === edition) {
+    /* its key's entry in the ring is written after the file, so a stop between the two left none */
+    try { const read = o.key ? readKeyFile(o.key) : null; if (read && mine.sig && mine.sig.keyId === read.keyId) addToRing(ringPath(path.resolve(o.folder)), await entryFor(read, id)); }
+    catch (e) { process.stderr.write("studio  a team's ring could not be written: " + String(e && e.message || e) + "\n"); }
+    return row.relay ? { written: false, there: true, rev, edition } : { written: true, rev, edition };
+  }
   if (name && standsOver(place.ecAt, id, mine, o.teamKeys)) return kept("other"); /* plant:ct-other-said */
   if (unsentIn(home).includes(edition)) return kept("again");
   if (edition !== sentIn(home).pop()) return null;
@@ -1691,7 +1744,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, revHeld, finishPublish, sendOwed, takeIn, otherStands, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, pressesIn, othersOwe, revHeld, finishPublish, sendOwed, takeIn, otherStands, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,

@@ -121,6 +121,7 @@
   # it over (_?=), and initMultiUser has since put the running account's own folder in $INSTDIR. Before any SetOutPath here.
   StrCpy $UninstallerFrom $OUTDIR
   StrCpy $UnRemoveData "0"
+  StrCpy $UnRemoveAsked "0"
   # --delete-app-data asks for what the box asks: the data step clears as if it were ticked (un.RemoveUserData), and the page is not shown.
   # Only the switch whole, between spaces and outside quotes: GetOptions would take "--delete-app-data=false" and any longer name for it.
   Push $R0
@@ -157,6 +158,7 @@
     Goto unFlagScan
   unFlagSet:
     StrCpy $UnRemoveData "1"
+    StrCpy $UnRemoveAsked "1"
     Goto unFlagDone
   unFlagDone:
   ClearErrors
@@ -594,6 +596,11 @@ Var UnRemoveCheckbox
 !endif
 !ifdef BUILD_UNINSTALLER
 Var UninstallerFrom
+# "1" where the command line asked for the removal: the page is then not shown. The box's own answer never skips it.
+Var UnRemoveAsked
+# The last page's own text, and under it a note where ticked data was kept, or a failed hand-off leaves that unknown.
+Var etiudaKeptNote
+!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"
 !endif
 # The template's own reading of --delete-app-data stays out of the uninstaller (tools/patch-nsis.cjs): customUnInit reads the flag
 # for this file's data step, and the template's section would otherwise take the whole folder, key included, as the elevated account.
@@ -909,6 +916,9 @@ Var UninstallerFrom
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera wystarczy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder
     LangString RemoveDataCheckbox ${ID} "Usuń także dane z tego komputera"
     LangString RemoveDataSubtext ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
+    LangString etiudaDataKept ${ID} "Dane pozostały na tym komputerze."
+    LangString etiudaDataKeptOtherAccount ${ID} "Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."
+    LangString etiudaDataMayBeKept ${ID} "Dane mogły pozostać na tym komputerze."
   !else
     !ifndef BUILD_UNINSTALLER
     LangString RecogniseOlderText ${ID} "${PRODUCT_NAME} $InstalledVersion is installed on this computer, and this installer holds ${VERSION}, which is newer. Update to ${VERSION}?$\r$\n$\r$\nData on this computer and the licence stay as they are."
@@ -927,6 +937,9 @@ Var UninstallerFrom
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder
     LangString RemoveDataCheckbox ${ID} "Remove my data"
     LangString RemoveDataSubtext ${ID} "Catalogs in a folder you chose are not removed."
+    LangString etiudaDataKept ${ID} "Your data is still on this computer."
+    LangString etiudaDataKeptOtherAccount ${ID} "Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."
+    LangString etiudaDataMayBeKept ${ID} "Your data may still be on this computer."
   !endif
 !macroend
 !insertmacro TurnLang 1033
@@ -1005,7 +1018,7 @@ Var UninstallerFrom
     ${If} ${Silent}
       Abort
     ${EndIf}
-    ${If} $UnRemoveData == "1"
+    ${If} $UnRemoveAsked == "1"
       Abort
     ${EndIf}
     !insertmacro MUI_HEADER_TEXT "$(TurnUnWelcomeTitle)" "$(RemoveDataCheckbox)"
@@ -1013,17 +1026,25 @@ Var UninstallerFrom
     Pop $0
     ${NSD_CreateCheckbox} 0 0 100% 12u "$(RemoveDataCheckbox)"
     Pop $UnRemoveCheckbox
+    # Shown again after Back, the box stands as it was last left.
+    ${If} $UnRemoveData == "1"
+      ${NSD_Check} $UnRemoveCheckbox
+    ${EndIf}
     ${NSD_CreateLabel} 0 18u 100% 60u "$(RemoveDataSubtext)"
     Pop $0
+    ${NSD_OnBack} un.RemoveDataRead
     nsDialogs::Show
   FunctionEnd
-  Function un.RemoveDataLeave
+  Function un.RemoveDataRead
     SendMessage $UnRemoveCheckbox 0x00F0 0 0 $0 # BM_GETCHECK
     ${If} $0 == 1
       StrCpy $UnRemoveData "1"
     ${Else}
       StrCpy $UnRemoveData "0"
     ${EndIf}
+  FunctionEnd
+  Function un.RemoveDataLeave
+    Call un.RemoveDataRead
     # The last page before the uninstall's files page, which the template's install-mode page (a custom page, no section) alone
     # stands between: the turning stops here, as the installer's does on its files page.
     Call un.TurnStill # plant:turn-unfiles-still
@@ -1101,7 +1122,60 @@ Var UninstallerFrom
     StrCpy $R0 "0"
     Push "the data of the Windows account this copy was installed for"
     Call un.etiudaLeftLog
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
     unOwnDone:
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # THE DESK'S, line for line. AN ALL-USERS UNINSTALL STARTED ALREADY ELEVATED has no instance of the person's and may run as another account than theirs (a password
+  # typed for "Run as administrator", a deployment tool). The step's "1" or "0" pushed; "0", named, unless this process's account is the one
+  # its Windows session is logged on as. No answer reads as another. An instance the person's own started hands the step to theirs.
+  # Both names are DOMAIN\user: GetUserNameExW's format 2, and the session's info classes 7 and 5.
+  Function un.etiudaOwnSession
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    StrCmp $R0 "1" 0 unSessionDone
+    ${If} ${UAC_IsInnerInstance}
+      Goto unSessionDone
+    ${EndIf}
+    StrCpy $R1 ""
+    System::Call 'secur32::GetUserNameExW(i 2, w .R1, *i ${NSIS_MAX_STRLEN})'
+    StrCpy $R2 ""
+    System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .R4, *i .R5) i .R6'
+    IntCmp $R6 0 unSessionUser
+    System::Call 'kernel32::lstrcpynW(w .R2, p R4, i ${NSIS_MAX_STRLEN}) p'
+    System::Call 'wtsapi32::WTSFreeMemory(p R4)'
+  unSessionUser:
+    StrCpy $R3 ""
+    System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 5, *p .R4, *i .R5) i .R6'
+    IntCmp $R6 0 unSessionAsked
+    System::Call 'kernel32::lstrcpynW(w .R3, p R4, i ${NSIS_MAX_STRLEN}) p'
+    System::Call 'wtsapi32::WTSFreeMemory(p R4)'
+  unSessionAsked:
+    # Another account is known only where all three answers came and they differ; any one empty is no answer.
+    StrCmp $R1 "" unSessionUnknown
+    StrCmp $R2 "" unSessionUnknown
+    StrCmp $R3 "" unSessionUnknown
+    StrCmp $R1 "$R2\$R3" unSessionDone
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKeptOtherAccount)"
+    Goto unSessionNot
+  unSessionUnknown:
+    StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
+  unSessionNot:
+    StrCpy $R0 "0"
+    Push "the data of the account running this uninstall, which may not be the one signed in here"
+    Call un.etiudaLeftLog
+  unSessionDone:
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
     Pop $R2
     Pop $R1
     Exch $R0
@@ -1313,9 +1387,14 @@ Section "un.RemoveUserData"
     Pop $R2
     Pop $R1
     Pop $R0
-    StrCmp $installMode "all" unStudioOwnDone
+    StrCmp $installMode "all" unStudioSession
     Push $UnRemoveData
     Call un.etiudaOwnInstall
+    Pop $UnRemoveData
+    Goto unStudioOwnDone
+    unStudioSession:
+    Push $UnRemoveData
+    Call un.etiudaOwnSession
     Pop $UnRemoveData
     unStudioOwnDone:
     ${If} $UnRemoveData == "1"
@@ -1336,6 +1415,7 @@ Section "un.RemoveUserData"
         ${Else}
           Push "the data of the Windows account that started the uninstall"
           Call un.etiudaLeftLog
+          StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataMayBeKept)"
         ${EndIf}
       ${EndIf}
       Pop $R9

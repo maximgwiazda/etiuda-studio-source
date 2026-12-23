@@ -6524,7 +6524,9 @@
   function bulkSaid(d) {
     const cards2 = (n) => C(n, "{N} reply", "{N} replies");
     if (d.kind === "rollback") return rollSaid(d);
-    if (d.kind === "text") { const c = cardById(d.id); return T("The text of “{TITLE}” from rev {N} is in the draft.", { TITLE: c ? titleShown(c) : d.id, N: d.rev == null ? edDay(d.edition) : d.rev }); }
+    if (d.kind === "text") { const c = cardById(d.id); return T("The text of “{TITLE}” from rev {N} is in the draft.", { TITLE: c ? titleShown(c) : d.id, N: d.rev == null ? edDay(d.edition) : d.rev })
+      /* a language written since that had alternatives, where the restored text is one */
+      + (d.left && d.left.length ? " " + T("Later translations keep only their first alternative. Alternatives removed: {LIST}.", { LIST: d.left.map((x) => langSaid(x.lang) + " (" + x.n + ")").join(", ") }) : ""); }
     if (d.kind === "replace") return T("Replaced: {PLACES} ({WHERE}).",
       { PLACES: C(d.places, "{N} place", "{N} places"), WHERE: findWhere(d) });
     if (d.kind === "retire") return T("Retired: {CARDS}.", { CARDS: cards2(d.cards) });
@@ -10890,14 +10892,14 @@
   }
   /** A change, or one place of a replace, undone from the publish window's list: the draft taken as the answer has it, the list read again.
    *  Answers {} where it was, {err} where not, and {roll} where a restore that later changes sit after must be asked about first, since
-   *  those are dropped too; `sure` is the yes to that question. */
-  async function chgUndo(n, spot, sure) {
-    const dir = S.open.dir, e = S.chg && S.chg.list.find((x) => x.n === n);
-    if (!e) return {};
+   *  those are dropped too; `sure` is the yes to that question. `print` is a change's own name where its number is only its place in the list. */
+  async function chgUndo(n, spot, sure, print) {
+    const dir = S.open.dir, e = S.chg && S.chg.list.find((x) => (print ? x.print === print : x.n === n));
+    if (!e) return print ? { err: T("the catalog has changed there since, so this change can no longer be undone on its own") } : {};
     if (spot == null && chgEndsEditor(e, dir)) return { err: T("An editor of this catalog has unsaved changes. Save or cancel them first.") };
     const line = spot === "order" ? T("Order of replies changed") : chgLine(e).line;
     await flush(); await flushFacts();
-    const r = await API.undoChange(dir, n, spot, sure);
+    const r = await API.undoChange(dir, e.n, spot, sure, e.print);
     /* a mending's second name is a variable in use, so an editor's own uses of it stay */
     if (spot == null && e.did && e.did.renamed && !e.did.mended && r && !r.error && !r.refused) edRenameHeld(dir, e.did.renamed[1], e.did.renamed[0]);
     if (!onDir(dir)) return {};
@@ -10950,6 +10952,10 @@
   /* A next reply that is gone is named by the title it had, from the list of changes; the engine's line holds only its id. */
   function goneSaid(said) {
     if (said && said.frame === "reply {ID}: next[{I}] names the reply itself") return { frame: "A reply cannot come next after itself.", vars: {} };
+    if (said && said.frame === "reply {ID}: next[{I}] names {TO} a second time") {
+      const c = cardById(said.vars.TO);
+      return c ? { frame: "A next reply is there twice: {TITLE}.", vars: { TITLE: titleShown(c) } } : { frame: "A next reply is there twice.", vars: {} };
+    }
     if (!said || said.frame !== "reply {ID}: next[{I}] names {TO}, which is no reply") return said;
     const id = said.vars.TO, list = S.chg && S.open && S.chg.dir === S.open.dir ? S.chg.list || [] : [];
     let was = null;
@@ -13340,7 +13346,9 @@
     if (held) { const rest = notelessSaid(un.filter((r) => !r.heldSaid)); return saidText(held.heldSaid) + (rest ? " " + rest : ""); }
     /* A next reply no desk would take has its own sentence, as a marker line has. */
     const link = (r) => /: next\[/.test(String(r.why || "")), rest = un.filter((r) => !link(r));
-    if (rest.length < un.length) return T("A next reply that no longer exists, or that is the same reply, cannot be published: no desk could open the catalog. Remove it in Next replies first.")
+    if (rest.length < un.length) return (un.some((r) => link(r) && !/ a second time$/.test(String(r.why)))
+      ? T("This catalog cannot be published yet, because no desk could open it: a reply is followed by a deleted reply or by itself. Take that connection off in Next replies first.")
+      : T("This catalog cannot be published yet, because no desk could open it: a reply has the same next reply twice. Take one of the two off in Next replies first."))
       + (rest.length ? " " + notelessSaid(rest) : "");
     const inScenario = un.every((r) => /^tag /.test(String(r.why || "")));
     const inVariables = un.every((r) => /^variables /.test(String(r.why || ""))); /* plant:noteless-variables */
@@ -13390,7 +13398,7 @@
   /** Whether nothing would change for anyone (src/publish.mjs nothingNew), so that nothing is offered to publish: never where a key other
    *  than the team's last would sign the revision. */
   const prNothing = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.unchanged) && !(sg.opens && sg.keyId && sg.keyId !== p.lastKeyId); };
-  const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$|card .+: next\[\d+\] names (?:the card itself|.+, which is no card)$)/;
+  const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$|card .+: next\[\d+\] names (?:the card itself|.+, which is no card|.+ a second time)$)/;
 
   /* ---- PUBLISHING, ONE DOT A COMPUTER -----------------------------------------------------------------------------------------
    * The Overview's team card. A computer has its own dot: grey while the servers do not hold the

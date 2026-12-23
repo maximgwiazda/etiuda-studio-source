@@ -216,6 +216,26 @@ async function legR2(cleanCsv, PASS) {
   catch { fourth = null; }
   check(!!fourth && fourth.rev === 10 && JSON.parse(fs.readFileSync(first.ec, "utf8")).rev === 10,
     "r2c and the next publish goes above it, rev 10: " + (fourth && fourth.rev));
+  /* THE SAME INSTANT: the other computer's revision of the same number lands after this publish's last look and before its file replaces what
+     was there, over a file and where there was none yet. */
+  const atOnce = async (dir, ec, text, now) => {
+    const real = fs.openSync;
+    let done = false;
+    fs.openSync = function (p, ...rest) {
+      if (!done && String(p).startsWith(ec + ".") && String(p).endsWith(".tmp")) { done = true; fs.writeFileSync(ec, text); }
+      return real.call(fs, p, ...rest);
+    };
+    const had = editionsIn(dir).length;
+    let got = null, why = "";
+    try { got = await publishFull({ project: dir, folder: path.dirname(ec), key: keyFile, passphrase: PASS, now }); } catch (e) { why = e && e.said ? e.said.frame : String(e && e.message || e); } finally { fs.openSync = real; }
+    return { done, got: got && got.rev, why: why.slice(0, 60), theirs: fs.readFileSync(ec, "utf8") === text, kept: editionsIn(dir).length - had, left: fs.readdirSync(path.dirname(ec)).filter((n) => /\.(tmp|lock)$/.test(n)).length };
+  };
+  const over = await atOnce(pR.dir, first.ec, newer(11), "2026-11-15T13:00:00.000Z");
+  const pN = await project("r2-first", cleanCsv, "r2-pile"), none = path.join(SCRATCH, "r2-none");
+  fs.mkdirSync(none, { recursive: true });
+  const fresh = await atOnce(pN.dir, path.join(none, "r2-first.ec"), newer(1), "2026-11-15T13:00:00.000Z");
+  check([over, fresh].every((x) => x.done && x.got === null && /moved on to revision/.test(x.why) && x.theirs && x.kept === 0 && x.left === 0),
+    "r2d another computer's revision of the same number landing at the same instant stands, and this one is refused and says so: " + JSON.stringify([over, fresh]));
 }
 
 /* ---- s1. NO UNSIGNED EDITION AFTER SIGNED ONES -------------------------------

@@ -22,7 +22,7 @@ import { dayWords } from "./date-words.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 65;
+const EXPECTED = 69;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -297,9 +297,11 @@ async function main(argv) {
         pl: "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi." };
       const SC = { en: "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in the scenario first.",
         pl: "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w sytuacji." };
-      const NX = { en: "A next reply that no longer exists, or that is the same reply, cannot be published: no desk could open the catalog. Remove it in Next replies first.",
-        pl: "Kolejnej odpowiedzi, która już nie istnieje albo jest tą samą odpowiedzią, nie można opublikować: żadne stanowisko nie otworzyłoby katalogu. Należy ją najpierw usunąć w części Kolejne odpowiedzi." };
-      for (const [name, line, why] of [["pr2e4", NX, "card c-one: next[0] names c-gone, which is no card"], ["pr2e5", NX, "card c-one: next[1] names the card itself"], ["pr2e2", OLD, "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."], ["pr2e3", SC, "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."]]) {
+      const NX = { en: "This catalog cannot be published yet, because no desk could open it: a reply is followed by a deleted reply or by itself. Take that connection off in Next replies first.",
+        pl: "Tego katalogu nie można jeszcze opublikować, ponieważ nie otworzyłoby go żadne stanowisko: po jednej z odpowiedzi następuje odpowiedź usunięta albo ona sama. Najpierw należy usunąć to połączenie w części Kolejne odpowiedzi." };
+      const TWICE = { en: "This catalog cannot be published yet, because no desk could open it: a reply has the same next reply twice. Take one of the two off in Next replies first.",
+        pl: "Tego katalogu nie można jeszcze opublikować, ponieważ nie otworzyłoby go żadne stanowisko: jedna z odpowiedzi ma dwa razy tę samą kolejną odpowiedź. Najpierw należy usunąć jedno z tych połączeń w części Kolejne odpowiedzi." };
+      for (const [name, line, why] of [["pr2e4", NX, "card c-one: next[0] names c-gone, which is no card"], ["pr2e5", NX, "card c-one: next[1] names the card itself"], ["pr2e6", TWICE, "card c-one: next[1] names c-two a second time"], ["pr2e2", OLD, "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."], ["pr2e3", SC, "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."]]) {
         const got = {};
         calls.length = 0;
         for (const lang of ["en", "pl"]) {
@@ -309,6 +311,8 @@ async function main(argv) {
         }
         check(got.en && got.pl && calls.length === 0, name + " what no desk could take, an old variable or such a next reply, is carried by no reason: none is asked for, nothing goes out, and the sentence says where to mend it, in both languages: " + JSON.stringify([got, calls.length]));
       }
+      const twice = await win({}), row = { severity: "error", said: { frame: "reply {ID}: next[{I}] names {TO} a second time", vars: { ID: "c-one", I: 1, TO: "c-gone" } } };
+      check(twice.P.__get("lintLine")(row).what === "A next reply is there twice.", "pr2e7 the finding itself says that a next reply is there twice, with no id in it: " + JSON.stringify(twice.P.__get("lintLine")(row).what));
       const shutKey = { keyId: "studio-87ad0879ac3e9ff6", print: "87ad0879ac3e9ff6", opens: false }, openKey = Object.assign({}, shutKey, { opens: true });
       const signed = async (source, signing, before) => { calls.length = 0; const v = await win({ source, plan: { signing, signedBefore: before }, publish: () => ({ error: "nothing is written here" }) }); const t = said(v.sec("checks")); await v.P.ACTS["do-publish"]();
         return [/This computer cannot sign the revision Earlier revisions were signed, so an unsigned one is not published\. Sign in again to restore signing\./.test(t), /The revision goes out unsigned/.test(t), calls.length, /87ad/.test(t)].join(); };
@@ -531,6 +535,24 @@ async function main(argv) {
         await going;
         return { sent: JSON.stringify(note) === '{"en":"This one."}', mid: mid === "Not written", disk: /This one\./.test(onDisk) && /The next one\./.test(onDisk), left: />The next one\.<\/textarea>/.test(v.sec("note")), gone: !/This one\./.test(JSON.stringify(v.P.__get("editorsAsideNow")())) };
       },
+      /* STUDIO ENDED UNDER A PRESS: the words come back unless the revision of that press went out, whatever number stands by then, and stay
+         kept while it is on its way or the plan cannot say. */
+      ph1c: async (source) => {
+        const out = {};
+        for (const [how, plan, want] of [["another's", { rev: 5, presses: { "p-other": "sent" } }, "back"], ["own", { rev: 5, presses: { "p-1": "sent" } }, "gone"], ["on its way", { rev: 5, presses: { "p-1": "owed" } }, "kept"],
+          ["not read", { damaged: true, presses: undefined }, "kept"]]) {
+          const v = await windowOn({ api: mk({ plan }), opened: JSON.parse(JSON.stringify(opened)), shut: true, source });
+          await v.P.__get("editorsBack")([{ dir, cat: v.P.__get("edCatalog")(), pb: { notes: {}, over: "", out: { notes: { en: "For the lamps." }, over: "", next: 2, press: "p-1" } } }]);
+          await v.P.ACTS.publish();
+          const box = />For the lamps\.<\/textarea>/.test(v.html()), disk = /For the lamps/.test(JSON.stringify(v.P.__get("editorsAsideNow")()));
+          const got = box ? "back" : disk ? "kept" : "gone";
+          out[how] = got === want || got;
+        }
+        const sent = [], v = await win({ source, publish: (d, a) => { sent.push(a.press); return { error: "nothing is written here" }; } });
+        await v.P.ACTS["do-publish"](); await v.P.ACTS["do-publish"]();
+        out.named = sent.length === 2 && sent.every((x) => typeof x === "string" && x) && sent[0] !== sent[1] || sent;
+        return out;
+      },
       /* A DRAFT THAT MOVED IS READ AGAIN, and a press on the plan before it publishes nothing and says so. */
       ph2: async (source) => {
         let print = "one", sent = 0;
@@ -587,7 +609,13 @@ async function main(argv) {
         const v = await win({ source, plan: () => ({ newer: { rev, from: 1, opens: true, unsent: null } }), publish: (d, a) => { sent.push(a.coverNewer); rev = 4; return { error: null, refused: "changed" }; } });
         const at = [v.w.sec];
         for (let i = 0; i < 4; i++) { await v.P.ACTS["do-publish"](); at.push(v.w.sec + sent.length); }
-        return { at: at.join() === "changes,checks0,changes1,checks1,changes2" || at.join(), sent: sent.join() === "3,4" || sent.join() };
+        /* one that came first at the very press: its refusal is read, and the next press leads to the Checks */
+        let first = false, tries = 0;
+        const o = await win({ source, plan: () => (first ? { newer: { rev: 2, from: 1, opens: true, unsent: null } } : {}), publish: () => { tries++; first = true; return { error: "another computer's stands" }; } });
+        await o.P.ACTS["do-publish"]();
+        const told = [o.w.sec, /another computer's stands/.test(said(o.html())), !!o.w.plan.newer].join();
+        await o.P.ACTS["do-publish"]();
+        return { at: at.join() === "changes,checks0,changes1,checks1,changes2" || at.join(), sent: sent.join() === "3,4" || sent.join(), first: told + "," + o.w.sec + tries === "team,true,true,checks1" || told + "," + o.w.sec + tries };
       },
       /* THE REASON goes out with errors alone: mended before the press, there is nothing it was given over. */
       ph6: async (source) => {
@@ -610,6 +638,21 @@ async function main(argv) {
         await P.ACTS["do-publish"]();
         return { sent: sent === 0, told: told.length === 1 && /Nothing was published$/.test(told[0]) || told };
       },
+      /* THE UNDO OF A CHANGE MADE OUTSIDE STUDIO is of the change painted, though the list was read again under it and another has its number. */
+      ph9: async (source) => {
+        const card = (id, now) => ({ n: -1, at: "", hash: "", elsewhere: true, print: "print-" + id, cards: [{ id, at: 0, was: { id, title: { en: id }, body: { en: "Was." } }, now: { id, title: { en: id }, body: { en: now } } }] });
+        const sent = []; let list = [card("B", "Outside.")];
+        const v = await win({ source, api: { changesSince: () => Promise.resolve({ error: null, list, rev: 1, n: 0, note: null }), undoChange: (...a) => { sent.push(a.slice(1)); return Promise.resolve({ error: "the stand-in undoes nothing" }); } } });
+        const painted = /data-act="pr-undo"[^>]*>/.exec(v.html())[0], at = (k) => (new RegExp(k + '="([^"]*)"').exec(painted) || [])[1] || null, el = { getAttribute: at };
+        await v.P.ACTS["pr-undo"](el);
+        list = [card("A", "Outside too."), Object.assign(card("B", "Outside."), { n: -2 })];
+        await v.P.__get("chgRead")(dir);
+        await v.P.ACTS["pr-undo"](el);
+        list = [card("A", "Outside too.")];
+        await v.P.__get("chgRead")(dir);
+        await v.P.ACTS["pr-undo"](el);
+        return { sent: JSON.stringify(sent.map((a) => [a[0], a[3]])) === '[[-1,"print-B"],[-2,"print-B"]]' || sent, said: /has changed there since/.test(said(v.html())) };
+      },
       /* A CATALOG RENAMED while another tab is in front takes its window along. */
       ph8: async (source) => {
         const v = await win({ source }), P = v.P, w = v.w, eds = P.S.eds;
@@ -620,11 +663,13 @@ async function main(argv) {
     };
     const WHAT = { ph1: "the note and the reason are kept by catalog: another catalog's window has none of them, none of them goes out with another, and the next start gives them back with no tab opened",
       ph1b: "what is typed while a revision goes out is the next one's: both are on the disk meanwhile, and only what was sent goes with it",
+      ph1c: "a note Studio ended over comes back unless its own press is the revision that went out, and waits while that one is on its way",
       ph2: "a press on a plan the draft has left publishes nothing and says so, its second starts again, and the window reads the plan again whenever the draft moves",
       ph2b: "the shell's own refusal of a draft that moved is said with the same line, the plan read again", ph3: "put away or closed while it sends, the sending goes on and its end is said once",
       ph4: "an unsaved editor is said not to be published, with the way to it",
       ph5: "a press over another computer's revision leads to the Checks first, and names to the publisher only the one shown there", ph6: "a reason for errors goes out only while there are errors",
-      ph7: "a press whose plan could not be read says that nothing was published, and not that the catalog changed", ph8: "a catalog renamed from the list keeps its window in the tab behind" };
+      ph7: "a press whose plan could not be read says that nothing was published, and not that the catalog changed", ph8: "a catalog renamed from the list keeps its window in the tab behind",
+      ph9: "the Undo of a change made outside Studio is of the one painted, and says why where that one is no longer there" };
     for (const k of Object.keys(HOLDS)) { const got = await HOLDS[k](); check(Object.values(got).every((x) => x === true), k + " " + WHAT[k] + ": " + JSON.stringify(got)); }
     /* Each hold's own line altered on the page alone turns it red. */
     const PLANTS = [["pb-aside", "ph1", (l) => ""], ["pb-stale-press", "ph2", (l) => l.replace("if (", "if (false && (").replace(") {", ")) {")], ["pb-wait-again", "ph2", () => ""],

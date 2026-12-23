@@ -206,6 +206,8 @@
     "Compare rev {A} with rev {B}": "Porównaj wersje {A} i {B}",
     "Restore to the draft": "Przywróć do szkicu",
     "The text of “{TITLE}” from rev {N} is in the draft.": "Treść „{TITLE}” z wersji {N} jest w szkicu.",
+    "Later translations keep only their first alternative. Alternatives removed: {LIST}.":
+      "Z\u00a0późniejszych tłumaczeń pozostał tylko pierwszy wariant. Usunięte warianty: {LIST}.",
     "The draft already holds rev {N}.": "Szkic ma już treść wersji {N}.",
     "Nothing was restored, because the catalog was changed in another Studio. The draft is now shown as it stands. Restore again to put the revision in its place.":
       "Niczego nie przywrócono, ponieważ katalog zmieniono w innym Studiu. Widoczny jest teraz aktualny szkic. Ponowne przywrócenie wstawi w jego miejsce tę wersję.",
@@ -943,6 +945,8 @@
       "odpowiedź {ID}: next[{I}] wskazuje tę samą odpowiedź",
     "A next reply no longer exists: {TITLE}.": "Kolejna odpowiedź już nie istnieje: {TITLE}.",
     "A reply cannot come next after itself.": "Odpowiedź nie może następować po samej sobie.",
+    "A next reply is there twice: {TITLE}.": "Kolejna odpowiedź występuje dwa razy: {TITLE}.",
+    "A next reply is there twice.": "Kolejna odpowiedź występuje dwa razy.",
     "A next reply no longer exists.": "Kolejna odpowiedź już nie istnieje.",
     "reply {ID}: next[{I}] names {TO}, which is no reply":
       "odpowiedź {ID}: next[{I}] wskazuje {TO}, a takiej odpowiedzi nie ma",
@@ -979,8 +983,10 @@
       "{NAME} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
       "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
-    "A next reply that no longer exists, or that is the same reply, cannot be published: no desk could open the catalog. Remove it in Next replies first.":
-      "Kolejnej odpowiedzi, która już nie istnieje albo jest tą samą odpowiedzią, nie można opublikować: żadne stanowisko nie otworzyłoby katalogu. Należy ją najpierw usunąć w\u00a0części Kolejne odpowiedzi.",
+    "This catalog cannot be published yet, because no desk could open it: a reply is followed by a deleted reply or by itself. Take that connection off in Next replies first.":
+      "Tego katalogu nie można jeszcze opublikować, ponieważ nie otworzyłoby go żadne stanowisko: po jednej z\u00a0odpowiedzi następuje odpowiedź usunięta albo ona sama. Najpierw należy usunąć to połączenie w\u00a0części Kolejne odpowiedzi.",
+    "This catalog cannot be published yet, because no desk could open it: a reply has the same next reply twice. Take one of the two off in Next replies first.":
+      "Tego katalogu nie można jeszcze opublikować, ponieważ nie otworzyłoby go żadne stanowisko: jedna z\u00a0odpowiedzi ma dwa razy tę samą kolejną odpowiedź. Najpierw należy usunąć jedno z\u00a0tych połączeń w\u00a0części Kolejne odpowiedzi.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in its reply first.":
       "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in the variable {VAR} first.":
@@ -2023,6 +2029,8 @@
     /* The copywriter's words */
     "{FILE} in the folder moved on to revision {REV} while this one was being made, so nothing was written there. Publishing again goes out above it.":
       "W czasie przygotowywania tej wersji w folderze pojawiła się wersja {REV} pliku {FILE}, więc nic tam nie zapisano. Ponowna publikacja otrzyma wyższy numer.",
+    "Another copy of Studio is writing {FILE} just now, so nothing was published. Try again in a moment.":
+      "Inna kopia Studia zapisuje teraz plik {FILE}, więc niczego nie opublikowano. Należy spróbować ponownie za chwilę.",
     /* The copywriter's words */
     "The team's key changed while this revision was being made, so nothing was written over {FILE}. The next publish seals it under the team's current key.":
       "W czasie przygotowywania tej wersji zmienił się klucz zespołu, więc nic nie zapisano w miejsce pliku {FILE}. Następna publikacja zapieczętuje wersję bieżącym kluczem zespołu.",
@@ -2898,6 +2906,8 @@
     "The catalog in {DIR} could not be read, so nothing was changed.": "Nie udało się odczytać katalogu w folderze {DIR}, więc niczego nie zmieniono.",
     "That catalog is already open in another tab.": "Ten katalog jest już otwarty w innej karcie.",
     "That folder is on a network share, which Studio does not open catalogs from, so nothing was changed.": "Ten folder leży w udziale sieciowym, z którego Studio nie otwiera katalogów, więc niczego nie zmieniono.",
+    "That folder is inside Etiuda Studio's program folder, which an uninstall deletes, so nothing was changed.": "Ten folder leży w folderze programu Etiuda Studio, który znika przy odinstalowaniu, więc niczego nie zmieniono.",
+    "That folder is inside Etiuda Studio's data folder, which an uninstall can delete, so nothing was changed.": "Ten folder leży w folderze danych programu Etiuda Studio, który może zniknąć przy odinstalowaniu, więc niczego nie zmieniono.",
     "Studio's settings file comes from a newer Studio, which this one cannot write over, so nothing was changed.": "Plik ustawień Studia pochodzi z nowszej wersji Studia, której ta wersja nie może nadpisać, więc niczego nie zmieniono.",
     "Sealed": "Zapieczętowane",
     "Off here; the desks stop offering it once the next publish reaches them.": "Wyłączone tutaj; stanowiska przestaną to oferować, gdy dotrze do nich następna publikacja.",

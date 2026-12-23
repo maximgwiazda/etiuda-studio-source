@@ -1439,11 +1439,11 @@ async function main(argv) {
   Object.assign(lcall("mlOf", w57), { at: { kind: "lang", l: "pl", bl: "en", i: null }, spoken: { "lang|en|pl": true }, told: "x" });
   const text57 = JSON.parse(JSON.stringify(LP.S.open.draft));
   Object.assign(text57.cards.find((c) => c.id === LV.c1), { title: c57.title, body: { en: "Restored {PXZ}.", pl: LV_PL } });
-  known.restoreText = async () => ({ draft: text57, did: { kind: "text", id: LV.c1, edition: "1", rev: 1 }, n: 1, restored: "1" });
+  known.restoreText = async () => ({ draft: text57, did: { kind: "text", id: LV.c1, edition: "1", rev: 1, left: [{ lang: "pl", n: 2 }] }, n: 1, restored: "1" });
   await lpress("hist-restore", { "data-e": "1" });
-  const res57 = { base: (lwinOf(LV.c1).mlBase || {}).en, ml: lcall("mlOf", lwinOf(LV.c1)), now: LP.cardById(LV.c1).body.en };
-  check(res57.now === "Restored {PXZ}." && res57.base === "Restored {PXZ}." && res57.ml.at === null && J(res57.ml.spoken) === "{}",
-    "ckw57a a restored text becomes the base, and nothing said before it is kept: " + J(res57));
+  const res57 = { base: (lwinOf(LV.c1).mlBase || {}).en, ml: lcall("mlOf", lwinOf(LV.c1)), now: LP.cardById(LV.c1).body.en, said: (LP.S.undo || {}).said };
+  check(/ is in the draft\. Later translations keep only their first alternative\. Alternatives removed: Polish \(2\)\.$/.test(String(res57.said).replace(/\s/g, " ")) && res57.now === "Restored {PXZ}." && res57.base === "Restored {PXZ}." && res57.ml.at === null && J(res57.ml.spoken) === "{}",
+    "ckw57a a restored text becomes the base, nothing said before it is kept, and the offer to undo it says which alternatives it removed: " + J(res57));
   Object.assign(lcall("mlOf", lwinOf(LV.c1)), { at: { kind: "lang", l: "pl", bl: "en", i: null }, spoken: { "lang|en|pl": true }, told: "x" });
   const draft57 = JSON.parse(JSON.stringify(LP.S.open.draft));
   draft57.cards.find((c) => c.id === LV.c1).body = { en: "Bulk {PXY}.", pl: LV_PL };

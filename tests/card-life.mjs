@@ -395,10 +395,13 @@ async function main(argv) {
   const alts10 = { shape: "alts", blocks: [["Hello.", "Witaj.", "Cieplo"], ["Hi.", "Czesc.", ""], ["Morning.", "Dzien dobry.", ""]].map(([en, pl, label]) => ({ text: { en, pl }, label: label ? { pl: label } : {} })) };
   for (const id of [one10, step10]) { await S.saveCard(dir10, id, { title: { pl: "Tytul" }, replies: alts10 }); }
   const before10 = [one10, step10].map(id => draftOf(dir10).cards.find(c => c.id === id).body.pl), ed10 = editionsIn(dir10)[0];
-  for (const id of [one10, step10]) await S.restoreText(dir10, id, ed10);
+  const left10 = [];
+  for (const id of [one10, step10]) left10.push((await S.restoreText(dir10, id, ed10)).did.left);
+  const listed10 = (await S.changesSince(dir10)).list.filter(e => e.did && e.did.kind === "text").map(e => e.did.left);
   const after10 = [one10, step10].map(id => draftOf(dir10).cards.find(c => c.id === id).body.pl);
-  check(before10.every(b => b.startsWith("[alt:Cieplo]\nWitaj.") && b.includes("Dzien dobry.")) && after10[0] === "Witaj." && after10[1] === "[step]\nWitaj.",
-    "cl9c alternatives kept under a restored single text, or under restored steps, give their first alone and no label, never one after another: " + JSON.stringify(after10));
+  check(before10.every(b => b.startsWith("[alt:Cieplo]\nWitaj.") && b.includes("Dzien dobry.")) && after10[0] === "Witaj." && after10[1] === "[step]\nWitaj."
+      && [left10, listed10].every(x => JSON.stringify(x) === '[[{"lang":"pl","n":2}],[{"lang":"pl","n":2}]]') && rest.did.left === undefined,
+    "cl9c alternatives kept under a restored single text, or under restored steps, give their first alone and no label, never one after another, and the change says how many were left out: " + JSON.stringify([after10, left10, listed10]));
 
   /* ---- 11. A RESTORE'S UNDO OVER A CHANGE THE LIST COULD NOT TAKE --------------------------------- */
 

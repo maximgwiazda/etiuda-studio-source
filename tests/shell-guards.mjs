@@ -144,7 +144,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2; /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 217 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 : 246 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2; /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -4696,6 +4696,29 @@ async function main() {
           && direct.outside && direct.outside.said && direct.outside.said.frame === OUT && direct.reachedOutside.length === 0,
       "24j a finding left as it is and a changed number dismissed reach the project only through the folder check and the hold: a held folder and a folder outside the list are refused, and the thread is asked nothing: " + JSON.stringify(direct));
 
+    /* 24y: a chosen folder nobody may add a file to, its catalogs open to writing: each open one is held in its own folder. */
+    {
+      const root = synced("s24-closed"), a = await Studio.newProject(root, "Harbour", [{ code: "en", name: "English" }]), b = await Studio.newProject(root, "Quay", [{ code: "en", name: "English" }]);
+      const real = fs.writeFileSync, out = {}, tab = (p) => ({ dir: p.dir, name: p.name, rev: 0 });
+      fs.writeFileSync = function (f, ...rest) { if (typeof f === "string" && path.dirname(path.resolve(f)) === path.resolve(root)) throw Object.assign(new Error("EPERM: operation not permitted, open"), { code: "EPERM" }); return real.call(fs, f, ...rest); };
+      const s = await shell("s24-closed", root, {});
+      try {
+        await s.ask("studio:projects");
+        await s.ask("studio:open", a.dir);
+        await s.ask("studio:tabs", { open: [tab(a)], on: a.dir });
+        out.mine = (holdOf(a.dir) || {}).pid === process.pid && holdOf(b.dir) === null && holdOf(root) === null;
+        real.call(fs, path.join(b.dir, HOLD), held({ host: "DESK-OF-ANA" }));
+        const no = await s.ask("studio:open", b.dir), saved = await s.ask("studio:facts", b.dir, "A fact.");
+        out.theirs = [no, saved].every((r) => r && r.said && r.said.vars.COMPUTER === "DESK-OF-ANA" && r.said.vars.DIR === b.dir);
+        const kept = await s.ask("studio:facts", a.dir, "A fact.");
+        out.saves = !!kept && !kept.error;
+        await s.ask("studio:tabs", { open: [], on: "" });
+        out.letGo = holdOf(a.dir) === null;
+      } catch (e) { out.threw = String(e && e.stack || e).slice(0, 300); } finally { fs.writeFileSync = real; s.done(); }
+      check(out.mine && out.theirs && out.saves && out.letGo,
+        "24y where the chosen folder takes no new file, each open catalog is held in its own folder: one another Studio has open is refused by name, and closing the tab lets go: " + JSON.stringify(out));
+    }
+
     /* 24k: what a hidden Studio would write on its own into the projects folder waits for the hold. */
     const mainText = fs.readFileSync(MAIN, "utf8");
     const shapeOf = (text) => {
@@ -4848,7 +4871,7 @@ async function main() {
     /* One whole walk, over the shell, the studio module and the page source it is given; the planted copies run the same walk. */
     const scene = async (tag, o) => {
       const here = { main: MAIN, M: Studio, source: undefined, ...(o || {}) };
-      const base = path.join(SCRATCH, "point-" + tag), root = path.join(base, "catalogs"), away = path.join(base, "elsewhere");
+      const base = path.join(SCRATCH, "pointlib-" + tag), root = path.join(base, "catalogs"), away = path.join(base, "elsewhere");
       fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(away, { recursive: true });
       const rec = {};
       const A = await here.M.newProject(root, "Alpha catalog", L), B = await here.M.newProject(root, "Beta catalog", L);
@@ -4944,7 +4967,7 @@ async function main() {
 
     /* 25i: a folder inside the catalogs folder, where the catalog was only renamed, needs no record */
     {
-      const base = path.join(SCRATCH, "point-inside"), root = path.join(base, "catalogs");
+      const base = path.join(SCRATCH, "pointlib-inside"), root = path.join(base, "catalogs");
       fs.mkdirSync(root, { recursive: true });
       const A = await Studio.newProject(root, "Gamma catalog", L);
       const sh = await loadShell("point-inside", { env: { STUDIO_PROJECTS: root }, thread: threadOf(Studio) });
@@ -4958,12 +4981,46 @@ async function main() {
       } finally { sh.done(); }
     }
 
+    /* 25q, 25r: NO CATALOGS FOLDER, AND NO CATALOG POINTED AT, STANDS WHERE AN UNINSTALL TAKES IT. The program's folder is this process's
+       executable's and the data folder the stand-in's userData; nothing is written in the first. */
+    {
+      const sh = await loadShell("taken", { env: { STUDIO_PROJECTS: path.join(SCRATCH, "taken-library") }, thread: threadOf(Studio) });
+      try {
+        const ud = path.join(SCRATCH, "taken"), inData = path.join(ud, "chosen"), way = path.join(SCRATCH, "taken-way-in"), beside = ud + "-mine";
+        fs.mkdirSync(inData, { recursive: true });
+        fs.mkdirSync(beside, { recursive: true });
+        fs.symlinkSync(ud, way, process.platform === "win32" ? "junction" : "dir");
+        const program = path.join(path.dirname(process.execPath), "stand-in catalogs");
+        const stored = () => (fs.existsSync(storeOfName("taken")) ? JSON.parse(fs.readFileSync(storeOfName("taken"), "utf8")) : {});
+        const chooseRoot = async (dir) => {
+          process.env.STUDIO_TEST_ROOT = dir;
+          try { return await sh.ask("studio:pick-root", "t"); } finally { delete process.env.STUDIO_TEST_ROOT; }
+        };
+        const answers = async (act) => {
+          const got = [];
+          for (const dir of [program, ud, inData, way]) { const r = await act(dir); got.push(r && r.said ? r.said.frame : ""); }
+          return got;
+        };
+        const PROGRAM = "That folder is inside Etiuda Studio's program folder, which an uninstall deletes, so nothing was changed.";
+        const DATA = "That folder is inside Etiuda Studio's data folder, which an uninstall can delete, so nothing was changed.";
+        const want = JSON.stringify([PROGRAM, DATA, DATA, DATA]);
+        const roots = await answers(chooseRoot), rootStored = "root" in stored();
+        const other = await chooseRoot(beside);
+        check(JSON.stringify(roots) === want && !rootStored && !!other && !other.error && stored().root === beside,
+          "25q a catalogs folder inside the program's own folder, the data folder, a folder in it or a link into it is refused by its own sentence and"
+          + " not stored, and a folder whose name only begins alike is taken: " + JSON.stringify({ roots, rootStored, other: other && other.error }));
+        const points = await answers((dir) => withPoint(dir, () => sh.ask("studio:point-catalog", "t", { id: "c-1", name: "Catalog", others: [] })));
+        check(JSON.stringify(points) === want && !("placed" in stored()),
+          "25r a catalog pointed at in the same places is refused the same way, before anything is read or written: " + JSON.stringify(points));
+      } finally { sh.done(); }
+    }
+
     /* The pointed-at catalog's other doors (the read of 4b08efbb: F1, F3, F4): a share is refused before anything is written, the files of a
        placed catalog can be shown, a team's folder inside a placed catalog stops a removal, removing or closing the catalog takes its record out.
        Shell, thread and store; only the folder picker is answered, and the system's own show and Recycle Bin are the stand-in's. */
     const scene2 = async (tag, o) => {
       const here = { main: MAIN, M: Studio, ...(o || {}) };
-      const base = path.join(SCRATCH, "point2-" + tag), root = path.join(base, "catalogs"), away = path.join(base, "elsewhere");
+      const base = path.join(SCRATCH, "pointlib2-" + tag), root = path.join(base, "catalogs"), away = path.join(base, "elsewhere");
       /* `viaLink`: the whole folder is reached through a junction (a link on Linux), so a catalog's path as the shell was given it is not its real path */
       if (here.viaLink) {
         const real = base + "-real";

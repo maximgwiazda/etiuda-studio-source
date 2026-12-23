@@ -179,7 +179,12 @@ async function main(argv) {
   /* ---- 7 ---- */
   {
     const none = Hold.take(path.join(SCRATCH, "not-there"), me);
-    check(none.state === "free", "rh7 a folder that is not there holds nothing and refuses nothing: " + J(none));
+    const shut = path.join(SCRATCH, "shut"), real = fs.writeFileSync;
+    fs.mkdirSync(shut, { recursive: true });
+    fs.writeFileSync = () => { throw Object.assign(new Error("EPERM"), { code: "EPERM" }); };
+    let closed = null;
+    try { closed = Hold.take(shut, me); } finally { fs.writeFileSync = real; }
+    check(none.state === "free" && !none.closed && closed.state === "free" && closed.closed === true, "rh7 a folder that is not there holds nothing and refuses nothing, and one that takes no new file says so, for its catalogs to be held one by one: " + J([none, closed]));
   }
 
   /* ---- 8 ---- */

@@ -14,6 +14,7 @@
  *   esv1d a lock that never lets go is a refusal the page holds the edit for, in a sentence with a Polish line; the file is untouched
  *   esv1e CONTROL: a lock left by a Studio that died is broken, and the save lands
  *   esv1f a stale lock that cannot be broken (something inside it) is a refusal naming the lock folder, not "another copy is saving"
+ *   esv1g a lock is aged by the clock of the folder it stands in, never by this computer's
  *   esv2a every fault a write can meet is marked as the disk's, so the page keeps the edit; a refusal and a plain error are not
  *   esv2b a card save the disk faulted on is kept for the next one, and a close holds for it
  *   esv2c a card save refused for another reason holds the close once, and the close after it goes through
@@ -37,6 +38,8 @@
  *   esv18 a change from the table to a reply whose window's Save the disk refuses is written once the disk takes writes, whether it was on
  *         its way before the Save, sent or waiting while the Save was out, or newer than one the disk had refused before; and nothing the
  *         window held goes with it
+ *   esv19 Undo of a delete, of a change to many or of a restore never puts back over what another program wrote into the draft since
+ *   esv20 Undo of a change another program made takes back the one shown and no other
  *   esv6  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: two Studios on two computers over a share (the lock is one directory made at
@@ -66,7 +69,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 54;
+const EXPECTED = 57;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -295,6 +298,23 @@ async function main(argv) {
     const broke = await wire(S.saveCard(pr.dir, pr.card2, { body: { en: "After a dead Studio's lock." } }));
     check(!broke.error && cardText(pr.dir, pr.card2) === "After a dead Studio's lock." && !fs.existsSync(lockAt),
       "esv1e CONTROL: a lock left ten minutes ago by a Studio that died is broken, and the save lands: " + J({ error: broke.error }));
+  }
+
+  {
+    /* A lock is aged by the clock of the folder it stands in; this computer's own is minutes behind it, then ahead of it. */
+    const f = path.join(SCRATCH, "clock.json"), lock = f + ".lock", clock = Date.now;
+    const by = (ms, age) => {
+      fs.writeFileSync(f, "old"); fs.mkdirSync(lock); fs.utimesSync(lock, new Date(clock() - age), new Date(clock() - age));
+      let said = "landed";
+      Date.now = () => clock() + ms;
+      try { writeWhole(f, "new", { was: Buffer.from("old") }); } catch (e) { said = e.locked ? "locked" : String(e); } finally { Date.now = clock; }
+      const there = fs.existsSync(lock);
+      if (there) fs.rmdirSync(lock);
+      return said + (there ? ", held" : "");
+    };
+    const behind = by(-300000, 60000), ahead = by(20000, 0), left = fs.readdirSync(SCRATCH).filter((n) => /^clock\.json\./.test(n));
+    check(behind === "landed" && ahead === "locked, held" && !left.length,
+      "esv1g a lock is aged by the clock of its own folder: a dead one goes though this computer's clock is behind, a live one stays though it is ahead: " + J({ behind, ahead, left }));
   }
 
   {
@@ -730,6 +750,47 @@ async function main(argv) {
     };
     check(Object.keys(r).every((k) => r[k].flushed && r[k].held === "Typed in the window" && r[k].title === "From the table" && r[k].body === "First body."),
       "esv18 a change from the table meeting a window's refused Save is written once the disk takes writes, in every order, and nothing of the window's with it: " + J(r));
+  }
+
+  {
+    /* Another program writes a reply into the draft and leaves the file's own hash as it was. */
+    const outside = (dir, id, words) => { const at = path.join(dir, DRAFT_FILE), d = JSON.parse(fs.readFileSync(at, "utf8")); d.cards.find((c) => c.id === id).body.en = words; fs.writeFileSync(at, J(d, null, 1) + "\n"); };
+    const frame = (r) => String((r.said && r.said.frame) || r.error || r.refused || "");
+    const r = {};
+    for (const how of ["delete", "bulk", "publish"]) {
+      const pr = await mk("Outside " + how);
+      if (how === "bulk") await S.replacePlaces(pr.dir, { find: "First body", replace: "Changed" }, (await S.findPlaces(pr.dir, { find: "First body" })).rows.map((x) => x.key));
+      else await S.deleteCard(pr.dir, pr.card);
+      outside(pr.dir, pr.card2, "Written by another program.");
+      if (how === "publish") await publishAt(S, pr.dir, path.join(SCRATCH, "outside-out"));
+      const before = fs.readFileSync(path.join(pr.dir, DRAFT_FILE), "utf8"), un = await wire(how === "bulk" ? S.undoBulk(pr.dir) : S.undoDelete(pr.dir));
+      r[how] = /^the catalog has changed since/.test(frame(un)) && fs.readFileSync(path.join(pr.dir, DRAFT_FILE), "utf8") === before || [frame(un), cardText(pr.dir, pr.card2)];
+    }
+    /* A restore from the Archive undone after a further save: the change no list holds is asked about, as any is. */
+    const back = await mk("Outside restore");
+    await publishAt(S, back.dir, path.join(SCRATCH, "outside-restore"));
+    await S.saveCard(back.dir, back.card, { body: { en: "Later." } });
+    const roll = await S.restoreEdition(back.dir, (await S.openProject(back.dir)).editions.slice(-1)[0].edition || (await S.openProject(back.dir)).editions.slice(-1)[0]);
+    outside(back.dir, back.card2, "Written by another program.");
+    await S.saveCard(back.dir, back.card, { body: { en: "Once more." } });
+    const asks = await wire(S.undoChange(back.dir, roll.n, null, { later: 1 }));
+    r.restore = asks.refused === "later" && asks.unlisted === true && cardText(back.dir, back.card2) === "Written by another program." || asks;
+    check(Object.values(r).every((x) => x === true),
+      "esv19 Undo of a delete, of a change to many or of a restore leaves what another program wrote into the draft since, and says why, across a publish too: " + J(r));
+
+    /* Two published replies changed by another program: the Undo of the one shown takes back that one, and nothing where it is not as it was shown. */
+    const pr = await mk("Two outside");
+    await publishAt(S, pr.dir, path.join(SCRATCH, "outside-two"));
+    outside(pr.dir, pr.card2, "B from outside.");
+    const shown = (await S.changesSince(pr.dir)).list.find((e) => e.elsewhere);
+    outside(pr.dir, pr.card, "A from outside.");
+    const one = await wire(S.undoChange(pr.dir, shown.n, null, null, shown.print)), texts = [cardText(pr.dir, pr.card), cardText(pr.dir, pr.card2)];
+    outside(pr.dir, pr.card2, "B again.");
+    const seen = (await S.changesSince(pr.dir)).list.find((e) => e.elsewhere && e.cards[0].id === pr.card2);
+    outside(pr.dir, pr.card2, "B once more.");
+    const two = await wire(S.undoChange(pr.dir, seen.n, null, null, seen.print)), none = await wire(S.undoChange(pr.dir, seen.n));
+    check(!one.error && texts.join("|") === "A from outside.|Second body." && /has changed there since/.test(frame(two)) && /has changed there since/.test(frame(none)) && cardText(pr.dir, pr.card2) === "B once more.",
+      "esv20 the Undo of a reply another program changed takes back that reply as it was shown, and no other: " + J([frame(one), texts, frame(two), frame(none), cardText(pr.dir, pr.card2)]));
   }
 
   /* ---- PLANTS ----------------------------------------------------------------------------------------------------------- */

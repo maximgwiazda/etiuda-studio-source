@@ -44,6 +44,11 @@
  *       choice made, the signing key, retired keys, keys set aside under any account, backups and the rest of Studio's folder go, and a link
  *       inside goes as itself; a key file saved elsewhere, a catalog in a chosen folder, the desk's folder, a test build's and another
  *       Windows user's stay. With it not made, every file stays. One that cannot be removed is named
+ *   uw22 AN ALL-USERS UNINSTALL STARTED ALREADY ELEVATED CLEARS ONLY THE SIGNED-IN ACCOUNT'S DATA: un.etiudaOwnSession run over the two
+ *       account names; another account, nobody signed in or no answer keeps the data and names it
+ *   uw23 BACK CAN TAKE THE TICK OFF: the page's functions run as a person drives them; shown again after Back, the box stands as it was
+ *       last left and unticked there it holds. Only the --delete-app-data switch skips the page
+ *   uw24 THE LAST PAGE SAYS THE DATA STAYED, where ticked data was kept for an account or a failed hand-off; the reason only for another account
  * Each check is followed by its control: one deciding line changed in memory, which must read red alone.
  * ETIUDA_PLANTS=off skips the controls. */
 import fs from "node:fs";
@@ -117,7 +122,7 @@ const silentSkips = m => /^\$\{If\} \$\{Silent\}\nAbort\n\$\{EndIf\}/.test(m.cre
 check(silentSkips(base), "uw3b the page is skipped when silent: its create function aborts first on ${Silent}");
 /* uw4 */
 const leaves = nsh => {
-  const leave = fn(nsh, "un.RemoveDataLeave");
+  const read = fn(nsh, "un.RemoveDataRead"), leave = /^Call un\.RemoveDataRead$/m.test(fn(nsh, "un.RemoveDataLeave")) ? read : "";
   const ones = (nsh.match(/StrCpy \$UnRemoveData "1"/g) || []).length - (macroBody(nsh, "customUnInit").split("StrCpy $UnRemoveData \"1\"").length === 2 ? 1 : 0);
   return leave.indexOf("SendMessage $UnRemoveCheckbox 0x00F0 0 0 $0 # BM_GETCHECK") > -1 && ones === 1;
 };
@@ -167,6 +172,7 @@ const clearedWhere = (nsh, c) => {
       else if ((m = /^Pop (\$R\d)$/.exec(l))) env.R[m[1]] = env.stack.pop();
       else if ((m = /^Push "([^"$]*)"$/.exec(l))) env.stack.push(m[1]);
       else if (l === "Call un.etiudaLeftLog") out.push({ by: env.who, logged: env.stack.pop() });
+      else if ((m = /^StrCpy \$etiudaKeptNote "(\S*)"$/.exec(l))) env.note = m[1];
       else if (l === "SetShellVarContext current") env.ctx = "current";
       else if (l === "SetShellVarContext all") env.ctx = "all";
       else if (l === "!insertmacro studioDataClear") out.push({ by: env.who, at: env.appdata() });
@@ -186,7 +192,7 @@ const clearedWhere = (nsh, c) => {
     appdata() { return this.ctx === "current" ? c.ownAppdata : "ProgramData"; } };
   env.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? env.R[s] : s === "$APPDATA" ? env.appdata() : s.replace(/^"(.*)"$/, "$1");
   exec(body, env);
-  return { out, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
+  return { out, note: env.note, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
 };
 const placeHolds = nsh => {
   const same = (got, want) => JSON.stringify(got.out) === JSON.stringify(want) && got.kept;
@@ -309,7 +315,7 @@ function nsisRun(lines, o) {
   const DEF = Object.assign({ APP_PACKAGE_NAME: "etiuda-studio" }, o.DEF || {});
   let errors = false, steps = 0;
   const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1").replace(/\$\{(\w+)\}/g, (m, d) => DEF[d] !== undefined ? DEF[d] : m)
-    .replace(/\$(R\d|APPDATA|CMDLINE|UnRemoveData|UninstallerFrom|OUTDIR|installMode|INSTDIR|PROFILE)/g, (m, v) => v === "APPDATA" ? "A" : V["$" + v] !== undefined ? V["$" + v] : m);
+    .replace(/\$(R\d|APPDATA|CMDLINE|UnRemoveData|UninstallerFrom|OUTDIR|installMode|INSTDIR|PROFILE|etiudaKeptNote)/g, (m, v) => v === "APPDATA" ? "A" : V["$" + v] !== undefined ? V["$" + v] : m);
   const labels = {};
   lines.forEach((l, i) => { if (/^\w+:$/.test(l)) labels[l.slice(0, -1)] = i; });
   /* A path as it stands on disk: one through a link is the place the link leads to. */
@@ -318,7 +324,7 @@ function nsisRun(lines, o) {
   const thereIs = p => /\\\*\.\*$/.test(p) ? within(real(p.slice(0, -4))) : files[real(p)] !== undefined || within(real(p));
   const holds = c => {
     const m = /^(not )?(.*)$/.exec(c), q = m[2].match(/"[^"]*"|\S+/g) || [], a = val(q[0]), b = val(q[2]), n = s => parseInt(s, 0) || 0;
-    const r = /^\$\{(Silent|isUpdated|UAC_IsInnerInstance)\}$/.test(m[2]) ? false : q[0] === "${FileExists}" ? thereIs(val(q[1]))
+    const r = m[2] === "${UAC_IsInnerInstance}" ? !!o.inner : /^\$\{(Silent|isUpdated)\}$/.test(m[2]) ? false : q[0] === "${FileExists}" ? thereIs(val(q[1]))
       : q[1] === "==" ? a.toLowerCase() === b.toLowerCase() : q[1] === "!=" ? a.toLowerCase() !== b.toLowerCase()
       : q[1] === "=" ? n(a) === n(b) : q[1] === "<>" ? n(a) !== n(b) : q[1] === "<" ? n(a) < n(b) : null;
     if (r === null) throw new Error("the run does not know the condition " + c);
@@ -394,6 +400,8 @@ function nsisRun(lines, o) {
       const m = /\(w (R\d)\) i \.(R\d)/.exec(tk[1]), at = V["$" + m[1]];
       V["$" + m[2]] = links[at] !== undefined ? "1040" : dirs.has(at) ? "16" : files[at] !== undefined ? "32" : "-1";
     }
+    /* o.sys answers a System::Call of the function's own. */
+    else if (op === "System::Call" && o.sys) o.sys(raw, V);
     else if (op === "IntOp" && tk[3] === "&") V[tk[1]] = String((parseInt(val(tk[2]), 0) || 0) & (parseInt(val(tk[4]), 0) || 0));
     /* findstr: o.exec its exit code, "1" for not found, or a function given its line; o.onExec(o) acts while it runs. */
     else if (op === "nsExec::Exec") { if (o.onExec) o.onExec(o);
@@ -409,11 +417,12 @@ const regsBack = V => REGS.every(r => V[r] === r.slice(1).toLowerCase());
 
 /* uw10 */
 const flagHolds = nsh => {
-  const skips = /\$\{If\} \$UnRemoveData == "1"\nAbort\n\$\{EndIf\}/.test(fn(nsh, "un.RemoveDataCreate"));
+  const skips = /\$\{If\} \$UnRemoveAsked == "1"\nAbort\n\$\{EndIf\}/.test(fn(nsh, "un.RemoveDataCreate"));
   const init = macroBody(nsh, "customUnInit").split("\n"), end = init.indexOf("${IfNot} ${Silent}");
   const lines = init.slice(0, end < 0 ? 0 : end).map(l => l.replace("${GetParameters} $R0", "StrCpy $R0 $CMDLINE").replace(/\$\\t/g, "\t")
     .replace(/^\$\{IfNot\} \$\{Errors\}$/, "IfErrors unLogicEnd").replace(/^\$\{EndIf\}$/, "unLogicEnd:"));
   const asks = params => { try { const r = nsisRun(lines, { V: Object.assign(regsIn(), { $CMDLINE: params, $UnRemoveData: "was", $OUTDIR: "I" }) });
+    if ((r.V.$UnRemoveAsked === "1") !== (r.V.$UnRemoveData === "1")) return "the page's skip and the data step disagree";
     return r.stack.length === 0 && regsBack(r.V) ? r.V.$UnRemoveData : "regs"; } catch (e) { return e.message; } };
   const F = "--delete-app-data", wrong = [];
   for (const p of [F, "/S " + F, F + " /S", "/S " + F + " /currentuser", "/S\t" + F + "\t/currentuser", "/S  " + F + "  ", "\"/X=a b\" " + F, F + "=false " + F])
@@ -426,6 +435,60 @@ check(flagHolds(PAGES).ok, "uw10 an uninstall given --delete-app-data, whole and
   + " =false, =true, any other value, a longer name or the name inside quotes asks for nothing (the template's"
   + " own reading of the flag is held off by tools/patch-nsis.cjs, install-plan-selftest 14f)", JSON.stringify(flagHolds(PAGES)));
 
+/* uw23 the page's own functions run as a person drives them: shown, ticked or unticked, left by Next or by Back, and shown again.
+   Silent is false; the box is the one control. */
+const pageDrive = nsh => {
+  const V = {}, box = { state: 0 };
+  let back = "";
+  const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/\$\{BST_CHECKED\}/g, "1").replace(/\$[A-Za-z0-9]+/g, m => (V[m] !== undefined ? V[m] : m));
+  const run = name => {
+    const lines = fn(nsh, name).split("\n").filter(Boolean).map(l => l.replace(/\s+#.*$/, "")), open = [];
+    if (!lines.length) throw new Error("no function " + name);
+    for (const l of lines) {
+      let m;
+      if ((m = /^\$\{If\} (\S+) == (\S+)$/.exec(l))) { open.push(val(m[1]) === val(m[2])); continue; }
+      if (l === "${If} ${Silent}") { open.push(false); continue; }
+      if (l === "${Else}") { open.push(!open.pop()); continue; }
+      if (l === "${EndIf}") { open.pop(); continue; }
+      if (!open.every(Boolean)) continue;
+      if (l === "Abort") return "skipped";
+      if (/^\$\{NSD_CreateCheckbox\}/.test(l)) box.state = 0;
+      else if (l === "${NSD_Check} $UnRemoveCheckbox") box.state = 1;
+      else if ((m = /^\$\{NSD_OnBack\} (\S+)$/.exec(l))) back = m[1];
+      else if (l === "${NSD_GetState} $UnRemoveCheckbox $0" || l === "SendMessage $UnRemoveCheckbox 0x00F0 0 0 $0") V.$0 = String(box.state);
+      else if ((m = /^StrCpy (\$\w+) (\S+)$/.exec(l))) V[m[1]] = val(m[2]);
+      else if ((m = /^Call (un\.RemoveData\w*)$/.exec(l))) run(m[1]);
+    }
+    return "shown";
+  };
+  const walk = (asked, steps) => {
+    V.$UnRemoveData = asked ? "1" : "0"; V.$UnRemoveAsked = asked ? "1" : "0"; box.state = 0;
+    const seen = [];
+    for (const step of steps) {
+      back = "";
+      if (run("un.RemoveDataCreate") === "skipped") { seen.push("skipped"); continue; }
+      const was = box.state;
+      if (step.tick !== undefined) box.state = step.tick;
+      if (step.by === "next") run("un.RemoveDataLeave"); else if (back) run(back);
+      seen.push(was + ">" + V.$UnRemoveData);
+    }
+    return seen.join(" ");
+  };
+  try {
+    const out = {
+      /* Next, then Back from the page after: shown again ticked, and unticked holds. */
+      unticked: walk(false, [{ tick: 1, by: "next" }, { tick: 0, by: "next" }]),
+      kept: walk(false, [{ tick: 1, by: "next" }, { by: "next" }]),
+      /* Left by Back, to Welcome: what was shown last is what comes back. */
+      back: walk(false, [{ tick: 1, by: "next" }, { tick: 0, by: "back" }, { by: "next" }]),
+      tickedThenBack: walk(false, [{ tick: 1, by: "back" }, { by: "next" }]),
+      asked: walk(true, [{ by: "next" }]) };
+    const ok = out.unticked === "0>1 1>0" && out.kept === "0>1 1>1" && out.back === "0>1 1>0 0>0" && out.tickedThenBack === "0>1 1>1" && out.asked === "skipped";
+    return { ok, out };
+  } catch (e) { return { ok: false, out: e.message }; }
+};
+check(pageDrive(PAGES).ok, "uw23 the Remove my data box is shown again after Back as it was last left, ticked or not, and unticked there it holds; only the"
+  + " --delete-app-data switch skips the page", JSON.stringify(pageDrive(PAGES).out));
 /* uw12: the walk's own comparisons: the end of the search, "." and "..". */
 const walkHolds = nsh => {
   const w = macroBody(nsh, "studioDataClear").split("\n"), from = w.findIndex(l => /^FindFirst \$R1 \$R2 /.test(l)), to = w.indexOf("FindClose $R1");
@@ -447,7 +510,9 @@ const scanHolds = nsh => {
   const logged = [];
   const after = (cmd, was, where, reg) => { try { const r = nsisRun(s.lines, { V: Object.assign(regsIn(), { $CMDLINE: cmd, $UnRemoveData: was },
     where || { $installMode: "all", $INSTDIR: "C:\\Program Files\\Etiuda Studio", $UninstallerFrom: "C:\\Program Files\\Etiuda Studio", $PROFILE: "C:\\Users\\admin" }), reg,
-    fns: { "un.etiudaOwnInstall": fnLines(nsh, "un.etiudaOwnInstall") }, stubs: { "un.etiudaLeftLog": st => logged.push(st.pop()) } });
+    fns: { "un.etiudaOwnInstall": fnLines(nsh, "un.etiudaOwnInstall") }, stubs: { "un.etiudaLeftLog": st => logged.push(st.pop()),
+      /* un.etiudaOwnSession has its own check (uw22): here it answers what `where.session` says, or keeps what it was given. */
+      "un.etiudaOwnSession": st => { if (where && where.session !== undefined) st[st.length - 1] = where.session; } } });
     return r.stack.length === 0 && regsBack(r.V) ? r.V.$UnRemoveData : "regs"; } catch (e) { return e.message; } };
   /* A per-user run started from `from`, the running account's registration naming `reg`: the template has put reg in $INSTDIR, or its
      default folder where there is none, which lies under the running account's own profile. */
@@ -468,6 +533,7 @@ const scanHolds = nsh => {
   const prefix = user(FAR + " old", FAR) === "0" && named() && user("D:\\Apps", FAR) === "0" && named();
   const notAsked = user(THEIRS, "", "0") === "0" && quiet();
   const out = { own, otherDrive, slashes, otherCase, otherCopy, otherNone, unregistered, unknownFrom, prefix, notAsked,
+    allUsersOtherAccount: after("\"U.exe\"", "1", { $installMode: "all", $INSTDIR: "C:\\P", $UninstallerFrom: "C:\\P", session: "0" }) === "0",
     reinstall: after("\"U.exe\" /S /KEEP_APP_DATA --delete-app-data _?=C:\\P", "1") === "0",
     update: after("\"U.exe\" /S --updated _?=C:\\P", "1") === "0",
     flagAlone: after("\"U.exe\" /S --delete-app-data", "1") === "1",
@@ -489,6 +555,76 @@ check(scanHolds(PAGES).ok, "uw13 an uninstall run with /KEEP_APP_DATA or --updat
   + " reinstall passes both; --delete-app-data alone and a ticked box still clear; a per-user uninstall clears only where"
   + " the folder the uninstaller was started from is the one the running account's own registration names, on any drive; another account's copy,"
   + " no registration or a folder that only begins alike clears nothing and is named in the failure log", JSON.stringify(scanHolds(PAGES)));
+
+/* uw22: un.etiudaOwnSession run: an all-users uninstall with no instance of the person's (started already elevated) clears only where
+   the account it runs as is the one its session is logged on as; another account, no answer or nobody logged on keeps and names it. */
+const sessionRun = (nsh, c) => {
+  let asked = 0, freed = 0;
+  const logged = [];
+  const sys = (l, V) => {
+    let m;
+    if (/^System::Call 'secur32::GetUserNameExW\(i 2, w \.R1, \*i \$\{NSIS_MAX_STRLEN\}\)'$/.test(l)) V.$R1 = c.own;
+    else if ((m = /^System::Call 'wtsapi32::WTSQuerySessionInformationW\(p 0, i -1, i (5|7), \*p \.R4, \*i \.R5\) i \.R6'$/.exec(l))) { asked++; V.$R6 = c.fails ? "0" : "1"; V.$R4 = m[1]; }
+    else if ((m = /^System::Call 'kernel32::lstrcpynW\(w \.(R\d), p R4, i \$\{NSIS_MAX_STRLEN\}\) p'$/.exec(l))) V["$" + m[1]] = V.$R4 === "7" ? c.domain : c.user;
+    else if (l === "System::Call 'wtsapi32::WTSFreeMemory(p R4)'") freed++;
+    else throw new Error("the run does not know " + l);
+  };
+  try {
+    const r = nsisRun(lower(fnLines(nsh, "un.etiudaOwnSession")), { V: regsIn(), stack: [c.ticked === undefined ? "1" : c.ticked], sys, inner: c.inner,
+      stubs: { "un.etiudaLeftLog": st => logged.push(st.pop()) } });
+    if (r.stack.length !== 1 || !regsBack(r.V) || freed !== (c.fails ? 0 : asked)) return "regs";
+    return c.note ? r.V.$etiudaKeptNote || "" : r.stack[0] + "|" + logged.join(";");
+  } catch (e) { return e.message; }
+};
+const sessionHolds = nsh => {
+  const LOG = "0|the data of the account running this uninstall, which may not be the one signed in here";
+  const pat = { own: "PC\\pat", domain: "PC", user: "pat" };
+  const out = { same: sessionRun(nsh, pat) === "1|", otherCase: sessionRun(nsh, Object.assign({}, pat, { own: "pc\\PAT" })) === "1|",
+    otherAccount: sessionRun(nsh, Object.assign({}, pat, { own: "PC\\admin" })) === LOG,
+    otherDomain: sessionRun(nsh, Object.assign({}, pat, { own: "CORP\\pat" })) === LOG,
+    nobody: sessionRun(nsh, { own: "NT AUTHORITY\\SYSTEM", domain: "", user: "" }) === LOG,
+    noAnswer: sessionRun(nsh, Object.assign({ fails: true }, pat)) === LOG,
+    noName: sessionRun(nsh, { own: "", domain: "", user: "" }) === LOG,
+    notTicked: sessionRun(nsh, Object.assign({}, pat, { own: "PC\\admin", ticked: "0" })) === "0|",
+    inner: sessionRun(nsh, Object.assign({}, pat, { own: "PC\\admin", inner: true })) === "1|" };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+check(sessionHolds(PAGES).ok, "uw22 an all-users uninstall started already elevated clears an account's data only where that account is the one logged on"
+  + " in its session; another account, nobody logged on or no answer clears nothing and names it; an instance the person's own started"
+  + " is not asked", JSON.stringify(sessionHolds(PAGES)));
+/* uw24: where ticked data is kept for an account or a failed hand-off, the uninstaller's last page says so under its own text. Another account is
+   named only where Windows answered all three and they differ; the other account's copy says only that the data stayed, and the failed
+   hand-off that it may have. A box not ticked says nothing, and nothing else sets the note. A silent run shows no page. */
+const keptPage = nsh => {
+  const pat = { own: "PC\\admin", domain: "PC", user: "pat", note: true };
+  const note = c => sessionRun(nsh, Object.assign({}, pat, c));
+  const says = key => "$\\r$\\n$\\r$\\n$(" + key + ")";
+  const handed = c => clearedWhere(nsh, Object.assign({ mode: "all", ownAppdata: "A" }, c)).note || "";
+  const FROM = "D:\\Apps\\Etiuda";
+  const copy = (ticked, reg) => { try { return nsisRun(lower(fnLines(nsh, "un.etiudaOwnInstall")), { V: Object.assign(regsIn(), { $UninstallerFrom: FROM }),
+    stack: [ticked], reg, stubs: { "un.etiudaLeftLog": st => st.pop() } }).V.$etiudaKeptNote || ""; } catch (e) { return e.message; } };
+  const lines = key => nsh.split("\n").map(l => l.trim()).filter(l => l.startsWith("LangString " + key + " ${ID} ")).map(l => l.slice(key.length + 18));
+  const out = {
+    otherAccount: note({}) === says("etiudaDataKeptOtherAccount"), otherDomain: note({ own: "CORP\\pat" }) === says("etiudaDataKeptOtherAccount"),
+    nobody: note({ own: "NT AUTHORITY\\SYSTEM", domain: "", user: "" }) === says("etiudaDataKept"), noAnswer: note({ fails: true }) === says("etiudaDataKept"),
+    noName: note({ own: "" }) === says("etiudaDataKept"), noDomain: note({ domain: "" }) === says("etiudaDataKept"),
+    noUser: note({ user: "" }) === says("etiudaDataKept"),
+    otherCopy: copy("1", "C:\\Else") === says("etiudaDataKept"), unregistered: copy("1", "") === says("etiudaDataKept"),
+    ownCopy: copy("1", FROM) === "", copyNotTicked: copy("0", "C:\\Else") === "",
+    handOffFailed: handed({ inner: true }) === says("etiudaDataMayBeKept"), handedOver: handed({ inner: true, outerAppdata: "P" }) === "",
+    noHandOff: handed({ inner: false }) === "",
+    same: note({ own: "PC\\pat" }) === "", notTicked: note({ ticked: "0" }) === "", inner: note({ inner: true }) === "",
+    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 4,
+    page: nsh.includes('\nVar etiudaKeptNote\n!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"\n'),
+    words: JSON.stringify([lines("etiudaDataKeptOtherAccount"), lines("etiudaDataKept"), lines("etiudaDataMayBeKept")]) === JSON.stringify([
+      ['"Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."',
+        '"Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."'],
+      ['"Dane pozostały na tym komputerze."', '"Your data is still on this computer."'],
+      ['"Dane mogły pozostać na tym komputerze."', '"Your data may still be on this computer."']]) };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+check(keptPage(PAGES).ok, "uw24 where ticked data is kept, the uninstaller's last page says so, in both languages; another account is given as the reason only"
+  + " where Windows answered all three and they differ, and after a failed hand-off the data only may be there", JSON.stringify(keptPage(PAGES).out));
 
 /* uw15: un.etiudaAllRead: "read" where every file the mask finds in the folder opens; "unread" where one is there and cannot be read,
    which findstr would answer as "not found"; un.ClearStudioDocs asks it of studio.json first. */
@@ -679,7 +815,7 @@ if (PLANTS) {
     gone(welcomeBare(model(must(PAGES, '"STR:$(TurnUnWelcomeText)"\n  FunctionEnd', '"STR:$(TurnUnWelcomeText)"\n    ${NSD_CreateCheckbox} 120u 108u 195u 12u "$(RemoveDataCheckbox)"\n  FunctionEnd'))), "uw3 control: a checkbox on the Welcome page reads red");
     gone(welcomeBare(model(must(PAGES, '"STR:$(TurnUnWelcomeText)"\n  FunctionEnd', '"STR:$(TurnUnWelcomeText)"\n    System::Call \'user32::MoveWindow(p $mui.WelcomePage.Text, i 1, i 2, i 3, i 4, i 1)\'\n  FunctionEnd'))), "uw3 control: the welcome text shortened again reads red");
     /* uw3b control: the silent skip removed. */
-    gone(silentSkips(model(must(PAGES, "    ${If} ${Silent}\n      Abort\n    ${EndIf}\n    ${If} $UnRemoveData == \"1\"", "    ${If} $UnRemoveData == \"1\""))), "uw3b control: no silent skip reads red");
+    gone(silentSkips(model(must(PAGES, "    ${If} ${Silent}\n      Abort\n    ${EndIf}\n    ${If} $UnRemoveAsked == \"1\"", "    ${If} $UnRemoveAsked == \"1\""))), "uw3b control: no silent skip reads red");
     /* uw5 control: one place spelled out as the shipped folder. */
     gone(ownFolder(must(PAGES, 'Push "$APPDATA\\${APP_PACKAGE_NAME}\\$R2"\n              Call un.etiudaRemoveTree', 'Push "$APPDATA\\etiuda-studio\\$R2"\n              Call un.etiudaRemoveTree')).ok, "uw5 control: one folder spelled out as the shipped name reads red");
     /* uw6 controls: a survivor left unnamed; the folder left standing. */
@@ -697,7 +833,7 @@ if (PLANTS) {
     gone(docsHold(must(PAGES, "    StrCmp $R1 \"1\" 0 unStudioDocsDone\n", "")).ok, "uw9 control: the default taken though studio.json names a folder reads red");
     gone(docsHold(must(PAGES, "    IntCmp $R1 0x10 0 unStudioDocsDone unStudioDocsDone\n    # A studio.json", "    # A studio.json")).ok, "uw9 control: a linked library folder not skipped reads red");
     /* uw10 control: the flag read and not acted on. */
-    gone(flagHolds(must(PAGES, "    StrCpy $UnRemoveData \"1\"\n    Goto unFlagDone\n", "    Goto unFlagDone\n")).ok, "uw10 control: the flag read and not acted on reads red");
+    gone(flagHolds(must(PAGES, "    StrCpy $UnRemoveData \"1\"\n    StrCpy $UnRemoveAsked \"1\"\n    Goto unFlagDone\n", "    Goto unFlagDone\n")).ok, "uw10 control: the flag read and not acted on reads red");
     gone(flagHolds(must(PAGES, "    StrCpy $R4 $R0 1 17\n", "    StrCpy $R4 \"\"\n")).ok, "uw10 control: the name alone looked at, so =false asks, reads red");
     gone(flagHolds(must(PAGES, "    StrCmp $R3 \"in\" unFlagNext\n", "")).ok, "uw10 control: the name inside quotes taken reads red");
     /* uw8 control: the log opened for writing over. */
@@ -708,6 +844,9 @@ if (PLANTS) {
     gone(scanHolds(must(PAGES, "    StrCpy $R2 $UninstallerFrom\n", "    StrCpy $R2 $INSTDIR\n")).ok, "uw13 control: the template's $INSTDIR compared, another account's copy read as one's own, reads red");
     gone(scanHolds(must(PAGES, "    StrCmp $R1 \"\" unOwnNot\n", "")).ok, "uw13 control: nothing registered and no folder known read as a match reads red");
     gone(scanHolds(must(PAGES, "  StrCpy $UninstallerFrom $OUTDIR\n", "  StrCpy $UninstallerFrom $INSTDIR\n")).ok, "uw13 control: the folder kept after the template replaced it reads red");
+    /* uw22 controls: any account taken as the one logged on; the person's own instance asked about its own account. */
+    gone(sessionHolds(must(PAGES, "    StrCmp $R1 \"$R2\\$R3\" unSessionDone\n", "    Goto unSessionDone\n")).ok, "uw22 control: any account taken as the one logged on reads red");
+    gone(sessionHolds(must(PAGES, "    ${If} ${UAC_IsInnerInstance}\n      Goto unSessionDone\n    ${EndIf}\n", "")).ok, "uw22 control: an instance the person's own started asked about its account reads red");
     /* uw15 control: a file that cannot be opened counted as read. */
     gone(allReadHolds(must(PAGES, "    StrCpy $R4 \"unread\"\n", "")).ok, "uw15 control: a file that cannot be read counted as read reads red");
     /* uw9 control: studio.json not read first. */

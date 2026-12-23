@@ -24,6 +24,10 @@
  *       Archive, and the next revision reaches both
  * ct17  the Archive compares another computer's revision with the newest earlier one the team received, never with one that was never sent
  * ct14  a further revision stands as well, and a team left with neither waits for the next publish
+ * ct21  a refused publish stopped while it is taken back stays refused
+ * ct20  a publish cut off before its last mark is finished as the catalog opens, and no later edit leaves the list of changes with it
+ * ct19  the plan names the presses of this computer whose revision went out or is on its way, and none another computer came before
+ * ct18  a publish stopped after any one write it makes leaves the catalog as it was, or the revision goes out whole at the next start
  * ct15  a team added, or given back, while a publish is writing keeps its row and is sent that revision
  * ct16  a team added that already has another computer's revision keeps it, and its row says so from the start
  */
@@ -492,7 +496,131 @@ await leg("ct17", async () => {
     "ct17 the other computer's revision is told against the one the team had, so nothing the team never saw is said taken away", { before, said17 });
 });
 
-const EXPECTED = 41;
+/* A HARD STOP AFTER ANY ONE WRITE: from the `n`th on, the disk takes nothing more, so what the process still runs leaves no trace. False where the act
+   ended before it. */
+const WRITES = ["openSync", "writeSync", "writeFileSync", "renameSync", "mkdirSync", "rmSync", "rmdirSync", "unlinkSync", "copyFileSync", "appendFileSync"];
+async function stoppedAfter(n, act) {
+  const real = Object.fromEntries(WRITES.map((k) => [k, fs[k]])), err = process.stderr.write;
+  let made = 0;
+  for (const k of WRITES) fs[k] = function (...a) {
+    if (k === "openSync" && !/[wax+]/.test(String(a[1] || "r"))) return real[k].apply(this, a);
+    if (made >= n) throw Object.assign(new Error("the computer stopped"), { code: "ESTOP" });
+    made++;
+    return real[k].apply(this, a);
+  };
+  process.stderr.write = () => true;
+  try { await act(); } catch { /* the stop */ } finally { Object.assign(fs, real); process.stderr.write = err; }
+  return made >= n;
+}
+/* A lock the stop left is past its time by the next start. */
+const oldLocks = (dir) => { for (const e of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) if (e.isDirectory() && e.name.endsWith(".lock")) fs.utimesSync(path.join(e.parentPath, e.name), new Date(0), new Date(0)); };
+
+await leg("ct19", async () => {
+  /* A press names the revision it made, for the window to know its own after a stop: sent, still on its way, or, beaten to its number, not at all. */
+  const w = await world("ct19", 1), [a] = w.teams, of = async () => (await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) }))).presses;
+  await add(w, a);
+  await press(w, { press: "p-1" });
+  const going = await of();
+  settled(w, a);
+  const went = await of(), z = otherComputer(w, "ct19b");
+  await Studio.addCard(w.dir, w.shelf, "Here", "Written on this computer.");
+  await Studio.addCard(z.dir, z.shelf, "There", "Written on the other computer.");
+  await press(w, { press: "p-2" }); await press(z, { press: "p-3" });
+  const both = await of();
+  fs.copyFileSync(fileAt(z, z.teams[0]), fileAt(w, a));
+  await again(w);
+  const beaten = await of();
+  check(JSON.stringify([going, went, both, beaten]) === JSON.stringify([{ "p-1": "owed" }, { "p-1": "sent" }, { "p-1": "sent", "p-2": "owed" }, { "p-1": "sent" }]),
+    "ct19 the plan says which presses of this computer went out, which are on their way, and names none that another computer came before", [going, went, both, beaten]);
+});
+
+await leg("ct18", async () => {
+  for (const first of [true, false]) {
+    const w = await world(first ? "ct18a" : "ct18b", 2), [a, b] = w.teams, other = { offer: "ab".repeat(16), team: "t-" + "9".repeat(16), name: "Partner", leader: "Ann", state: "on" };
+    await add(w, a); await add(w, b);
+    if (!first) { await press(w); for (const t of w.teams) settled(w, t); }
+    putProject(w.dir, { others: [other] });
+    await Studio.addCard(w.dir, w.shelf, "One more", "Another answer.");
+    const from = first ? 0 : 1, snap = w.ud + ".kept", total = (await Studio.changedSince(w.dir)).total, wrong = [], ends = new Set();
+    clearScratch(snap); fs.cpSync(w.ud, snap, { recursive: true });
+    let n = 0;
+    for (; n < 400; n++) {
+      clearScratch(w.ud); fs.cpSync(snap, w.ud, { recursive: true });
+      const cut = await stoppedAfter(n, () => press(w));
+      oldLocks(w.ud);
+      await Studio.openProject(w.dir, here(w));
+      await again(w);
+      const p = projectOf(w.dir), plan = await Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) })), at = w.teams.map((t) => revAt(w, t));
+      const rings = w.teams.every((t) => { try { return JSON.parse(fs.readFileSync(path.join(t.mirror, "etiuda-ring.json"), "utf8")).keys.some((k) => k.catalog === w.id); } catch { return false; } });
+      const seen = { n, at, rev: p.rev | 0, archive: archived(w), total: (await Studio.changedSince(w.dir)).total, listed: (await Studio.changesSince(w.dir)).list.filter((e) => e.n > 0).length, day: !!p.published, left: p.publishing, owed: On.owedOf(On.othersOf(p)[0]).length, says: plan.rev, rings: rings || from === at[0] };
+      const old = at.every((r) => r === from) && seen.rev === from && seen.archive === from && seen.total === total && seen.listed && !seen.owed && seen.says === from;
+      const out = at.every((r) => r === from + 1) && seen.rev === from + 1 && seen.archive === from + 1 && seen.total === 0 && !seen.listed && seen.day && seen.owed === 1 && seen.says === from + 1 && rings;
+      ends.add(old ? "old" : out ? "out" : "neither");
+      if (!(old || out) || seen.left !== undefined) wrong.push(seen);
+      if (!cut) break;
+    }
+    check(!wrong.length && ends.has("old") && ends.has("out") && n > 20 && n < 400,
+      "ct18 " + (first ? "a first" : "a later") + " publish stopped after any one of its writes leaves, once Studio is open again, the state before it or the revision at every team", { n, ends: [...ends], wrong: wrong.slice(0, 6), of: wrong.length });
+  }
+});
+
+await leg("ct20", async () => {
+  /* The revision is out and every team has it, and Studio stopped before its last mark. */
+  const cut = async (tag) => {
+    const w = await world(tag, 1), [a] = w.teams;
+    await add(w, a);
+    w.card = (await Studio.addCard(w.dir, w.shelf, "Edited", "Before.")).card.id;
+    await Studio.saveCard(w.dir, w.card, { body: { en: "Published." } });
+    await Pub.publishFull(here(w, { project: w.dir, places: [{ team: a.id, folder: a.mirror }], key: w.key, passphrase: PASS, marksAfter: true, ...(await licensedOpts()) }));
+    settled(w, a);
+    return w;
+  };
+  const plan = async (w) => Studio.publishPlan(w.dir, here(w, { ...(await licensedOpts()) })), own = async (w) => (await Studio.changesSince(w.dir)).list.filter((e) => e.n > 0);
+  const w = await cut("ct20a"), stood = projectOf(w.dir).publishing;
+  await Studio.openProject(w.dir, here(w));
+  const opened = { left: projectOf(w.dir).publishing, day: !!projectOf(w.dir).published, listed: (await own(w)).length };
+  await Studio.addCard(w.dir, w.shelf, "Later", "Written after.");
+  await plan(w);
+  const kept = (await own(w)).map((e) => e.cards[0].now.title.en);
+  check(stood && opened.left === undefined && opened.day && opened.listed === 0 && kept.join() === "Later",
+    "ct20 a publish cut off before its last mark is finished as the catalog is opened, and what is written after stays on the list of changes", { stood, opened, kept });
+  /* The same where the open could not finish it: only what the revision holds leaves the list. */
+  const z = await cut("ct20b");
+  await Studio.saveCard(z.dir, z.card, { body: { en: "Written after." } });
+  await Studio.addCard(z.dir, z.shelf, "Later", "Written after too.");
+  await plan(z);
+  const left = await own(z), names = left.map((e) => e.cards[0].now.title.en).join(), first = left.find((e) => e.cards[0].id === z.card);
+  if (first) await Studio.undoChange(z.dir, first.n);
+  const text = Pub.readProject(z.dir).draft.cards.find((c) => c.id === z.card).body.en;
+  check(names === "Later,Edited" && text === "Published." && projectOf(z.dir).publishing === undefined,
+    "ct20 no edit made after the publish leaves the list with it, and its Undo goes back to the published text", { names, text });
+});
+
+await leg("ct21", async () => {
+  /* The team's place takes nothing, so the publish is refused; the computer stops after any one write of taking it back. */
+  const w = await world("ct21", 1), [a] = w.teams;
+  await add(w, a); await press(w); settled(w, a);
+  await Studio.addCard(w.dir, w.shelf, "One more", "Another answer.");
+  const snap = w.ud + ".kept", open = fs.openSync, wrong = [];
+  clearScratch(snap); fs.cpSync(w.ud, snap, { recursive: true });
+  let after = 0;
+  for (let n = 0; n < 400; n++) {
+    clearScratch(w.ud); fs.cpSync(snap, w.ud, { recursive: true });
+    let refused = 0;
+    fs.openSync = function (f, ...rest) { if (String(f).startsWith(a.mirror) && /\.ec\./.test(String(f))) { refused++; throw Object.assign(new Error("no space"), { code: "ENOSPC" }); } return open.call(fs, f, ...rest); };
+    let stopped = false;
+    try { stopped = await stoppedAfter(n, () => press(w)); } finally { fs.openSync = open; }
+    const back = refused > 0 && archived(w) === 1;
+    oldLocks(w.ud);
+    await Studio.openProject(w.dir, here(w));
+    const p = projectOf(w.dir), seen = { n, rev: p.rev, left: p.publishing, archive: archived(w), owed: On.owedOf(row(w, a)).length, listed: (await Studio.changesSince(w.dir)).list.filter((e) => e.n > 0).length };
+    if (back) { after++; if (seen.rev !== 1 || seen.left !== undefined || seen.archive !== 1 || seen.owed || !seen.listed) wrong.push(seen); }
+    if (!stopped) break;
+  }
+  check(after > 2 && !wrong.length, "ct21 a refused publish stopped while it is taken back is never taken for one that went out", { after, wrong: wrong.slice(0, 5) });
+});
+
+const EXPECTED = 47;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

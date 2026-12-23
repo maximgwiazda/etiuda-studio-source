@@ -10611,7 +10611,7 @@ const PLANTS = [
      alone: b984a's 984-take, b984b's 984-old-pub, b984e's 984-recorded-opens, b984d's 984-cap and 984-restored, b984c's k10-unspent,
      b984f's 984-wanted, b984e's 984-wanted (the test architect's plant on d37ed4b2), and b984f's two 984-row-restore (the row's
      restore button lifted, and the same with the kept-by-the-system test lifted). */
-  { leg: "rsr1a", file: "src/publish.mjs", mark: "r1-seal", line: "  writeWhole(ecAt, bytes);" },
+  { leg: "rsr1a", file: "src/publish.mjs", mark: "r1-seal", line: "  const sealed = bytes;" },
   { leg: "rsr1a", file: "src/publish.mjs", mark: "r1-ring", line: "  const ring = { file: ringPath(folder) };" },
   { leg: "rsr1c", file: "src/publish.mjs", mark: "r1-signer", line: "  ;" },
   { leg: "rsr1f", file: "src/publish.mjs", mark: "r1-signer", line: "  if (!read || !catalog.sig || catalog.sig.keyId !== read.keyId) return null;" },

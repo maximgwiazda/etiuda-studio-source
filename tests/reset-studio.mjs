@@ -15,6 +15,7 @@
  *   rs6  shell reset refuses if path falls outside userData, changing nothing
  *   rs7  after reset, studio.json is rewritten keeping only root and the note of a found catalogs folder, other settings removed, a first-run day an older Studio wrote included
  *        (was: trialFrom kept, so the evaluation period did not restart; the evaluation period is gone)
+ *        rs7b the reset pass and the set-aside mover write studio.json whole or not at all
  *   rs8  uninstaller script packaging/installer-pages.nsh carries "Remove my data" checkbox,
  *        off by default, in English and Polish with the note saying what is not removed
  *   rs9  uninstaller uses %APPDATA%\${APP_PACKAGE_NAME}, the build's own package name (etiuda-studio here, the package.json name), not "Etiuda Studio",
@@ -107,6 +108,19 @@ const TEST_VAULT = {
     return Buffer.from(s.slice(7), "base64");
   },
 };
+
+/* A disk that fills: any write to studio.json, or to a temporary file named from it, takes five bytes and throws. */
+function torn(run) {
+  const was = { open: fs.openSync, close: fs.closeSync, write: fs.writeSync, file: fs.writeFileSync };
+  const fds = new Set();
+  const hit = (p) => typeof p === "string" && path.basename(p).startsWith("studio.json");
+  const full = () => Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+  fs.openSync = (p, ...a) => { const fd = was.open(p, ...a); if (hit(p)) fds.add(fd); return fd; };
+  fs.closeSync = (fd) => { fds.delete(fd); return was.close(fd); };
+  fs.writeSync = (fd, buf, ...a) => { if (!fds.has(fd)) return was.write(fd, buf, ...a); was.write(fd, buf.subarray(0, 5)); throw full(); };
+  fs.writeFileSync = (p, data, ...a) => { if (!hit(p)) return was.file(p, data, ...a); was.file(p, String(data).slice(0, 5), ...a); throw full(); };
+  try { run(); } finally { Object.assign(fs, { openSync: was.open, closeSync: was.close, writeSync: was.write, writeFileSync: was.file }); }
+}
 
 async function loadShellLab(ud, opts = {}) {
   const got = {
@@ -526,6 +540,29 @@ async function main() {
         check(trialKept && rootKept && otherGone && storeAfter.folderFound === true,
           "rs7 studio.json is rewritten keeping only root and the note that the catalogs folder was found, a first-run day an older Studio stamped dropped with the rest, so catalogs remain reachable"
           + " (was: keeping trialFrom and root so the evaluation period does not restart)");
+      }
+
+      /* rs7b: the two other writers of studio.json, the reset pass and the set-aside mover, over a disk that fills partway through */
+      if (want("rs7")) {
+        const udTorn = path.join(SCRATCH, "ud-torn");
+        fs.mkdirSync(udTorn, { recursive: true });
+        const store = path.join(udTorn, "studio.json");
+        const had = JSON.stringify({ format: 1, root: path.join(SCRATCH, "kept-root"), tabs: [{ dir: "p1" }] });
+        const kept = () => { try { return fs.readFileSync(store, "utf8") === had; } catch { return false; } };
+        fs.writeFileSync(store, had, "utf8");
+        const tornLab = await loadShellLab(udTorn);
+        try {
+          let ran = null;
+          torn(() => { ran = tornLab.mainExports.resetStudioUserData(udTorn); });
+          const resetWhole = kept() && !!ran && ran.ok === false && ran.blocked.indexOf("studio.json") >= 0;
+          fs.writeFileSync(store, had, "utf8");
+          nodeRequire(path.join(ROOT, "src", "kept-work.cjs")).moveAtNextStart(udTorn, "a".repeat(32), "");
+          let moved = null;
+          torn(() => { moved = tornLab.mainExports.workMoverOf(udTorn).settle(); });
+          const moverWhole = kept() && moved === false;
+          check(resetWhole && moverWhole, "rs7b a write of studio.json that dies partway, in the reset pass or in setting an account's work aside,"
+            + " leaves the file as it was: " + JSON.stringify({ resetWhole, moverWhole }));
+        } finally { tornLab.restore(); }
       }
 
       /* rs12b: marker unlinked after successful pass; marker kept on a failed pass */

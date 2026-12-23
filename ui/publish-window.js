@@ -41,7 +41,7 @@
   const nameList = (l) => (l.length > NAMES ? l.slice(0, NAMES - 1).join(", ") + " " + T("and {N} more", { N: l.length - NAMES + 1 }) : l.join(", "));
 
   /* ---- WHAT IS WRITTEN IN IT: the note and the reason for errors, by catalog (its folder and its id), so that neither goes out with another.
-     Kept on the disk with the editors' typing until it is published. `out` is what a press took with it, {notes, over, next}: the boxes are
+     Kept on the disk with the editors' typing until it is published. `out` is what a press took with it, {notes, over, press}: the boxes are
      empty from then on, and what is typed while the revision is on its way is the next one's. ---- */
   const kept = new Map();
   const keptKey = (dir, cat) => String(dir) + "\n" + String(cat || "");
@@ -114,8 +114,10 @@
     Object.assign(w, { plan: p, desks, seen, err: "" });
     if (!was || !same(was, p)) w.shownAt = performance.now(); /* plant:pb-wait-again */
     const k = noteOf(dir, edCatalog());
-    /* a press Studio ended under: gone out where the record has reached its revision, else its words are still to be sent */
-    if (k.out && !runOf(dir).busy) { if ((p.rev | 0) >= (k.out.next | 0)) { k.out = null; typingSoon(); } else noteBack(k); }
+    /* a press Studio ended under: gone with its own revision, whatever number another computer has reached; kept while that one is on its way
+       or the plan does not say; else its words are still to be sent */
+    const went = k.out && !runOf(dir).busy && r.presses ? r.presses[k.out.press] || "no" : "";
+    if (went === "sent") { k.out = null; typingSoon(); } else if (went === "no") noteBack(k); /* plant:pb-own-press */
     return true;
   }
   const same = (a, b) => a.print === b.print && a.rev === b.rev && a.next === b.next && !!a.damaged === !!b.damaged && !!a.studioFault === !!b.studioFault
@@ -183,7 +185,7 @@
     const off = busy ? " disabled" : "", done = new Set(), r0 = g[0], lone = (r) => r.spot == null && (r.alone || !many.has(r.e));
     const heads = g.filter((r) => r.spot == null && !lone(r) && !done.has(r.e) && done.add(r.e)), several = heads.length + g.filter(lone).length > 1, timed = heads.length > 1;
     const at = (r) => (r.e.elsewhere ? "" : hhmm(r.e.at)), clock = (r) => '<span class="pb-t mono">' + esc(at(r)) + "</span>";
-    const back = (r, word) => btn("pr-undo", word, ' data-n="' + r.e.n + '"' + (r.alone ? ' data-part="order"' : "") + (several ? ' aria-label="' + esc(T("Undo") + ": " + [r0.t, at(r)].filter(Boolean).join(", ")) + '"' : "") + off, "undo");
+    const back = (r, word) => btn("pr-undo", word, ' data-n="' + r.e.n + '"' + (r.e.print ? ' data-of="' + esc(r.e.print) + '"' : "") + (r.alone ? ' data-part="order"' : "") + (several ? ' aria-label="' + esc(T("Undo") + ": " + [r0.t, at(r)].filter(Boolean).join(", ")) + '"' : "") + off, "undo");
     const lines = g.map((r) => {
       const side = r.spot == null ? (lone(r) ? clock(r) + back(r, r.alone ? T("Undo") : prUndoWords(r.e)) : "") : r.off ? '<span class="pb-t">' + esc(T("undone")) + "</span>" : btn("pr-spot", T("Undo here"), ' data-n="' + r.e.n + '" data-i="' + r.spot + '"' + off);
       return '<div class="pb-w' + (r.off ? " off" : "") + '">' + (r.what ? '<span class="pb-k">' + esc(r.what) + "</span>" : "") + '<div class="pb-x">' + runOut(r.run) + "</div>" + side + "</div>";
@@ -459,16 +461,17 @@
       }
       const notes = {};
       (p.langs || []).forEach((c) => { const v = String(k.notes[c] || "").trim(); if (v) notes[c] = v; });
-      k.out = { notes, over: String(k.over || "").trim(), next: p.next };
+      k.out = { notes, over: String(k.over || "").trim(), press: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) };
       k.notes = {}; k.over = "";
       typingSoon();
       show(w, "team"); paintDiscs();
       let r = null;
-      try { r = await API.publish(dir, { override: errsOf(p).length ? k.out.over : null, leadNotes: Object.keys(notes).length ? notes : undefined, coverShowed: p.print || null, coverFolder: p.place || "", coverNewer: p.newer ? w.newer : 0 }); }
+      try { r = await API.publish(dir, { override: errsOf(p).length ? k.out.over : null, leadNotes: Object.keys(notes).length ? notes : undefined, coverShowed: p.print || null, coverFolder: p.place || "", coverNewer: p.newer ? w.newer : 0, press: k.out.press }); }
       catch { r = null; }
       if (r && r.signing && S.host) S.host.signing = r.signing; /* a key the press made reaches every screen that shows it */
       if (!r || r.error || r.refused) {
         noteBack(k);
+        if (r && r.error && onDir(w.dir)) await read(w); /* another computer's revision may be what refused it: the Checks say so */
         if (!r || r.refused !== "changed") return failed(w, run, !r ? W.failed() : r.error ? errOf(r) : r.said || r.message || W.failed(), "team");
         if (onDir(w.dir)) await read(w); else w.seen = null;
         return failed(w, run, W.changed(), "changes"); /* plant:pl1-cover-again */
@@ -564,11 +567,11 @@
     const k = pbKey();
     if (k && pbSeen(S.open.dir)) ACTS["ed-min"](ctxStub({ "data-k": k }));
   }
-  async function undo(n, spot, sure) {
+  async function undo(n, spot, sure, print) {
     const w = pbWin();
     if (!w || runOf(w.dir).busy) return;
     w.roll = null;
-    const r = await chgUndo(n, spot, sure) || {};
+    const r = await chgUndo(n, spot, sure, print) || {};
     if (!onDir(w.dir) || pbWin() !== w) return;
     if (r.roll) w.roll = r.roll; /* a restore that later changes sit after asks first, under its row */
     else await read(w);
@@ -579,7 +582,7 @@
   const PB_ACTS = {
     publish: pbOpen,
     "do-publish": press,
-    "pr-undo": (el) => undo(+el.getAttribute("data-n"), el.getAttribute("data-part") === "order" ? "order" : null),
+    "pr-undo": (el) => undo(+el.getAttribute("data-n"), el.getAttribute("data-part") === "order" ? "order" : null, null, el.getAttribute("data-of")),
     "pr-spot": (el) => undo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
     "undo-restore-keep": () => { const w = pbWin(); if (w) { w.roll = null; show(w, w.sec); } },
     "undo-restore-go": () => { const w = pbWin(), x = w && w.roll; return x ? undo(x.n, null, { later: x.later, unlisted: x.unlisted }) : null; },

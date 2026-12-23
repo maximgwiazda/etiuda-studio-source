@@ -29,18 +29,29 @@ const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
 const LOCK_WAIT_MS = 2000, LOCK_PAUSE_MS = 4, LOCK_STALE_MS = 15000;
 const lockOf = (at) => at + ".lock";
 
+/** The time by the clock of the folder `at` stands in, read from a probe made there now; this computer's own where none can be made. */
+function folderNow(at) {
+  const probe = at + ".probe-" + crypto.randomBytes(4).toString("hex");
+  try { fs.writeFileSync(probe, "", { flag: "wx" }); return fs.statSync(probe).mtimeMs; }
+  catch { return Date.now(); }
+  finally { try { fs.unlinkSync(probe); } catch { /* never made */ } }
+}
+
 /** Take the lock beside `at`, or throw `locked`. Returns what to call to let go. */
 function lockFile(at) {
   const lock = lockOf(at);
   const until = Date.now() + LOCK_WAIT_MS;
-  let stuck = false;
+  let stuck = false, ahead = null; /* how far the folder's clock is ahead of this one: a share's lock carries the share's time */
   for (;;) {
     try { fs.mkdirSync(lock); return () => { try { fs.rmdirSync(lock); } catch { /* broken as stale, or gone */ } }; }
     catch (e) {
       const there = !!e && e.code === "EEXIST";
       if (!e || (!there && BUSY.indexOf(e.code) < 0)) throw e; /* plant:esv-lock-eperm */
       let age = 0;
-      if (there) { try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch { age = 0; } }
+      if (there) {
+        if (ahead === null) ahead = folderNow(at) - Date.now(); /* plant:esv-lock-clock */
+        try { age = Date.now() + ahead - fs.statSync(lock).mtimeMs; } catch { age = 0; }
+      }
       /* A STALE LOCK THAT WILL NOT GO (something inside it, or no right to delete on a share) is not another Studio saving: it is thrown
          with `stuck` naming the folder, so the sentence can say which folder to remove (the test architect's read, D1). */
       if (age > LOCK_STALE_MS) {
@@ -82,9 +93,9 @@ function renamePatiently(from, to, tries = TRIES, pauseMs = PAUSE_MS) {
 /** Write `text` to `at` as UTF-8, whole or not at all. A failure is thrown with `path` naming
  *  `at` rather than the sibling, because that is the file the person knows. `o.mode` is the sibling's mode, which the rename
  *  carries to `at` (OWNER_ONLY for a signing key and its copies); none leaves the system's default. `o.was` is the Buffer the
- *  caller read `at` as: the file is then replaced only while it still holds exactly those bytes (see the lock above), or the
- *  write throws `stale` (changed under it) or `locked` (another Studio's lock would not let go), leaving the file as it was. `o.tries` is
- *  how often the rename is asked for, where the caller writes again soon and must not wait. */
+ *  caller read `at` as, null where there was no file: it is then replaced only while it still holds exactly those bytes, or is still not there
+ *  (see the lock above), or the write throws `stale` (changed under it) or `locked` (another Studio's lock would not let go), leaving the file
+ *  as it was. `o.tries` is how often the rename is asked for, where the caller writes again soon and must not wait. */
 function writeWhole(at, text, o) {
   const tmp = tempName(at); /* plant:write-unique-temp */
   const mode = o && Number.isInteger(o.mode) ? o.mode : undefined;
@@ -100,12 +111,12 @@ function writeWhole(at, text, o) {
       fs.fsyncSync(fd);
     }
     finally { fs.closeSync(fd); fd = null; }
-    if (o && Buffer.isBuffer(o.was)) {
+    if (o && (Buffer.isBuffer(o.was) || o.was === null)) {
       const unlock = lockFile(at); /* plant:esv-lock */
       try {
         let now = null;
         try { now = fs.readFileSync(at); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
-        if (!(now && now.equals(o.was))) { const e = new Error("changed since it was read: " + at); e.stale = true; throw e; } /* plant:esv-stale */
+        if (!(now && o.was ? now.equals(o.was) : now === o.was)) { const e = new Error("changed since it was read: " + at); e.stale = true; throw e; } /* plant:esv-stale */
         renamePatiently(tmp, at);
       } finally { unlock(); }
     } else renamePatiently(tmp, at, o && o.tries);
@@ -157,5 +168,5 @@ function mayWrite(at, next) {
   try { JSON.parse(text.replace(/^\uFEFF/, "")); } catch { fs.copyFileSync(at, at + ".damaged-" + Date.now()); }
 }
 
-module.exports = { writeWhole, renamePatiently, tempName, lockOf, TRIES, PAUSE_MS, BUSY, OWNER_ONLY, LOCK_WAIT_MS, LOCK_STALE_MS,
+module.exports = { writeWhole, folderNow, renamePatiently, tempName, lockOf, TRIES, PAUSE_MS, BUSY, OWNER_ONLY, LOCK_WAIT_MS, LOCK_STALE_MS,
   refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn, READ_TRIES };

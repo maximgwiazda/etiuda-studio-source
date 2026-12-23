@@ -154,6 +154,8 @@ const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setA
                 tourAway: /classList\.remove\("on"\);[^\n]*setAttribute\("aria-hidden", "true"\)/,
                 /* the publish field's dots: "on" fills a dot inside a role="img" whose aria-label says the count, set beside it */
                 fieldHtml: /role="img" aria-label="/,
+                /* the replies found for a place on the diagram: the row's "on" goes with aria-selected, by the same condition */
+                findKey: /classList\.toggle\("on", i === s\.on\); x\.setAttribute\("aria-selected", i === s\.on\)/,
                 /* a sorted column: its button's "on" goes with aria-sort on the column's own header cell, by the same condition */
                 ptCols: /return "<th"[^\n]*\(on \? ' aria-sort="'[\s\S]*?class="th' \+ \(on \? " on"/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */

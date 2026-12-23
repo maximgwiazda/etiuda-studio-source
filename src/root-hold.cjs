@@ -13,14 +13,14 @@
  * `was`: a lock directory made once or refused, a look, a rename), so of two Studios that both found it stale exactly one writes, and
  * the other looks again and finds the first's live hold. A Studio whose beat finds the file changed under it looks again the same way.
  * What cannot be read or replaced (a folder where the file should be, no right to delete on a share) is not "another Studio has
- * it": it comes back as `trouble` naming the file, for a sentence that says what is wrong. A folder this account may not write to
- * at all is not held either way: nothing can be saved there, and the saves already say so.
+ * it": it comes back as `trouble` naming the file, for a sentence that says what is wrong. A folder this account may add no file to
+ * is not held itself; a catalog's own folder in it may be open to writing, and is then held by itself (shell/main.js rootClosed).
  */
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { writeWhole } = require("./whole-write.cjs");
+const { writeWhole, folderNow } = require("./whole-write.cjs");
 /* Required when first asked, not at load: src/studio.mjs imports this file and where.cjs both, and Node evaluating an ES module's
    CommonJS imports in turn hands a require made at load a sibling it has linked but not yet run, whose exports are still empty. */
 const where = () => require("./where.cjs");
@@ -53,13 +53,7 @@ function alive(pid) {
 function ageOf(file) {
   let held;
   try { held = fs.statSync(file).mtimeMs; } catch { return 0; }
-  const probe = file + ".probe-" + crypto.randomBytes(4).toString("hex");
-  try {
-    fs.writeFileSync(probe, "", { flag: "wx" });
-    const now = fs.statSync(probe).mtimeMs;
-    return now - held;
-  } catch { return Date.now() - held; }
-  finally { try { fs.unlinkSync(probe); } catch { /* never made */ } }
+  return folderNow(file) - held;
 }
 
 function parse(raw) {
@@ -69,6 +63,7 @@ function parse(raw) {
 const trouble = (file, e) => ({ state: "trouble", file, why: (e && e.code) || String(e) });
 const byOf = (d) => (d ? { host: d.host || "", pid: d.pid || 0, since: d.since || "" } : null);
 /* A folder nobody may write to, or one that is not there: nothing can be held, and nothing can be saved either. */
+const CLOSED = ["EPERM", "EACCES", "EROFS"];
 const UNHOLDABLE = ["EPERM", "EACCES", "EROFS", "ENOENT", "ENOTDIR", "EDQUOT", "ENOSPC"];
 
 function live(file, d, me) {
@@ -77,8 +72,8 @@ function live(file, d, me) {
 }
 
 /** Take the hold on `root`, or find who has it. { state: "mine", anew } (`anew` false only where its own file was there to renew, so nobody
- *  can have held it in between) | { state: "other", by } | { state: "free" } (nothing can be held
- *  there) | { state: "trouble", file, why }. */
+ *  can have held it in between) | { state: "other", by } | { state: "free", closed } (nothing can be held
+ *  there; `closed` where the folder takes no new file, while a catalog's own folder in it may: that one is then held by itself) | { state: "trouble", file, why }. */
 function take(root, me) {
   const file = holdAt(root);
   for (let i = 0; i < 4; i++) {
@@ -89,7 +84,7 @@ function take(root, me) {
       try { fs.writeFileSync(file, textOf(me), { flag: "wx" }); return { state: "mine", anew: true }; }
       catch (w) {
         if (w && w.code === "EEXIST") continue;
-        return w && UNHOLDABLE.indexOf(w.code) >= 0 ? { state: "free" } : trouble(file, w);
+        return w && UNHOLDABLE.indexOf(w.code) >= 0 ? { state: "free", ...(CLOSED.indexOf(w.code) >= 0 ? { closed: true } : {}) } : trouble(file, w); /* plant:rh-closed */
       }
     }
     const d = parse(bytes.toString("utf8"));
