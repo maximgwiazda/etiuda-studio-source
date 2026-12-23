@@ -535,8 +535,8 @@ async function main(argv) {
       && left.cards.find(c => c.id === "c-two").requests.length === 2,
       "3b the file agrees, and both intents stay in it, still on the card the copy was made from");
     const goneActs = cardsGoneActsHeld(gone);
-    check(goneActs.ok && viewIs(gone.view, 4, 0, 4) && !gone.note && !newDisc(gone).live && !gone.sel && !gone.rowSel,
-      "3d nothing is picked afterwards, so the acts about a card are gone with it, no filter with"
+    check(goneActs.ok && viewIs(gone.view, 4, 0, 4) && !gone.note && !newDisc(gone).live && !gone.sel && gone.rowSel === newId,
+      "3d no editor is open afterwards and only the reply just made stays chosen in the list, so the acts about a card are gone with it, no filter with"
       + " none retired, the refusal is gone, and the corner's edge opens again"
       + (goneActs.missing.length ? ", missing " + goneActs.missing.join(", ") : "")
       + ": " + JSON.stringify(gone.acts) + " and " + JSON.stringify(gone.view)

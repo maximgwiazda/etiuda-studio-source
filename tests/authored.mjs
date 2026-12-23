@@ -129,10 +129,12 @@ const one1 = await puts(CAT, 1, author, "Harbour"); await puts(OWN, 1, leader, "
 const at1 = laid(rows), two2 = await puts(CAT, 2, author, "Harbour"), at2 = laid(rows), over2 = laid([], { offers: [{ ...offer, author: "Ida Reed", ended: 9, by: "author" }] }), held = laid(rows, { own: [CAT] }), sig = (d) => Engine.deskRules().signedSha(d);
 check(at1.length === 1 && at1[0].id === CAT && at1[0].author === "Ida Reed" && at1[0].ended === "" && at2[0].rev === 2 && at2[0].dir === at1[0].dir && over2[0].ended === "author" && !held.length
   && P.baseHeld(at1[0].dir, sig(one1)).rev === 1 && P.baseHeld(at1[0].dir, sig(two2)).rev === 2 && P.baseHeld(at1[0].dir, "sha256:../../teams") === null, "au13 the leader reads it with its author, how it stands and each revision by its hash, and never a catalog of their own", [at1, at2, over2, held]);
-const home = at1[0].dir, plain0 = path.join(ud, "authored", TEAM, "plain-folder");
+const home = at1[0].dir, cwd0 = process.cwd(), plain0 = path.join(ud, "authored", TEAM, "plain-folder");
 fs.mkdirSync(plain0); fs.writeFileSync(path.join(plain0, "project.json"), JSON.stringify({ id: "plain-folder" }));
-const refused = { "another folder": ud, "a folder below it": path.join(home, "archive"), "one with no author": plain0, "its record under another root": path.join(mirror, "authored", TEAM, CAT), "a relative path": path.relative(process.cwd(), home), "nothing": "" };
+const refused = { "another folder": ud, "a folder below it": path.join(home, "archive"), "one with no author": plain0, "its record under another root": path.join(mirror, "authored", TEAM, CAT), "a relative path": path.relative(ud, home), "nothing": "" };
+process.chdir(ud); /* so the relative path names the very folder, whatever drive the checkout is on */
 const let_ = Object.entries(refused).filter(([, d]) => P.authoredAt(tf, d)).map((x) => x[0]);
+process.chdir(cwd0);
 check(P.authoredAt(tf, home).catalog === CAT && !let_.length, "au13 no other folder is taken for one: " + Object.keys(refused).join(", "), let_);
 fs.rmSync(ud, { recursive: true, force: true });
 /* ---- a copy of the leader's own ---- */

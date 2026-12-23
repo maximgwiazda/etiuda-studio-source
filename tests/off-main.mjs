@@ -284,7 +284,7 @@ async function main(argv) {
     const planned = await page.evaluate(async () => {
       const file = (await window.STUDIO.importPick("3a")).file;
       const t0 = performance.now();
-      const plan = window.STUDIO.importPlan(file, {}, "");
+      const plan = window.STUDIO.importRead(file, {}, "");
       await new Promise(r => setTimeout(r, 60));
       const s = performance.now();
       /* A CALL THE WINDOW'S PROCESS ANSWERS ALONE. host() was that before open
@@ -295,7 +295,7 @@ async function main(argv) {
       await window.STUDIO.signing();
       const hostMs = Math.round(performance.now() - s);
       const r = await plan;
-      return { hostMs, planMs: Math.round(performance.now() - t0), rows: r && r.rows,
+      return { hostMs, planMs: Math.round(performance.now() - t0), rows: r && r.replies && r.replies.length + r.same.length + r.out.length,
                error: r && r.error };
     });
     check(!planned.error && planned.planMs > 400 && planned.hostMs < 250,

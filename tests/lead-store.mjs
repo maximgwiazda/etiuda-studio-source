@@ -1895,7 +1895,8 @@ function workListCheck() {
   const fields = [...list[2].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const STAYS = ["Dictionaries", "studio.json", "licence-service.json", "signin-token.json", "ai-service.json", "ai-key.json", "update-note.json", "key-end-owed-", ".reset-pending",
     consts.WORK_NAME, "tray-trace.txt", "signing-key.json",
-    "people-pictures" /* a copy of what the service holds, removed at a sign-out, at another account and at a start with nobody signed in */], ROW_STAYS = ["adminLicence"];
+    "people-pictures" /* a copy of what the service holds, removed at a sign-out, at another account and at a start with nobody signed in */], ROW_STAYS = ["adminLicence",
+    "offersEnding" /* each row names its own account, and only that account ends what it names */];
   const loose = [...named].filter((n) => names.indexOf(n) < 0 && STAYS.indexOf(n) < 0), looseRows = [...rows].filter((k) => fields.indexOf(k) < 0 && ROW_STAYS.indexOf(k) < 0);
   const left = personLeftNames.filter((n) => names.indexOf(n) < 0), lost = ROWS.filter((k) => fields.indexOf(k) < 0);
   check(named.size > 12 && rows.size > 3 && !loose.length && !looseRows.length && !left.length && !lost.length,

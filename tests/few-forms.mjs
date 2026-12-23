@@ -412,7 +412,7 @@ function main() {
   /* A Polish that puts the number after a colon ("miejsca już zwolnione: {N}") has no word to agree with it, so the pair needs no few form;
      one that opens or goes on with the number ("{N} komputery") is still found. */
   const colonForm = (pl) => /:[ \u00a0]\{N\}/.test(String(pl)) && !/^\{N\}[ \u00a0]/.test(String(pl));
-  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|them)( |$)/.test(k) && !forms.has(k) && !colonForm(PLT[k]) && !eachForm(k));
+  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|\{OF\}|them)( |$)/.test(k) && !forms.has(k) && !colonForm(PLT[k]) && !eachForm(k));
   check(colonForm("czeka: {N}") && colonForm("Zapisano w pliku {FILE}, osoby:\u00a0{N}") && !colonForm("{N} komputery") && !colonForm("{N} osób: {M}") && !colonForm("w pliku {N} osoby"),
     "1d0 a Polish with the number after a colon needs no few form; one that opens with the number, or puts it mid-sentence, does");
   check(byHand.length === 0,
