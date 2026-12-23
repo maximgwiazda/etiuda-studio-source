@@ -220,6 +220,7 @@ function eraseStatements(o) {
     statement(q => "UPDATE persons SET name = NULL, address = NULL, vouched = NULL WHERE person = " + P(q)), /* plant:erase-name */
     statement(q => "UPDATE persons SET domain = NULL WHERE person = " + P(q)), /* plant:erase-domain */
     statement(q => "UPDATE persons SET roles = NULL WHERE person = " + P(q)), /* plant:erase-roles */
+    statement(q => "UPDATE persons SET guest = 0 WHERE person = " + P(q)),
     statement(q => "UPDATE persons SET search_name = NULL, search_address = NULL WHERE person = " + P(q)), /* plant:erase-search */
     statement(q => "DELETE FROM person_terms WHERE person = " + P(q)), /* plant:erase-terms */
     statement(q => "DELETE FROM persons WHERE person = " + P(q) + " AND person NOT IN (SELECT person FROM pay_subs)"), /* plant:erase-payer-kept */

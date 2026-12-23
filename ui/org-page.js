@@ -542,10 +542,12 @@
   function whoHtml(m) {
     const ask = asking(), now = ask && (S.switchPick === "on" || S.switchPick === "off") ? S.switchPick : S.lic && S.lic.orgDesks ? "on" : "off";
     const radio = (v, words) => '<span class="radio' + (v === now ? " on" : "") + '" role="radio" aria-checked="' + (v === now) + '" tabindex="' + (v === now ? "0" : "-1") + '" data-act="' + (ask ? "switch-pick" : "lic-switch") + '" data-v="' + v + '">' + esc(words) + "</span>";
+    /* Whom that choice leaves out, where the company's directory may hold others. */
+    const guests = now === "on" && whoOn() && S.lic.signinDirectory === true;
     const who = managed() ? esc(T("Anyone your company's Microsoft sign-in allows"))
-      : whoOn() ? '<span role="radiogroup" class="who" aria-label="' + esc(T("Who may take a seat")) + '">' + radio("off", T("People a team leader adds")) + radio("on", T("Anyone who signs in")) + "</span>"
-        : esc(S.lic && S.lic.orgDesks ? T("Anyone who signs in") : T("People a team leader adds"));
-    let h = '<div class="ph-lic" data-og-licence><span class="lbl">' + esc(T("Who may take a seat")) + "</span>" + who + domainsHtml(m) + "</div>"
+      : whoOn() ? '<span role="radiogroup" class="who" aria-label="' + esc(T("Who may take a seat")) + '">' + radio("off", T("People a team leader adds")) + radio("on", T("Anyone at the company")) + "</span>"
+        : esc(S.lic && S.lic.orgDesks ? T("Anyone at the company") : T("People a team leader adds"));
+    let h = '<div class="ph-lic" data-og-licence><span class="lbl">' + esc(T("Who may take a seat")) + "</span>" + (guests ? '<span class="dom">' + who + "<small data-og-guests>" + esc(T("Guests and people from other companies in the Microsoft directory get a seat once a team leader accepts them.")) + "</small></span>" : who) + domainsHtml(m) + "</div>"
       + (st().domSaid ? '<p class="vb-said ph-note" data-domains-refused>' + esc(saidText(st().domSaid)) + "</p>" : "")
       + (S.licSwitchSaid ? '<p class="vb-said ph-note" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</p>" : "");
     if (over(m) && !managed()) h = '<div class="ph-fact amber" data-og-over><span class="ring" aria-hidden="true"></span><span class="tt"><b>' + esc(T("More seats are in use than bought: {N} of {M}", { N: N(m.held), M: N(m.of) }))
@@ -576,8 +578,8 @@
     const A1 = ADM, o = m.org;
     const lapsed = (Array.isArray(o.lapsed) ? o.lapsed : []).map((x) => {
       const said = x.to ? T("The transfer to {PERSON} lapsed: they did not open Studio within 30 days.", { PERSON: x.name || x.address || T("Co-administrator") })
-        : x.address ? T("{ADDRESS} was not added: nobody signed in with it within 30 days.", { ADDRESS: x.address })
-          : x.coadmin && x.at ? T("A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.", { DATE: A1.dayOf(x.at, -A1.ADDRESS_DAYS) }) : "";
+        : x.address ? T("{ADDRESS} was not added: nobody signed in with it as a work account or Gmail within 30 days.", { ADDRESS: x.address })
+          : x.coadmin && x.at ? T("A co-administrator address added on {DATE} lapsed: nobody signed in with it as a work account or Gmail within 30 days.", { DATE: A1.dayOf(x.at, -A1.ADDRESS_DAYS) }) : "";
       return said ? '<p class="ph-note og-box" data-og-lapsed="' + esc(x.lapse) + '"><span>' + esc(said) + '</span><button type="button" class="linkb" data-act="og-dismiss" data-v="' + esc(x.lapse) + '"' + (st().busy ? " disabled" : "") + ">" + esc(T("Close")) + "</button></p>" : "";
     }).join("");
     const notes = (Array.isArray(o.notes) ? o.notes : []).map((x) => '<p class="ph-note og-box" data-og-note="' + esc(x.note) + '"><span>'
@@ -1040,7 +1042,7 @@
         : T("They get {NEW}'s catalogs once its team leader's Studio lets them in, and leave {OLD} once that team's Studio takes them off.", v)) + "</p>";
     }
     if (a.kind === "transfer") return '<p class="vb-out" data-og-out>' + esc(T("{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.", { PERSON: r.name })) + "</p>";
-    return '<p class="vb-out" data-og-out>' + esc(r.v.charAt(0) === "@" ? T("{ADDRESS} becomes a co-administrator on signing in before {DATE}. No mail is sent, so tell them yourself.", { ADDRESS: r.name, DATE: ADM.dayOf(ADM.todayDay(), ADM.ADDRESS_DAYS) })
+    return '<p class="vb-out" data-og-out>' + esc(r.v.charAt(0) === "@" ? T("{ADDRESS} becomes a co-administrator on signing in with a work account or Gmail before {DATE}. Anyone with another account can be chosen from the list once they have a seat. No mail is sent, so tell them yourself.", { ADDRESS: r.name, DATE: ADM.dayOf(ADM.todayDay(), ADM.ADDRESS_DAYS) })
       : T("{NAME} can then act on anyone here except the owner, and add or remove co-administrators.", { NAME: r.name })) + "</p>";
   }
   function bodyHtml(a) {

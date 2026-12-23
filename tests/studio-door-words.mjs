@@ -301,6 +301,32 @@ async function runSuite(source, langSource, ck) {
     ck(parts.en && parts.pl, "dw6 stopped-other uses plain placeholder (not S3) with way out and sign-in: " + JSON.stringify(parts));
   });
 
+  /* Check now can answer a sentence that says to sign in again below: the button it means stands in the row, and only then. */
+  await leg("dw12", async () => {
+    const parts = {};
+    for (const [why, lic, wanted] of [["signin-ask", LIC_STOPPED_OTHER, true], ["computer", LIC_STOPPED_OTHER, true], ["fault", LIC_STOPPED_OTHER, false], ["signin-ask", LIC_ADMIN, true]]) {
+      const p = pageFor(lic, { source, api: { licenceCheck: async () => ({ error: "x", said: { frame: "This Studio could not renew its sign-in. Sign in again below.", vars: {}, why } }) } });
+      const before = /data-v="microsoft">Sign in again</.test(p.main());
+      await p.P.ACTS["acct-check"]();
+      const acts = (/<div class="si-acts"[^>]*>([\s\S]*?)<\/div>/.exec(p.main()) || [])[1] || "";
+      parts[(lic === LIC_ADMIN ? "admin " : "") + why] = !before && /data-act="lic-signin" data-v="microsoft">Sign in again</.test(acts) === wanted
+        && /data-act="acct-check"/.test(acts);
+    }
+    for (const [name, lic] of [["pinned away", LIC_STOPPED_OTHER], ["admin pinned away", LIC_ADMIN]]) {
+      const p = pageFor(Object.assign({}, lic, { signIn: ["google"] }), { source, api: { licenceCheck: async () => ({ error: "x", said: { frame: "This Studio could not renew its sign-in. Sign in again below.", vars: {}, why: "signin-ask" } }) } });
+      await p.P.ACTS["acct-check"]();
+      parts[name] = !/>Sign in again</.test(p.main()) && /class="si-p g" data-act="lic-signin" data-v="google"/.test(p.main()) && !/class="si-p ms"/.test(p.main());
+    }
+    /* Account's store line holds the same button, and takes the same rule. */
+    for (const [name, offered] of [["account", ["microsoft"]], ["account pinned away", ["google"]]]) {
+      const p = pageFor(Object.assign({}, LIC_STOPPED_OTHER, { signIn: offered, store: { line: "signin" } }), { source });
+      p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
+      const card = p.get("settingsPageHtml")(), line = (/<div class="si-again">([\s\S]*?)<\/button>/.exec(card) || [""])[0];
+      parts[name] = offered[0] === "microsoft" ? /data-v="microsoft"[^>]*>Sign in again</.test(line) : /data-v="google"/.test(line) && !/data-v="microsoft"/.test(line);
+    }
+    ck(Object.values(parts).every(Boolean), "dw12 where Check now asks for the sign-in again, the door's row holds the button that starts it, or, the policy no longer offering that provider, the offered ones are drawn: " + JSON.stringify(parts));
+  });
+
   await leg("dw8", async () => {
     const p = pageFor(LIC_NONE, { source });
     const hasPaidWaits = !!p.get("paidWaits") || !!p.get("paidHtml") || !!p.get("teamTrialWanted");

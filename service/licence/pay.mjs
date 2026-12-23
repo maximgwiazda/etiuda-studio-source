@@ -110,6 +110,9 @@ const PAY_LISTED = Object.freeze(["refund-one-source", "refund-part", "zero-tota
 
 const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+/** The day a paid licence's end `ms` was paid to, YYYY-MM-DD: its days of grace before it. Every writer of a paid end puts them there, a payment
+ *  here and an invoice or a released payment in scripts/attach-seats.mjs, so nothing is kept beside it. For words alone: the end is what stops. */
+const paidDayOf = ms => dayOf(ms - GRACE_DAYS * DAY);
 const retry = why => Object.assign(new Error("retry: " + why), { retry: true });
 const reply = (status, obj) => new Response(JSON.stringify(obj), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -766,7 +769,7 @@ function makePayRoute(o) {
  *          a second checkout, which it holds "second-subscription". `portal` is where that change is made, the provider's own customer
  *          portal as the deployment configures it (pay-stripe.mjs stripePortal), absent where none is and for an owner the ownership passed to
  *          (owner/take, a request, a transfer) who is not the subscription's payer, who is told `previousOwner: true` and `until`, the licence's
- *          paid date (ms), instead. The payer it passed from, owning no paying licence now, is told {provider, portal, formerOwner: true} while the
+ *          end (ms), and `paidDay`, the day it is paid to, instead. The payer it passed from, owning no paying licence now, is told {provider, portal, formerOwner: true} while the
  *          subscription goes on and the portal, the one way to end it, is there.
  *   held   [{kind, provider, at}], newest first, at most BUYER_HELD_MAX: a payment the route holds naming this person (its row's person,
  *          eventStatement), newest per subscription, within HELD_SHOWN_DAYS and not yet settled, settled meaning a later refund of that
@@ -796,7 +799,7 @@ async function buyerFacts(db, person, now, portals) {
        account, and pointed at no portal; any other owner, one the operator attached included, keeps the portal. */
     const own = r.payer === person || !r.took; /* plant:buyer-payer-portal */
     const portal = own && portals && typeof portals[r.provider] === "string" ? portals[r.provider] : null;
-    pays.team = Object.assign({ provider: r.provider }, portal ? { portal } : {}, own ? {} : { previousOwner: true, until: r.until }); /* plant:buyer-previous-owner */
+    pays.team = Object.assign({ provider: r.provider }, portal ? { portal } : {}, own ? {} : { previousOwner: true, until: r.until, paidDay: paidDayOf(r.until) }); /* plant:buyer-previous-owner */
   }
   /* The payer the ownership passed from, still charged: the portal is theirs until they end the subscription, a refund of the licence or not. */
   if (!pays.team) for (const r of (await db.prepare("SELECT s.provider AS provider FROM pay_subs s JOIN licences l ON l.id = s.licence WHERE s.person = ?1 AND l.owner IS NOT ?1 AND " + payingWhere("s")
@@ -823,5 +826,5 @@ async function buyerFacts(db, person, now, portals) {
   return Object.assign(Object.keys(pays).length ? { pays } : {}, held.length ? { held: held.slice(0, BUYER_HELD_MAX) } : {});
 }
 
-export { makePayRoute, inForceCol, inForceOf, providersOn, hmacHolds, joined, SIGNATURE_WINDOW_S, PAY_BODY_MAX, GRACE_DAYS, PAY_TIMEOUT_MS, PAY_KINDS, ORG_DEFAULT,
+export { makePayRoute, inForceCol, inForceOf, providersOn, hmacHolds, joined, SIGNATURE_WINDOW_S, PAY_BODY_MAX, GRACE_DAYS, paidDayOf, PAY_TIMEOUT_MS, PAY_KINDS, ORG_DEFAULT,
   PAY_LISTED, buyerFacts, payingWhere, HELD_SHOWN_DAYS, PENDING_MS };

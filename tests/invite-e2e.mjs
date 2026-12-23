@@ -400,10 +400,10 @@ const signHex = (who, bytes) => crypto.sign(null, Buffer.from(bytes), who.privat
 function person(kind, word, address) {
   const who = Object.assign(keyPair(true), { box: boxPair() });
   const sub = word + "-" + hex(4), oid = crypto.randomUUID();
-  /* Vouched: a Google account whose address Google verifies (email_verified true, no hosted domain). Unvouched: a personal Microsoft
+  /* Vouched: a Google account whose address Google vouches (email_verified true, at the domain it names as the account's company, hd). Unvouched: a personal Microsoft
      account, whose address the service treats as unvouched whatever the token says (by, board 1017 ruling). */
   const token = (nonce) => kind === "v"
-    ? idToken("google", { sub, nonce }, { name: "Orla Vance", email: address, email_verified: true })
+    ? idToken("google", { sub, nonce }, { name: "Orla Vance", email: address, email_verified: true, hd: address.split("@")[1] })
     : idToken("microsoft", { tid: CONSUMERS, sub, oid, nonce }, { name: "Teodor Brask", preferred_username: address, email: address });
   return { kind, word, address, who, provider: kind === "v" ? "google" : "microsoft", token, held: new Map(), answers: [] };
 }

@@ -40,8 +40,8 @@
  * end has passed, its seats to nothing, so they are not subtracted from the new counts. A live subscription, and a cancelled
  * one still inside its paid time, are left as they are. Where the organisation holds no paid licence, a new one admits it, with the order's counts and
  * dates (a year from today where none are named). An invoice's licence stands GRACE_DAYS (pay.mjs) past the day it is paid to, updates
- * included, as one paid by card does: the licence holds, and every program shows, the end of the grace, so --paid-until and --updates-until are
- * the invoice's own days, never the ones a program shows. A held payment released here has the same. Either way the licence admits its owner too. --seats counts people: one seat
+ * included, as one paid by card does: the licence holds the end of the grace, and the programs show the days before it (pay.mjs paidDayOf), so
+ * --paid-until and --updates-until are the invoice's own days, as the programs show them, and a day ends when it ends in Warsaw. A held payment released here has the same. Either way the licence admits its owner too. --seats counts people: one seat
  * serves a person's desk and Studio alike, and leading a team is a role, not a seat. --allow-personal writes the provider's personal accounts into the licence's admits as
  * before, which no route reads since desks sign in themselves: a lead admits a personal account by its code (person/admit).
  *
@@ -215,6 +215,15 @@ export function checkArgs(o) {
 
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
 const GRACE = GRACE_DAYS * DAY;
+/** The last instant of `day` in Warsaw, where a day named by hand ends: an hour or two before UTC's, so the end is that same day read there and in
+ *  UTC, and the grace before it is the day paid to (pay.mjs paidDayOf) whatever the clocks did between. No change of the clocks falls at midnight. */
+const dayEnd = day => {
+  const next = Date.parse(day + "T00:00:00Z") + DAY, two = next - 2 * 3600000;
+  const summer = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" }).format(two) === "00";
+  return (summer ? two : next - 3600000) - 1;
+};
+/** The day the grace of a day named ends on. */
+const graceDay = day => dayOf(Date.parse(day + "T00:00:00Z") + GRACE);
 /** The operator's line on both days: the one the order is paid to and the one its grace ends on. The SQL alone knows a standing licence's own. */
 function daysSaid(o, at) {
   const both = ms => dayOf(ms) + ", in use until " + dayOf(ms + GRACE) + " with " + GRACE_DAYS + " days of grace";
@@ -236,16 +245,16 @@ export async function makeAttachSql(o, now) {
   const tag = (o.paddleSub !== undefined ? (o.payProvider === "stripe" ? "stripe:" : "paddle:") : "") + "attach:" + (o.order !== undefined ? o.order : crypto.randomBytes(12).toString("hex")); /* plant:attach-release-key */
   const run = o.run !== undefined ? String(o.run) : crypto.randomBytes(12).toString("hex");
   const name = o.org.trim();
-  /* The order's dates: the end of the day named, or a year from now for a new licence, each with the days of grace. */
-  const paidNamed = o.paidUntil !== undefined ? Date.parse(o.paidUntil + "T00:00:00Z") + DAY - 1 + GRACE : null;
+  /* The order's dates: the end of the day named, in Warsaw, or a year from now for a new licence, each with the days of grace. */
+  const paidNamed = o.paidUntil !== undefined ? dayEnd(graceDay(o.paidUntil)) : null;
   const updDay = o.updatesUntil !== undefined ? o.updatesUntil : o.renew ? o.paidUntil : undefined;
-  const updNamed = updDay !== undefined ? dayOf(Date.parse(updDay + "T00:00:00Z") + GRACE) : null;
+  const updNamed = updDay !== undefined ? graceDay(updDay) : null;
   /* The provider's own period end and the days of grace: the subscription's paid end, which the licence's dates never decide. From the start of the
-     day named, never its end: the provider's own hour is later, and a row past it would take a rise inside the period for an earlier one's. A held payment's
+     day named, in UTC, which is that day in Warsaw too, never its end: the provider's own hour is later, and a row past it would take a rise inside the period for an earlier one's. A held payment's
      attach requires it (checkArgs), so the licence's end is never copied in its place. */
   const periodNamed = o.payPeriodEnd !== undefined ? Date.parse(o.payPeriodEnd + "T00:00:00Z") + GRACE : null;
   /* A fresh licence for a released payment ends with the period that payment paid, never a year on, where no --paid-until names its end. */
-  const newPaid = paidNamed !== null ? paidNamed : periodNamed !== null ? periodNamed + DAY - 1 : at + YEAR + GRACE; /* plant:attach-fresh-period-end */
+  const newPaid = paidNamed !== null ? paidNamed : periodNamed !== null ? dayEnd(graceDay(o.payPeriodEnd)) : at + YEAR + GRACE; /* plant:attach-fresh-period-end */
   const newUpd = updNamed !== null ? updNamed : dayOf(at + YEAR + GRACE);
   const raisedPaid = q => (paidNamed !== null ? "MAX(paid_until, " + q(paidNamed) + ")" : "paid_until");
   const raisedUpd = q => (updNamed !== null ? "MAX(updates_until, " + q(updNamed) + ")" : "updates_until");

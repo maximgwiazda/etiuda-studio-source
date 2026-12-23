@@ -466,7 +466,7 @@ async function runSuite(o, ck) {
     const m = o.main;
     const facts = {
       check: [s1, s2, s3].every((s) => s && s.signinNoLicence === undefined) && s3.by === "signin",
-      refusal: /if \(!a \|\| a\.ok !== true\) \{\n {4}if \(way === "signin"\) keepRefused\(a, C\);/.test(m)
+      refusal: /if \(!a \|\| a\.ok !== true\) \{\n {4}if \(way === "signin" && !apart\) keepRefused\(a, C\);/.test(m)
         && /const st = readServiceState\(\), kept = BUY\.noLicenceKept\(a\);/.test(m)
         && /if \(kept\) next\.signinNoLicence = kept; else delete next\.signinNoLicence;/.test(m),
       success: /\n {2}delete next\.signinNoLicence;\n(?: {2}delete next\.\w+;\n)* {2}if \(way === "signin"\) \{/.test(m),
@@ -601,6 +601,60 @@ async function runSuite(o, ck) {
     ck(["kept", "at", "view", "none", "en", "pl", "seatless"].every((k) => parts[k] === true), "sbuy17 the payer whose licence passed to another owner keeps the way to the subscription, in Account and"
       + " wherever Buy goes, told that it goes on, and with no portal keeps Buy, EN and PL: " + JSON.stringify(parts));
   });
+
+  /* THE DAY A LICENCE IS PAID TO, sent beside its end (service/licence/core.mjs paidDays): while it runs, that day alone; once it has passed, the
+     one sentence with the end, for both programs to whoever owns or administers the licence and for Studio to anybody else. */
+  await leg("sbuy18", async () => {
+    const two = (n) => String(n).padStart(2, "0"), iso = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
+    const DAY = 86400000, now = Date.now(), REF = "cd".repeat(16), END = now + 9 * DAY, ran = iso(now - 5 * DAY), runs = iso(now + 4 * DAY), today = iso(now);
+    const parts = {};
+    /* Kept from a sign-in's or a check's answer, the updates' day with it, and handed to the page by the shell; an answer naming no such day keeps today's. */
+    const ans = (o) => Object.assign({ ok: true, ref: REF, owner: false, licence: { kind: "etiuda-studio-license", org: "North Quay", seats: 2, updatesUntil: "2027-07-14", paidUntil: END } }, o);
+    const st1 = C.keepWho({ by: "signin" }, ans({ paidDay: ran, updatesDay: "2027-06-30" })), st0 = C.keepWho({ by: "signin" }, ans({}));
+    const odd = C.keepWho({ by: "signin" }, ans({ paidDay: "soon", updatesDay: 7 })).licenceShown;
+    const fn = (head) => { const at = o.main.indexOf("\n" + head); return at < 0 ? "" : o.main.slice(at + 1, o.main.indexOf("\n}\n", at) + 2); };
+    const shown = new Function("path", "dayOf", fn("function licenceShown(") + "\nreturn licenceShown;")(path, (ms) => new Date(ms).toISOString().slice(0, 10));
+    const view = (st, more) => shown({ status: "none" }, Object.assign({}, st, more), true, now, "");
+    const adminOf = (licence) => [{ licence, name: "North Quay", role: "coadmin", held: 1, of: 2 }];
+    const v1 = view(st1), v0 = view(st0);
+    parts.kept = v1.paidDay === ran && v1.paidUntil === END && v1.updatesUntil === "2027-06-30" && v1.administered === false
+      && view(st1, { signinOwner: true }).administered === true && view(st1, { signinAdministers: adminOf(REF) }).administered === true
+      && view(st1, { signinAdministers: adminOf("ab".repeat(16)) }).administered === false
+      && !("paidDay" in v0) && v0.updatesUntil === "2027-07-14" && odd.updatesUntil === "2027-07-14" && !("paidDay" in odd);
+    const prev = { provider: "stripe", previousOwner: true, until: END, paidDay: ran };
+    const buy = C.keepWho({ by: "signin" }, { ok: true, pays: { team: prev } }).signinBuy, bv = buy && B.buyView({ by: "signin", signinCode: CODE, signinBuy: buy }, ORIGIN, false);
+    parts.buy = !!buy && buy.pays.paidDay === ran && !!bv && bv.pays.paidDay === ran
+      && !("paidDay" in C.keepWho({ by: "signin" }, { ok: true, pays: { team: Object.assign({}, prev, { paidDay: "soon" }) } }).signinBuy.pays);
+    const card = C.adminCard({ org: "North Quay", seats: { held: 1, of: 2 }, waiting: 0, paidUntil: iso(END), updatesUntil: "2027-07-14", paidDay: ran, updatesDay: "2027-06-30" });
+    parts.card = !!card && card.paidDay === ran && card.updatesDay === "2027-06-30";
+    for (const lang of ["en", "pl"]) {
+      const pl = lang === "pl", d = (day) => dayWords(day, pl), end = d(iso(END));
+      const both = pl ? "Opłacony czas minął. Bez odnowienia licencji Etiuda Desk i\u00a0Etiuda Studio działają do " + end + "." : "The paid time has ended. Without a renewal, Etiuda Desk and Etiuda Studio work until " + end + ".";
+      const one = pl ? "Opłacony czas minął. Bez odnowienia licencji Etiuda Studio działa do " + end + "." : "The paid time has ended. Without a renewal, Etiuda Studio works until " + end + ".";
+      const over = both.split(". ")[0];
+      /* The sentence's own no-break spaces are kept in the page; plain() folds them as it folds any space. */
+      const has = (h, s) => plain(h).indexOf(plain(s)) >= 0;
+      const lic = (paidDay, administered, paidUntil) => Object.assign({}, LIC_PAID, { licence: Object.assign({}, LIC_PAID.licence, { paidDay, paidUntil: paidUntil || END, administered }) });
+      const rows = (l, b) => pageFor(l, b, { lang, source: o.app }).rows();
+      const P = (paidDay) => ({ offer: false, pays: Object.assign({}, VIEW.previous.pays, { until: END, paidDay }), held: null });
+      const own = rows(lic(ran, true)), member = rows(lic(ran, false)), before = rows(lic(today, true)), past = rows(lic(ran, true, now - 1));
+      const prevRuns = rows(lic(runs, true), P(runs)), prevOver = rows(lic(ran, true), P(ran)), prevAlone = rows(LIC_PAID, P(ran));
+      const line = (day) => sub(WORDS.previous[lang], { DATE: d(day) });
+      const admin = (c) => { const p = pageFor(Object.assign({}, LIC_OUT, { by: "admin", provider: "microsoft", admin: Object.assign({ provider: "microsoft", org: "North Quay", seats: { held: 1, of: 2 }, waiting: 0 }, c) }), undefined, { lang, source: o.app });
+        p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
+        const html = p.get("settingsPageHtml")();
+        return ["lic-seats", "lic-paid", "lic-updates"].map((k) => plain(rowOf(html, k))); };
+      const a0 = admin({ paidUntil: iso(END), updatesUntil: iso(END), paidDay: runs, updatesDay: runs }), a1 = admin({ paidUntil: iso(END), updatesUntil: iso(END), paidDay: ran, updatesDay: ran }), aOld = admin({ paidUntil: iso(END), updatesUntil: iso(END) });
+      const seen = { own: has(own, both), member: has(member, one) && !has(member, "Etiuda Desk"), before: !has(before, over) && !has(before, end), past: !has(past, over),
+        prevRuns: has(prevRuns, line(runs)) && !has(prevRuns, end), prevOver: plain(prevOver).split(over).length === 2 && !has(prevOver, d(ran)), prevAlone: has(rowOf(prevAlone, "buy"), both),
+        admin: a0[1].indexOf(d(runs)) >= 0 && a0[2].indexOf(d(runs)) >= 0 && a0.every((r) => r.indexOf(end) < 0) && a1[1].indexOf(plain(both)) >= 0 && a1[1].indexOf(d(ran)) >= 0,
+        adminOld: aOld[1].indexOf(end) >= 0 && aOld[1].indexOf(over) < 0 };
+      parts[lang] = Object.values(seen).every(Boolean);
+      if (!parts[lang]) parts[lang + "Seen"] = Object.assign({}, seen, { ownText: plain(own).slice(0, 500), prevText: plain(prevOver).slice(0, 500), a1 });
+    }
+    ck(["kept", "buy", "card", "en", "pl"].every((k) => parts[k] === true), "sbuy18 the day a licence is paid to: kept from the answers and told to the page; named alone while it runs, on the previous owner's line and"
+      + " the administrator's card too; once passed, the sentence of the end, said once, for both programs to who administers the licence and for Studio to anybody else; as before where none is sent, EN and PL: " + JSON.stringify(parts));
+  });
 }
 
 /* Each plant: the file it changes, the text and its replacement, and the legs it must turn red. */
@@ -698,9 +752,9 @@ const PLANTS = [
   { mark: "lab-order", file: "lab", from: "  if (given(\"order\") && (typeof d.order !== \"string\" || !BUY_ORDER_ORIGIN.test(d.order))) return { refused: \"the order origin is not https on etiuda.dev with no path\" }; /* plant:lab-order */",
     to: "  /* plant:lab-order */", reds: ["sbuy8"] },
   /* An owner who is not the subscription's payer (sbuy16): kept with the date and no portal, told to the page, and its line drawn. */
-  { mark: "buy-previous-owner", file: "buy", from: "if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until } : {}); /* plant:buy-previous-owner */", to: "if (false) return null; /* plant:buy-previous-owner */", reds: ["sbuy16"] },
-  { mark: "buy-view-previous", file: "buy", from: "if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until }); /* plant:buy-view-previous */", to: "void 0; /* plant:buy-view-previous */", reds: ["sbuy16"] },
-  { mark: "buy-previous-owner-line", file: "app", from: "if (b.pays && b.pays.previousOwner) return { line: T(\"The licence is paid until {DATE}, on the previous owner's account.\", { DATE: payDay(b.pays.until) }), btn: \"\" }; /* plant:buy-previous-owner-line */", to: "void 0; /* plant:buy-previous-owner-line */", reds: ["sbuy16"] },
+  { mark: "buy-previous-owner", file: "buy", from: "if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until, ...paidDayOf(p) } : {}); /* plant:buy-previous-owner */", to: "if (false) return null; /* plant:buy-previous-owner */", reds: ["sbuy16"] },
+  { mark: "buy-view-previous", file: "buy", from: "if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until, ...paidDayOf(pays) }); /* plant:buy-view-previous */", to: "void 0; /* plant:buy-view-previous */", reds: ["sbuy16"] },
+  { mark: "buy-previous-owner-line", file: "app", from: "if (b.pays && b.pays.previousOwner) return { line: paidOver(", to: "if (false) return { line: paidOver(", reds: ["sbuy16"] },
 ];
 
 async function main() {
@@ -745,8 +799,8 @@ async function main() {
   }
   dropScratch(SCRATCH, "studio-buy-path");
   const skipped = off ? 1 : 0;
-  /* EXPECTED: the fifteen legs, one check per plant and the unchanged files. */
-  const EXPECTED = 16 + PLANTS.length + 1;
+  /* EXPECTED: the legs, one check per plant and the unchanged files. */
+  const EXPECTED = 17 + PLANTS.length + 1;
   if (asserted + skipped !== EXPECTED) check(false, "the count: " + (asserted + skipped) + " checks, " + EXPECTED + " expected");
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + "\n");
   process.stdout.write("studio-buy-path  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");

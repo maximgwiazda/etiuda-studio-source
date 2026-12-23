@@ -7328,6 +7328,7 @@ await leg("si148", async () => {
    signinRemoved beside the ask, so Account says why in place of the renewal's line. Never a generic refusal. ----------------------------- */
 await leg("si157", async () => {
   const HEAD = "An administrator has removed you from this licence.", LINE = "To work on it again, ask them to add you back.";
+  const WAITS = "An invitation is waiting for you. To accept it, sign in to Etiuda Desk with this account.";
   const UI = path.join("ui", "settings-and-signin.js");
   const run = async (root) => {
     const CC = await import(pathToFileURL(path.join(root, "src", "licence-client.mjs")).href);
@@ -7341,15 +7342,20 @@ await leg("si157", async () => {
     const mainText = fs.readFileSync(path.join(root, "shell", "main.js"), "utf8");
     const frame = (/"signin-removed": "([^"]*)"/.exec(mainText) || [])[1] || "";
     const source = Object.assign({ "ui/app.js": APP }, { "ui/settings-and-signin.js": fs.readFileSync(path.join(root, UI), "utf8") });
-    const door = async (lang) => {
-      const d = await studio(HELD0, { lang, source, api: { licenceSignIn: () => Promise.resolve({ error: "x", said: { frame: frame || "x", vars: {}, why: at } }) } });
+    /* With an invitation waiting, the refusal is its own reason and says where the invitation is accepted. */
+    const waits = async () => ({ status: 403, bytes: Buffer.from(JSON.stringify({ ok: false, reason: "removed", invited: [{ licence: "ab".repeat(16) }] })) });
+    const atWaits = (await CC.signIn(waits, open, "microsoft", jwt({ sub: "x" }), NOW, "ab".repeat(32))).reason;
+    const frameWaits = (/"signin-removed-invited": "([^"]*)"/.exec(mainText) || [])[1] || "";
+    const door = async (lang, why = at) => {
+      const d = await studio(HELD0, { lang, source, api: { licenceSignIn: () => Promise.resolve({ error: "x", said: { frame: frame || "x", vars: {}, why } }) } });
       await d.press("lic-signin", { "data-v": "microsoft" });
       const m = /<p class="lede" data-signin-fact>([^<]*)<\/p>/.exec(d.main());
       return m ? plainText(m[1]).trim() : "";
     };
-    const en = await door("en"), pl = await door("pl");
-    return { client: at === "signin-removed", renewal: !!lapsed && !!lapsed.state && lapsed.state.signinRemoved === true && lapsed.state.signinAsk === true,
-      shell: frame === HEAD + " " + LINE && !!tableSaid(frame).pl, drawn: en === HEAD + " " + LINE, polish: pl === tableSaid(HEAD).pl + " " + tableSaid(LINE).pl && pl !== en };
+    const en = await door("en"), pl = await door("pl"), enWaits = await door("en", atWaits), plWaits = await door("pl", atWaits);
+    return { client: at === "signin-removed", invited: atWaits === "signin-removed-invited" && frameWaits === HEAD + " " + WAITS && !!tableSaid(frameWaits).pl
+        && enWaits === frameWaits && plWaits === plainText(tableSaid(HEAD).pl + " " + tableSaid(WAITS).pl), renewal: !!lapsed && !!lapsed.state && lapsed.state.signinRemoved === true && lapsed.state.signinAsk === true,
+      shell: frame === HEAD + " " + LINE && !!tableSaid(frame).pl, drawn: en === HEAD + " " + LINE, polish: pl === plainText(tableSaid(HEAD).pl + " " + tableSaid(LINE).pl) && pl !== en };
   };
   const real = await run(ROOT);
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -7364,7 +7370,7 @@ await leg("si157", async () => {
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
   check(Object.values(parts).every(Boolean), "si157 the service's \"removed\" at a sign-in is the client's signin-removed, said by the shell and the door in its own"
-    + " words, English and Polish, and at a lapsed renewal kept as signinRemoved beside the ask: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
+    + " words, English and Polish, with an invitation waiting said to be accepted in Etiuda Desk, and at a lapsed renewal kept as signinRemoved beside the ask: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
     + " " + JSON.stringify(planted));
 });
 

@@ -26,7 +26,7 @@ export function aiShellSection({ root, scratch, chosen, Studio, policyFn, mainOv
   const box = {
     console, Buffer, Date, JSON, Object, Array, String, Number, Promise, URL, process,
     ROOT, path, fs,
-    require: (p) => (/ai-policy\.cjs$/.test(String(p)) ? { aiPolicyText: () => (typeof policyFn === "function" ? policyFn() : "") } : requireHere(p)),
+    require: (p) => (/ai-policy\.cjs$/.test(String(p)) ? { aiPolicyText: () => (typeof policyFn === "function" ? policyFn() : ""), aiPolicyUnread: () => "" } : requireHere(p)),
     lazy: (file) => { let m = null; return async () => m || (m = await import(pathToFileURL(path.join(ROOT, "src", file)).href)); },
     app: { getPath: () => userData },
     ...requireHere(path.join(ROOT, "src", "whole-write.cjs")), /* whole: the section names its readers as well as its writer */

@@ -1955,6 +1955,8 @@ answer("studio:host", async () => ({
   savedNewer: await savedNewerNow(),
   /* An unfinished reset, said at this start. Null when nothing is waiting on the person. */
   resetUnfinished: resetNotice,
+  /* A change of account a held file stopped at this start, said with Try again. */
+  switchUnmade: switchWaiting(),
   recentCleared: readStore().recentCleared || null,
   loginItem: loginItemStateNow(),
   quitOnClose: readQuitOnClose(),
@@ -6114,6 +6116,8 @@ const LICENCE_SAID = {
   /* A person removed from the licence by its owner or a co-administrator (the service's "removed"): at their own sign-in, and at a
      team leader's invitation or confirmation of them. The designer's words. */
   "signin-removed": "An administrator has removed you from this licence. To work on it again, ask them to add you back.",
+  /* The same at their own sign-in, with an invitation waiting for them. */
+  "signin-removed-invited": "An administrator has removed you from this licence. An invitation is waiting for you. To accept it, sign in to Etiuda Desk with this account.",
   removed: "An administrator has removed this person from the licence, so only an administrator can add them back.",
   /* An address of a pasted list that an administrator removed from the licence: the designer's words; asked alone, the invitation adds the person back. */
   "removed-listed": "Removed from the licence earlier, so not invited. To add this person back, invite this address on its own.",
@@ -6186,8 +6190,8 @@ const LICENCE_SAID = {
 };
 const licenceSaid = (reason) => LICENCE_SAID[reason] || LICENCE_SAID.unreached;
 /* The codes the Administration tab's acts tell in their own words. Every other page keeps what it said for them before, the sentence for no answer:
-   its acts were not read against these words (licenceSaidElse). */
-const ADMIN_CODES = new Set(["owner", "no-seat", "not-coadmin", "trial", "no-transfer", "no-team", "not-leader", "no-leader", "moving", "same", "moved", "signin", "unavailable", "fault", "present", "asked", "transfer", "unreachable"]);
+   its acts were not read against these words (licenceSaidElse), but for "signin", true of any act. */
+const ADMIN_CODES = new Set(["owner", "no-seat", "not-coadmin", "trial", "no-transfer", "no-team", "not-leader", "no-leader", "moving", "same", "moved", "unavailable", "fault", "present", "asked", "transfer", "unreachable"]);
 /** A refusal of an act of the Administration tab. A fault, or an answer that never came, leaves it not known whether the service made the act:
  *  the sentence says so and `said.why` is "unknown", which the page answers by reading its lists again. Any other reason has its own sentence, or the
  *  general one, and is its own `why`. */
@@ -6637,6 +6641,8 @@ async function licenceNow() {
     /* A team's relay refused this Studio's seat (a licence that follows Entra): "removed" where the service found no role, else "renew". */
     relaySeat: st.by === "signin" && relaySeatRefused.size ? (st.signinNoRole === true ? "removed" : "renew") : "",
     orgDesks: ownerHere(st) && typeof st.orgDesks === "boolean" ? st.orgDesks : null,
+    /* Whether the account signed in belongs to a company's Microsoft directory, which may hold guests. */
+    signinDirectory: st.by === "signin" && st.provider === "microsoft" && typeof st.signinOrg === "string" && st.signinOrg !== "" && st.signinOrg !== "personal",
     orgDesksAsk: ownerHere(st) && typeof st.orgDesks === "boolean" && !!st.licenceRef
       && st.orgDesksAsked !== st.licenceRef, /* plant:t-ask-once */
     /* Whether this system's store seals for real (vault.available); where it does not, no sign-in is kept and Account says so. */
@@ -6645,7 +6651,7 @@ async function licenceNow() {
     hasKey: !!lead,
     signing: await signingNow(),
     relayTeams: (await relayLapses()).teams, /* plant:g2s-cover */
-    ...managedShown(), ...(policyWaits() ? { buy: null } : {}),
+    ...managedShown(), ...(policyWaits() ? { buy: null } : {}), ...policyUnreadShown(),
   };
 }
 /* THE LICENCE AS THE COVER SAYS IT (the lead engineer's pass, on the ruling): a licence the root signed by hand, from its
@@ -6665,7 +6671,10 @@ function licenceShown(lic, st, seated, now, why) {
   const trial = (over) => ({ until: dayOf(ends), ends, over, signed: true });
   if (seated) {
     if (ends !== null) return plain({ status: "trial", trial: trial(false) });
-    return plain({ status: "active", org: s && s.org, seats: s && s.seats, devicesEach: s && s.seats ? 3 : null, updatesUntil: s && s.updatesUntil });
+    /* The day it is paid to, its end and whether this person administers it, for the one sentence said between the two. */
+    const paid = s && typeof s.paidDay === "string" && Number.isSafeInteger(s.paidUntil) ? { paidDay: s.paidDay, paidUntil: s.paidUntil, administered: st.signinOwner === true
+      || (Array.isArray(st.signinAdministers) && st.signinAdministers.some((x) => !!x && !!st.licenceRef && x.licence === st.licenceRef)) } : {};
+    return Object.assign(plain({ status: "active", org: s && s.org, seats: s && s.seats, devicesEach: s && s.seats ? 3 : null, updatesUntil: s && s.updatesUntil }), paid);
   }
   if (ends !== null && ends <= now) return plain({ status: "trial-ended", paused: true, trial: trial(true) }); /* plant:shown-trial-ended */
   /* A paid licence the service said has ended (keepWho's signinEnded): said as a root-signed licence past its paid date is, "paid-ended". */
@@ -6681,7 +6690,8 @@ function adminNow(st) {
   const pool = (d) => ({ held: Number(d && d.held) || 0, of: Number(d && d.of) || 0 });
   return { provider: typeof st.provider === "string" ? st.provider : "", org: typeof c.org === "string" ? c.org : "",
     seats: pool(c.seats), waiting: Number(c.waiting) || 0, /* plant:admin-now-one */
-    paidUntil: typeof c.paidUntil === "string" ? c.paidUntil : null, updatesUntil: typeof c.updatesUntil === "string" ? c.updatesUntil : null };
+    paidUntil: typeof c.paidUntil === "string" ? c.paidUntil : null, updatesUntil: typeof c.updatesUntil === "string" ? c.updatesUntil : null,
+    ...(typeof c.paidDay === "string" ? { paidDay: c.paidDay } : {}), ...(typeof c.updatesDay === "string" ? { updatesDay: c.updatesDay } : {}) };
 }
 /** A refused sign-in, for Buy (board 1020): where the service refused "no-licence", the code its answer carried, kept as signinNoLicence
  *  (src/buy-path.cjs noLicenceKept), and what the answer tells of a request for an ownership; any other refusal drops what an earlier one left. Nothing is written where there is nothing to keep
@@ -6698,13 +6708,13 @@ function keepRefused(a, C) {
 /** One act of the lead's: `way` "signin", `act(open, now)` the client's call. Kept only what is judged; the record of the
  *  activation follows it. `sealed` is a function answering the refresh token's seal once the act has run, and `provider` the
  *  sign-in's provider. */
-async function licenceAct(way, act, sealed, provider) {
+async function licenceAct(way, act, sealed, provider, apart) {
   const R = await refusal(), C = await licenceClient();
   const now = Date.now();
   let open = await signInKeyFirst(R);
   const a = await act(C, open, now);
   if (!a || a.ok !== true) {
-    if (way === "signin") keepRefused(a, C);
+    if (way === "signin" && !apart) keepRefused(a, C);
     /* The reason rides with the sentence, so the sign-in's door can make the fact its heading and mark the step it stopped at. */
     const refused = R.refuse(licenceSaidElse(a && a.reason));
     refused.said.why = String((a && a.reason) || "unreached");
@@ -6905,7 +6915,7 @@ async function signInIo(sender) {
     listen: async (pageFor, ends, clean) => { const loop = await wire.identityListen(pageFor, ends, clean); signInLoop = loop; return loop; },
     openPage: (url) => { signInLinkTo(sender, url); return openSignInPage(url); },
     /* Unread, a renewal reaches no provider: it reads as not reached and the sign-in is kept. */
-    tokenAsk: (...a) => (policyWaits() ? Promise.reject(new Error("the policy is unread")) : wire.identityRequest(...a)),
+    tokenAsk: (...a) => (policyShuts() ? Promise.reject(new Error("the policy is unread")) : wire.identityRequest(...a)),
     ask: wire.licenceRequest,
     picture: wire.identityPicture,
     seal: (token) => C.sealRefresh(vault, token),
@@ -6933,7 +6943,7 @@ answer("studio:licence-signin", async (e, id) => guard(async () => signInAsked(e
    `kept` is called the moment it has been taken. */
 async function signInAsked(e, id, under) {
   const C = await licenceClient(), R = await refusal();
-  await policyKnown(R);
+  await policyKnown(R, true);
   const provider = C.providerOf(String(id == null ? "" : id).slice(0, 40));
   if (!provider && C.signInPreview(SIGNIN_PREVIEW_ASKED) && C.SIGN_IN_PROVIDERS.some((p) => p.id === String(id))) {
     const no = R.refuse(licenceSaid("signin-preview"));
@@ -6959,9 +6969,8 @@ async function signInAsked(e, id, under) {
       throw signInOtherNo(R);
     }
     if (shut) {
-      if (person !== workOwner()) throw signInOtherNo(R);
-      await stillShut(R);
-      return { open: shut, home: "" };
+      if (person === workOwner()) { await stillShut(R); return { open: shut, home: "" }; }
+      if (!apart) throw signInOtherNo(R);
     }
     const k = await signInKeyFor(person);
     return k && k.open ? Object.assign({}, k, { open: await withComputer(k.open, k.home || app.getPath("userData")) }) : k;
@@ -6972,8 +6981,12 @@ async function signInAsked(e, id, under) {
   const st0 = readServiceState();
   /* A sign-in ended from elsewhere (signinOut) holds nobody, as after Sign out; a lapse, an ended licence and a service not reached hold still. */
   const held = st0.by === "signin" && !st0.signinOut && managedHere() && !sharedHere(); /* plant:mp-held-out */
-  const heldWho = held && typeof st0.signinWho === "string" ? st0.signinWho : "";
-  const same = managedHere() ? { who: heldWho, code: held && !heldWho && typeof st0.signinCode === "string" ? st0.signinCode : "" } : undefined;
+  /* An account the policy now refuses is not kept: the one it allows is taken, as a change of account. */
+  const bound = held && !C.policyRefuses(st0.provider, st0.signinOrg); /* plant:mp-held-refused */
+  const heldWho = bound && typeof st0.signinWho === "string" ? st0.signinWho : "";
+  const same = managedHere() ? { who: heldWho, code: bound && !heldWho && typeof st0.signinCode === "string" ? st0.signinCode : "" } : undefined;
+  /* The account held here is one the policy refuses: this sign-in is another's, whose refusal is not kept in that account's state. */
+  const apart = held && !bound;
   /* The service's earlier "access-token" for this sign-in, which puts it on the managed path (src/licence-client.mjs managedScope). */
   const remembered = st0.by === "signin" && st0.signinAccess === true;
   /* Microsoft refused this computer's sign-in for the picture's scope within PICTURE_OFF_MS: asked without it (signInFlow askPicture). */
@@ -7003,7 +7016,7 @@ async function signInAsked(e, id, under) {
     if (under) kept.key = { open: mine, home: under.home, here: true };
     kept.computer = used;
     return r.answer;
-  }, () => kept, provider.id).then(async (v) => {
+  }, () => kept, provider.id, apart).then(async (v) => {
     /* A co-administrator with no seat lands as an administrator does: the sign-in received, no seat claimed. */
     const home = kept && kept.key ? kept.key.home : "", st = home ? bookRead(path.join(home, path.basename(serviceStateAt()))) : readServiceState();
     land(v && (st.by === "admin" || st.signinSeatless === true) ? "back" /* plant:signin-seatless-land */
@@ -7149,12 +7162,32 @@ async function signOutHere() {
 function asideMarked(who) {
   try { Kept.moveAtNextStart(path.resolve(app.getPath("userData")), who || Kept.UNOWNED, ""); return true; } catch { return false; } /* plant:kw-unowned */
 }
+/* A CHANGE OF ACCOUNT THAT A HELD FILE STOPPED at this start (src/kept-work.cjs): the person here stays and the other account's sign-in
+   waits in its own folder, so the page can ask for the same change again (studio:account-switch "again"). */
+let switchUnmade = null;
+/* Whether that change still has a sign-in waiting; with none, it is forgotten and not said again. */
+function switchWaiting() {
+  if (switchUnmade && !fs.existsSync(path.join(Kept.keptAt(app.getPath("userData"), switchUnmade.to), path.basename(serviceStateAt())))) switchUnmade = null;
+  return !!switchUnmade;
+}
+/* The move marked again and made as any switch is (switchGoes); false where that sign-in no longer waits. */
+function switchAgain() {
+  if (!switchWaiting()) return false;
+  const ud = app.getPath("userData"), { from, to } = switchUnmade, home = Kept.keptAt(ud, to);
+  Kept.moveAtNextStart(ud, from, to);
+  switchUnmade = null;
+  if (leadStoreMade) { leadStoreMade.rest(); workStoreMade.rest(); visitsStop(); }
+  accountSwitch = { home, landed: true };
+  switchGoes();
+  return true;
+}
 function workMoverOf(userDataDir) {
   const ud = path.resolve(userDataDir), at = path.join(ud, "studio.json");
   return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^(signing-key.*|lead-store-key\.unopened-\d+)\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
     state: [path.basename(serviceStateAt()), TOKEN_FILE],
     read: () => Saved.readWhole(at),
-    write: (next) => { Saved.writeSaved(at, next, writeWhole, app.getVersion() || Saved.studioVersion()); } });
+    write: (next) => { Saved.writeSaved(at, next, writeWhole, app.getVersion() || Saved.studioVersion()); },
+    refused: (from, to) => { switchUnmade = { from, to }; } });
 }
 /* The account `person` recorded with the work here, at a sign-in under the key here. Work that stood here with no account recorded, as an
    earlier Studio left it, becomes that of the account signed in as it signs out or, with nobody signed in, the first to sign in. */
@@ -7168,6 +7201,9 @@ function stateWaits(home, next) {
   const rest = Object.assign({}, next), token = typeof rest.refreshSealed === "string" ? rest.refreshSealed : "";
   delete rest.refreshSealed;
   mayWrite(path.join(home, path.basename(serviceStateAt())), next);
+  /* A sign-in newer than one put away or not made waits here now, and neither a Close nor the next start takes it. */
+  Kept.signinWaits(home);
+  if (switchUnmade && home === Kept.keptAt(app.getPath("userData"), switchUnmade.to)) switchUnmade = null;
   if (token) writeWhole(path.join(home, TOKEN_FILE), JSON.stringify({ refreshSealed: token }, null, 1) + "\n");
   else fs.rmSync(path.join(home, TOKEN_FILE), { force: true });
   writeWhole(path.join(home, path.basename(serviceStateAt())), JSON.stringify(rest, null, 1) + "\n");
@@ -7184,6 +7220,10 @@ async function signInMoves(home, provider, kept) {
   /* The switch is written before anything of the picture: neither a picture that throws nor a quit while it is waited for undoes it. */
   if (!Kept.ownerOf(home)) writeWhole(path.join(home, Kept.OWNER_NAME), Kept.ownerText(kept.account.person));
   Kept.moveAtNextStart(ud, workOwner() || Kept.UNOWNED, kept.account.person);
+  /* This change takes the place of one not made, whose sign-in ends unless it is the same account's, written anew. */
+  const unmade = switchUnmade;
+  switchUnmade = null;
+  if (unmade && unmade.to !== kept.account.person) signinWaitsGone(Kept.keptAt(ud, unmade.to));
   try { await signInMovesPicture(home, provider, kept); } catch { /* the picture is not the switch */ } /* plant:st-picture-move-apart */
   if (leadStoreMade) { leadStoreMade.rest(); workStoreMade.rest(); visitsStop(); } /* plant:sw-rest */
   const mine = accountSwitch = { home, landed: false };
@@ -7243,20 +7283,29 @@ async function switchGoes(letGo) {
   accountSwitch = null;
   relaunchAfterReset();
 }
+/* The sign-in waiting in the account folder `home` removed; that account's key and work stay (src/kept-work.cjs signinGone). */
+function signinWaitsGone(home) { Kept.signinGone(home, [path.basename(serviceStateAt()), TOKEN_FILE]); }
 /* A switch not made is dropped: who signed in goes from the other account's folder, whose key and work wait there as before, and the person
    here stays. The move's mark goes first: whatever fails after it, the next start changes nothing. */
 function switchDropped() {
-  const mine = accountSwitch;
-  if (!mine) return;
-  Kept.moveDropped(app.getPath("userData"));
-  for (const n of [path.basename(serviceStateAt()), TOKEN_FILE]) fs.rmSync(path.join(mine.home, n), { force: true });
-  accountSwitch = null;
+  const mine = accountSwitch, unmade = switchUnmade, ud = app.getPath("userData");
+  if (!mine && !unmade) return;
+  Kept.moveDropped(ud);
+  for (const home of [mine && mine.home, unmade && Kept.keptAt(ud, unmade.to)]) if (home) signinWaitsGone(home);
+  accountSwitch = switchUnmade = null;
 }
 /* The page's word on a switch that waits: "go" once its editors may be let go, or "now" without waiting for a save, answered `went` false where no switch was left to
    make, or "stay", nothing of the person here changed. */
 answer("studio:account-switch", async (e, act) => guard(async () => {
   if (act === "go" || act === "now") { const went = !!accountSwitch; if (went && act === "now") accountSwitch.now = true; switchGoes(true); return Object.assign({}, await licenceNow(), { went }); } /* plant:sw-go */
   if (act === "stay" && accountSwitch) { switchDropped(); leadStoreLook(false); } /* plant:sw-stay */
+  /* With the move's mark still standing the change is pending, and its sign-in is left to it. */
+  if (act === "close" && switchUnmade) {
+    const ud = app.getPath("userData");
+    if (!fs.existsSync(path.join(ud, Kept.MOVE_MARK))) signinWaitsGone(Kept.keptAt(ud, switchUnmade.to));
+    switchUnmade = null;
+  }
+  if (act === "again") { const went = !!switchUnmade && switchAgain(); return Object.assign({}, await licenceNow(), { went }); }
   return licenceNow();
 }));
 /* WHAT IS THE ACCOUNT'S: what Studio made here for the person signed in, beside their signing key and every key set aside with it: the relay
@@ -9771,7 +9820,7 @@ answer("studio:licence-check", async () => guard(async () => {
    Settings asks it a fixed sentence and no catalog text. "Remove my data" takes both files with it (RESET_KEEP_NAMES does
    not name them). */
 const customerAi = lazy("customer-ai.mjs");
-const { aiPolicyText, aiPolicyLook } = require(path.join(ROOT, "src", "ai-policy.cjs"));
+const { aiPolicyText, aiPolicyLook, aiPolicyUnread } = require(path.join(ROOT, "src", "ai-policy.cjs"));
 /* A MANAGED INSTALLATION (decision 49, held for a ruling): the six values of the same key that say who may sign in here and
    what this computer shows (src/managed-policy.cjs), read as the shell loads and held: no publish starts reg.exe for it
    (tests/leak-hunt.mjs lh2), and a change pushed is taken at the next start. A reading that failed is never no policy: while
@@ -9779,9 +9828,16 @@ const { aiPolicyText, aiPolicyLook } = require(path.join(ROOT, "src", "ai-policy
    sign-in, renewal, AI ask or act such a computer may refuse goes on. */
 const managedPolicy = require(path.join(ROOT, "src", "managed-policy.cjs"));
 const POLICY_UNREAD = "The organisation's settings could not be read just now. Etiuda Studio will try again.";
+const POLICY_THERE = "The organisation's settings for Etiuda could not be read on this computer.";
+const POLICY_REFUSED = "Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.";
 /* The key's text is read once and kept for PersonalStore too (leadStorePolicy), so no second reg.exe starts for it. */
 let policyTextRead = null, managedRead = managedPolicy.NONE;
 const policyWaits = () => policyTextRead === null;
+/* Whether signing in and its renewal wait too: not where the policy cannot be read here at all, when a person signs in and everything
+   else it could forbid stays held. */
+const policyShuts = () => policyWaits() && aiPolicyUnread() !== "missed"; /* plant:mp-missed */
+/** Why the page says the settings were not read: "missed" not applied; "refused" or "there", nothing held, so signing in waits; else "unread". */
+const policyUnreadShown = () => { const why = aiPolicyUnread(); return !why ? {} : { policyUnread: why === "missed" || (why !== "waits" && policyWaits()) ? why : "unread" }; };
 /** `text` as src/ai-policy.cjs answered it; true where it is the first reading that succeeded. */
 function policyTaken(text) {
   if (!policyWaits() || typeof text !== "string") return false;
@@ -9797,11 +9853,11 @@ function policyArrived() {
   new Promise((done) => done(leadStoreLook(false))).then(() => replaceGoes()).catch((err) => { process.stderr.write("studio  what waited on the policy was not taken up: " + String(err && err.message || err) + "\n"); });
 }
 /** A press that needs the policy reads it again, and where it still cannot be read is refused and says so. */
-async function policyKnown(R) {
+async function policyKnown(R, signs) {
   if (!policyWaits()) return;
   if (policyTaken(await new Promise((done) => aiPolicyLook(done)))) policyArrived();
-  if (!policyWaits()) return;
-  const no = R.refuse(POLICY_UNREAD);
+  if (!policyWaits() || (signs === true && !policyShuts())) return;
+  const why = aiPolicyUnread(), no = R.refuse(why === "refused" && signs === true ? POLICY_REFUSED : why === "refused" || why === "there" ? POLICY_THERE : POLICY_UNREAD); /* plant:mp-refused-said */
   no.said.why = "policy-unread";
   throw no;
 }

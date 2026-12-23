@@ -10,7 +10,8 @@
  *   2  electron-builder.js reads --linux off the command line. A Windows build must see the config
  *      it always saw: no linux keys in the packaged package.json, the same targets; a Linux build
  *      must get desktopName (the window's WM_CLASS), the public homepage in place of this private
- *      repository's address, and no update feed.
+ *      repository's address, and no update feed; its .deb's Depends is the packager's own list and the two
+ *      libraries it leaves out.
  *   3  the spelling dictionaries (2026-10-06): the Linux block copies them into resources/dictionaries and the
  *      Windows block copies nothing but the Group Policy template (2026-10-15); the pin in tools/dictionaries.mjs names the two files shell/main.js copies;
  *      the fetch writes only bytes of the pinned hash, keeps a whole file without asking and refuses without
@@ -31,7 +32,7 @@ import { FILES, dictionaryProblems, fetchDictionaries, sourcesOf } from "../tool
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const require = createRequire(import.meta.url);
-const EXPECTED = 16;
+const EXPECTED = 17;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -88,6 +89,11 @@ check(linux.linux.publish === null && JSON.stringify(linux.linux.target.map(t =>
   + JSON.stringify([linux.linux.target.map(t => t.target), linux.linux.publish]));
 check(!/github\.com/i.test(JSON.stringify(linux)),
   "2e and nothing in the config a Linux build reads names a repository's address");
+/* A list of our own replaces the packager's, so its own is read here and held whole; an alternative is one entry, "a | b". */
+const fpmDeps = require("app-builder-lib/out/targets/FpmTarget").default.prototype.getDefaultDepends("deb");
+check(fpmDeps.length > 0 && JSON.stringify(linux.deb.depends) === JSON.stringify(fpmDeps.concat(["libasound2 | libasound2t64", "libgbm1"])),
+  "2f the .deb depends on all the packager names itself, and on libasound2 under either of its names and libgbm1: "
+  + JSON.stringify(linux.deb.depends));
 
 /* ---- 3. THE SPELLING DICTIONARIES ------------------------------------------------------------- */
 const output = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist");

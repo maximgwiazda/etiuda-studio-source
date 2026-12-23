@@ -361,7 +361,7 @@ async function shellOn(policyText, state, mainText) {
        fetched loads its shell. */
     if (/engine[\\/]pinned[\\/]shell[\\/]/.test(req)) return new Proxy({}, { get: (t, k) => (k === "APP_IDS" ? {} : k === "windowsProxySwitches" ? () => [] : () => undefined) });
     /* The policy's one read, stood in: the real key is never asked here. */
-    if (/ai-policy\.cjs$/.test(req)) return { aiPolicyText: () => { reads++; return policyNow(); }, aiPolicyLook: (done) => { reads++; done(policyNow()); } };
+    if (/ai-policy\.cjs$/.test(req)) return { aiPolicyText: () => { reads++; return policyNow(); }, aiPolicyLook: (done) => { reads++; done(policyNow()); }, aiPolicyUnread: () => (policyNow() !== null ? "" : typeof policyText.unread === "function" ? policyText.unread() : "waits") };
     return load.apply(this, arguments);
   };
   try {
@@ -655,7 +655,8 @@ function landHolds(mainText) {
 async function heldHolds(mainText) {
   const at = mainText.indexOf("\nasync function signInAsked("), end = mainText.indexOf("\n}\n", at);
   if (at < 0 || end < 0) return { sliced: false };
-  const run = async (st, sub, tid, values) => {
+  let apart;
+  const run = async (st, sub, tid, values, shut) => {
     C.setSigninPolicy(policy(values || MANAGED));
     try {
       const p = C.signInProviders([MS], {})[0];
@@ -673,9 +674,12 @@ async function heldHolds(mainText) {
         /* The profile, the kept work and this computer's own key, none of them this part's subject. */
         app: { getPath: () => "" }, keyNone: async () => false, Kept: { lastOf: () => "" }, computerFor: async () => ({ open: computerOpen, doc: {} }), computerKeep: async () => {}, signInKeyFor: async () => null,
         writeServiceState: () => {}, managedHere: () => true, sharedHere: () => shared, signInLanding: () => "",
-        licenceAct: async (way, act, kept) => { out = { answer: await act(C, open, NOW), kept: kept() }; throw new Error("read"); } };
+        /* Another account's work is here; `shut` where its signing key does not open, the sign-in starting under a new one. */
+        workOwner: () => "f".repeat(32), stillShut: async () => {}, signInOtherNo: () => new Error("shut"),
+        licenceAct: async (way, act, kept, _provider, other) => { apart = other === true; out = { answer: await act(C, shut ? Object.assign({}, open, { fresh: {} }) : open, NOW), kept: kept() }; throw new Error("read"); } };
       const names = Object.keys(stands);
       await new Function(...names, mainText.slice(at, end + 3) + "\nreturn signInAsked;")(...names.map((n) => stands[n]))({ sender: null }, "microsoft").catch((e) => { if (e.message !== "read") throw e; });
+      if (!out) return "no answer";
       return out.answer.ok === true ? (sent === 1 && out.kept.who === C.whoOf(idToken(MS, { sub, tid: tid || TID })) ? "in" : "in, not kept") : out.answer.reason + (sent ? " sent" : "");
     } finally { C.setSigninPolicy(null); }
   };
@@ -683,7 +687,15 @@ async function heldHolds(mainText) {
   const old = Object.assign({}, a, { signinWho: undefined }), but = (st, x) => Object.assign({}, st, { signinAsk: true }, x);
   const refuses = async (st) => (await run(st, b)) === "signin-other" && (await run(st, "person-a")) === "in";
   const takes = async (st) => (await run(st, b)) === "in" && (await run(st, "person-a")) === "in";
+  /* A held account the policy now refuses is not kept: its provider no longer offered, or its organisation outside the pinned one. */
+  const msOnly = MANAGED.concat([["SigninProvider", "REG_SZ", "microsoft"]]), pinned = MANAGED.concat([["SigninTenant", "REG_SZ", TID]]);
+  const asked = (x) => Object.assign({}, a, { signinAsk: true }, x);
   return { sliced: true,
+    otherProvider: (await run(asked({ provider: "google", signinOrg: "example.org" }), b, TID, msOnly)) === "in",
+    otherTenant: (await run(asked({ signinOrg: OTHER_TID }), b, TID, pinned)) === "in",
+    stillAllowed: (await run(asked({ signinOrg: TID }), b, TID, pinned)) === "signin-other" && !apart,
+    /* the refused account's shut key holds nobody, and nothing of the other account's refusal is written into its state */
+    shutRefused: (await run(asked({ provider: "google", signinOrg: "example.org" }), b, TID, msOnly, true).catch((e) => e.message)) === "in" && apart,
     signedIn: await refuses(a), lapsed: await refuses(but(a)), lapsedByCode: (await run(but(old), b)) === "signin-other sent",
     licenceEnded: await refuses(Object.assign({}, a, { signinEnded: true })), unreached: await refuses(Object.assign({}, a, { checked: 1, tried: NOW })),
     ended: await takes(but(a, { signinOut: "ended" })), removed: await takes(but(a, { signinOut: "removed", signinRemoved: true })), role: await takes(but(a, { signinOut: "role" })),
@@ -695,26 +707,36 @@ async function heldHolds(mainText) {
 {
   const o = await heldHolds(TEXT.main);
   check(all(o), "mp16 a managed computer that is not shared lets another account in once the sign-in here has ended from elsewhere, still held to the tenant"
-    + " and to a work account; signed in, lapsed, its licence ended or the service not reached, another account is refused: " + parts(o));
+    + " and to a work account; signed in, lapsed, its licence ended or the service not reached, another account is refused; a held account the policy now refuses, by its provider or its organisation, is not kept: " + parts(o));
 }
 
 /* ---- mp17, a policy that could not be read ------------------------------------------------------------------------------- */
 const UNREAD_SAID = "The organisation's settings could not be read just now. Etiuda Studio will try again.";
-/** src/ai-policy.cjs itself, on a stand for the reg tool: `reg(file)` writes the export or returns the failure it throws. */
-function readerOver(reg) {
+/** src/ai-policy.cjs itself, on a stand for the reg tool: `reg(file)` writes the export or returns the failure it throws. `beside(step)`
+ *  answers the list of the key above ("list") and PowerShell ("second") with text or a failure; unset, the list lacks the key where
+ *  reg said 1 and neither can be started otherwise. */
+const NOT_RUN = () => Object.assign(new Error("spawn UNKNOWN"), { status: null, code: "UNKNOWN" });
+const { aboveList, isSecond } = createRequire(import.meta.url)("./reg-stand.cjs");
+function readerOver(reg, beside) {
   const file = path.join(ROOT, "src", "ai-policy.cjs"), load = Module._load, was = Object.getOwnPropertyDescriptor(process, "platform");
   const places = [];
-  const run = (argv) => { if (argv[0] !== "export") return Object.assign(new Error("not an export"), { status: 1 }); places.push(argv[2]); return reg(argv[2]); };
+  let last = null;
+  const run = (tool, argv) => {
+    if (argv[0] === "export") { places.push(argv[2]); last = reg(argv[2]); return last; }
+    const step = isSecond(tool, argv) ? "second" : argv[0] === "query" && argv[1] === "HKLM\\SOFTWARE\\Policies" ? "list" : "";
+    if (!step) throw new Error("a program nobody named: " + tool);
+    return beside ? beside(step) : step === "list" && last && last.status === 1 ? aboveList(false) : NOT_RUN();
+  };
   const stand = {
-    execFileSync: (tool, argv) => { const failed = run(argv); if (failed) throw failed; },
-    execFile: (tool, argv, opt, cb) => { const failed = run(argv); cb(failed ? Object.assign(failed, { code: failed.status }) : null); },
+    execFileSync: (tool, argv) => { const got = run(tool, argv); if (got instanceof Error) throw got; return got; },
+    execFile: (tool, argv, opt, cb) => { const got = run(tool, argv); if (got instanceof Error) cb(Object.assign(got, got.status ? { code: got.status } : {})); else cb(null, got); },
   };
   const m = new Module(file, null);
   m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
   Module._load = function (req) { return req === "node:child_process" ? stand : load.apply(this, arguments); };
   try { m._compile(fs.readFileSync(file, "utf8"), file); } finally { Module._load = load; }
   const asWindows = (f) => { Object.defineProperty(process, "platform", { value: "win32" }); try { return f(); } finally { Object.defineProperty(process, "platform", was); } };
-  return { text: () => asWindows(() => m.exports.aiPolicyText()),
+  return { unread: () => (m.exports.aiPolicyUnread ? m.exports.aiPolicyUnread() : "no such answer"), text: () => asWindows(() => m.exports.aiPolicyText()),
     look: () => asWindows(() => { let got; if (m.exports.aiPolicyLook) m.exports.aiPolicyLook((t) => { got = t; }); return got; }),
     gone: () => places.length > 0 && places.every((f) => !fs.existsSync(f) && !fs.existsSync(path.dirname(f))) };
 }
@@ -771,13 +793,95 @@ async function providerWaitsHolds(mainText) {
   const at = mainText.indexOf("\nasync function signInIo("), end = mainText.indexOf("\n}\n", at);
   if (at < 0 || end < 0) return { sliced: false };
   let waits = true, asked = 0;
-  const signInIo = new Function("licenceClient", "wire", "vault", "signInLinkTo", "openSignInPage", "signInPage", "SIGNIN_TRACE_ASKED", "policyWaits",
+  const signInIo = new Function("licenceClient", "wire", "vault", "signInLinkTo", "openSignInPage", "signInPage", "SIGNIN_TRACE_ASKED", "policyShuts",
     mainText.slice(at, end + 3) + "\nreturn signInIo;")(async () => C, { identityRequest: async () => { asked++; return "answered"; } }, {}, () => {}, () => {}, () => "", false, () => waits);
   const io = await signInIo(null);
   const first = await io.tokenAsk("https://provider.invalid/token", "x").then(() => "asked", () => "not reached");
   const none = asked === 0;
   waits = false;
   return { sliced: true, held: first === "not reached" && none, read: (await io.tokenAsk("https://provider.invalid/token", "x")) === "answered" && asked === 1 };
+}
+/** THE SECOND WAY, and where neither way reads: src/ai-policy.cjs over its stands, then the shell where neither can be run. */
+const units = (s) => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).join(",");
+function secondHolds() {
+  const LETTERS = "Zesp\u00f3\u0142 IT \u4e2d \ud83d\ude00 \"a\\b\"", rows = "etiuda begin\r\nd " + units("Managed") + " 1\r\ns " + units("SupportContact") + " " + units(LETTERS) + "\r\netiuda end\r\n";
+  const one = () => Object.assign(new Error("exited 1"), { status: 1 }), late = () => Object.assign(new Error("late"), { status: null, code: "ETIMEDOUT", killed: true });
+  const on = (reg, list, second) => readerOver(reg, (step) => { const a = step === "list" ? list : second; return typeof a === "function" ? a() : a; });
+  const read = (r) => { const p = MP.managedPolicyFrom(r.text()); return p.managed === true && p.contact === LETTERS && r.unread() === ""; };
+  const blocked = on(NOT_RUN, NOT_RUN, rows), off = on(one, one, rows), deaf = on(NOT_RUN, NOT_RUN, NOT_RUN), switched = on(one, one, NOT_RUN);
+  const refused = on(one, aboveList(true), "etiuda PermissionDenied\r\n"), gone = on(NOT_RUN, NOT_RUN, "etiuda ObjectNotFound\r\n");
+  const slow = on(late, NOT_RUN, late), thereSlow = on(one, aboveList(true), late);
+  /* There and not read, whichever way PowerShell ends: nothing held, never no policy, however often it is looked at, and a good reading after it governs. */
+  const thereIs = (first, want) => {
+    let second = first;
+    const r = on(one, aboveList(true), () => second), at = [r.text() === null && r.unread()];
+    for (let i = 0; i < 4; i++) at.push(r.look() === null && r.unread());
+    second = rows;
+    return at.every((a) => a === want) && MP.managedPolicyFrom(r.look()).managed === true && r.unread() === "";
+  };
+  /* Once seen there, a later look at which nothing can be run is no way in: whoever stops the next look opens nothing by it. */
+  const seenThere = () => {
+    let shut = false;
+    const stop = () => (shut ? NOT_RUN() : one()), r = readerOver(stop, (step) => (shut ? NOT_RUN() : step === "list" ? aboveList(true) : "etiuda PermissionDenied\r\n"));
+    const at = [r.text() === null && r.unread()];
+    shut = true;
+    for (let i = 0; i < 4; i++) at.push(r.look() === null && r.unread());
+    return at.join() === "refused,there,there,there,there";
+  };
+  let how = rows;
+  const turned = readerOver(NOT_RUN, () => (how === null ? NOT_RUN() : how)), first = read(turned);
+  how = "etiuda PermissionDenied\r\n";
+  const heldRefused = MP.managedPolicyFrom(turned.text()).managed === true && turned.unread() === "refused";
+  const slows = [slow.text() === null && slow.unread(), slow.look() === null && slow.unread(), slow.look() === null && slow.unread()].join();
+  for (let i = 0; i < 4; i++) thereSlow.look();
+  return { blocked: read(blocked), blockedLook: MP.managedPolicyFrom(blocked.look()).contact === LETTERS, switchedOff: read(off), deaf: deaf.text() === null && deaf.unread() === "missed",
+    exitAlone: switched.text() === null && switched.unread() === "missed", refusedWaits: refused.text() === null && refused.unread() === "refused" && thereIs("etiuda PermissionDenied\r\n", "refused"),
+    thereWaits: thereIs(NOT_RUN(), "there") && thereIs("etiuda InvalidOperation\r\n", "there"),
+    seenThere: seenThere(),
+    languageMode: (() => { const r = on(NOT_RUN, NOT_RUN, "etiuda InvalidOperation\r\n"); return r.text() === null && r.unread() === "missed"; })(), notThere: gone.text() === "" && gone.unread() === "",
+    held: first && heldRefused, slow: slows === "waits,waits,missed", thereSlow: thereSlow.unread() === "waits", cleared: blocked.gone() && deaf.gone() };
+}
+/* The key there and refused: nobody new signs in, nothing it could forbid is open, and the page says why, for the administrator. */
+const REFUSED_SAID = "Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.";
+const SHORT_SAID = "The organisation's settings for Etiuda could not be read on this computer.";
+const MISSED_SAID = "The organisation's settings for Etiuda could not be read on this computer, so they are not applied.";
+async function refusedShellHolds(mainText) {
+  const out = {};
+  for (const [how, said] of [["refused", REFUSED_SAID], ["there", SHORT_SAID]]) {
+    let got = null;
+    const reads = () => got;
+    reads.unread = () => how;
+    const s = await shellOn(reads, OWNER_STATE, mainText), signs = async () => { const r = await Promise.race([s.ask("studio:licence-signin", "microsoft"), new Promise((done) => { const t = setTimeout(() => done(null), 3000); if (t.unref) t.unref(); })]); return r && r.error; };
+    const lic = await s.ask("studio:licence"), free = await s.ask("studio:licence-people-act", "release", ["b".repeat(64)], "ab".repeat(16)), signin = await signs(), sent = s.sent.length;
+    got = regText(MANAGED);
+    const after = await s.ask("studio:licence-people-act", "release", ["b".repeat(64)], "ab".repeat(16)), later = await s.ask("studio:licence");
+    out[how] = signin === said && !!free && free.error === SHORT_SAID && lic.policyUnread === how && lic.buy === null && lic.by === "signin" && sent === 0
+      && after.error === LOCKED && later.policy.managed === true && !("policyUnread" in later);
+  }
+  const line = async (lic, lang) => { const { P } = await surfaces(lic, { lang }); P.S.screen = "settings"; P.S.sx = { sec: "teams", q: "" }; const h = P.__get("settingsPageHtml")(), at = h.indexOf('data-row="policy"'); return at < 0 ? "" : text(h.slice(at, h.indexOf('<div class="sx-row"', at))).replace(/^[^>]*>\s*/, ""); };
+  const lines = [await line(Object.assign({}, UNSIGNED, { policyUnread: "refused" })), await line(Object.assign({}, SIGNED, { policyUnread: "refused" })), await line(Object.assign({}, UNSIGNED, { policyUnread: "missed" })),
+    await line(Object.assign({}, UNSIGNED, { policyUnread: "unread" })), await line(Object.assign({}, UNSIGNED, { policyUnread: "refused" }), "pl"), await line(Object.assign({}, SIGNED, { by: "admin", policyUnread: "refused" }))];
+  out.lines = lines[0].endsWith(REFUSED_SAID) && lines[1].endsWith(SHORT_SAID) && lines[2].endsWith(MISSED_SAID) && lines[3].endsWith(SHORT_SAID) && lines[4].endsWith("Może je nadać administrator komputera.") && lines[5].endsWith(SHORT_SAID) || lines;
+  /* The door at the certificate's end: why signing in waits, and the way out for the drafts, before a press and after one refused; an earlier reading
+     that still governs changes nothing there. */
+  const over = (why) => Object.assign({}, SIGNED, { works: false, licence: { status: "none", trial: null, unusable: null, unseated: "expired" } }, why ? { policyUnread: why } : {});
+  const door = async (lic, fail) => { const h = (await surfaces(lic, fail ? { fail: { why: "policy-unread", said: REFUSED_SAID } } : {})).door; return { t: text(h), save: h.includes("data-door-save"), sign: /data-act="lic-signin" data-v="[a-z]+" *(?:disabled)?>/.test(h) }; };
+  const d1 = await door(over("refused")), d2 = await door(over("refused"), true), d3 = await door(over("there"), true), d4 = await door(over("unread")), d5 = await door(Object.assign({}, UNSIGNED, { works: false, policyUnread: "refused" }));
+  const times = (h, s) => h.split(s).length - 1;
+  out.door = d1.t.includes(REFUSED_SAID) && d1.save && times(d2.t, REFUSED_SAID) === 1 && d2.save && d3.t.includes(SHORT_SAID) && d3.save && !d4.t.includes(SHORT_SAID) && d4.t.includes("has lapsed") && d4.save && d5.t.includes(REFUSED_SAID) || [d1, d2, d3, d4, d5];
+  return out;
+}
+async function missedShellHolds(mainText) {
+  const never = () => null;
+  never.unread = () => "missed";
+  const s = await shellOn(never, OWNER_STATE, mainText);
+  const soon = (p) => Promise.race([p, new Promise((done) => { const t = setTimeout(() => done(null), 3000); if (t.unref) t.unref(); })]);
+  const lic = await s.ask("studio:licence"), free = await s.ask("studio:licence-people-act", "release", ["b".repeat(64)], "ab".repeat(16));
+  const signin = await soon(s.ask("studio:licence-signin", "microsoft"));
+  const plain = await (await shellOn("", OWNER_STATE, mainText)).ask("studio:licence");
+  const row = async (extra) => { const { P } = await surfaces(Object.assign({}, UNSIGNED, extra)); P.S.screen = "settings"; P.S.sx = { sec: "teams", q: "" }; return /data-row="policy"/.test(P.__get("settingsPageHtml")()); };
+  return { line: (await row({ policyUnread: "missed" })) && !(await row({})), told: !!lic && lic.policyUnread === "missed" && !("policy" in lic), buyHeld: lic.buy === null, actsHeld: !!free && free.error === UNREAD_SAID,
+    signsIn: !(signin && signin.error === UNREAD_SAID), plain: !("policyUnread" in plain) };
 }
 /** What the first reading takes up, called from a timer: a throw inside it must not leave it, since it would end the process. */
 async function arrivalHolds(mainText) {
@@ -797,6 +901,12 @@ async function arrivalHolds(mainText) {
   try { o = Object.assign(exportedHolds(), await unreadShellHolds(), await aiHolds(), await providerWaitsHolds(TEXT.main), await arrivalHolds(TEXT.main)); } catch (e) { o = { threw: String(e && e.message).slice(0, 120) }; }
   check(all(o), "mp17 a policy that could not be read is not no policy: not there, refused and slow told apart, Polish letters whole; until it is read no"
     + " sign-in, renewal, AI ask or managed act goes on and a press says why; the first reading lifts it: " + parts(o));
+}
+{
+  let o = null;
+  try { o = Object.assign(secondHolds(), await missedShellHolds(TEXT.main), await refusedShellHolds(TEXT.main)); } catch (e) { o = { threw: String(e && e.stack).slice(0, 300) }; }
+  check(all(o), "mp17b where reg is blocked or switched off the policy is read by the second way, every letter whole; where neither can be run a person signs in,"
+    + " the acts it could forbid stay held and Settings is told; a key that is there and refused, or not read, is never none: signing in waits, the page says why and a later good reading governs: " + parts(o));
 }
 
 /* ---- mp13, each guard red under its plant --------------------------------------------------------------------------------- */

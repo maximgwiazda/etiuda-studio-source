@@ -12978,6 +12978,27 @@
       + '<button class="btn solid" data-act="reset-unfinished-stop">' + esc(T("Stop the reset")) + "</button></div>";
   }
 
+  /* A change of account a held file stopped, said at the start that could not make it. */
+  function switchUnmadeAsk(h) {
+    S.switchUnmade = !!(h && h.switchUnmade);
+    if (!S.cover) S.cover = switchDue();
+  }
+  /* It waits for a notice that stands first: whatever closes one asks here what comes next. */
+  const switchDue = () => (S.switchUnmade ? "switch-unmade" : null);
+  /* Put away by Close: the sign-in that waits for the change ends with it. */
+  function switchForget() {
+    S.switchUnmade = false;
+    if (API && API.accountSwitch) API.accountSwitch("close");
+  }
+  function switchUnmadeCoverHtml() {
+    /* A bubble that states something opens with its first sentence in bold, as the other notices do. */
+    const said = T("The account was not changed: another program is using a file in Studio's folder. Close that program, then try again.");
+    const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(said) || [null, said, ""];
+    return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-switch-unmade>' + (m[2] ? "<p>" + esc(m[2]) + "</p>" : "") + "</div>"
+      + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Close")) + "</button>"
+      + '<button class="btn solid" data-act="switch-again">' + esc(T("Try again")) + "</button></div>";
+  }
+
   async function statsLoad() {
     /* WHAT THE LAST PRESS SAID IS THIS VISIT'S, not the project's: the screen is read again on
        the way in, and the file's own two lines then come back from the folder rather than from
@@ -13867,7 +13888,8 @@
        leaves the side list clear (the product designer's second look). */
     "reset-unfinished": () => '[data-act="reset-studio-ask"]',
     "relay-lapse": () => "#btnMenu",
-    "saved-newer": () => "#btnMenu"
+    "saved-newer": () => "#btnMenu",
+    "switch-unmade": () => "#btnMenu"
   };
   /** Whether the cover up now is a bubble: a kind named above whose control it names. */
   const coverHangs = () => !!(COVER_FROM[S.cover] && COVER_FROM[S.cover]());
@@ -13875,10 +13897,11 @@
   function coverCancel() {
     S.fg = null;
     if (S.cover === "relay-lapse") relayLapseSeen();
+    if (S.cover === "switch-unmade") switchForget();
     const asked = S.cover === "studio-close" ? edCloseHow : "";
     if (asked === "switch") switchStay(); /* plant:sw-stay-told */
     const lapseNext = S.lapseDue && S.lapseDue.length ? "relay-lapse" : null;
-    S.cover = lapseNext; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = S.teamAdd = null;
+    S.cover = switchDue() || lapseNext; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = S.teamAdd = null;
     S.prMake = "";
     S.teamWant = ""; S.teamEnding = "";
     /* a close's question that took the place of the switch's gives it back */
@@ -13947,7 +13970,7 @@
   /* A BUBBLE BELONGS TO ITS CONTEXT: one hung from a control is cancelled, as by Cancel, once the screen, the tab, the
      section or the Settings section it was opened in changes; a repaint in the same place keeps it. The three no control opens are
      notices, not answers to a press, and stay; the tour is no cover and is not touched. */
-  const BUBBLE_STAYS = ["reset-unfinished", "relay-lapse", "saved-newer"];
+  const BUBBLE_STAYS = ["reset-unfinished", "relay-lapse", "saved-newer", "switch-unmade"];
   let bubbleAt = null;
   /* The team on screen is part of it, by its id: a team bubble outlives neither a switch to another team nor that team leaving the list. */
   const teamOnScreen = () => { const t = (S.teams || [])[S.teamTab || 0]; return t && t.id ? t.id : ""; };
@@ -14042,6 +14065,7 @@
       : S.cover === "licence" ? licenceCoverHtml()
       : S.cover === "relay-lapse" ? relayLapseCoverHtml()
       : S.cover === "saved-newer" ? savedNewerCoverHtml()
+      : S.cover === "switch-unmade" ? switchUnmadeCoverHtml()
       : S.cover === "reset-studio" ? resetStudioCoverHtml()
       : S.cover === "reset-unfinished" ? resetUnfinishedCoverHtml()
       : S.cover === "keys-replace" ? keysReplaceCoverHtml()
@@ -16756,10 +16780,10 @@
      and shows them again when the tab is opened after the sign-in, which lands on the Overview.
      "door" is a home of its own, so a read the Overview or Team still waits for paints nothing over the door. */
   let outStands = false;
-  const OUT_COVERS = ["reset-unfinished", "saved-newer", "studio-close"];
+  const OUT_COVERS = ["reset-unfinished", "saved-newer", "studio-close", "switch-unmade"];
   const OUT_ACTS = ["lic-signin", "signin-again", "signin-stop", "signin-link-copy", "signin-link-select", "door-more", "door-open", "buy-open",
     "theme", "menu", "quit", "update-open", "win-min", "win-max", "win-close", "cover-close", "studio-close-go",
-    "reset-unfinished-again", "reset-unfinished-stop"];
+    "reset-unfinished-again", "reset-unfinished-stop", "switch-again"];
   /** The covers that still stand over the door: the start's two notices and the close's own question. */
   function signedOutCover() {
     if (!S.cover || (OUT_COVERS.indexOf(S.cover) >= 0 && !(S.cover === "studio-close" && edCloseHow === "signout"))) return;
@@ -19247,7 +19271,7 @@
       if (!API || !API.resetAgain) return;
       const r = await API.resetAgain();
       if (r && r.ok) {
-        S.cover = null;
+        S.cover = switchDue();
         S.resetBlocked = null;
         paint();
         return;
@@ -19255,9 +19279,20 @@
       if (r && Array.isArray(r.blocked)) S.resetBlocked = r.blocked;
       paintCover();
     },
+    "switch-again": async () => {
+      S.switchUnmade = false;
+      S.cover = null;
+      paint();
+      let r = null;
+      try { r = await API.accountSwitch("again"); } catch { r = null; }
+      /* Answered without an error it either goes or has nothing waiting; only an error leaves the notice to stand again. */
+      if (r && !r.error) return;
+      S.switchUnmade = true;
+      if (!S.cover) { S.cover = switchDue(); paint(); }
+    },
     "reset-unfinished-stop": async () => {
       if (API && API.resetStop) await API.resetStop();
-      S.cover = null;
+      S.cover = switchDue();
       S.resetBlocked = null;
       paint();
     },
@@ -20838,6 +20873,7 @@
     }
     savedNewerAsk(h);
     resetUnfinishedAsk(h);
+    switchUnmadeAsk(h);
     document.body.classList.add("s-host");
     /* A company proxy's question, now and whenever the shell asks one, whatever screen or cover is showing (ui/proxy-ask.js). */
     const proxyAskHost = { onProxyAsk: (fn) => (typeof API.onProxyAsk === "function" ? API.onProxyAsk(fn) : undefined), proxyAsks: () => (typeof API.proxyAsks === "function" ? API.proxyAsks() : Promise.resolve([])), proxyAnswer: (id, user, word) => (typeof API.proxyAnswer === "function" ? API.proxyAnswer(id, user, word) : Promise.resolve(null)) };

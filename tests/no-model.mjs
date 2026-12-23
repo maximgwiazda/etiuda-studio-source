@@ -119,7 +119,8 @@
  *      12, and the same text in any other file is claim 3
  *  13  the FIFTH exception to claim 3 (board 992, the customer's own AI service): Studio's own src/ai-policy.cjs may start
  *      Windows' reg tool at its fixed system path, on Windows alone, to export HKLM\SOFTWARE\Policies\Etiuda into a folder of
- *      its own that it removes, in one form that waits and one that does not, and hand out the two. Held as claim 12 holds its
+ *      its own that it removes and to list the key above, and, where reg cannot, PowerShell at its fixed path with the one constant
+ *      text of src/policy-read.cjs, itself held here; each in one form that waits and one that does not. Held as claim 12 holds its
  *      file; another key, verb or file written, another call or anything else there that starts a program is claim 13, and the
  *      same text in any other file is claim 3
  *  14  THE ONE ADDRESS (board 992): a request to an AI service goes only to the endpoint the person or the policy configured
@@ -470,23 +471,41 @@ const POLICY_STATEMENTS = [
   'const os = require("node:os");',
   'const path = require("node:path");',
   'const { queryForm } = require("./managed-policy.cjs");',
+  'const { ABOVE, POWERSHELL, ARGS, secondEnv, readSteps } = require("./policy-read.cjs");',
   'const REG_TOOL = "C:\\\\Windows\\\\System32\\\\reg.exe";',
   'const POLICY_KEY = "HKLM\\\\SOFTWARE\\\\Policies\\\\Etiuda";',
   'const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-policy-"));',
-  'if (!failed) { try { now = queryForm(fs.readFileSync(at.file)); } catch { now = null; } }',
+  'try { const bytes = fs.readFileSync(at.file); return queryForm(bytes) === null ? null : bytes.toString("utf16le", 2); } catch { return null; }',
   'try { fs.unlinkSync(at.file); } catch { /* none was written */ }',
   'try { fs.rmdirSync(at.dir); } catch { /* none was made */ }',
+  'function secondOpts() { return { encoding: "latin1", windowsHide: true, timeout: 15000, maxBuffer: 4 * 1024 * 1024, cwd: "C:\\\\Windows\\\\System32", env: secondEnv(os.tmpdir()) }; }',
+  'if (step === "export") { execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], { windowsHide: true, timeout: 5000, stdio: "ignore" }); return {}; }',
+  'if (step === "list") return { out: execFileSync(REG_TOOL, ["query", ABOVE], { encoding: "latin1", windowsHide: true, timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }) };',
+  'return { out: execFileSync(POWERSHELL, ARGS, Object.assign(secondOpts(), { stdio: ["ignore", "pipe", "ignore"] })) };',
+  'if (step === "export") execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], { windowsHide: true, timeout: 5000 }, ran);',
+  'else if (step === "list") execFile(REG_TOOL, ["query", ABOVE], { encoding: "latin1", windowsHide: true, timeout: 5000 }, ran);',
+  'else execFile(POWERSHELL, ARGS, secondOpts(), ran);',
   'function aiPolicyText() { if (process.platform !== "win32") return "";',
-  'execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], { windowsHide: true, timeout: 5000, stdio: "ignore" });',
   'function aiPolicyLook(done) { if (process.platform !== "win32") { done(""); return; }',
-  'execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], { windowsHide: true, timeout: 5000 }, (err) => done(kept(at, err)));',
-  'module.exports = { aiPolicyText, aiPolicyLook };',
+  'module.exports = { aiPolicyText, aiPolicyLook, aiPolicyUnread };',
 ];
+/* What it hands reg and PowerShell, in src/policy-read.cjs, which starts nothing: the two keys, the program and its one constant text. */
+const READ_FILE = "src/policy-read.cjs";
+const READ_STATEMENTS = [
+  'const ABOVE = "HKLM\\\\SOFTWARE\\\\Policies";',
+  'const HEAD = "HKEY_LOCAL_MACHINE\\\\SOFTWARE\\\\Policies\\\\Etiuda";',
+  'const POWERSHELL = "C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe";',
+  'const SCRIPT = [ "$ErrorActionPreference = \'Stop\'", "Import-Module -Name \'C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\Modules\\\\Microsoft.PowerShell.Management\\\\Microsoft.PowerShell.Management.psd1\'", "$at = \'Registry::" + HEAD + "\'", "try { $key = Get-Item -LiteralPath $at; $all = Get-ItemProperty -LiteralPath $at } catch { \'etiuda \' + $_.CategoryInfo.Category; exit 0 }", "\'etiuda begin\'", "foreach ($name in $key.Property) { $v = $all.$name; $n = ([int[]][char[]]$name) -join \',\'" + "; if ($v -is [int]) { \'d \' + $n + \' \' + $v }" + " elseif ($v -is [string]) { \'s \' + $n + \' \' + (([int[]][char[]]$v) -join \',\') }" + " elseif ($v -is [string[]]) { \'m \' + $n + \' \' + (([int[]][char[]]($v -join [string][char]0)) -join \',\') }" + " else { \'x \' + $n + \' \' } }", "\'etiuda end\'", ].join("; ");',
+  'const ARGS = Object.freeze(["-NoProfile", "-NonInteractive", "-Command", SCRIPT]);',
+  'module.exports = { ABOVE, HEAD, POWERSHELL, ARGS, secondEnv, listed, secondAnswer, readSteps };',
+];
+const READ_ELSEWHERE = [/child_process/, /\brequire\s*\(/, /\bimport\s*\(/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bexports\b/, /\bSCRIPT\b/, /\bARGS\b/, /\bPOWERSHELL\b/, /powershell|pwsh|cmd\.exe|reg\.exe/,
+  /["'`]HK(?:CU|LM|EY_)/];
 const POLICY_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bexecFile\b/, /\bREG_TOOL\b/, /\bPOLICY_KEY\b/, /\brequire\s*\(/, /\bprocess\s*\.\s*platform\b/,
   /["'`](?:HK(?:CU|LM|U|CR|CC)|HKEY_[A-Z_]+):?\\\\/, /["'`](?:query|add|delete|export|import|copy|save|restore|load|unload|flags|compare)["'`]/i,
   /["'`]\/(?:s|v|ve|f|t|d|se|y|z|reg:\d+)["'`]/i,
   /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/,
-  /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/, /powershell|pwsh|cmd\.exe|dbus-send|reg\.exe/, /\bfs\b/];
+  /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/, /powershell|pwsh|cmd\.exe|dbus-send|reg\.exe/, /\bfs\b/, /\bPOWERSHELL\b/, /\bARGS\b/, /\bABOVE\b/];
 /* THE ONE ADDRESS (claim 14). In src/customer-ai.mjs, these word for word and once each: the services' lines (a vendor's
    address stands only on its own), the routes and the version header, the builder's answer and the one call of the door. */
 const AI_FILE = "src/customer-ai.mjs";
@@ -608,6 +627,7 @@ function scan(files) {
     else if (f.rel === PROXY_FILE) { if (exceptionProblems(jsWithoutComments(f.text), PROXY_STATEMENTS, PROXY_ELSEWHERE).length) out.push("15 " + f.rel); }
     else if (f.rel === PLANT_FILE) { if (exceptionProblems(jsWithoutComments(f.text), PLANT_STATEMENTS, PLANT_ELSEWHERE).length) out.push("16 " + f.rel); }
     else if (own && NETWORK.some(re => re.test(claim3Text(f)))) out.push("3 " + f.rel);
+    if (f.rel === READ_FILE && exceptionProblems(jsWithoutComments(f.text), READ_STATEMENTS, READ_ELSEWHERE).length) out.push("13 " + f.rel);
     if (own && (VENDOR_KEY.test(f.text) || PROVIDER_KIND.test(f.text) || (KEY_FILES.indexOf(f.rel) < 0 && KEYSETTING.test(f.text))))
       out.push("4 " + f.rel);
     if (own && addressProblems(f).length) out.push("14 " + f.rel);
@@ -1416,7 +1436,7 @@ async function main() {
   check(!!policyFile && scan([{ rel: POLICY_FILE, text: policyReal }]).length === 0 && byClaim(13).length === 0,
     "13a the shipped " + POLICY_FILE + " is in the package and holds the exception's exact shape: the one require of child_process,"
     + " the reg tool's fixed path, Windows alone as each function's first statement, the two exports of the policy key into a"
-    + " folder of its own and the two functions" + (policyFile ? "" : " (NOT FOUND)") + (policySaid.length ? " (problems: " + policySaid.join("; ") + ")" : ""));
+    + " folder of its own, the two lists of the key above, the two runs of PowerShell's constant text and the functions" + (policyFile ? "" : " (NOT FOUND)") + (policySaid.length ? " (problems: " + policySaid.join("; ") + ")" : ""));
   const widenedPolicy = (id, why, edit) => {
     const text = edit(policyReal), got = scan([{ rel: POLICY_FILE, text }]).join();
     check(!!policyFile && text !== policyReal && got === "13 " + POLICY_FILE, id + " " + why + " is claim 13: " + (got || "found clean"));
@@ -1427,6 +1447,11 @@ async function main() {
   widenedPolicy("13e", "the Windows test taken out", t => t.replace('if (process.platform !== "win32") return "";', ""));
   widenedPolicy("13f", "a second call of the tool", t => t.replace("module.exports", 'execFileSync(REG_TOOL, ["add", "HKCU\\\\Software\\\\X"]);\nmodule.exports'));
   widenedPolicy("13g", "a shell for the call", t => t.replace("windowsHide: true", "windowsHide: true, shell: true"));
+  const readReal = (files.find(f => f.rel === READ_FILE) || { text: "" }).text;
+  const readTurned = readReal.replace("Get-ItemProperty -LiteralPath $at", "Set-ItemProperty -LiteralPath $at");
+  check(!!readReal && scan([{ rel: READ_FILE, text: readReal }]).length === 0 && readTurned !== readReal && scan([{ rel: READ_FILE, text: readTurned }]).join() === "13 " + READ_FILE,
+    "13j the shipped " + READ_FILE + " holds PowerShell's one constant text and the two keys, and another cmdlet in it is claim 13: " + (scan([{ rel: READ_FILE, text: readReal }]).join() || "clean"));
+  widenedPolicy("13k", "PowerShell given other words", t => t.replace("execFile(POWERSHELL, ARGS,", 'execFile(POWERSHELL, ["-Command", "x"],'));
   widenedPolicy("13h", "another program at the fixed path", t => t.replace("System32\\\\reg.exe", "System32\\\\cmd.exe"));
   check(!!policyFile && scan([{ rel: "src/other.cjs", text: policyReal }]).join() === "3 src/other.cjs",
     "13i the exception's own text in any other file is claim 3: the exception is the one path, not the text");

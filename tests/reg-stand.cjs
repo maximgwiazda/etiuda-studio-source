@@ -10,16 +10,23 @@
  * bindings, so any require or import taken afterwards gets it. A call whose program is reg or reg.exe, by any path, is answered
  * here and never reaches the machine: of the policy key, `reg query` answers the scripted policy (setPolicy, the text reg query
  * prints) and `reg export` writes it into the file asked, in the form reg export writes, or, with none, fails as reg.exe does for a key that is not there; every other reg call fails the same way and is
- * counted. A call to cmd, PowerShell or pwsh whose words carry reg or a registry path (HKLM:, HKCU:, Registry::, HKEY_) is a
+ * counted. `reg query HKLM\SOFTWARE\Policies`, the list that says whether the policy key is there, answers with the key where a policy
+ * is scripted and without it where none is. The policy's second way (src/policy-read.cjs: PowerShell, its one constant text) is answered
+ * as a key not there, or fails where one is scripted. Any other call to cmd, PowerShell or pwsh whose words carry reg or a registry path (HKLM:, HKCU:, Registry::, HKEY_) is a
  * registry read by another way: it is never run, fails as missing, and is counted as reached, so the leg fails at its exit. Every
  * other program goes to the real function unchanged. spawn of reg, or of such a shell, throws, as not stood in. */
 "use strict";
 const path = require("node:path");
 const fs = require("node:fs");
 const { syncBuiltinESMExports } = require("node:module");
+const { ARGS: SECOND_ARGS, POWERSHELL } = require("../src/policy-read.cjs");
 
 const norm = (x) => String(x).replace(/\//g, "\\");
 const POLICY = /^(?:HKLM|HKEY_LOCAL_MACHINE)\\SOFTWARE\\Policies\\Etiuda$/i;
+const ABOVE = /^(?:HKLM|HKEY_LOCAL_MACHINE)\\SOFTWARE\\Policies$/i;
+/** reg's list of the key above, with the policy key in it or not. */
+const aboveList = (there) => ["", "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft"].concat(there ? ["HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda"] : [], [""]).join("\r\n");
+const isSecond = (file, args) => file === POWERSHELL && Array.isArray(args) && args.length === SECOND_ARGS.length && args.every((x, i) => x === SECOND_ARGS[i]);
 const HIVE = /^(?:HKLM|HKEY_LOCAL_MACHINE)(?:\\|$)/i;
 const isReg = (file) => /^reg(\.exe)?$/i.test(path.win32.basename(String(file || "")));
 const REG_WORDS = /(?:^|[\s"'\\\/])reg(?:\.exe)?(?=$|[\s"'])|HKLM:|HKCU:|Registry::|HKEY_/i;
@@ -48,6 +55,7 @@ function exportBytes(text) {
  *  does, a missing key where there is none, since a `reg export` that wrote nothing is a policy not read. Every other call "". */
 const scriptedSync = (text) => (file, args) => {
   const a = Array.isArray(args) ? args.map(String) : [];
+  if (isReg(file) && a[0] === "query" && ABOVE.test(norm(a[1] || ""))) return aboveList(!!text);
   if (!isReg(file) || !POLICY.test(norm(a[1] || ""))) return "";
   if (!text) throw Object.assign(new Error("ERROR: The system was unable to find the specified registry key or value."), { status: 1 });
   if (a[0].toLowerCase() === "export") fs.writeFileSync(a[2], exportBytes(text));
@@ -68,6 +76,7 @@ function regStand(real, opts) {
   };
   /* The answer for a reg call, or null where the program is not reg. */
   const answer = (file, args) => {
+    if (isSecond(file, args)) return policy == null ? { stdout: "etiuda ObjectNotFound\r\n" } : missing();
     if (isRegShell(file, args)) { calls.reached++; return missing(); } /* plant:rs-shell */
     if (!isReg(file)) return null; /* plant:rs-not-reg */
     const a = (Array.isArray(args) ? args : []).map(String), keys = a.map(norm), verb = String(a[0] || "").toLowerCase();
@@ -79,6 +88,7 @@ function regStand(real, opts) {
       fs.writeFileSync(a[2], exportBytes(policy));
       return { stdout: "" };
     }
+    if (verb === "query" && a.length === 2 && ABOVE.test(keys[1])) return { stdout: aboveList(policy != null) };
     calls[keys.some((x) => HIVE.test(x)) ? "machine" : "user"]++;
     return missing();
   };
@@ -150,4 +160,4 @@ function regStand(real, opts) {
   return handle;
 }
 
-module.exports = { regStand, queryText, isReg, isRegShell, scriptedSync, quietSync };
+module.exports = { regStand, aboveList, isSecond, queryText, isReg, isRegShell, scriptedSync, quietSync };

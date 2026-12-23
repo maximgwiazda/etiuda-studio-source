@@ -250,9 +250,9 @@ const LICS = [{ licence: REF("1a"), name: "Harbour Ltd", role: "owner", held: 42
 const LAPSED = { as: "owner", coadmins: [], transfer: null, lapsed: [{ lapse: REF("7a"), at: "2026-12-01", to: BEN, name: "Ben Moss", address: "ben@example.test" },
   { lapse: REF("7b"), at: "2026-12-02", coadmin: REF("5f"), address: "gone@example.test" }, { lapse: REF("7c"), at: "2026-12-03", coadmin: REF("5c"), address: null }] };
 const NEW_KEYS = ["Co-administrator", "Directory administrator", "Organisation not named", "Uses no seat", "Becomes the owner on opening Studio before {DATE}",
-  "Cancel transfer", "Becomes a co-administrator on signing in before {DATE}", "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.",
-  "{ADDRESS} was not added: nobody signed in with it within 30 days.", "Address added on another computer",
-  "A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.",
+  "Cancel transfer", "Becomes a co-administrator on signing in with a work account or Gmail before {DATE}", "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.",
+  "{ADDRESS} was not added: nobody signed in with it as a work account or Gmail within 30 days.", "Address added on another computer",
+  "A co-administrator address added on {DATE} lapsed: nobody signed in with it as a work account or Gmail within 30 days.",
   "Find a person", "Remove from licence", "Remove {PERSON} from the licence", "Add a co-administrator", "takes effect at once · uses no seat",
   "co-administrator since {DATE}",
   "{PERSON} loses access to this tab at once. Their teams and work are unchanged.", "Remove co-administrator", "Transfer ownership of {ORG}",
@@ -343,8 +343,8 @@ Object.assign(LEGS, {
       const m = src.match(new RegExp("^\\s*" + JSON.stringify(k).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\s*(\"(?:[^\"\\\\]|\\\\.)*\")", "m"));
       if (!m) { bad.push(k + ": no pair"); continue; }
       const pl = JSON.parse(m[1]).replace(/\{[A-Z]+\}/g, "");
-      /* A capitalised word inside a sentence is a name unless it is the product's own; an address, a digit run but the 30 days, a name. */
-      const inner = pl.split(/[.:]\s+/).flatMap((x) => x.split(/\s+/).slice(1)).filter((w) => /^\p{Lu}/u.test(w) && !/^Studi[oa]\.?$/.test(w));
+      /* A capitalised word inside a sentence is a name unless it is the product's own or Gmail's; an address, a digit run but the 30 days, a name. */
+      const inner = pl.split(/[.:]\s+/).flatMap((x) => x.split(/\s+/).slice(1)).filter((w) => /^\p{Lu}/u.test(w) && !/^(Studi[oa]|Gmail)\.?$/.test(w));
       if (inner.length || /@/.test(pl) || /\d/.test(pl.replace(/\b30\b/, ""))) bad.push(k + ": " + JSON.stringify(inner));
     }
     check(bad.length === 0, "ad30 no Polish string of the new pairs holds a fixed name: every person, address, organisation and day is a slot", bad);
@@ -658,7 +658,7 @@ function orgMemory(n) {
 }
 /** The page with the organisation through the real preload and shell: `run(page, M)` is handed the page with People open; `prep(M)`, where
  *  given, sets the service in memory before the page first reads it. */
-async function orgPage(browser, n, run, prep, state) {
+async function orgPage(browser, n, run, prep, state, lic) {
   return orgShell(async (ask, O, put) => {
     put(state || {});
     const M = orgMemory(n);
@@ -670,7 +670,7 @@ async function orgPage(browser, n, run, prep, state) {
     new Function("require", fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"))(fake);
     const via = ["licenceOrg", "licencePeople", "licencePeopleAct", "orgExport", "licenceOrgLeader", "licenceLeadMake", "licenceLeadStop", "licenceTeamLapseDismiss",
       "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel", "licenceInviteDomains", "licenceOwnerRequest", "peoplePictures"];
-    const { page, errors } = await boot(browser, { administers: OWNED, via, size: [1440, 900],
+    const { page, errors } = await boot(browser, { administers: OWNED, via, lic, size: [1440, 900],
       before: async (pg) => { await pg.exposeFunction("__viaShell", (k, ...a) => api[k](...a.map((x) => (x && Array.isArray(x.u8) ? Uint8Array.from(x.u8) : x)))); } });
     try {
       await page.evaluate(() => { const a = document.querySelector('#tabs [data-act="to-admin"]'); if (a) { a.click(); return; }
@@ -1158,7 +1158,8 @@ Object.assign(LEGS, {
       { f, said: res.said, handed: res.handed && res.handed.length, wrote: res.wrote && res.wrote.length, notBook: res.notBook, tooBig: res.tooBig && res.tooBig.error, small: res.small });
   },
   /* The other domains an invitation may be emailed to, one field: typed with commas, sent as domains for the licence shown, and what is no domain
-     is refused with nothing sent. */
+     is refused with nothing sent. Over it, who may take a seat: everyone at the company, whose Microsoft directory's guests are said to wait for a
+     team leader only while that is chosen. */
   async ad92(browser) {
     const out = await orgPage(browser, 4, async (page, M, errors) => {
       const read = () => page.evaluate(() => ({ value: (document.querySelector("#main #ogDomains") || {}).value, row: ((document.querySelector("#main [data-og-licence]") || {}).textContent || "").replace(/\u00a0/g, " "),
@@ -1168,13 +1169,21 @@ Object.assign(LEGS, {
       await type(" @New.Example,other.example, new.example ");
       const after = await read(), sent = (M.set || []).slice();
       await type("not a domain");
-      return { before, after, sent, bad: await read(), later: (M.set || []).length, errors };
-    }, (M) => { M.domains = ["harbour.example"]; });
+      const bad = await read(), later = (M.set || []).length, who = [];
+      /* The choice is pressed; the third answer is of a company with no Microsoft directory. */
+      for (const [v, directory] of [["on", true], ["off", true], ["on", false]]) {
+        await page.evaluate((directory) => { window.STUDIO.licenceSwitch = async (on) => Object.assign({}, await window.STUDIO.licence(), { orgDesks: on, signinDirectory: directory }); }, directory);
+        await press(page, '#main [data-og-licence] [data-act="lic-switch"][data-v="' + v + '"]'); await W(400);
+        who.push(await page.evaluate(() => [(document.querySelector('#main [data-og-licence] .radio.on') || {}).textContent, (document.querySelector("#main [data-og-guests]") || {}).textContent || ""].join("|")));
+      }
+      return { before, after, sent, bad, later, who, errors };
+    }, (M) => { M.domains = ["harbour.example"]; }, {}, { orgDesks: false, orgDesksAsk: false, signinDirectory: true });
     const f = { shown: out.before.value === "harbour.example" && /Other domains that can be invited/.test(out.before.row) && /The organisation's own domains are always allowed\./.test(out.before.row),
       sent: out.sent.length === 1 && out.sent[0][0].join() === "new.example,other.example" && /^[0-9a-f]{32}$/.test(String(out.sent[0][1])) && out.sent[0][2] === "string",
       after: out.after.value === "new.example, other.example" && out.after.said === "",
-      refused: out.later === 1 && /Write domains such as example\.com/.test(out.bad.said) && out.bad.value === "not a domain", clean: out.errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad92 Administration's one field of other domains shows the list, sends what is typed as domains on the licence shown and keeps what is no domain at the field with why, sending nothing", { f, out });
+      refused: out.later === 1 && /Write domains such as example\.com/.test(out.bad.said) && out.bad.value === "not a domain", clean: out.errors.length === 0,
+      who: out.who.join(" / ") === "Anyone at the company|Guests and people from other companies in the Microsoft directory get a seat once a team leader accepts them. / People a team leader adds| / Anyone at the company|" };
+    check(Object.values(f).every(Boolean), "ad92 Administration's one field of other domains shows the list, sends what is typed as domains on the licence shown and keeps what is no domain at the field with why, sending nothing; over it, that guests of a Microsoft directory wait for a team leader is said only while anyone at the company may take a seat", { f, out });
   },
   /* Change team leader from the page: someone the page's data says leads no team goes with make, and the bubble says the press makes them one;
      a team leader goes without, and the bubble says nothing of it. */

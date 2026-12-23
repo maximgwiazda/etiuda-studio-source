@@ -211,8 +211,8 @@ export const SCANS = {
   /* decision 49, the managed installation's policy: the leg reads the reader, the client, the page and the shell as text to plant them
      in memory, and loads the shell and the page stand-in by joined paths */
   /* decision 49, the stand-in for reg.exe: the leg reads every leg's text for its import, and loads the shell and its one read */
-  "tests/reg-stand-held.mjs": ["tests/*.{mjs,cjs,js}", "shell/main.js", "src/ai-policy.cjs", "src/managed-policy.cjs", "src/update-note.mjs", "src/customer-ai.mjs"],
-  "tests/managed-policy.mjs": ["src/managed-policy.cjs", "src/licence-client.mjs", "shell/main.js", "ui/app.js", "ui/lang.js", "tests/page-stand-in.mjs"],
+  "tests/reg-stand-held.mjs": ["tests/*.{mjs,cjs,js}", "shell/main.js", "src/ai-policy.cjs", "src/policy-read.cjs", "src/managed-policy.cjs", "src/update-note.mjs", "src/customer-ai.mjs"],
+  "tests/managed-policy.mjs": ["src/managed-policy.cjs", "src/ai-policy.cjs", "src/policy-read.cjs", "ui/settings-and-signin.js", "tests/reg-stand.cjs", "src/licence-client.mjs", "shell/main.js", "ui/app.js", "ui/lang.js", "tests/page-stand-in.mjs"],
   /* decision 49, section 11.11: the leg reads the client as text to plant it in memory, and loads requests.mjs, the interface it rebuilds bytes from */
   "tests/managed-access.mjs": ["src/licence-client.mjs", "src/managed-policy.cjs", "service/licence/requests.mjs"],
   /* board 980, stage 3: the leg reads the shell's seat pass as text */

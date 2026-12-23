@@ -37,6 +37,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const require = createRequire(import.meta.url);
+const { aboveList } = require("./reg-stand.cjs");
 const ONLY = process.env.WIN_PROXY_PLANT_ONLY || "";
 
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -106,6 +107,7 @@ async function loadShellProxy(name, opts) {
       /* The licence line's shell reads its policy key once as it loads (src/ai-policy.cjs), through this same stand-in. It is
          counted apart, so that regCalls stays what the proxy reader asked; where the shell has no such read the list is empty. */
       if (key === POLICY_KEY) { policyCalls.push([file, argv]); if (argv[0] === "export") throw Object.assign(new Error("no such key"), { status: 1 }); return QUIET; }
+      if (key === "HKLM\\SOFTWARE\\Policies") { policyCalls.push([file, argv]); return aboveList(false); }
       regCalls.push([file, argv]);
       if (key === CONN_KEY || key === MACHINE_CONN_KEY) return QUIET_CONN;
       return QUIET;

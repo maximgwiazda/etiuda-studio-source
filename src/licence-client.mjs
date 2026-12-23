@@ -98,6 +98,8 @@ async function call(ask, route, body, max) {
   if (no.reason === "domain" && json.public === true) no.public = true;
   /* invite's "removed" says where it was the mark of a pasted list, not the person's rank, that refused it. */
   if (no.reason === "removed" && json.listed === true) no.listed = true;
+  /* signin's "removed" says that an invitation waits for them, which is joined on the desk. */
+  if (no.reason === "removed" && Array.isArray(json.invited) && json.invited.length) no.invited = true;
   /* owner/take's "owned" names who took the ownership first, said in Studio's sentence. */
   if (no.reason === "owned" && typeof json.name === "string" && json.name.trim()) no.name = textOr(json.name.trim(), 128); /* plant:client-owned-name */
   if (no.reason === "owned" && typeof json.address === "string" && json.address.trim()) no.address = textOr(json.address.trim(), 254);
@@ -311,6 +313,17 @@ function pinOne(p, pol) {
       pin: Object.freeze(gDomain ? { hd: gDomain } : { work: "google" }) }));
   }
   return p;
+}
+/** Whether the policy in force refuses the account a sign-in keeps, by its provider `id` and the organisation `org` its token named
+ *  (src/desk-seat.mjs orgOf): the provider no longer offered, or the organisation outside its pin. The Desk's rule. */
+function policyRefuses(id, org, list = PROVIDERS_NOW) {
+  const pol = policyIn();
+  if (!pol) return false;
+  const known = pinnedProviders(list.filter((p) => p && p.id === String(id)), pol)[0];
+  if (!known) return true;
+  if (!known.pin || !org) return false;
+  const own = org === "personal";
+  return pinRefuses(known.pin, known.id === "google" ? { hd: own ? "" : org } : { tid: own ? managedPolicy.MSA_TENANT : org });
 }
 /** Whether an ID token's claims `c` fall outside `pin`: another tenant, a personal Microsoft account where only work ones are
  *  taken, another Google domain, or no domain where only Workspace accounts are. */
@@ -674,7 +687,7 @@ async function signIn(ask, open, provider, idToken, now, seed, accessToken) {
 const PLATFORM = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
 const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "trial-full": "signin-trial-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", removed: "signin-removed", "no-role": "signin-no-role" }); /* plant:admin-no-role */
 /* A token holding the Agent role and not the Lead's is refused in its own words, "signin-agent-role"; every other no-role is "signin-no-role". */
-const signinRefusal = (a) => (a.reason === "no-role" && a.agent === true ? "signin-agent-role" : SIGNIN_REFUSED[a.reason] || a.reason); /* plant:agent-role-reason */
+const signinRefusal = (a) => (a.reason === "removed" && a.invited === true ? "signin-removed-invited" : a.reason === "no-role" && a.agent === true ? "signin-agent-role" : SIGNIN_REFUSED[a.reason] || a.reason); /* plant:agent-role-reason */
 const NO_SEAT_ROLE = Object.freeze(["signin-no-role", "signin-agent-role"]);
 
 /* ---- THE ADMINISTRATOR OF A LICENCE WHOSE SEATS FOLLOW ENTRA (decision 49, held for a ruling) --------------------------------
@@ -695,7 +708,9 @@ function adminCard(a) {
   const org = typeof a.org === "string" && ORG_SHOWN.test(a.org.trim()) ? a.org.trim() : "";
   /* The licence by its public reference, which the administrator's reads name (shell/main.js administered). */
   const licence = /^[0-9a-f]{32}$/.test(String(a.licence)) ? a.licence : null; /* plant:admin-card-licence */
-  return { org, seats, waiting: count(a.waiting) || 0, paidUntil: day(a.paidUntil), updatesUntil: day(a.updatesUntil), licence };
+  /* The days it is paid to, beside the ends that carry the days of grace, where the service sends them. */
+  return { org, seats, waiting: count(a.waiting) || 0, paidUntil: day(a.paidUntil), updatesUntil: day(a.updatesUntil), licence,
+    ...(day(a.paidDay) ? { paidDay: a.paidDay } : {}), ...(day(a.updatesDay) ? { updatesDay: a.updatesDay } : {}) };
 }
 /** The `licence/admin` route: the ID token, signed by the Studio key over requests.mjs licenceAdminBytes; `seed` only for a first
  *  sign-in's token, whose nonce it made, and none for a refreshed one. {ok: true, admin: true, card} or a refusal, said as signin's. */
@@ -1189,15 +1204,17 @@ function leftKept(list) {
  * "due" renews, and a failure changes nothing but a rotated seal; "signin" renews, and where the provider or the service will
  * not, the seal is forgotten and the cover asks the lead to sign in ("signin-ask"). The licence file is not this function's.
  */
-/** What an ok answer `a` says of its licence, for the cover: {org, seats, updatesUntil, paidUntil} of a licence, {trialEnds} of a trial; else null. */
+/** What an ok answer `a` says of its licence, for the cover: {org, seats, updatesUntil, paidUntil, paidDay?} of a licence, {trialEnds} of a trial; else null.
+ *  `paidUntil` is its end, days of grace and all, and `paidDay` the day it is paid to; `updatesUntil` is the day without them where the answer says it. */
 function licenceShownOf(a) {
   const l = a && a.licence && typeof a.licence === "object" && (a.licence.kind === LICENCE_KIND || a.licence.kind === TRIAL_KIND) ? a.licence : null;
   if (!l) return null;
   if (a.trial && Number.isSafeInteger(a.trial.ends)) return { trialEnds: a.trial.ends };
   if (l.kind === TRIAL_KIND && Number.isSafeInteger(l.ends)) return { trialEnds: l.ends };
+  const day = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
   return { org: typeof l.org === "string" ? l.org.slice(0, 255) : null, seats: Number.isSafeInteger(l.seats) && l.seats > 0 ? l.seats : null,
-    updatesUntil: typeof l.updatesUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.updatesUntil) ? l.updatesUntil : null,
-    paidUntil: Number.isSafeInteger(l.paidUntil) || (typeof l.paidUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.paidUntil)) ? l.paidUntil : null };
+    updatesUntil: day(a.updatesDay) ? a.updatesDay : day(l.updatesUntil) ? l.updatesUntil : null,
+    paidUntil: Number.isSafeInteger(l.paidUntil) || day(l.paidUntil) ? l.paidUntil : null, ...(day(a.paidDay) ? { paidDay: a.paidDay } : {}) };
 }
 /* A certificate kept as the service gave it, by its kind and an object's shape; the relay judges the rest. */
 function seatCertsOf(c) {
@@ -2189,7 +2206,7 @@ export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamLeader, makeLead, stopLead,
   invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, catalogOffers, catalogOffer, catalogOfferAlso, catalogAnswer, catalogStop, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
-  setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
+  setSigninPolicy, pinnedProviders, pinRefuses, policyRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keysEndOthers, keyEndFlow, administersOf, toldKept, cancelTransfer, dismissLapse, withdrawCoadmin,
   seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, requestOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow,

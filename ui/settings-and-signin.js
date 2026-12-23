@@ -68,8 +68,8 @@ let doorButtonsWere = false;
         { head: T("Tell me when"), rows: [sxNotifyProposalsRow(), sxNotifyRequestsRow()] },
       ] },
     { id: "teams", glyph: "sync", name: () => T("Teams and licence"),
-      lede: () => T("This Studio's teams and its licence."), rows: () => [sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean).concat(sxTechRows()),
-      groups: () => [{ rows: [sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
+      lede: () => T("This Studio's teams and its licence."), rows: () => [sxPolicyRow(), sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean).concat(sxTechRows()),
+      groups: () => [{ rows: [sxPolicyRow(), sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's name, folder and languages are in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
       lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
@@ -152,6 +152,12 @@ let doorButtonsWere = false;
     return sxRow("lang", "translate", T("Interface language"), "",
       seg("set-lang", [["en", "English"], ["pl", "Polski"]], S.uiLang, "", T("Interface language")));
   }
+  /* Group Policy that could not be read here, for an administrator to see (the shell's policyUnread): that signing in waits for it is said
+     only to somebody signed out. */
+  const sxPolicyWords = (why, door) => (why === "missed" ? T("The organisation's settings for Etiuda could not be read on this computer, so they are not applied.")
+    : why === "refused" && (door || ["signin", "admin"].indexOf(S.lic.by) < 0) ? T("Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.")
+    : T("The organisation's settings for Etiuda could not be read on this computer."));
+  const sxPolicyRow = () => (S.lic && S.lic.policyUnread ? sxRow("policy", "info", sxPolicyWords(S.lic.policyUnread)) : null); /* plant:mp-unread-row */
   /* The Library's folder, renamed with the Library (row 80); "Change folder…" is the engine's own word for the act. */
   function sxRootRow() {
     return sxRow("root", "folder", T("Catalogs folder"), T("Where new catalogs are made."),
@@ -874,6 +880,7 @@ let doorButtonsWere = false;
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
     /* Removed from the licence by its owner or a co-administrator (the service's "removed"): the designer's words in their two sentences. */
     if (f.why === "signin-removed") return [T("An administrator has removed you from this licence."), T("To work on it again, ask them to add you back.")];
+    if (f.why === "signin-removed-invited") return [T("An administrator has removed you from this licence."), T("An invitation is waiting for you. To accept it, sign in to Etiuda Desk with this account.")];
     /* Signed in, but the token carries no Etiuda role (decision 49): the copywriter's sentence in its two halves. */
     if (f.why === "signin-no-role") return [T("This account has no Etiuda role in its organisation, so it holds no seat."),
       T("Its IT department assigns the roles.")];
@@ -1016,7 +1023,7 @@ let doorButtonsWere = false;
     if (managed) return managed.filter(Boolean).join(" ");
     if (f.why === "unreached") return T("Cannot reach the licence service."); /* plant:door-unreached */
     if (f.why === "stale") return T("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-trial-full", "signin-no-role", "signin-agent-role", "signin-other-account", "signin-removed"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
+    if (["signin-org", "signin-no-licence", "signin-full", "signin-trial-full", "signin-no-role", "signin-agent-role", "signin-other-account", "signin-removed", "signin-removed-invited"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
     return (f.why ? saidText(f.said) : "") || T("{PROVIDER} sign-in did not complete.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
@@ -1032,6 +1039,12 @@ let doorButtonsWere = false;
     return (managedOn() && !sharedOn() ? "" : '<button class="btn sm" data-act="lic-signin" data-v="' + esc(prov) + '" data-other>' /* plant:mp-acts */
       + esc(T("Use another account")) + "</button>") + '<button class="btn sm q" data-act="acct-signout">' + esc(T("Sign out")) + "</button>";
   }
+  /* A signing key that does not open, and a Check now answered that the sign-in is to be made again, are both mended by the same account
+     signing in again. */
+  const askedAgain = () => !!S.acctCheckSaid && ["signin-ask", "computer"].indexOf(S.acctCheckSaid.why) >= 0; /* plant:door-asked-again */
+  /* Where the policy no longer offers that provider there is no same account to ask for, and the offered ones are drawn instead. */
+  const againOffered = () => signInOffered().indexOf((S.lic && S.lic.provider) || "") >= 0;
+  const againBtn = () => (againOffered() ? '<button class="btn sm solid" data-act="lic-signin" data-v="' + esc(S.lic.provider) + '">' + esc(T("Sign in again")) + "</button>" : "");
   /** Why the sign-in here ended from elsewhere, over the buttons, a removal and a role taken away in Account's own sentences; "" where
    *  the person signed out here. */
   const doorWhy = (out) => (out === "removed" ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
@@ -1040,7 +1053,9 @@ let doorButtonsWere = false;
   function doorHtml() {
     onScreen("door");
     const ds = studioDoorState(S);
-    const w = S.signing, f = !w && S.signFail && S.signFail.where === "door" ? S.signFail : null;
+    /* Signing in waits for the organisation's settings: the door's own line says why, so a press refused for it takes nothing off the door. */
+    const why = S.lic && S.lic.policyUnread, waits = (why === "refused" || why === "there") && (ds.state === "first" || ds.state === "stopped-other") ? sxPolicyWords(why, true) : ""; /* plant:mp-door-waits */
+    const w = S.signing, f = !w && S.signFail && S.signFail.where === "door" && !(waits && S.signFail.why === "policy-unread") ? S.signFail : null;
     const first = ds.state === "first";
     let line;
     if (ds.state === "trial-over") {
@@ -1063,6 +1078,7 @@ let doorButtonsWere = false;
       line = managedOn() ? T("Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.") /* plant:door-managed-line */
         : T("Sign in with a work or personal account to use its licence or start a 14-day trial.");
     }
+    if (waits) line = waits;
     let right;
     if (w) {
       right = "<h2>" + esc(T("Finish signing in in the browser")) + '</h2><p class="lede">' + esc(T("Studio completes the sign-in once the account is chosen."))
@@ -1077,10 +1093,10 @@ let doorButtonsWere = false;
       /* A refusal, the service not reached or the clock: the sentence, then the same buttons, either of which is the retry. */
       right = '<p class="lede" data-signin-fact>' + esc(doorSaid(f)) + "</p>" + buyRefusedHtml(f) + doorProvs(); /* plant:door-fail-provs */
     } else if (ds.state === "admin") {
-      const acts = doorAcctActs();
+      const acts = doorAcctActs(), again = askedAgain() ? againBtn() : "", provs = askedAgain() && !againOffered() ? doorProvs() : "";
       right = doorWho()
-        + '<div class="si-acts" style="margin-top:0"><button class="btn sm solid" data-act="acct-open">' + esc(T("Account settings")) + "</button>"
-        + '<button class="btn sm" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
+        + '<div class="si-acts" style="margin-top:0">' + again + '<button class="btn sm' + (again || provs ? "" : " solid") + '" data-act="acct-open">' + esc(T("Account settings")) + "</button>"
+        + '<button class="btn sm" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>" + provs
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "");
     } else if (ds.state === "trial-over" || ds.state === "stopped-other") {
       const acts = doorAcctActs();
@@ -1092,11 +1108,10 @@ let doorButtonsWere = false;
       /* A co-administrator with no seat is offered the drafts' way out only where this computer's library, listed at start, holds a catalog. */
       const saveShown = !ds.seatless || (S.projects || []).length > 0; /* plant:seatless-drafts */
       const tab = ds.seatless ? '<button class="btn sm solid" data-act="to-admin">' + esc(T("Open Administration")) + "</button>" : ""; /* plant:seatless-door-tab */
-      /* A signing key that does not open is restored by the same account signing in again. */
-      const again = ds.status === "none" && ds.unseated === "key" ? '<button class="btn sm solid" data-act="lic-signin" data-v="'
-        + esc((S.lic && S.lic.provider) || "") + '">' + esc(T("Sign in again")) + "</button>" : "";
-      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + tab + again + '<button class="btn sm' + (buyBtn || tab || again ? "" : " solid")
-        + '" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
+      const wanted = (ds.status === "none" && ds.unseated === "key") || askedAgain();
+      const again = wanted ? againBtn() : "", provs = wanted && !againOffered() ? doorProvs() : "";
+      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + tab + again + '<button class="btn sm' + (buyBtn || tab || again || provs ? "" : " solid")
+        + '" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>" + provs
         + (!buyAt ? "" : typeof buyAt === "string" ? buyAt : buyBlock(buyAt, true))
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
         + (saveShown ? '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
@@ -1195,8 +1210,10 @@ let doorButtonsWere = false;
       /* A catalog too large to travel, named in one line (src/catalog-travel.cjs bigNames). */
       const big = Array.isArray(s.big) && s.big.length ? '<p class="si-cap" data-store-big>' + esc(T("Too large to sync, so on this computer only: {NAMES}.", { NAMES: s.big.map(String).join(", ") })) + "</p>" : "";
       const said = line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "";
-      return stays + big + (line && (s.line === "signin" || s.line === "replaced") ? '<div class="si-again">' + said + '<button class="btn sm" data-act="lic-signin" data-v="' + esc(n.provider || "") + '"' + (S.signing ? " disabled" : "") + ">"
-          + esc(T("Sign in again")) + "</button></div>" : said) + newComputerHtml("si-cap");
+      /* As at the door: the same account's press only while the policy offers its provider, else the offered ones. */
+      const press = signInOffered().indexOf(n.provider) >= 0 ? '<button class="btn sm" data-act="lic-signin" data-v="' + esc(n.provider) + '"' + (S.signing ? " disabled" : "") + ">"
+        + esc(T("Sign in again")) + "</button>" : signInButtons(true);
+      return stays + big + (line && (s.line === "signin" || s.line === "replaced") ? '<div class="si-again">' + said + press + "</div>" : said) + newComputerHtml("si-cap");
     };
     if (on) {
       const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
@@ -1252,7 +1269,8 @@ let doorButtonsWere = false;
   function buyWords(b, trialOver) {
     if (!b) return null;
     /* An owner who is not the subscription's payer: the date it is paid to, on the previous owner's account, the one line, with no button. */
-    if (b.pays && b.pays.previousOwner) return { line: T("The licence is paid until {DATE}, on the previous owner's account.", { DATE: payDay(b.pays.until) }), btn: "" }; /* plant:buy-previous-owner-line */
+    if (b.pays && b.pays.previousOwner) return { line: paidOver(b.pays.paidDay, b.pays.until, true)
+      || T("The licence is paid until {DATE}, on the previous owner's account.", { DATE: licenceDay(b.pays.paidDay) || payDay(b.pays.until) }), btn: "" }; /* plant:buy-previous-owner-line */
     /* The payer whose licence passed to another owner: still charged, and the portal is where it ends. */
     if (b.pays && b.pays.formerOwner) return { line: T("This account pays for a licence it no longer owns. The subscription goes on until it is ended at {PROVIDER}.", { PROVIDER: payName(b.pays.provider) }), btn: T("Open subscription") }; /* plant:buy-former-owner-line */
     if (b.pays) return b.pays.portal /* plant:buy-pays-first */
@@ -1309,6 +1327,14 @@ let doorButtonsWere = false;
   function payDay(at) {
     try { return window.STUDIO_T.D(at, { pl: aboutLang() === "pl" }); } /* plant:buy-held-local */
     catch (_) { return ""; }
+  }
+  /** Between the day a licence is paid to (`day`) and its end (`end`, ms or a day), the one sentence naming that end: of both programs to whoever
+   *  administers it (`all`), else of Studio. "" at any other time, and where the service named no such day. */
+  function paidOver(day, end, all) {
+    const last = typeof end === "string" ? end : Number.isFinite(end) ? localDay(end) : "", now = Date.now(), today = localDay(now);
+    if (!licenceDay(day) || !last || today <= day || (typeof end === "string" ? today > last : now >= end)) return "";
+    return all ? T("The paid time has ended. Without a renewal, Etiuda Desk and Etiuda Studio work until {DATE}.", { DATE: licenceDay(last) })
+      : T("The paid time has ended. Without a renewal, Etiuda Studio works until {DATE}.", { DATE: licenceDay(last) });
   }
   /** The newest payment the service holds naming this account, one row by its kind; null where none is held. */
   function payHeldRow() {
@@ -1374,10 +1400,12 @@ let doorButtonsWere = false;
       + cell("checked", T("Last checked"), n.checkedAt ? acctWhen(n.checkedAt) : "")
       + (all ? cell("computers", T("Computers with Studio"), T("{N} of {TOTAL} ##computers", { N: all, TOTAL: 3 }), T("A fourth computer takes the place of the one unused longest.")) : "") + "</div>");
     if (seatLine) rows.push('<p class="ac-n" data-seat-line>' + esc(seatLine) + "</p>");
+    const lic = n.licence || {}, over = ds.status === "active" ? paidOver(lic.paidDay, lic.paidUntil, lic.administered === true) : "";
+    if (over) rows.push('<p class="ac-n" data-paid-over>' + esc(over) + "</p>");
     /* Board 1020: Buy, or the way an owner who already pays adds seats, where it applies; and a payment held naming this account. */
     if (buyRowShown(ds)) { /* plant:buy-row-seat */
       const w = buyWords(buyNow(), ds.status !== "trial");
-      if (w) rows.push(sxRow("buy", "card", T("Licence for a team"), w.line,
+      if (w && w.line !== over) rows.push(sxRow("buy", "card", T("Licence for a team"), w.line,
         w.btn ? '<button class="btn sm" data-act="buy-open" data-buy-open>' + esc(w.btn) + "</button>" : ""));
     }
     const heldR = payHeldRow();
@@ -1706,8 +1734,8 @@ let doorButtonsWere = false;
       + '</div><div class="c">' + seats + "</div></div>";
     return { headHtml: '<div class="si-sh" data-admin-licence><h3>' + esc(T("The licence")) + "</h3></div>",
       rows: [seatRow,
-        sxRow("lic-paid", "clock", T("Paid until"), "", val(licenceDay(c.paidUntil))),
-        sxRow("lic-updates", "clock", T("Newer versions until"), "", val(licenceDay(c.updatesUntil))),
+        sxRow("lic-paid", "clock", T("Paid until"), paidOver(c.paidDay, c.paidUntil, true), val(licenceDay(c.paidDay || c.paidUntil))),
+        sxRow("lic-updates", "clock", T("Newer versions until"), "", val(licenceDay(c.updatesDay || c.updatesUntil))),
         sxRow("lic-who", "accept", T("Who holds a seat"),
           T("Agent, Team leader and Administrator roles are assigned in your organisation's Entra. Removing a person there removes their seat within seven days."),
           val(T("Roles in Microsoft Entra")) + lockedMark())] };

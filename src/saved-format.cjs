@@ -54,7 +54,8 @@ function readSaved(file) {
  *  and a throw where a file stands there that does not read, so the step stops rather than leave what that file holds behind. */
 function readWhole(file) {
   const r = readSaved(file);
-  if (r.unread) throw new Error("Studio's saved data do not read");
+  /* The system's code goes with it, so a file another program holds is told from a damaged one. */
+  if (r.unread) throw Object.assign(new Error("Studio's saved data do not read"), unreadOf(r.doc) ? { code: unreadOf(r.doc).code } : {});
   return r.newer || !fs.existsSync(file) ? null : r.doc;
 }
 

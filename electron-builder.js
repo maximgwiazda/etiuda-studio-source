@@ -319,9 +319,11 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // tests/install-plan-selftest.mjs 15a reads the pin, tests/nsis-compile.mjs the version the compiler prints.
   toolsets: { nsis: "1.2.1" },
   deb: {
-    // electron-builder's own list (libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils,
-    // libatspi2.0-0, libuuid1, libsecret-1-0) is the default and is kept; libsecret is what lets
-    // safeStorage seal a team key on this desktop rather than fall back to a fixed password.
+    // This replaces electron-builder's own list, so that list stands here whole, then the two libraries the program loads and
+    // it leaves out: a bare Ubuntu has neither, and without the sound library the program does not start. "a | b" is either
+    // name. libsecret is what lets safeStorage seal a team key on this desktop rather than fall back to a fixed password.
+    depends: ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0",
+      "libasound2 | libasound2t64", "libgbm1"],
     packageCategory: "misc",
     priority: "optional",
   },

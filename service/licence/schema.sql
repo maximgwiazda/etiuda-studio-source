@@ -274,7 +274,9 @@ CREATE TABLE IF NOT EXISTS persons (
   picture TEXT CHECK (length(picture) <= 10924),
   picture_hash TEXT,
   -- When the provider was looked at for what is kept, a removal's too: an older look changes nothing.
-  picture_at INTEGER
+  picture_at INTEGER,
+  -- 1 for a Microsoft account that is a guest in the organisation it last signed in to (migrations/0079_guests.sql; core.mjs guestOf).
+  guest INTEGER NOT NULL DEFAULT 0 CHECK (guest IN (0, 1))
 );
 -- A PICTURE GOES WITH THE NAME: as soon as neither a name nor an address is kept of a person, at erasure or by the purge, so that no act
 -- has to remember it.

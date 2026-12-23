@@ -1738,6 +1738,7 @@
     "Trying again finishes it once they are closed; stopping it keeps Studio as it is now.":
       "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi Studio w obecnym stanie.",
     "Try again": "Spróbuj ponownie",
+    "The account was not changed: another program is using a file in Studio's folder. Close that program, then try again.": "Konto nie zostało zmienione: inny program używa pliku w\u00a0folderze Studia. Należy zamknąć ten program i\u00a0spróbować ponownie.",
     /* Several people of a team at once: the question of a removal, how it ended, and what became of each person an act took. */
     "Remove {N} from the team?": "Usunąć z\u00a0zespołu ({N})?",
     "Removed from the team: {N}.": "Usunięto z\u00a0zespołu: {N}.",
@@ -1780,6 +1781,7 @@
     "Not done: the team has no active leader": "Nie wykonano: zespół nie ma aktywnego lidera",
     "Not done: the account signed in here has no team leader's seat": "Nie wykonano: zalogowane konto nie ma miejsca lidera zespołu",
     "This catalog has no team, so nobody is waiting to join. Give it a team on the Team page first.": "Ten katalog nie ma zespołu, więc nikt nie czeka na dołączenie. Najpierw należy przypisać mu zespół na stronie Zespół.",
+    "Not done: this computer must sign in again": "Nie wykonano: na tym komputerze należy zalogować się ponownie",
     "Not done: no one is signed in to Studio": "Nie wykonano: w\u00a0Studiu nikt nie jest zalogowany",
     "Not done: this computer cannot sign for the team": "Nie wykonano: ten komputer nie może podpisywać w\u00a0imieniu zespołu",
     "Not done: seats follow the roles the IT department assigns": "Nie wykonano: miejsca wynikają z\u00a0ról przydzielanych przez dział IT",
@@ -4047,10 +4049,13 @@
     "To ask for access: {CONTACT}.": "W sprawie dostępu: {CONTACT}.",
     "This account has no Etiuda role in its organisation, so it holds no seat.": "To konto nie ma w swojej organizacji żadnej roli w Etiudzie, więc nie zajmuje miejsca w licencji.",
     "Its IT department assigns the roles.": "Role przydziela dział IT organizacji.",
-    "An administrator has removed you from this licence.": "To konto zostało usunięte z licencji przez administratora.",
+    "An administrator has removed you from this licence.": "To konto zostało usunięte z\u00a0licencji przez administratora.",
     "To work on it again, ask them to add you back.": "Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
     "An administrator has removed you from this licence. To work on it again, ask them to add you back.":
-      "To konto zostało usunięte z licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
+      "To konto zostało usunięte z\u00a0licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
+    "An invitation is waiting for you. To accept it, sign in to Etiuda Desk with this account.": "Czeka na nie zaproszenie. Można je przyjąć w\u00a0Etiudzie Desk po zalogowaniu się tym kontem.",
+    "An administrator has removed you from this licence. An invitation is waiting for you. To accept it, sign in to Etiuda Desk with this account.":
+      "To konto zostało usunięte z\u00a0licencji przez administratora. Czeka na nie zaproszenie. Można je przyjąć w\u00a0Etiudzie Desk po zalogowaniu się tym kontem.",
     "An administrator has removed this person from the licence, so only an administrator can add them back.":
       "Ta osoba została usunięta z licencji przez administratora, więc ponownie dodać ją może tylko administrator.",
     "This account has the Agent role in its organisation, and Studio is for team leaders.": "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów.",
@@ -4061,6 +4066,10 @@
     "Only the account already signed in can sign in again on this computer, and that was another account, so nothing was changed.":
       "Na tym komputerze może zalogować się ponownie tylko konto, które jest już zalogowane, a wybrano inne, więc nic nie zmieniono.",
     "Set by the organisation's IT department, so it cannot be changed here.": "Ustawione przez dział IT organizacji, więc nie można tego tutaj zmienić.",
+    "The organisation's settings for Etiuda could not be read on this computer.": "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy.",
+    "The organisation's settings for Etiuda could not be read on this computer, so they are not applied.": "Na tym komputerze nie udało się odczytać ustawień organizacji dla Etiudy, więc nie są stosowane.",
+    "Signing in is not possible yet: this Windows account is not allowed to read the organisation's settings for Etiuda. The computer's administrator can allow it.":
+      "Logowanie nie jest jeszcze możliwe: to konto Windows nie ma prawa odczytu ustawień organizacji dla Etiudy. Może je nadać administrator komputera.",
     "The organisation's settings could not be read just now. Etiuda Studio will try again.": "Nie udało się teraz odczytać ustawień organizacji. Etiuda Studio spróbuje ponownie.",
     /* The sign-in preview (shell/main.js signInOffer): the copywriter's two lines, the first in its two sentences, the shell's
        refusal the second. */
@@ -4647,11 +4656,11 @@
     "Uses no seat": "Nie zajmuje miejsca",
     "Becomes the owner on opening Studio before {DATE}": "Przejmie własność po otwarciu Studia przed {DATE}",
     "Cancel transfer": "Anuluj przeniesienie",
-    "Becomes a co-administrator on signing in before {DATE}": "Dołączy do administratorów po zalogowaniu przed {DATE}",
+    "Becomes a co-administrator on signing in with a work account or Gmail before {DATE}": "Dołączy do administratorów po zalogowaniu kontem służbowym lub Gmail przed {DATE}",
     "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.": "Przeniesienie własności wygasło: {PERSON}. Przez 30 dni ta osoba nie otworzyła Studia.",
-    "{ADDRESS} was not added: nobody signed in with it within 30 days.": "Nie dodano {ADDRESS}: nikt nie zalogował się tym adresem w ciągu 30 dni.",
+    "{ADDRESS} was not added: nobody signed in with it as a work account or Gmail within 30 days.": "Nie dodano {ADDRESS}: w\u00a0ciągu 30 dni nikt nie zalogował się tym adresem jako kontem służbowym lub Gmail.",
     "Address added on another computer": "Adres dodany na innym komputerze",
-    "A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.": "Adres współadministratora dodany {DATE} wygasł: nikt nie zalogował się nim w ciągu 30 dni.",
+    "A co-administrator address added on {DATE} lapsed: nobody signed in with it as a work account or Gmail within 30 days.": "Adres współadministratora dodany {DATE} wygasł: w\u00a0ciągu 30 dni nikt nie zalogował się nim jako kontem służbowym lub Gmail.",
     /* The acts on one person: the designer's templates; the matches' empty line is the lead engineer's, for the copywriter. */
     "Find a person": "Znajdź osobę",
     "Remove from licence": "Usuń z licencji",
@@ -4736,6 +4745,10 @@
       "Własność przejął już inny współadministrator, więc nic nie zmieniono.",
     "The licence is paid until {DATE}, on the previous owner's account.":
       "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela.",
+    "The paid time has ended. Without a renewal, Etiuda Desk and Etiuda Studio work until {DATE}.":
+      "Opłacony czas minął. Bez odnowienia licencji Etiuda Desk i\u00a0Etiuda Studio działają do {DATE}.",
+    "The paid time has ended. Without a renewal, Etiuda Studio works until {DATE}.":
+      "Opłacony czas minął. Bez odnowienia licencji Etiuda Studio działa do {DATE}.",
     "This licence has no owner, so nothing was changed. Take ownership in Administration first.":
       "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.",
     "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
@@ -4819,8 +4832,8 @@
     "Until then the team has no team leader.": "Do tego czasu zespół pozostaje bez lidera.",
     "The people on the team keep the catalogs they have. New revisions wait until {NEW} publishes one.":
       "Członkowie zespołu zachowują obecne katalogi. Kolejna wersja pojawi się, gdy opublikuje ją nowy lider: {NEW}.",
-    "{ADDRESS} becomes a co-administrator on signing in before {DATE}. No mail is sent, so tell them yourself.":
-      "{ADDRESS} dołączy do administratorów po zalogowaniu przed {DATE}. Etiuda nie wysyła wiadomości, więc tę osobę trzeba powiadomić samodzielnie.",
+    "{ADDRESS} becomes a co-administrator on signing in with a work account or Gmail before {DATE}. Anyone with another account can be chosen from the list once they have a seat. No mail is sent, so tell them yourself.":
+      "{ADDRESS} dołączy do administratorów po zalogowaniu kontem służbowym lub Gmail przed {DATE}. Osobę z\u00a0innym kontem można wybrać z\u00a0listy, gdy ma już miejsce w\u00a0licencji. Etiuda nie wysyła wiadomości, więc tę osobę trzeba powiadomić samodzielnie.",
     "{NAME} can then act on anyone here except the owner, and add or remove co-administrators.":
       "Ta osoba będzie mogła zarządzać wszystkimi poza właścicielem oraz dodawać i usuwać współadministratorów.",
     "You may first be asked to sign in in the browser.": "Najpierw może być potrzebne zalogowanie w przeglądarce.",
@@ -4925,7 +4938,9 @@
     "The licence's seats could not be read.": "Nie udało się odczytać miejsc w licencji.",
     /* The licence's seats, on Administration: who may take one, and everyone with a seat (the designer's notes of 15 December). */
     "People a team leader adds": "Osoby dodane przez lidera",
-    "Anyone who signs in": "Każdy, kto się zaloguje",
+    "Anyone at the company": "Każdy z\u00a0firmy",
+    "Guests and people from other companies in the Microsoft directory get a seat once a team leader accepts them.":
+      "Goście i\u00a0osoby z\u00a0innych firm w\u00a0katalogu Microsoft dostają miejsce, gdy przyjmie je lider zespołu.",
     "Name ##person": "Imię i nazwisko",
     "Email address": "Adres e-mail",
     "On no team": "Poza zespołami",

@@ -932,8 +932,8 @@ async function legs(K, ck) {
      settles a cancelled subscription whose own paid end has passed before it writes the invoice's totals, so those seats are not
      subtracted; one still inside its paid time is left. */
   await leg("P90", async () => {
-    const paidNamed = day => Date.parse(day + "T00:00:00Z") + DAY - 1;
-    const monthDay = "2026-12-14", monthEnd = paidNamed(monthDay) + GRACE, subEnd = Date.parse(monthDay + "T00:00:00Z") + GRACE;
+    /* The licence's end is the last instant of the day in Warsaw, an hour before UTC's in winter; the subscription's, the start of the provider's day. */
+    const monthDay = "2026-12-14", monthEnd = Date.parse("2026-12-28T23:00:00Z") - 1, subEnd = Date.parse(monthDay + "T00:00:00Z") + GRACE;
     const copy = "(SELECT paid_until FROM licences WHERE id = ";
     const settle = "UPDATE pay_subs SET seats = 0, updated_at = ";
     const attach = async (w, code, o) => {

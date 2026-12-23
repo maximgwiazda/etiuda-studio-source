@@ -315,6 +315,7 @@ try {
   const STATES = [
     ["reset-unfinished", { resetUnfinished: { blocked: ["a folder"] } }, { en: "The reset of Etiuda Studio did not finish.", pl: "Reset Etiudy Studio nie został dokończony." }],
     ["saved-newer", { savedNewer: { version: "9.9.9" } }, { en: "This Studio's saved data were written by", pl: "Dane tego Studia zapisała" }],
+    ["switch-unmade", { switchUnmade: true }, { en: "The account was not changed:", pl: "Konto nie zostało zmienione:" }],
   ];
   for (const lang of ["en", "pl"]) for (const [name, host, lead] of STATES) {
     p = await open(browser, Object.assign({ uiLang: lang, lang }, host));
@@ -328,7 +329,7 @@ try {
     if (!ok) sb11.push({ lang, name, parts: r });
     await p.close();
   }
-  check(!sb11.length, "sb11 the reset left unfinished and saved data from a newer Studio open with their statement in bold and the rest plain, English and Polish", sb11);
+  check(!sb11.length, "sb11 the reset left unfinished, saved data from a newer Studio and a change of account a held file stopped open with their statement in bold and the rest plain, English and Polish", sb11);
 
   /* sb13: bubbles fit their text cleanly at both 1280x860 and 900x560 without button wrapping or overflow. */
   const sb13 = [];

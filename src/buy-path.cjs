@@ -36,12 +36,14 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 
+/* The day a licence is paid to, as the service writes one: {paidDay}, or nothing. */
+const paidDayOf = (p) => (typeof p.paidDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.paidDay) ? { paidDay: p.paidDay } : {});
 /** `pays.team` as kept: {provider, portal?}, the portal only where it is Stripe's own login link; for an owner who is not the
- *  subscription's payer {provider, previousOwner, until}, the date the licence is paid to and never a portal; for the payer it passed from
+ *  subscription's payer {provider, previousOwner, until, paidDay?}, the licence's end and the day it is paid to, never a portal; for the payer it passed from
  *  {provider, portal, formerOwner}, and null with no portal, so Buy stays theirs; else null. */
 function paysOf(p) {
   if (!plain(p) || PAY_PROVIDERS.indexOf(p.provider) < 0) return null;
-  if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until } : {}); /* plant:buy-previous-owner */
+  if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until, ...paidDayOf(p) } : {}); /* plant:buy-previous-owner */
   const portal = typeof p.portal === "string" && PORTAL.test(p.portal);
   if (p.formerOwner === true) return portal ? { provider: p.provider, portal: p.portal, formerOwner: true } : null;
   return Object.assign({ provider: p.provider }, portal ? { portal: p.portal } : {});
@@ -104,8 +106,8 @@ function buyView(st, origin, managed) {
   const barred = buyBarred(s, managed) || (s.by !== "signin" && plain(s.signinNoLicence) && s.signinNoLicence.managed === true); /* plant:buy-view-barred */
   const view = Object.assign({ offer: !!buyAddress(s, origin, managed, "en"), pays: pays ? { provider: pays.provider, portal: !!pays.portal } : null, held }, /* plant:buy-view-portal */
     barred ? { barred: true } : {}, who && who.refused ? { refused: true } : {});
-  /* An owner who is not the subscription's payer: the date the licence is paid to, for the previous owner's line. */
-  if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until }); /* plant:buy-view-previous */
+  /* An owner who is not the subscription's payer: the licence's end and the day it is paid to, for the previous owner's line. */
+  if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until, ...paidDayOf(pays) }); /* plant:buy-view-previous */
   if (view.pays && pays.formerOwner) view.pays.formerOwner = true;
   return view;
 }

@@ -507,7 +507,7 @@
       const act = (name, words) => "<button type=\"button\" class=\"op-link strong\" data-op=\"admin-act\" data-act-name=\"" + name + "\"" + (S.opts.busy ? " disabled" : "") + ">" + esc(words) + "</button>";
       const byDay = S.opts.byDay, tr = M.scope === "admins" && M.org ? M.org.transfer : null, heir = !!tr && tr.to === r.id;
       if (r.invited) return "<div class=\"op-r1\" role=\"presentation\"><span role=\"gridcell\" class=\"op-x\"></span><span role=\"gridcell\" class=\"op-n op-both\"><span class=\"si-av s op-at\" aria-hidden=\"true\">@</span><b class=\"op-cut" + (p.address ? " op-mono" : "") + "\" title=\"" + esc(p.address) + "\">"
-        + esc(p.address || T("Address added on another computer")) + "</b></span><span role=\"gridcell\" class=\"op-tm op-span\">" + esc(byDay((DATE) => T("Becomes a co-administrator on signing in before {DATE}", { DATE }), r.lapses)) + "</span>"
+        + esc(p.address || T("Address added on another computer")) + "</b></span><span role=\"gridcell\" class=\"op-tm op-span\">" + esc(byDay((DATE) => T("Becomes a co-administrator on signing in with a work account or Gmail before {DATE}", { DATE }), r.lapses)) + "</span>"
         + "<span role=\"gridcell\" class=\"op-d\">" + (M.org.as === "owner" || M.org.as === "coadmin" ? act("co-withdraw", T("Withdraw")) : "") + "</span></div>";
       const coNo = r.co && (p.seat === "none" || (r.ext && !M.unread && !M.loading)), teamsSaid = waits || said(names.join(", "));
       const roles = coNo ? [T("Co-administrator · uses no seat")] : [M.roleOf(r), (r.owner || r.co) && r.lead ? T("team leader") : ""].filter(Boolean), roleSaid = roles.join(", ");
