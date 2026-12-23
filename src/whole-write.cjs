@@ -104,7 +104,7 @@ function writeWhole(at, text, o) {
     fd = fs.openSync(tmp, "w", mode); /* plant:k27-owner-only */
     /* A write may take fewer bytes than it was given (a full disk, a share), and says so only in its count: the rest is
        written until every byte is in, and a write that takes none is thrown, so the old file is never replaced by part of one. */
-    const bytes = Buffer.from(String(text), "utf8");
+    const bytes = Buffer.isBuffer(text) ? text : Buffer.from(String(text), "utf8");
     try {
       let done = 0;
       while (done < bytes.length) { const n = fs.writeSync(fd, bytes.subarray(done)); if (!(n > 0)) throw shortWrite(); done += n; } /* plant:esv-short-write */

@@ -17,6 +17,7 @@
  *        and in Polish, and say no licence only where there is no such reason
  *   sd8  the shell: checkOwnSeat's answer read as that reason (a must this build does not understand is "update"), licenceShown
  *        handing it as `unseated` on a Studio holding no seat and never on one that works, and licenceNow passing seatWhyNow's reason
+ *   sd9  where that reason is the signing key, the signed-in door offers Sign in again with the same provider, and for no other reason
  *
  * Each guard is planted red in memory, the page's through tests/plant-copy.mjs pageLine and the shell's slice by its line; nothing
  * on disk is touched. ETIUDA_PLANTS=off skips that phase and counts each plant as skipped.
@@ -180,6 +181,19 @@ const LEGS = {
       && seated.status === "trial" && seated.unseated === null && passed
       || (console.log("    sd8 " + JSON.stringify({ whys, none, seated: seated && seated.unseated, passed })), false);
   },
+  async sd9(src) {
+    const seen = [], words = { en: "Sign in again", pl: TABLE.get("Sign in again") };
+    for (const lang of ["en", "pl"]) {
+      for (const why of ["key", "refused", ""]) {
+        const held = lic(false, { licence: { status: "none", trial: null, unusable: null, unseated: why || null } });
+        const p = pageOver({ held, now: held, lang }, src.page);
+        p.P.paint();
+        const has = /<button class="btn sm solid" data-act="lic-signin" data-v="microsoft">([^<]*)<\/button>/.exec(p.main());
+        seen.push(why === "key" ? !!has && has[1] === words[lang] : !has);
+      }
+    }
+    return seen.every(Boolean) || (console.log("    sd9 " + JSON.stringify(seen)), false);
+  },
 };
 const LINES = {
   sd1: "a tab refused as stopped, the page holding a licence that works: the licence read again, the door on the home screen, the tab kept",
@@ -190,6 +204,7 @@ const LINES = {
   sd6: "at the launch, the tab on screen refused as stopped stays in the band and the door stands",
   sd7: "the door and the Seat row name why a seat held is not taken (update, refused, expired, key), English and Polish, and no licence only without a reason",
   sd8: "the shell reads checkOwnSeat's answer as that reason, licenceShown hands it as unseated only while no seat holds, and licenceNow passes it",
+  sd9: "where the signing key is why, the signed-in door offers Sign in again, and for no other reason, English and Polish",
 };
 const PLANTS = [
   { leg: "sd2", ui: "stop-asked-first", line: "    void 0;" },

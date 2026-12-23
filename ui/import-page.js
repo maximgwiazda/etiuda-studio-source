@@ -833,13 +833,14 @@
   /* ---- WHAT IS KEPT ------------------------------------------------------------------------------------------------ */
 
   /** A text and its marks are typing: kept with the editors' while Studio runs, and given back at the next start, each text file's too, on
-   *  show or not, since the file on disk holds no mark. A file never touched, and a table, stay where they are. */
+   *  show or not, since the file on disk holds no mark. A table on show is kept too, by its file and its choices; a file never touched stays
+   *  where it is. */
   function imKept() {
     const one = (x) => ({ text: x.doc.text, cut: Cut.kept(x.doc), from: x.from, notes: x.notes });
     return Object.keys(S.imps).map((k) => S.imps[k]).map((im) => {
       const texts = {}, on = !!im.text.trim(), text = on && !im.file;
-      /* With no catalog behind it, a file read as rows is the whole import: kept by its path, its name and its choices. */
-      const rows = !im.key && !!im.file;
+      /* A file read as rows is kept by its path, its name and its choices. */
+      const rows = !!im.file;
       Object.keys(im.texts).forEach((k) => { const x = im.texts[k]; if (!k || Cut.touched(x.doc, x.from)) texts[k] = one(x); });
       if (!on && !rows && !Object.keys(texts).length) return null;
       return { dir: im.key, im: Object.assign(one({ doc: im.doc, from: im.from0, notes: im.notes }), { src: im.src, base: text || rows ? im.base : "",

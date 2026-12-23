@@ -533,8 +533,8 @@ function onRelayKept(v) {
 /** Every team on the relay: {team, rt, url, folder, created, devicesRev, enrolled, headAt, headStamp, granted, lapse, lapseShown, unsentShown, lead,
  *  refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, door, licenceHeld, serviceEnded, handedBy, onRelay}, `unsentShown`
  *  the revisions never sent that the lead was told of, one key a mark. */
-function relayTeams(file) {
-  const doc = readTeams(file, false);
+function relayTeams(file, strict) {
+  const doc = readTeams(file, !!strict);
   return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && relayIn(doc.teams[t])).map(t => {
     const r = doc.teams[t].relay;
     return { team: t, rt: r.rt, url: r.url, folder: relayMirror(file, r.rt), created: r.created === true,
@@ -972,4 +972,4 @@ function studioTeammates(file, opts) {
 export { teamsReadable, teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
   relayMirror, folderHere, placesOf, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
-  addRemovals, removalsOf, dropRemoval, setAsideTeamKey };
+  addRemovals, removalsOf, dropRemoval, setAsideTeamKey, openOne };

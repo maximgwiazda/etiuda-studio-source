@@ -12910,7 +12910,7 @@
     }
     return "<h2>" + esc(T("Reset Studio?")) + "</h2>"
       + '<div class="body">'
-      + '<p class="lede">' + esc(T("Studio's settings, caches, open tabs and local history are removed. Catalog folders are kept and found again in Catalogs.")) + "</p>"
+      + '<p class="lede">' + esc(T("Studio's settings, caches, open tabs, waiting imports and local history are removed. Catalog folders are kept and found again in Catalogs.")) + "</p>"
       + '<p class="lede warn">' + esc(T("This cannot be undone.")) + "</p>"
       + '<div class="kv">'
       + '<span class="k">' + esc(T("Type RESET to confirm.")) + "</span>"

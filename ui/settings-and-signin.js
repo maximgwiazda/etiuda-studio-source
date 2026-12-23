@@ -1092,7 +1092,10 @@ let doorButtonsWere = false;
       /* A co-administrator with no seat is offered the drafts' way out only where this computer's library, listed at start, holds a catalog. */
       const saveShown = !ds.seatless || (S.projects || []).length > 0; /* plant:seatless-drafts */
       const tab = ds.seatless ? '<button class="btn sm solid" data-act="to-admin">' + esc(T("Open Administration")) + "</button>" : ""; /* plant:seatless-door-tab */
-      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + tab + '<button class="btn sm' + (buyBtn || tab ? "" : " solid")
+      /* A signing key that does not open is restored by the same account signing in again. */
+      const again = ds.status === "none" && ds.unseated === "key" ? '<button class="btn sm solid" data-act="lic-signin" data-v="'
+        + esc((S.lic && S.lic.provider) || "") + '">' + esc(T("Sign in again")) + "</button>" : "";
+      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + tab + again + '<button class="btn sm' + (buyBtn || tab || again ? "" : " solid")
         + '" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
         + (!buyAt ? "" : typeof buyAt === "string" ? buyAt : buyBlock(buyAt, true))
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")

@@ -25,10 +25,18 @@ const idOf = (pub) => "k-" + sha(Buffer.from(String(pub), "hex")).slice(0, 16);
 /* ---- this Studio's own key at the store: one per computer, apart from the signing key, so adopting another computer's signing key
    changes nothing of who this computer is at the store. Its private half kept sealed by the system (vault). ---- */
 const OWN_KIND = "etiuda-studio-store-key";
+const ownShaped = (doc) => plain(doc) && doc.kind === OWN_KIND && doc.format === 1 && HEX64.test(String(doc.pub)) && typeof doc.private === "string";
+/* Whether `file` is a store key that does not open here: read once, a refused read thrown, never taken for a key that is lost. */
+function ownKeyShut(file, vault) {
+  let doc = null;
+  try { doc = JSON.parse(readOwn(file, "utf8")); } catch (e) { if (refusedRead(e)) throw e; }
+  if (!ownShaped(doc)) return false;
+  try { return !HEX64.test(String(vault.open(Buffer.from(doc.private, "base64")))); } catch { return true; }
+}
 function ownKey(file, vault) {
   let doc = null;
   try { doc = JSON.parse(fs.readFileSync(file, "utf8")); } catch { doc = null; }
-  if (plain(doc) && doc.kind === OWN_KIND && doc.format === 1 && HEX64.test(String(doc.pub)) && typeof doc.private === "string") {
+  if (ownShaped(doc)) {
     try {
       const seed = String(vault.open(Buffer.from(doc.private, "base64")));
       if (HEX64.test(seed)) return keyOf(seed, doc.pub);
@@ -1011,6 +1019,6 @@ function carriedOver(SY, io, ids, me, now) {
   return { files, known: (ledger) => plain(ledger) && Object.keys(catalogs).every((i) => { const a = ledger[i], e = catalogs[i]; return !!a && (a.t > e.t || (a.t === e.t && a.by === e.by)); }) };
 }
 
-module.exports = { carriedOver, OWN_KIND, ownKey, PLACE_NAME, PLACE_KIND, placeRel, placeText, placeRead, placePlain, placeBare, bareRead, carriesAll, bestOf, planOf, personalStoreFrom,
+module.exports = { carriedOver, OWN_KIND, ownKey, ownKeyShut, PLACE_NAME, PLACE_KIND, placeRel, placeText, placeRead, placePlain, placeBare, bareRead, carriesAll, bestOf, planOf, personalStoreFrom,
   othersOf,
   relayCalls, createLeadStore, mirrorGone, sweepPlain, seenRecord, STATE_NAME, OWN_NAME, MIRROR_DIR, SEEN_NAME, LEAD_STATE_NAME, LEAD_MIRROR_DIR, WORK_KINDS, visitNames };

@@ -162,7 +162,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 229; /* the handover cut in the middle (le63 to le70) and its four plants, and 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
+const EXPECTED = 237; /* le71 to le78, a key that does not open while signed in and after a Sign out, and its way back;  the handover cut in the middle (le63 to le70) and its four plants, and 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -2337,6 +2337,42 @@ async function switchAndRepair() {
       + short({ in: in34, oldKept, teams: teams34 }));
     if (ONLY === "le34") return;
 
+    /* le71: signed in, and what the system sealed here no longer opens: the signing key, this Studio's key at the store and the team's key. */
+    await lookUntil(A, heldNow(A), 20);
+    const shutOne = (n, change) => { const doc = JSON.parse(fs.readFileSync(at(n), "utf8")); change(doc, Buffer.from("sealed by another system").toString("base64")); const text = JSON.stringify(doc); fs.writeFileSync(at(n), text); return text; };
+    await w.again(A, "a", () => {
+      shutOne("signing-key.json", (d, x) => { d.private = x; });
+      shutOne("lead-store-key.json", (d, x) => { d.private = x; });
+      shutOne("teams.json", (d, x) => { for (const t of Object.values(d.teams)) for (const n of Object.keys(t.keys || {})) t.keys[n] = x; });
+    });
+    const dead = fs.readFileSync(at("signing-key.json"), "utf8"), deadOwn = fs.readFileSync(at("lead-store-key.json"), "utf8");
+    const aside71 = (stem, text) => fs.readdirSync(A.ud).some((n) => new RegExp("^" + stem + "\\.unopened-\\d+\\.json$").test(n) && fs.readFileSync(at(n), "utf8") === text);
+    const other71 = await w.signs(A, "a", "quill-other");
+    const stood = fs.readFileSync(at("signing-key.json"), "utf8") === dead && !aside71("signing-key", dead) && svcState(A).signinPerson === labPerson("quill-lead");
+    check(/that was another account/.test(String(other71.error)) && stood, "le71 a key here that does not open refuses another account's sign-in as that, and nothing is changed: " + short({ said: other71.error, stood }));
+    const in71 = await w.signs(A, "a", "quill-lead");
+    const oneKey = () => Object.values(K.teamKeysOf(A.teamsFile, shellVault())[A.teamId] || {}).length === 1;
+    const teams71 = await lookUntil(A, async () => leads() && oneKey() && (await heldNow(A)()), 20);
+    const kept71 = aside71("signing-key", dead) && aside71("lead-store-key", deadOwn);
+    check(!in71.error && in71.person && kept71 && teams71, "le72 signed in with a signing key that does not open, the same account's sign-in is let through: the held file is kept beside, and the key, the team and its key come back from the account: "
+      + short({ said: in71.error, kept: kept71, teams: teams71, pub: keyPub(A) === A.lead.public, key: oneKey() }));
+    if (ONLY === "le71") return;
+
+    /* le73: the same met after a Sign out, on what waits in the person's folder. */
+    await lookUntil(A, heldNow(A), 20);
+    await A.shell.ask("studio:licence-signout");
+    await w.again(A, "a");
+    const inHome = (n) => path.relative(A.ud, path.join(home, n)), old73 = Buffer.from("sealed before the sign-out").toString("base64");
+    const shut73 = ["signing-key.json", "lead-store-key.json"].map((n) => shutOne(inHome(n), (d) => { d.private = old73; }));
+    shutOne(inHome("teams.json"), (d) => { for (const t of Object.values(d.teams)) for (const n of Object.keys(t.keys || {})) t.keys[n] = old73; });
+    const in73 = await w.signs(A, "a", "quill-lead");
+    const teams73 = await lookUntil(A, async () => leads() && oneKey() && (await heldNow(A)()), 20);
+    const found73 = (stem, text) => [A.ud, home].some((dir) => fs.existsSync(dir) && fs.readdirSync(dir).some((n) => new RegExp("^" + stem + "\\.unopened-\\d+\\.json$").test(n) && fs.readFileSync(path.join(dir, n), "utf8") === text));
+    const kept73 = found73("signing-key", shut73[0]) && found73("lead-store-key", shut73[1]);
+    check(!in73.error && in73.person && kept73 && teams73, "le73 signed out, and what waits for the person no longer opens: their sign-in sets it aside, and the key, the team and its key come back from the account: "
+      + short({ said: in73.error, kept: kept73, teams: teams73, pub: keyPub(A) === A.lead.public, key: oneKey() }));
+    if (ONLY === "le73") return;
+
     /* le35: signed in by a Studio that recorded no account with the work. */
     fs.rmSync(at("work-owner.json"), { force: true });
     const st = svcState(A);
@@ -3198,6 +3234,103 @@ async function keysOfBothCopies() {
   } finally { await w.done(); }
 }
 
+/* A key file, or every team key of a teams file, rewritten as sealed by something this computer no longer opens. */
+function sealedElsewhere(at, mark) {
+  const doc = JSON.parse(fs.readFileSync(at, "utf8")), x = Buffer.from(mark).toString("base64");
+  if (doc.teams) { for (const t of Object.values(doc.teams)) for (const n of Object.keys(t.keys || {})) t.keys[n] = x; } else doc.private = x;
+  fs.writeFileSync(at, JSON.stringify(doc));
+}
+/* le74 to le78: the former key given back whatever runs first or whatever is wrong with the key file, no key judged on a file that would not be read, and what is set aside going
+   with its owner. One computer, so the
+   account's copy holds the former key in that computer's own place alone. */
+async function standingIn() {
+  const w = await workWorld(["quill-lead"]);
+  try {
+    const A = await computerA(w.world, w.svc, w.lab);
+    w.shells.push(A.shell);
+    const at = (n) => path.join(A.ud, n), held = await lookUntil(A, heldNow(A), 30);
+    const leads = () => keyPub(A) === A.lead.public && !!K.keptTeam(A.teamsFile, A.teamId);
+    const oneKey = () => Object.values(K.teamKeysOf(A.teamsFile, shellVault())[A.teamId] || {}).length === 1;
+    const back = () => lookUntil(A, async () => leads() && oneKey() && (await heldNow(A)()), 20);
+    const copied = () => A.shell.mod.leadStoreOf().places().some((p) => p.pub === A.lead.public);
+    const shut = (mark) => w.again(A, "a", () => { sealedElsewhere(at("signing-key.json"), mark); sealedElsewhere(A.teamsFile, mark); });
+
+    await shut("sealed elsewhere, le74");
+    const go = w.svc.fetch;
+    let away = true;
+    w.svc.fetch = async (url, init) => { if (away && /\/store\//.test(String(url))) throw new Error("the lab holds the copy back"); return go(url, init); };
+    const in74 = await w.signs(A, "a", "quill-lead");
+    const watched = await until(async () => { await A.shell.fire("focus"); return (storeNow(A).keyMade || {}).used === true; }, 15000);
+    const waited = keyPub(A) !== A.lead.public;
+    away = false;
+    const got74 = await back();
+    check(held && !in74.error && watched && waited && got74 && copied(), "le74 the key that stands in has signed before the account's copy is first looked at: the former key and the team still come back, and the copy still holds it: "
+      + short({ held, said: in74.error, watched, waited, back: got74, copied: copied() }));
+    if (ONLY === "le74") return;
+
+    await shut("sealed elsewhere, le75");
+    const rename = fs.renameSync, was = (storeNow(A).keyMade || {}).pub || "";
+    let first = "", cut = false;
+    fs.renameSync = (a, b) => {
+      const to = path.resolve(String(b));
+      let made = "";
+      if (to === path.resolve(at("studio.json"))) try { made = (JSON.parse(fs.readFileSync(a, "utf8")).keyMade || {}).pub || ""; } catch { made = ""; }
+      const kind = to === path.resolve(at("signing-key.json")) ? "key" : made && made !== was ? "store" : "";
+      if (kind && first && kind !== first && !cut) { cut = true; throw new Error("the lab stops Studio between the two writes"); }
+      if (kind && !first) first = kind;
+      return rename(a, b);
+    };
+    try { await w.signs(A, "a", "quill-lead"); } finally { fs.renameSync = rename; }
+    await w.again(A, "a");
+    const in75 = await w.signs(A, "a", "quill-lead");
+    const got75 = await back();
+    const aside75 = fs.readdirSync(A.ud).filter((n) => /^signing-key\.unopened-\d+\.json$/.test(n)).map((n) => fs.readFileSync(at(n), "utf8"));
+    check(new Set(aside75).size === aside75.length && cut && !in75.error && got75 && copied(), "le75 a stop between the record of the new key and the key's own write, then a new start: the next sign-in brings the former key and the team back: "
+      + short({ cut, said: in75.error, back: got75, copied: copied(), aside: aside75.length, distinct: new Set(aside75).size }));
+    if (ONLY === "le75") return;
+
+    await lookUntil(A, heldNow(A), 20);
+    const torn = Buffer.from([0x7b, 0x22, 0xff, 0xfe, 0x00]);
+    await w.again(A, "a", () => fs.writeFileSync(at("signing-key.json"), torn));
+    /* The lab's trial is a licence the root signed, which works whatever the key is: set aside, the door rests on the seat alone. */
+    let door = {};
+    await until(async () => {
+      if (fs.existsSync(at("etiuda-studio-license.js"))) fs.renameSync(at("etiuda-studio-license.js"), at("licence.aside"));
+      door = ((await A.shell.ask("studio:licence")) || {}).licence || {};
+      return door.status === "none";
+    }, 5000);
+    const in78 = await w.signs(A, "a", "quill-lead");
+    const got78 = await back();
+    const kept78 = fs.readdirSync(A.ud).some((n) => /^signing-key\.unopened-\d+\.json$/.test(n) && fs.readFileSync(at(n)).equals(torn));
+    check(door.status === "none" && door.unseated === "key" && !in78.error && got78 && copied() && kept78, "le78 a signing key file that is damaged: the door names the key, its owner signs in again, the former key comes back and the file is kept byte for byte beside: "
+      + short({ status: door.status, door: door.unseated, said: in78.error, back: got78, copied: copied(), kept: kept78 }));
+    if (ONLY === "le78") return;
+
+    await lookUntil(A, heldNow(A), 20);
+    await w.again(A, "a", () => sealedElsewhere(at("signing-key.json"), "sealed elsewhere, le76"));
+    const teamsWas = fs.readFileSync(A.teamsFile, "utf8"), keyWas = fs.readFileSync(at("signing-key.json"), "utf8"), read = fs.readFileSync, fetch76 = w.svc.fetch;
+    /* One reading of the teams file, with each time it is asked again, from the moment the service has taken the sign-in. */
+    let refuse = 0, refused = 0;
+    w.svc.fetch = async (url, init) => { const res = await fetch76(url, init); if (/\/signin$/.test(String(url))) refuse = 10; return res; };
+    fs.readFileSync = (p, ...rest) => {
+      if (refuse > 0 && path.resolve(String(p)) === path.resolve(A.teamsFile)) { refuse--; refused++; throw Object.assign(new Error("held"), { code: "EPERM" }); }
+      return read(p, ...rest);
+    };
+    let in76 = null;
+    try { in76 = await w.signs(A, "a", "quill-lead"); } finally { fs.readFileSync = read; w.svc.fetch = fetch76; }
+    const still = fs.readFileSync(A.teamsFile, "utf8") === teamsWas && fs.readFileSync(at("signing-key.json"), "utf8") === keyWas;
+    check(refused === 10 && !!in76.error && still, "le76 a first reading of the teams file that fails and a second that does not moves no key: "
+      + short({ refused, said: in76.error, still }));
+    if (ONLY === "le76") return;
+    const setAside = "lead-store-key.unopened-7.json";
+    await A.shell.ask("studio:licence-signout");
+    fs.writeFileSync(at(setAside), "{}");
+    await w.again(A, "a");
+    const went = !fs.existsSync(at(setAside)) && fs.existsSync(path.join(keptDir(A, "quill-lead"), setAside));
+    check(went, "le77 a store key set aside goes with its owner's work at a Sign out: " + short({ went }));
+  } finally { await w.done(); }
+}
+
 /* le45: the keys of the catalogs' copy replaced on one computer while the other is off line with a catalog not yet sent; and two computers making the first keys at once. */
 async function keysReplaced() {
   const w = await workWorld(["quill-lead", "quill-race"]);
@@ -3254,7 +3387,8 @@ async function main() {
     if (only("le19")) await companyCheck();
     if (only("le20", "le21", "le22")) await neverStored();
     if (only("le23", "le24", "le62", "le25", "le26", "le27", "le31", "le28", "le29", "le30")) await heldAndShort();
-    if (only("le32", "le33", "le36", "le37", "le34", "le35")) await switchAndRepair();
+    if (only("le32", "le33", "le36", "le37", "le34", "le71", "le73", "le35")) await switchAndRepair();
+    if (only("le74", "le75", "le76", "le77", "le78")) await standingIn();
     if (only("le38")) await backOnTheList();
     if (only("le39")) await saysWhole();
     if (only("le40")) await everyPlace();

@@ -1436,10 +1436,16 @@ function keySpent(pub) {
 }
 function keyUnspent(have, K, teamsFile) {
   if (!have || !have.public) return false;
-  if (keySpentHere.has(have.public)) return false; /* plant:k27-spent-here */
   const kept = readStore().keyMade, m = kept && typeof kept === "object" ? kept : {};
+  /* A key standing in for one that no longer opens gives way to it though it has signed since: a look may sign before the copy is read. */
+  if (m.stands === true && m.pub === have.public) return noTeamSince(m, K, teamsFile);
+  if (keySpentHere.has(have.public)) return false; /* plant:k27-spent-here */
   if (m.pub !== have.public) return false; /* plant:k10-made */
   if (m.used === true) return false; /* plant:k10-used */
+  return noTeamSince(m, K, teamsFile);
+}
+/* Whether no relay team was made since the key `m` records was. */
+function noTeamSince(m, K, teamsFile) {
   const before = Array.isArray(m.relay) ? m.relay : [];
   let made = null;
   try { made = K.relayTeams(teamsFile).filter((t) => t.created).map((t) => t.rt); } catch { return false; }
@@ -1449,9 +1455,12 @@ function todayStamp() {
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
-/* Refuses where this computer cannot keep a signing key sealed. */
-function keySeals(R) {
-  if (!vault.available()) throw R.refuse(noKeyring()
+/* Refuses where this computer cannot keep a signing key sealed. `probe`, before a key is judged: a short text is sealed and opened again,
+   so while the system cannot do that, no key is taken for one that does not open. */
+function keySeals(R, probe) {
+  let seals = vault.available();
+  if (seals && probe) try { seals = String(vault.open(vault.seal("seal"))) === "seal"; } catch { seals = false; }
+  if (!seals) throw R.refuse(noKeyring()
     ? "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
     : "This computer cannot keep a signing key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
 }
@@ -6195,13 +6204,25 @@ function fullSaid(R) {
   no.said.why = "seat-full";
   return no;
 }
+/* The key file at `at`, read once and judged on those bytes: {bytes, read, open, shut}. `shut` is true where this computer sealed it and cannot
+   open it, or where it is no key file at all (`read` null). A refused read is thrown, never taken for either; null where there is no file.
+   With `R`, the system's own sealing is tried before the key is judged. */
+async function keyJudged(at, R) {
+  const S = await signLib();
+  let bytes = null, read = null, open = null;
+  try { bytes = readOwn(at); } catch (e) { if (refusedRead(e)) throw e; return null; }
+  try { read = S.readKeyFile(at, bytes); } catch { read = null; }
+  const here = !!read && read.kept === S.OS_WRAP;
+  if (R && (here || !read)) keySeals(R, true);
+  if (read) try {
+    open = S.unlockKey(read, here ? String(vault.open(Buffer.from(String(read.doc.private), "base64"))) : String(testOnly("STUDIO_KEY_PASSPHRASE") || ""));
+  } catch { open = null; }
+  return { bytes, read, open, shut: !read || (here && !open) };
+}
 /* The signing key in the file `at`, opened for the licence service's own requests, or null: one set aside for an account (src/kept-work.cjs). */
 async function keyOpenAt(at) {
-  const S = await signLib();
-  try {
-    const read = S.readKeyFile(at);
-    return S.unlockKey(read, read.kept !== S.OS_WRAP ? String(testOnly("STUDIO_KEY_PASSPHRASE") || "") : String(vault.open(Buffer.from(String(read.doc.private), "base64"))));
-  } catch { return null; }
+  const got = await keyJudged(at);
+  return got ? got.open : null;
 }
 /** The lead's key opened for one signature, or null where there is none or it does not open. */
 function leadOpen() { return asKeyHere(leadOpenNow); }
@@ -6303,8 +6324,69 @@ async function leadReadyNow(R) {
    "" for the key here; the work of both changes places at the next start (signInMoves). */
 async function signInKeyFirst(R) {
   const ud = app.getPath("userData"), last = (await keyNone()) ? Kept.lastOf(ud) : "";
-  const open = last ? await keyOpenAt(path.join(Kept.keptAt(ud, last), KEY_NAME)) : null;
+  const open = last ? await keyOpenAt(path.join(Kept.keptAt(ud, last), KEY_NAME)) : await keyShutNew(R);
   return open || leadReady(R);
+}
+/* A KEY HELD HERE THAT DOES NOT OPEN refuses every act that signs. Where the work here has an owner, a sign-in starts under a new key, marked
+   `fresh` and held in memory: nothing is written until the service has taken it (keyStandsIn), and only the owner's account is let through. */
+async function keyShutNew(R) {
+  if (!workOwner() || replacingNext()) return null;
+  const got = await keyJudged(await keyFileNow(), R);
+  if (!got || !got.shut) return null;
+  const S = await signLib(), pair = await S.makePair();
+  return Object.assign(S.unlockKey(S.osFile(pair, vault.seal(pair.der)), pair.der), administered(), { fresh: pair });
+}
+/* The held key tried once more, before the service is asked and again before anything moves: one that opens now is left, and the next press
+   signs in under it. */
+async function stillShut(R) {
+  const got = await keyJudged(await keyFileNow(), R);
+  if (!got || !got.shut) throw R.refuse("This Studio has a signing key already, so no other was made.");
+  return got;
+}
+/* The name beside the key file `at` for one that does not open: the copy that already holds `bytes`, else the next free one, so none is
+   written over. */
+function unopenedAt(at, bytes) {
+  const stem = at.replace(/\.json$/i, "") + ".unopened-";
+  let n = 1;
+  while (fs.existsSync(stem + n + ".json") && !(bytes !== undefined && readOwn(stem + n + ".json").equals(bytes))) n++;
+  return stem + n + ".json";
+}
+/* BESIDE A SIGNING KEY THAT DOES NOT OPEN, each team key in the file `teams` and this Studio's key at the store in the folder `dir` step
+   aside where the system no longer opens them, or the account's copy could not be fetched or its keys kept. */
+async function sealedShutAside(teams, dir) {
+  const K = await teamStore(), own = path.join(dir, leadStoreLib.OWN_NAME), ownShut = leadStoreLib.ownKeyShut(own, vault);
+  let rows = [];
+  /* A damaged teams file is left as it is, so it shuts nobody out. */
+  try { rows = Object.entries(K.teamsRead(teams)); } catch (e) { if (refusedRead(e)) throw e; }
+  for (const [team, row] of rows)
+    for (const [n, sealed] of Object.entries((row && row.keys) || {})) if (!K.openOne(vault, sealed)) K.setAsideTeamKey(teams, team, n);
+  if (ownShut) fs.renameSync(own, unopenedAt(own));
+}
+/* The relay spaces of the teams file `teams` already made: a refused read is thrown, for none would count every one as made since. */
+async function relaysMadeIn(teams) {
+  const K = await teamStore();
+  try { return K.relayTeams(teams, true).filter((t) => t.created).map((t) => t.rt); } catch (e) { if (refusedRead(e)) throw e; return []; }
+}
+/* THE NEW KEY TAKES THE PLACE OF THE ONE THAT DOES NOT OPEN, which is copied beside it first and recorded as an old key. It counts as unused
+   (keyUnspent), so the account's copy gives the former one back. */
+async function keyStandsIn(pair) {
+  const R = await refusal(), teams = await teamsAt(), at = await keyFileNow();
+  const { bytes, read: held } = await stillShut(R), aside = unopenedAt(at, bytes);
+  await sealedShutAside(teams, app.getPath("userData"));
+  if (!fs.existsSync(aside)) writeWhole(aside, bytes, { mode: OWNER_ONLY });
+  const relay = await relaysMadeIn(teams);
+  const cur = readStore(), old = (Array.isArray(cur.oldSigningKeys) ? cur.oldSigningKeys : []).filter((x) => !(x && x.file === aside));
+  /* Recorded before the key takes its place: a stop between the two leaves a record of a key not in place, never a key in place unrecorded. */
+  await keepStore(Object.assign({}, cur, { keyMade: { pub: pair.public, relay, stands: true },
+    oldSigningKeys: old.concat(held ? [{ file: aside, keyId: held.keyId, public: held.public, when: todayStamp() }] : []) })); /* a damaged file names no key */
+  await keepHere(pair, (where, R) => { if (!fs.readFileSync(where).equals(bytes)) throw R.refuse("This Studio has a signing key already, so no other was made."); });
+  Promise.resolve(leadStoreOf().retake()).catch(() => {});
+}
+/* The refusal of a sign-in that brought another account than the one this computer keeps. */
+function signInOtherNo(R) {
+  const no = R.refuse(licenceSaid("signin-other"));
+  no.said.why = "signin-other";
+  return no;
 }
 /* Whose the work here is: the account recorded with it, else the one signed in. */
 function workOwner() {
@@ -6318,23 +6400,21 @@ async function signInKeyFor(person) {
   const owner = workOwner();
   const at = path.join(home, KEY_NAME);
   if ((owner !== person || (await keyNone())) && fs.existsSync(at)) { /* plant:kw-kept-key */
-    const open = await keyOpenAt(at);
-    if (open) return { open, home };
-    /* One that no longer opens steps aside beside it, never deleted, so its owner is not shut out of this computer: a key is made there for
-       them, and the teams come back from the person's own store where they have one. */
-    keySeals(R); /* plant:kw-key-aside */
-    let n = 1;
-    while (fs.existsSync(path.join(home, "signing-key.unopened-" + n + ".json"))) n++;
-    fs.renameSync(at, path.join(home, "signing-key.unopened-" + n + ".json"));
+    const got = await keyJudged(at, R);
+    if (got && got.open) return { open: got.open, home };
+    /* One that is damaged, or that this computer sealed and no longer opens, steps aside beside it, never deleted, so its owner is not shut out of
+       this computer: a key is made there for them, and the teams come back from the person's own store. A passphrase copy is left as it is. */
+    if (!got || !got.shut) throw R.refuse("This Studio has a signing key already, so no other was made.");
+    await sealedShutAside(path.join(home, "teams.json"), home); /* plant:kw-key-aside */
+    fs.renameSync(at, unopenedAt(at));
   } else if (!owner || owner === person) return { open: await leadReady(R), home: "" }; /* plant:kw-other-account */
   keySeals(R);
   const pair = await S.makePair(), rows = path.join(home, Kept.FIELDS_NAME), waiting = bookOrNone(rows); /* unread, no key is made */
   fs.mkdirSync(home, { recursive: true });
-  writeWhole(at, JSON.stringify(S.osFile(pair, vault.seal(pair.der)), null, 1) + "\n", { mode: OWNER_ONLY });
-  let before = [];
   /* The teams waiting there are from before this key, so it counts as one that has signed nothing (keyUnspent). */
-  try { before = (await teamStore()).relayTeams(path.join(home, "teams.json")).filter((t) => t.created).map((t) => t.rt); } catch { before = []; }
-  writeWhole(rows, JSON.stringify(Object.assign({}, waiting, { keyMade: { pub: pair.public, relay: before } })));
+  const before = await relaysMadeIn(path.join(home, "teams.json"));
+  writeWhole(rows, JSON.stringify(Object.assign({}, waiting, { keyMade: Object.assign({ pub: pair.public, relay: before }, before.length ? { stands: true } : {}) })));
+  writeWhole(at, JSON.stringify(S.osFile(pair, vault.seal(pair.der)), null, 1) + "\n", { mode: OWNER_ONLY });
   return { open: await keyOpenAt(at), home };
 }
 async function licenceCtx(lead, now, keyFile) {
@@ -6419,7 +6499,13 @@ async function seatWhyNow() {
   const certs = st && st.seatCerts && typeof st.seatCerts === "object" ? st.seatCerts : null;
   const cert = held ? (seatSeen && seatSeen.pub === pub ? seatSeen.cert : null) /* plant:seat-held */
     : certs && certs.studio ? certs.studio : null;
-  if (!cert || !pub) return "none";
+  if (!cert) return "none";
+  /* A damaged key file names no key: said as one that does not open, so the door offers the way back. */
+  if (!pub) {
+    let got = null;
+    try { got = await keyJudged(await asKeyHere(keyFileNow)); } catch { got = null; }
+    return got && !got.read ? "key" : "none";
+  }
   const got = D.checkOwnSeat(cert, { key: pub, now: L.clockFor({}, cert.issued), file });
   if (got.ok !== true) return seatWhyOf(got); /* plant:seat-check */
   if (!keyOpensHere.has(pub)) {
@@ -6615,6 +6701,7 @@ async function licenceAct(way, act, sealed, provider) {
   const flowed = typeof sealed === "function" ? sealed() : sealed, key = flowed && flowed.key ? flowed.key : null, home = key ? key.home : "";
   if (key) open = key.open;
   /* Known at the service from this answer on, so kept before anything else is judged. */
+  if (open.fresh) await keyStandsIn(open.fresh);
   if (flowed && flowed.computer && flowed.computer.made) await computerKeep((!key.here && home) || app.getPath("userData"), flowed.computer.doc);
   const keepState = (next) => {
     keyEndOwedDrop(open.public);
@@ -6847,12 +6934,17 @@ async function signInAsked(e, id, under) {
     if (!computers.has(open.public)) computers.set(open.public, Object.assign({ dir }, await computerFor(dir)));
     return Object.assign({}, open, { computer: computers.get(open.public).open });
   };
+  /* The key this sign-in started under, where the one held here does not open (keyShutNew). */
+  let shut = null;
   io.keyFor = async (person) => {
     if (under) {
       if (person === workOwner()) return null;
-      const other = R.refuse(licenceSaid("signin-other"));
-      other.said.why = "signin-other";
-      throw other;
+      throw signInOtherNo(R);
+    }
+    if (shut) {
+      if (person !== workOwner()) throw signInOtherNo(R);
+      await stillShut(R);
+      return { open: shut, home: "" };
     }
     const k = await signInKeyFor(person);
     return k && k.open ? Object.assign({}, k, { open: await withComputer(k.open, k.home || app.getPath("userData")) }) : k;
@@ -6876,6 +6968,7 @@ async function signInAsked(e, id, under) {
   signInRun = licenceAct("signin", async (Cl, open) => {
     const ud = app.getPath("userData"), last = !under && (await keyNone()) ? Kept.lastOf(ud) : "";
     const mine = await withComputer(under ? under.open : open, last ? Kept.keptAt(ud, last) : ud);
+    shut = !under && mine.fresh ? mine : null;
     const r = await Cl.signInFlow(io, provider, mine, Date.now, same, remembered);
     flowed = r.answer;
     const used = computers.get((r.key ? r.key.open : mine).public);
@@ -7032,7 +7125,7 @@ function setAsideAtNextStart(who) {
 }
 function workMoverOf(userDataDir) {
   const ud = path.resolve(userDataDir), at = path.join(ud, "studio.json");
-  return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^signing-key.*\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
+  return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^(signing-key.*|lead-store-key\.unopened-\d+)\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
     state: [path.basename(serviceStateAt()), TOKEN_FILE],
     read: () => Saved.readWhole(at),
     write: (next) => { Saved.writeSaved(at, next, writeWhole, app.getVersion() || Saved.studioVersion()); } });

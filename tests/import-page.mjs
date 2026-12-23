@@ -30,6 +30,7 @@
  *   ip34        a document saved by Word: its columns named, those read as one said, a reply in another language marked
  *   ip41        a column whose replies come in two languages is called the text, with no language
  *   ip42        rows that name no category are not counted as one in "in N categories"
+ *   ip54        a table waiting over an open catalog is kept with its choices, and Sign out says it would be lost
  *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English)
  *   ip44 to ip53  an import with no catalog: opened from the question, by paste or a dropped file; Cancel, a used name, a disk
  *               that refuses and an opening that fails leave nothing; kept like other typing; Save makes the catalog whole */
@@ -47,7 +48,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 52;
+const EXPECTED = 53;
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -603,6 +604,22 @@ async function main(argv) {
   P.paint();
   const counted = text(main()).replace(/\u00a0/g, " ");
   check(/3 new replies from three\.csv ?, in 2 categories\./.test(counted), "ip42 rows that name no category are not counted as one: " + counted.slice(0, 200));
+
+  home.doc.heard.filter((h) => h.type === "change").forEach((h) => h.fn({ target: { value: "", getAttribute: (a) => (a === "data-im" ? "col" : a === "data-h" ? "Category" : null) } }));
+  await read();
+  const chose4 = JSON.stringify(im().ch), count4 = im().R.replies.length;
+  const keep4 = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
+  P.__set("edCloseFrom", "signout");
+  const ask4 = P.__get("studioCloseCoverHtml()");
+  P.__get("imForget")(dir);
+  if (keep4) P.__get("imGiveBack")(keep4);
+  St.section = "cards"; P.paint();
+  act("import");
+  if (im().file) await read();
+  check(/"Category":""/.test(chose4) && !!keep4 && keep4.im.file === noCat && /An import waiting on the Import page will be lost\./.test(ask4)
+    && !!im() && JSON.stringify(im().ch) === chose4 && !!im().R && im().R.replies.length === count4,
+    "ip54 a table waiting over an open catalog is kept with its choices, and Sign out says it would be lost: "
+    + JSON.stringify([chose4, keep4 && [keep4.im.file === noCat, keep4.im.ch], im() && [im().base, im().ch]]));
 
   await beforeACatalog();
 

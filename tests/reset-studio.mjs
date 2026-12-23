@@ -330,7 +330,7 @@ async function main() {
 
         const dlgHtml = home.node("#dlg").innerHTML.replace(/&#39;/g, "'");
         /* the question, what goes, the no-Undo line and the typed word's label, read from the table */
-        const said = (lang) => ["Reset Studio?", "Studio's settings, caches, open tabs and local history", "This cannot be undone.", "Type RESET to confirm."]
+        const said = (lang) => ["Reset Studio?", "Studio's settings, caches, open tabs, waiting imports and local history", "This cannot be undone.", "Type RESET to confirm."]
           .map((k) => tableSaid(k)[lang]);
         check(dlgHtml.indexOf(said("en")[0]) >= 0
               && dlgHtml.indexOf(said("en")[1]) >= 0

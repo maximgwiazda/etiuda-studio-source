@@ -169,7 +169,7 @@ const OLD_WORD_ALLOWLIST = new Set([
   "Switch to the previous tab, round to the last after the first",
   "Close tab",
   "Close the tab in front",
-  "Studio's settings, caches, open tabs and local history are removed. Catalog folders are kept and found again in Catalogs.",
+  "Studio's settings, caches, open tabs, waiting imports and local history are removed. Catalog folders are kept and found again in Catalogs.",
   "{TAB} still has the previous text",
   "Restores every setting to its default and clears open catalog tabs, keyboard shortcuts and the tour.",
   /* the tour's words for a tab, which Polish calls a karta */

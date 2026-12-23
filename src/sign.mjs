@@ -163,12 +163,12 @@ function osFile(pair, sealed) {
 /** The key file as a reader without the passphrase sees it: the path, the keyId and the public
  *  half, which is everything the settings row shows and everything a desk needs told. Returns
  *  null where there is no file, and throws where there is one that is not a key file: a file
- *  that is there and wrong is a thing to say, and an absent one is a state. */
-function readKeyFile(file) {
+ *  that is there and wrong is a thing to say, and an absent one is a state. `text`, where the caller has read the file, is what is judged. */
+function readKeyFile(file, text) {
   const at = path.resolve(String(file || ""));
-  if (!fs.existsSync(at)) return null;
+  if (text === undefined && !fs.existsSync(at)) return null;
   let doc;
-  try { doc = readJson(at); }
+  try { doc = text === undefined ? readJson(at) : JSON.parse(String(text).replace(/^\uFEFF/, "")); }
   catch (e) { throw new Error("the key file at " + at + " is not JSON: " + e.message); }
   if (!doc || doc.kind !== KEY_KIND)
     throw new Error("the file at " + at + " is not an Etiuda Studio signing key");

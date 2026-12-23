@@ -1731,8 +1731,8 @@
       "Przywraca Studio do stanu po świeżej instalacji, zachowując licencję, zespoły i foldery katalogów. Aby przywrócić same ustawienia, wystarczy użyć opcji Przywróć domyślne w Ustawieniach.",
     "Reset Studio?": "Zresetować Studio?",
     "Reset defaults?": "Przywrócić ustawienia domyślne?",
-    "Studio's settings, caches, open tabs and local history are removed. Catalog folders are kept and found again in Catalogs.":
-      "Ustawienia, pamięć podręczna, otwarte karty i lokalna historia Studia zostaną usunięte. Foldery katalogów zostaną zachowane i ponownie odnalezione w części Katalogi.",
+    "Studio's settings, caches, open tabs, waiting imports and local history are removed. Catalog folders are kept and found again in Catalogs.":
+      "Ustawienia, pamięć podręczna, otwarte karty, oczekujące importy i lokalna historia Studia zostaną usunięte. Foldery katalogów zostaną zachowane i ponownie odnalezione w części Katalogi.",
     "This cannot be undone.": "Tego nie można cofnąć.",
     "Type RESET to confirm.": "Aby potwierdzić, należy wpisać RESET.",
     "Studio is starting again as freshly installed.": "Studio uruchamia się ponownie jak po świeżej instalacji.",
