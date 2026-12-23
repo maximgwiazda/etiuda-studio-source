@@ -14,7 +14,7 @@ import { shippedSample } from "./shipped-sample.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 49;
+const EXPECTED = 50;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -261,6 +261,15 @@ async function main(argv) {
   const back = await importCsv({ file: path.join(part, "macros.csv") });
   check(back.catalog.cards.map(c => c.id).sort().join() === pick.slice().sort().join(),
     "bk6d the importer reads the partial export back with the same three ids");
+  await S.retireCards(dir, [pick[0]]);
+  const mixedOut = await S.exportCards(dir, pick, path.join(SCRATCH, "mixed-out"));
+  const sheetAt = path.join(part, "macros.csv"), sheetWas = fs.readFileSync(sheetAt);
+  const only = await refusal(S.exportCards(dir, [pick[0]], part));
+  check(mixedOut.cards === 2 && mixedOut.left === 1 && !!only && /Only retired replies are selected/.test(only.message)
+      && same(fs.readFileSync(sheetAt), sheetWas),
+    "bk6f a retired reply is left out and counted, and an export of retired replies alone is refused with the earlier sheet as it was: "
+    + JSON.stringify([mixedOut.cards, mixedOut.left, only && only.message]));
+  fs.writeFileSync(draftAt(dir), before);
   const idless = path.join(SCRATCH, "idless.csv");
   fs.writeFileSync(idless, csvOf([["title_en", "body_en", "category"], ["Hello there", "Body", "general"]]));
   const old = await importCsv({ file: idless });

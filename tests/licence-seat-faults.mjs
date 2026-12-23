@@ -146,7 +146,7 @@ function world() {
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
   };
   const service = CORE.makeService({ rules: W.RULES, roots: [ROOTK.pub], clock: () => clock.now, fetch, paddleTimeoutMs: 150 });
-  const env = { DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation()), HASH_KEY: HASHK,
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation()), HASH_KEY: HASHK,
     PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]), PADDLE_WEBHOOK_SECRET: SECRET, PADDLE_API_KEY: API_KEY,
     PADDLE_ENV: "sandbox", PADDLE_PRICES: JSON.stringify(PRICES), PAY_PROVIDERS: "paddle" };
   const w = { clock, db, paddle, env };
@@ -352,11 +352,11 @@ async function legs() {
     check(!!seat && seat.proved_at === 0, "F6b and X's seat stays released: " + JSON.stringify(state));
   });
 
-  /* F7: invoiced desks past their end beside a longer subscription. */
+  /* F7: invoiced desks past their end, its days of grace included, beside a longer subscription. */
   await leg("F7", async () => {
     const w = world();
     const owner = await signin(w, "f7-owner", "acme.example");
-    const inv = await attachByHand(w, owner.me, { seats: 3, paidUntil: iso(T0 + DAY).slice(0, 10), orgDesks: "on" });
+    const inv = await attachByHand(w, owner.me, { seats: 3, paidUntil: iso(T0 - 13 * DAY).slice(0, 10), orgDesks: "on" });
     const sub = await buy(w, null, [[PRICE.deskYear, 3]], { buyer: owner, ends: T0 + 365 * DAY });
     await renewOwner(w, "f7-owner", "acme.example", owner.lead);
     const mid = w.licence(inv.id);

@@ -618,7 +618,7 @@ function orgMemory(n) {
       M.admin.push([route, who, b.licence]);
       if (route === "coadmin/add" && b.person) M.coadmins.push({ person: b.person, name: (people.find((p) => p.person === b.person) || {}).name || null, since: "2026-12-20" });
       if (route === "coadmin/remove") M.coadmins = M.coadmins.filter((c) => c.person !== b.person);
-      return res(200, { ok: true });
+      return res(200, route !== "coadmin/remove" ? { ok: true } : Object.assign({ ok: true }, M.withdrawn ? { withdrawn: M.withdrawn } : {}, M.standing ? { standing: M.standing } : {}));
     }
     /* The ownership asked for: M.requestNo refuses it, else M.request stands; what came of one, closed. */
     if (route === "owner/request") { M.requests.push(b); if (M.requestNo) return res(409, { ok: false, reason: M.requestNo }); M.frame.request = M.request; return res(200, { ok: true, request: { asked: 1, ends: 2, mail: "sent" } }); }
@@ -1214,15 +1214,39 @@ Object.assign(LEGS, {
         return said;
       };
       const make = await read(pid(4), "Make team leader"), stop = await read(pid(6), "Remove as team leader"), add = await read(pid(8), "Add to a team", T1);
+      const led = await read(pid(2), "Remove as team leader");
       await toTeam(page, pid(4), T2);
       const off = await read(pid(4), "Remove from South");
-      return { make, stop, add, off, errors };
+      return { make, stop, led, add, off, errors };
     }, (M) => { M.people.find((x) => x.person === pid(8)).teams = []; const ask = M.ask; M.ask = async (route, bytes) => { const r = await ask(route, bytes); if (route !== "org/teams") return r;
       const o = JSON.parse(r.bytes.toString("utf8")); o.leaders.push(pid(6)); return { status: r.status, bytes: Buffer.from(JSON.stringify(o)) }; }; });
-    const f = { make: out.make.includes("Person 004 can then be given teams to lead."), stop: out.stop.includes("Person 006 leads no team, so no team is affected."),
+    const ends = "access as team leader ends at once. Until a new team leader is chosen, this leader's catalogs get no new revisions and nobody can join.";
+    const f = { make: out.make.includes("Person 004 can then be given teams to lead."), stop: out.stop.includes("Person 006 leads no team, so no team is affected.") && !out.stop.includes(ends),
+      led: out.led.includes("South will have no team leader until one is chosen. Person 002's " + ends) && out.led.includes("They stay on the licence and on the teams they are a member of."),
       add: out.add.includes("Person 008 gets North's catalogs once Owner Ash's Studio lets them in."), off: out.off.includes("Person 004 stays on the licence and keeps the seat.")
         && out.off.includes("once Person 002's Studio takes them off."), clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad95 the bubbles that make or remove a team leader, add to a team and remove from one name the person in full", { f, out });
+  },
+  /* A removal says where it was pressed which waiting addresses went with it and which co-administrators that person added still stand,
+     a line each; one with neither says nothing. */
+  async ad99(browser) {
+    const out = await orgPage(browser, 6, async (page, M, errors) => {
+      const remove = async (id, withdrawn, standing) => {
+        Object.assign(M, { withdrawn, standing });
+        await rowMenu(page, id, "Remove as co-administrator"); await W(150);
+        await confirmAct(page);
+        const said = await page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? [b.getAttribute("data-og-act")].concat(Array.from(b.querySelectorAll("[data-og-act-said]"), (p) => p.textContent)).join("|") : ""; });
+        if (said) { await press(page, '#ogActBub [data-act="og-act-close"]'); await W(100); }
+        return said;
+      };
+      const both = await remove(pid(3), 2, 1), stand = await remove(pid(4), 0, 3), none = await remove(pid(5), 0, 0);
+      return { both, stand, none, sent: M.admin.length, errors };
+    }, (M) => { for (const i of [3, 4, 5]) M.coadmins.push({ person: pid(i), name: "Person 00" + i, since: "2026-12-01" }); });
+    const gone = (who) => "Co-administrator addresses added by " + who + " and not yet used to sign in were removed too:\u00a0";
+    const still = (who) => "Co-administrators added by " + who + " who still administer the licence:\u00a0";
+    const f = { both: out.both === "note|" + gone("Person 003") + "2.|" + still("Person 003") + "1.", stand: out.stand === "note|" + still("Person 004") + "3.",
+      none: out.none === "", sent: out.sent === 3, clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad99 removing a co-administrator says where it was pressed how many addresses they had added went too and how many co-administrators they added still administer, a line each, and nothing where neither", { f, out });
   },
   /* Another account on this Studio: while the page reads again, it shows nothing it read for the one before. */
   async ad75(browser) {

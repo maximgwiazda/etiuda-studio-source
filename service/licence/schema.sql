@@ -606,6 +606,8 @@ CREATE INDEX IF NOT EXISTS admin_acts_by_licence ON admin_acts (licence, at);
 CREATE INDEX IF NOT EXISTS admin_acts_by_whom ON admin_acts (whom);
 -- THE FREED NOTICES NO RELAY HAS TAKEN YET (migrations/0043_freed_notices.sql, whose header says what each holds; core.mjs freedNotices):
 -- one row per relay team and freed key, written by the triggers below whenever freed_desks names a key.
+-- Each first reads the doors on the key's licence, then the teams that stand there (migrations/0078_freed_teams.sql), so a team whose door is
+-- closed is told too, and each team once.
 CREATE TABLE IF NOT EXISTS freed_notices (
   rt TEXT NOT NULL,
   url TEXT NOT NULL,
@@ -624,14 +626,26 @@ WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR 
 OR b.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
 OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = NEW.licence AND t.lead = b.person AND t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))
 OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))))
-ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, lead = excluded.lead, licence = excluded.licence, tries = 0, next_at = 0; END;
+ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, lead = excluded.lead, licence = excluded.licence, tries = 0, next_at = 0;
+INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) SELECT t.rt, t.url, COALESCE((SELECT MIN(b.lead) FROM bindings b WHERE b.person = t.person AND b.licence = NEW.licence), NEW.desk_key), NEW.licence, NEW.desk_key, NEW.at FROM teams t JOIN licences l ON l.id = NEW.licence
+WHERE t.ended_at = 0 AND t.rt IS NOT NULL AND t.url IS NOT NULL AND (t.person IN (SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL) OR (t.licence = NEW.licence AND (t.person IS NULL OR t.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR EXISTS (SELECT 1 FROM team_ties i WHERE i.licence = NEW.licence AND i.lead = t.person AND i.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))
+OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))))))
+ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, licence = excluded.licence, tries = 0, next_at = 0; END;
 CREATE TRIGGER IF NOT EXISTS freed_notices_later AFTER UPDATE OF at ON freed_desks WHEN NEW.at > OLD.at
 BEGIN INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) SELECT d.rt, d.url, d.lead, d.licence, NEW.desk_key, NEW.at FROM doors d JOIN licences l ON l.id = d.licence LEFT JOIN bindings b ON b.lead = d.lead AND b.licence = d.licence
 WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR b.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
 OR b.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
 OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = NEW.licence AND t.lead = b.person AND t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))
 OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))))
-ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, lead = excluded.lead, licence = excluded.licence, tries = 0, next_at = 0; END;
+ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, lead = excluded.lead, licence = excluded.licence, tries = 0, next_at = 0;
+INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) SELECT t.rt, t.url, COALESCE((SELECT MIN(b.lead) FROM bindings b WHERE b.person = t.person AND b.licence = NEW.licence), NEW.desk_key), NEW.licence, NEW.desk_key, NEW.at FROM teams t JOIN licences l ON l.id = NEW.licence
+WHERE t.ended_at = 0 AND t.rt IS NOT NULL AND t.url IS NOT NULL AND (t.person IN (SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL) OR (t.licence = NEW.licence AND (t.person IS NULL OR t.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR EXISTS (SELECT 1 FROM team_ties i WHERE i.licence = NEW.licence AND i.lead = t.person AND i.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))
+OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))))))
+ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, licence = excluded.licence, tries = 0, next_at = 0; END;
 -- THE MOVE OF THE MEMBERS (migrations/0045_moves.sql, whose header says what each holds; core.mjs team/move, team/leader, move/team, the
 -- move door in signin/desk's answer and teamEnds).
 -- hand_at, hand_next and hand_taken (migrations/0049_hand_next.sql): when the first hand-up desk was named, the next desk named beside it,

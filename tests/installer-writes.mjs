@@ -187,7 +187,9 @@ async function main() {
     nsh.indexOf("!macro etiudaOwnAdmins") > -1 ? ["etiudaMadeThisRun", "etiudaOwnAdmins"] : []).concat(
     nsh.indexOf("!macro etiudaHandoffRun") > -1 ? ["etiudaHandoffSet", "etiudaHandoffClear", "etiudaHandoffRun"] : []).concat(
     /* A pin whose installer catches a run NSIS ends itself: the macro customHeader compiles .onInstFailed and etiudaUserAbort from. */
-    nsh.indexOf("!macro etiudaCatchAllFunctions") > -1 ? ["etiudaCatchAllFunctions"] : []);
+    nsh.indexOf("!macro etiudaCatchAllFunctions") > -1 ? ["etiudaCatchAllFunctions"] : []).concat(
+    /* A pin whose stage carries a mark, so a person's folder of that name is left: the mark, and its return after a removal cut short. */
+    nsh.indexOf("!macro etiudaStageMark") > -1 ? ["etiudaStageMark", "etiudaStageLeft"] : []);
   const INCLUDED_HOOKS = HOOKS.concat(SWAP_HOOKS);
   /* From engine 86c4cf78 the desk's turning block also defines the one-Setup guard and the two files-page hooks that stop the turning
      while a section runs. Was: the six. Now, for such a pin: those and these three, none of them in the cut. */

@@ -14,7 +14,7 @@
  * 7. tl8: a sync run once inside an act finishes its team write, every relayOnce in an act lent (T3 round two)
  * 8. tlP: plants proved in scratch copy (team-act, team-act-nested, team-watch-exit, team-lend, team-act-inline, relay-once-lent)
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import { ON_RELAY } from "./relay-team.mjs";
 import "./scrypt-once.mjs";
 import fs from "node:fs";
@@ -197,7 +197,7 @@ async function loadShellForLock(ud, mockRelay) {
 
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const cp = {
-    execFileSync: () => "",
+    execFileSync: quietSync,
     execSync: () => "",
     spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet,

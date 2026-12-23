@@ -136,6 +136,31 @@ function oneIsQuantity(tokens, i, lang) {
   return !!units && i + 1 < tokens.length && units.has(tokens[i + 1]);
 }
 
+/* A number beside a currency, a percent or a unit of time or measure is an amount, which no language leaves unsaid. */
+const UNIT_WORDS = new Set([...UNITS_KEEP, ...ONE_UNITS.en, ...ONE_UNITS.pl, "%", "€", "£", "$", "°",
+  "second", "seconds", "cent", "cents", "pounds", "euros", "dollars", "zlotys", "gram", "grams", "kilo", "kilos", "kilograms",
+  "metre", "metres", "meter", "meters", "kilometre", "kilometres", "kilometer", "kilometers", "centimetre", "centimetres",
+  "litre", "litres", "liter", "liters", "mile", "miles",
+  "dni", "dób", "godzin", "minut", "sekund", "sekundy", "tygodnie", "tygodni", "miesiące", "miesięcy", "lata", "lat", "noce",
+  "roboczy", "robocze", "roboczych", "złote", "złotych", "funty", "funtów", "dolary", "dolarów", "kilogramy", "kilogramów",
+  "gramy", "gramów", "metr", "metry", "metrów", "litr", "litry", "litrów", "tysięcy"]);
+const PREFIX_UNITS = new Set(["€", "£", "$", "pln", "eur", "usd", "gbp", "chf", "czk", "sek", "nok", "dkk", "huf", "ron", "bgn", "cad", "aud"]);
+const RANGE_JOINS = new Set(["to", "or", "and", "do", "lub", "i"]);
+
+/* The text without the numbers that stand beside a unit, a range or a list of numbers before it counted with it. */
+function unbound(text, lang) {
+  const words = wordsFor(lang), parts = String(text).split(/(\d+(?:[.,]\d+)*|\p{L}+|[%€£$°])/u), out = parts.slice();
+  const tok = (i) => String(parts[i] || "").toLowerCase();
+  const isNum = (i) => /^\d/.test(tok(i)) || words[tok(i)] !== undefined;
+  for (let i = 1; i < parts.length; i += 2) {
+    if (!isNum(i)) continue;
+    let j = i + 2;
+    while (j < parts.length && (isNum(j) || RANGE_JOINS.has(tok(j)))) j += 2;
+    if (UNIT_WORDS.has(tok(j)) || PREFIX_UNITS.has(tok(i - 2))) out[i] = " ";
+  }
+  return out.join("");
+}
+
 const SENTENCE_PUNCT = new Set([".", ",", ";", "!", "?"]);
 
 function pad2(n) {
@@ -323,11 +348,18 @@ export function extractNumbers(text, lang = "") {
   return { keys, numbers: keys.map(displayKey) };
 }
 
+/* What is left of `all` once every key of `some` is taken from it, each as often, or null where one is not there. */
+function without(all, some) {
+  const left = all.slice();
+  return some.every((k) => { const i = left.indexOf(k); return i >= 0 && left.splice(i, 1).length > 0; }) ? left : null;
+}
+
 export function cardNumbers(card, langs) {
   const body = card && card.body && typeof card.body === "object" ? card.body : {};
   const list = Array.isArray(langs) && langs.length ? langs : Object.keys(body);
   const byLang = {};
   const keysByLang = {};
+  const spare = {};
   const languages = [];
 
   for (const lang of list) {
@@ -337,10 +369,16 @@ export function cardNumbers(card, langs) {
     languages.push(lang);
     byLang[lang] = got.numbers;
     keysByLang[lang] = got.keys;
+    spare[lang] = extractNumbers(unbound(raw, lang), lang).keys.filter((k) => /^num:(\d|1[0-2])$/.test(k));
   }
 
-  const keys = languages.map((l) => keysByLang[l]);
-  const differ = keys.length >= 2 && keys.some(k => !sameList(k, keys[0])); /* plant:numbers-differ */
+  /* A language with no number words known may write in words a whole number up to twelve that stands beside no unit; every
+     other difference is reported. */
+  const counted = (l) => !!WORDS_BY_LANG[langOf(l)];
+  const stands = (a, b) => { const more = without(keysByLang[a], keysByLang[b]); return !!more && !!without(spare[a], more); };
+  const agree = (a, b) => (counted(a) && counted(b) ? sameList(keysByLang[a], keysByLang[b])
+    : (!counted(b) && stands(a, b)) || (!counted(a) && stands(b, a)));
+  const differ = languages.some(a => languages.some(b => !agree(a, b))); /* plant:numbers-differ */
   return { byLang, keysByLang, languages, differ };
 }
 

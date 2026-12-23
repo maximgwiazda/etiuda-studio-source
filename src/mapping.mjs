@@ -23,6 +23,7 @@
 
 import * as Engine from "./engine.mjs";
 import { noteOf } from "./refusal.mjs";
+import { KNOWN } from "./lang.mjs";
 
 /** The fields a column can land on. `lang: true` means the field is keyed by language code
  *  and a column mapping to it must say which language it is in. */
@@ -70,6 +71,20 @@ const ALIASES = {
          "notatka", "komentarz", "uwaga", "uwagi", "opis"],
 };
 
+/* The German names, read where no column headed otherwise holds the field (setAside). */
+const GERMAN = {
+  id: ["kennung", "schlussel"],
+  shelf: ["ordner", "gruppe", "abteilung", "bereich", "rubrik"],
+  requests: ["anliegen", "szenario", "szenarien", "situation", "situationen"],
+  role: ["rolle"],
+  keys: ["schlagworter", "schlagwort", "stichworter", "stichworte", "stichwort", "suchbegriffe", "synonyme", "schlusselworter"],
+  title: ["titel", "betreff", "uberschrift", "bezeichnung", "kurzel"],
+  body: ["antwort", "antworttext", "inhalt", "nachricht", "textbaustein", "mitteilung"],
+  note: ["notiz", "notizen", "hinweis", "hinweise", "kommentar", "anmerkung", "anmerkungen", "beschreibung", "bemerkung", "bemerkungen"],
+};
+const GERMAN_KEYS = new Set(Object.values(GERMAN).flat());
+for (const f of Object.keys(GERMAN)) ALIASES[f].push(...GERMAN[f]);
+
 /* A language is named by a suffix, a prefix, or a parenthesis: body_en, en_body, "Body (PL)".
    Two letters only, because a column called "Body (English)" is rarer than a column called
    "Body (Engineering)" and a wrong guess here mislabels a whole language. */
@@ -86,7 +101,7 @@ function key(header) {
 /* Polish alias keys. */
 const POLISH_KEYS = [
   "identyfikator", "klucz",
-  "kategoria", "kategorie", "grupa", "dzial", "sekcja",
+  "kategoria", "grupa", "dzial", "sekcja",
   "intencje", "intencja", "sytuacje", "sytuacja", "prosby",
   "rola", "kto",
   "slowakluczowe", "slowokluczowe", "synonimy",
@@ -122,34 +137,37 @@ function languageNamed(word) {
 }
 const NAME_RE = /^(.*?)\s*\(([^()]+)\)$|^(.*?)[_\s-]+([^_\s-]+)$/;
 
+/* The languages a heading may name by itself: the engine's own, and those the catalog declares. */
+const spoken = (held) => Array.from(new Set(Engine.builtInLangs().concat(held || [])));
+
 /* A COLUMN HEADED BY A BARE LANGUAGE CODE IS THAT LANGUAGE'S REPLY TEXT.
    People head language columns with the bare code all the time (pl, en, PL, EN).
    Checked after aliases so that a column like "id" keeps its identity field.
 
-   ONLY THE LANGUAGES THE PINNED ENGINE HAS OF ITS OWN, and not every code Intl can name (board 776, by ruling).
+   ONLY THE LANGUAGES THE PINNED ENGINE HAS OF ITS OWN OR THE CATALOG DECLARES, and not every code Intl can name.
    A bare heading has no field word beside it to say it is text, and nearly every
    two-letter word names some language: "No" and "Nr" head a numbering column, "To" a recipient.
    Claimed as text, such a column became the primary, since the primary is the first language a
    body column names, and the sheet's real text was dropped. The affix and named rules above keep
    every code, because there the field word already says the column is text. */
-function knownLanguage(code) {
+function knownLanguage(code, held) {
   if (!/^[a-z]{2}$/.test(code)) return null;
-  return Engine.builtInLangs().includes(code) ? code : null;
+  return spoken(held).includes(code) ? code : null;
 }
 
 /* A HEADING THAT IS A LANGUAGE'S NAME AND NOTHING ELSE, in English, in Polish or in its own, is that language's reply text, for
    the languages a bare code is read for and under the same two rules below. */
-function namedAlone(header) {
+function namedAlone(header, held) {
   const k = key(header);
   if (!k) return null;
-  return Engine.builtInLangs().find(code => ["en", "pl", code].some((loc) => {
+  return spoken(held).find(code => ["en", "pl", code].some((loc) => {
     try { return key(new Intl.DisplayNames([loc], { type: "language" }).of(code) || "") === k; }
     catch { return false; }
   })) || null;
 }
 
 /** One column's verdict. `field` null means nothing claimed it. */
-function mapColumn(header) {
+function mapColumn(header, held) {
   const raw = String(header || "").trim();
   const flat = raw.toLowerCase();
   const m = LANG_RE.exec(flat);
@@ -159,7 +177,7 @@ function mapColumn(header) {
     const k = key(rest);
     for (const f of Object.keys(ALIASES)) {
       if (!FIELDS[f].lang) continue;
-      if (ALIASES[f].includes(k)) return { header: raw, field: f, lang, rule: "language affix" };
+      if (ALIASES[f].includes(k)) return { header: raw, field: f, lang, rule: "language affix", german: GERMAN_KEYS.has(k) };
     }
   }
   const n = NAME_RE.exec(raw);
@@ -168,7 +186,7 @@ function mapColumn(header) {
     const k = key(n[1] != null ? n[1] : n[3]);
     for (const f of Object.keys(ALIASES)) {
       if (!FIELDS[f].lang) continue;
-      if (ALIASES[f].includes(k)) return { header: raw, field: f, lang: named, rule: "language named" };
+      if (ALIASES[f].includes(k)) return { header: raw, field: f, lang: named, rule: "language named", german: GERMAN_KEYS.has(k) };
     }
   }
   const k = key(raw);
@@ -176,15 +194,27 @@ function mapColumn(header) {
     if (!ALIASES[f].includes(k)) continue;
     /* A bare "body" with no language on it is the primary language's, which is the one
        assumption in this file and the one worth naming in the report. */
-    return FIELDS[f].lang
+    return Object.assign(FIELDS[f].lang
       ? { header: raw, field: f, lang: null, rule: "alias, no language named" }
-      : { header: raw, field: f, lang: null, rule: "alias" };
+      : { header: raw, field: f, lang: null, rule: "alias" }, { german: GERMAN_KEYS.has(k) });
   }
-  const bare = knownLanguage(flat);
+  const bare = knownLanguage(flat, held);
   if (bare) return { header: raw, field: "body", lang: bare, rule: "bare language code" };
-  const alone = namedAlone(raw);
+  const alone = namedAlone(raw, held);
   if (alone) return { header: raw, field: "body", lang: alone, rule: "bare language name" };
   return { header: raw, field: null, lang: null, rule: "nothing claimed it" };
+}
+
+/* A GERMAN NAME STAYS UNCLAIMED where an English or Polish heading already holds its field, in its language where it names one,
+   and where another German name claims the same field, so that no sheet collides through the German words alone. A language code
+   or name of neither English nor Polish holds nothing against it. */
+function setAside(cols) {
+  const bare = (c) => /^bare language/.test(c.rule);
+  const out = cols.filter((c) => c.german && c.field && cols.some((o) => o !== c && o.header !== c.header && o.field === c.field
+    && (o.german ? (o.lang || "") === (c.lang || "") : (!c.lang || o.lang === c.lang) && (!bare(o) || KNOWN.includes(o.lang)))));
+  out.forEach((c) => Object.assign(c, { field: null, lang: null, rule: "a German name, where another column holds the field" }));
+  cols.forEach((c) => { delete c.german; });
+  return cols;
 }
 
 /* WHERE NO HEADING NAMES THE TEXT, THE CONTENTS DO: the column of longest text is the reply, a short one that hardly ever
@@ -192,12 +222,13 @@ function mapColumn(header) {
    of lines is no table), or where no column holds text long enough.
    `values(header)` answers the column's cells; the answer is an override for mapHeaders. */
 const LONG_TEXT = 30, TITLE_TEXT = 120;
-function guessColumns(headers, values) {
+function guessColumns(headers, values, held) {
   /* A column under a language's name that holds yes and no, or a word or two repeated, is no text where a long one stands by. */
-  const flags = headers.filter((h) => h && /^bare language/.test(mapColumn(h).rule)
+  const flags = headers.filter((h) => h && /^bare language/.test(mapColumn(h, held).rule)
     && new Set(values(h).map(v => String(v == null ? "" : v).trim().toLowerCase()).filter(Boolean)).size <= 2
     && values(h).every(v => String(v == null ? "" : v).trim().length <= 20));
-  const claimed = headers.map(h => (flags.includes(h) ? "flag" : mapColumn(h).field));
+  const named = setAside(headers.map(h => mapColumn(h, held)));
+  const claimed = headers.map((h, i) => (flags.includes(h) ? "flag" : named[i].field));
   if (claimed.includes("body") || headers.filter(Boolean).length < 2) return null;
   const free = headers.filter((h, i) => h && !claimed[i]).map(h => {
     const full = values(h).map(v => String(v == null ? "" : v).trim()).filter(Boolean);
@@ -224,7 +255,7 @@ const fuller = (a, b) => {
  *  An override is `{ "<header>": "<field>" }` or `{ "<header>": "<field>.<lang>" }`, and
  *  `{ "<header>": null }` drops a column deliberately, which is a decision worth recording
  *  rather than a column that happens to match nothing. */
-function mapHeaders(headers, override, guess, prose) {
+function mapHeaders(headers, override, guess, prose, held, read) {
   const ov = override || {};
   const errorNotes = [];
   for (const h of Object.keys(ov)) {
@@ -249,8 +280,9 @@ function mapHeaders(headers, override, guess, prose) {
     }
     if (guess && guess[h] === "none") return { header: h, field: null, lang: null, rule: "nothing claimed it" };
     if (guess && guess[h]) return { header: h, field: guess[h], lang: null, rule: "guessed by content" };
-    return mapColumn(h);
+    return mapColumn(h, held);
   });
+  setAside(cols);
   /* A HELPDESK CALLS ITS REPLY THE COMMENT, so where no column is the text a column headed
      Comment is, and a Comment beside a Body stays the note. A bare language code does not count
      as a column that is the text here, for the reason below. */
@@ -280,10 +312,18 @@ function mapHeaders(headers, override, guess, prose) {
      column, a text column with no language named takes the language its heading declares (or the
      main language of the sheet), so "Tytuł, Treść, body_en" keeps Treść under pl. */
   if (cols.some(c => c.field === "body" && c.lang) && cols.some(c => c.field === "body" && !c.lang)) {
-    const sheetHasPl = cols.some(c => isPolishHeader(c.header));
+    /* In a catalog holding a language not told apart, it is what its text surely reads as (`read`), else the catalog's primary,
+       where no column is that already. */
+    const blind = (held || []).some(l => !KNOWN.includes(l));
+    const own = blind && !cols.some(c => c.field === "body" && c.lang === held[0]) ? held[0] : null;
+    /* "Kategorie" is German too, so it says Polish only in a catalog of English and Polish alone, or, with no catalog yet, of a
+       column whose text surely reads as Polish. */
+    const fresh = !(held && held.length), kategorie = cols.some(c => key(c.header) === "kategorie");
+    const sheetHasPl = cols.some(c => isPolishHeader(c.header)) || (!fresh && !blind && kategorie);
     cols.forEach(c => {
       if (c.field === "body" && !c.lang) {
-        const lang = (soft(c) && prose.main) || ((isPolishHeader(c.header) || sheetHasPl) ? "pl" : "en");
+        const lang = (soft(c) && prose.main) || (blind && read && read(c.header)) || own
+          || ((isPolishHeader(c.header) || sheetHasPl || (fresh && kategorie && read && read(c.header) === "pl")) ? "pl" : "en");
         Object.assign(c, { lang, rule: soft(c) ? "the document's own text" : "alias, main language of the sheet" });
       }
     });

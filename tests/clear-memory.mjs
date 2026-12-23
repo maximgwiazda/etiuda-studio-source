@@ -8,7 +8,7 @@
  * what goes goes; each named thing that stays is byte-identical; Undo restores; a refused flush clears nothing;
  * a key removal under way with a handover is refused; and the page's cover shows the right body for each backup state.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -133,7 +133,7 @@ async function loadShellLab(ud, opts = {}) {
 
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const cp = {
-    execFileSync: () => "",
+    execFileSync: quietSync,
     execSync: () => "",
     spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet,

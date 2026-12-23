@@ -1070,6 +1070,7 @@
     if (a.kind === "stop") {
       const x = pOf(a.persons[0]), led = x ? x.leads.map((id) => (m.byTeam.get(id) || {}).label).filter(Boolean) : [];
       return (led.length ? p + "<b>" + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: led.join(", ") })) + "</b></p>"
+        + p + esc(T("{PERSON}'s access as team leader ends at once. Until a new team leader is chosen, this leader's catalogs get no new revisions and nobody can join. Members keep the catalogs they have and can go on sharing with each other for up to 75 days.", { PERSON: nameIs(a.persons[0]) })) + "</p>"
         : p + esc(T("{PERSON} leads no team, so no team is affected.", { PERSON: nameIs(a.persons[0]) })) + "</p>")
         + d + esc(T("They stay on the licence and on the teams they are a member of.")) + "</p>";
     }
@@ -1092,7 +1093,7 @@
   function actHtml() {
     const a = st().act, m = model();
     if (a && a.kind === "note") return '<div class="bub adm-bub og-bub" id="ogActBub" tabindex="-1" role="dialog" aria-modal="false" aria-labelledby="ogActH" data-side="none" data-og-act="note">'
-      + '<p class="vb-out" id="ogActH" data-og-act-said>' + esc(saidText(a.said[0])) + "</p>" + buttonsHtml(Object.assign({}, a, { said: null }), false) + "</div>";
+      + a.said.map((s, i) => '<p class="vb-out"' + (i ? "" : ' id="ogActH"') + " data-og-act-said>" + esc(saidText(s)) + "</p>").join("") + buttonsHtml(Object.assign({}, a, { said: null }), false) + "</div>";
     if (!a || !m) return "";
     const head = '<div class="bub adm-bub og-bub" id="ogActBub" tabindex="-1" role="dialog" aria-modal="false" aria-labelledby="ogActH" data-side="none" data-og-act="' + esc(a.kind) + '"><h3 id="ogActH">' + esc(actTitle(a)) + "</h3>"
       + (TEAM_ACT[a.kind] && !actSub(a) ? "" : '<p class="vb-sub" data-og-act-sub' + (a.run ? ' role="status"' : "") + ">" + esc(actSub(a)) + "</p>");
@@ -1314,6 +1315,8 @@
     if (g.busy) return;
     g.busy = true;
     if (a) { a.busy = true; paintAct(); } else paintPane();
+    /* Named before the removal: the read after it may hold the person no longer. */
+    const gone = a && a.kind === "co-remove" ? nameIs(a.persons[0]) : "";
     let r = null;
     try { r = await run(); } catch { r = null; } finally { g.busy = false; if (a) a.busy = false; }
     const why = r && r.said ? r.said.why : "", unknown = !r || why === "unknown";
@@ -1324,6 +1327,11 @@
       return;
     }
     if (a) actEnd(a);
+    /* No row shows who the removed co-administrator had added, so it is said where the removal was pressed. */
+    const added = [];
+    if (a && r.withdrawn > 0) added.push(T("Co-administrator addresses added by {PERSON} and not yet used to sign in were removed too:\u00a0{N}.", { PERSON: gone, N: N(r.withdrawn) }));
+    if (a && r.standing > 0) added.push(T("Co-administrators added by {PERSON} who still administer the licence:\u00a0{N}.", { PERSON: gone, N: N(r.standing) }));
+    if (added.length) note(added, at);
   }
   function actGo() {
     const g = st(), a = g.act;
@@ -1359,7 +1367,8 @@
   function note(words, at) {
     const g = st(), w = typeof at === "string" ? { anchor: at } : at || pressed || {};
     if (!words) return;
-    g.notes.push({ kind: "note", anchor: w.anchor || "", el: w.el || null, elKey: w.elKey || "", persons: [], team: "", said: [words], end: true, run: null });
+    const lines = [].concat(words);
+    g.notes.push({ kind: "note", anchor: w.anchor || "", el: w.el || null, elKey: w.elKey || "", persons: [], team: "", said: lines, end: true, run: null });
     if (g.act || S.screen !== "admin") return;
     paintAct();
     const q = document.querySelector("#ogActBub .tour-actions .primary");

@@ -6254,7 +6254,10 @@ async function leadOpenNow() {
 /* THIS COMPUTER'S OWN KEY (src/computer-key.mjs), as {computer} beside the signing key every request is signed with, or {} until a sign-in in
    the browser has made one: a Studio signed in before it had any sends none, as before. */
 async function computerHere() {
-  const K = await computerLib(), open = K.openComputer(K.readComputer(K.computerKeyFile(app.getPath("userData"))), vault);
+  const K = await computerLib(), doc = K.readComputer(K.computerKeyFile(app.getPath("userData"))), shut = unreadOf(doc);
+  /* A file there but not read is not no key: a request naming no computer is taken for a signed-out one's, so none is sent. */
+  if (shut) return { computerShut: shut };
+  const open = K.openComputer(doc, vault);
   return open ? { computer: open } : {};
 }
 /* The computer key a sign-in under the work in folder `dir` is made for, as {open, doc}: the one kept there while it stands, else a new one, sealed
@@ -6642,7 +6645,7 @@ async function licenceNow() {
     hasKey: !!lead,
     signing: await signingNow(),
     relayTeams: (await relayLapses()).teams, /* plant:g2s-cover */
-    ...managedShown(),
+    ...managedShown(), ...(policyWaits() ? { buy: null } : {}),
   };
 }
 /* THE LICENCE AS THE COVER SAYS IT (the lead engineer's pass, on the ruling): a licence the root signed by hand, from its
@@ -6901,7 +6904,8 @@ async function signInIo(sender) {
   return {
     listen: async (pageFor, ends, clean) => { const loop = await wire.identityListen(pageFor, ends, clean); signInLoop = loop; return loop; },
     openPage: (url) => { signInLinkTo(sender, url); return openSignInPage(url); },
-    tokenAsk: wire.identityRequest,
+    /* Unread, a renewal reaches no provider: it reads as not reached and the sign-in is kept. */
+    tokenAsk: (...a) => (policyWaits() ? Promise.reject(new Error("the policy is unread")) : wire.identityRequest(...a)),
     ask: wire.licenceRequest,
     picture: wire.identityPicture,
     seal: (token) => C.sealRefresh(vault, token),
@@ -6929,6 +6933,7 @@ answer("studio:licence-signin", async (e, id) => guard(async () => signInAsked(e
    `kept` is called the moment it has been taken. */
 async function signInAsked(e, id, under) {
   const C = await licenceClient(), R = await refusal();
+  await policyKnown(R);
   const provider = C.providerOf(String(id == null ? "" : id).slice(0, 40));
   if (!provider && C.signInPreview(SIGNIN_PREVIEW_ASKED) && C.SIGN_IN_PROVIDERS.some((p) => p.id === String(id))) {
     const no = R.refuse(licenceSaid("signin-preview"));
@@ -6944,7 +6949,7 @@ async function signInAsked(e, id, under) {
   const computers = new Map();
   const withComputer = async (open, dir) => {
     if (!computers.has(open.public)) computers.set(open.public, Object.assign({ dir }, await computerFor(dir)));
-    return Object.assign({}, open, { computer: computers.get(open.public).open });
+    return Object.assign({}, open, { computer: computers.get(open.public).open, computerShut: undefined });
   };
   /* The key this sign-in started under, where the one held here does not open (keyShutNew). */
   let shut = null;
@@ -7045,7 +7050,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    (keyEndOwedStep), and Account says so meanwhile (`keyEndOwed`). */
 const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinOut", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinTold", "signinAddress", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft", "pictureSent", "pictureWait"]; /* plant:ma-signout */
 /* SIGNING OUT, ONE ACT: a sign-out asks nothing, waits for nothing and deletes nothing Studio made here for the person. All of it waits whole,
-   sealed as it is, in the person's own folder (setAsideAtNextStart), out of reach of whoever signs in next, and comes back when they sign in
+   sealed as it is, in the person's own folder (asideMarked), out of reach of whoever signs in next, and comes back when they sign in
    here, beside what their account then holds; a change that has not reached the account by then goes to it after that sign-in. A managed
    computer signs out as any other: the shared-computer policy is the desk's. Sign out removes nothing from the catalogs folder and writes
    nothing there: each catalog stays as it is, listed again when its account signs in here (catalogMark). */
@@ -7101,6 +7106,18 @@ async function signOutHere() {
   const st = readServiceState(), who = workOwner(), signedIn = st.by === "signin" || st.by === "admin";
   /* Opened first: with a key of its own, this computer alone is ended at the service below, whatever the account's synced copy says. */
   const mine = signedIn ? await leadOpen() : null;
+  if (mine && mine.computerShut) throw mine.computerShut; /* taken since the look above */
+  /* THE SIGNING KEY THE PERSON'S COMPUTERS SHARE: this sign-out ends this computer's part only. Where another of the person's computers
+     still holds the key (the store's places, leadStore holders), the key, its doors and its teams stand at the licence service; the last
+     computer holding it ends it, and Sign out everywhere ends it at once. */
+  let shared = false; /* asked only for a Studio with no key of its own yet: the service counts the person's computers for itself */
+  if (st.by === "signin") {
+    try { shared = leadStoreOf().holders(await leadPub()).length > 0; } catch { shared = false; } /* plant:so-key-shared */
+  }
+  /* WHAT IS OWED IS WRITTEN DOWN BEFORE THE NETWORK IS ASKED, so a Studio quit while it waits is finished by the next start: this
+     computer's end kept for the service (keyEndOwedStep), its key forgotten once that copy is made, the work marked to go aside. */
+  const ends = !!(mine && mine.computer) || (st.by === "signin" && !shared);
+  const owed = ends && (await keyEndOwe(mine));
   /* The sealed refresh token goes whatever this Studio was activated by, so a stray one cannot outlive a sign-out. */
   if (st.by === "signin" || st.by === "admin" || st.refreshSealed) {
     const next = Object.assign({}, st);
@@ -7108,32 +7125,29 @@ async function signOutHere() {
     delete next.refreshSealed; /* plant:signout-token */
     writeServiceState(next);
   }
-  /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE). */
-  /* THE SIGNING KEY THE PERSON'S COMPUTERS SHARE: this sign-out ends this computer's part only. Where another of the person's computers
-     still holds the key (the store's places, leadStore holders), the key, its doors and its teams stand at the licence service; the last
-     computer holding it ends it, and Sign out everywhere ends it at once. */
-  let shared = false; /* asked only for a Studio with no key of its own yet: the service counts the person's computers for itself */
+  if (owed) await computerForget();
+  let relaunch = false;
+  relaunch = asideMarked(who); /* plant:kw-sign-out */
   if (st.by === "signin") {
-    try { shared = leadStoreOf().holders(await leadPub()).length > 0; } catch { shared = false; } /* plant:so-key-shared */
     try { await leadStoreOf().signOutMark(SIGNOUT_LOOK_MS); } catch { /* the place stays as it was: the others read it as holding */ }
   }
   /* The store's state goes aside with the rest, the key's generation in it. */
   await settleWithin(Promise.all([leadStoreOf().leave(), workStoreOf().leave(), visitsStop()]), SIGNOUT_LOOK_MS); /* plant:kw-store-leaves */
-  if (mine && mine.computer) await signedOutThere(mine);
-  else if (st.by === "signin" && !shared) await signedOutThere(mine); /* plant:so-key-end */
+  if (mine && mine.computer) await signedOutThere(mine, owed);
+  else if (st.by === "signin" && !shared) await signedOutThere(mine, owed); /* plant:so-key-end */
   typingKept.put([]); /* the page's question said what its editors hold is lost */
-  setAsideAtNextStart(who); /* plant:kw-sign-out */
-  /* The pictures go last: nothing above may wait on a file another program holds. */
+  if (relaunch) relaunchAfterReset();
+  /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE), and last: nothing above may wait on a file another program holds. */
   pictureForget(); /* plant:st-picture-signout */
   peopleForget(); /* plant:faces-signout */
   return licenceNow();
 }
-/* SETTING ASIDE (src/kept-work.cjs): asked for now, done at the next start before anything reads what it moves, and Studio starts again at
+/* SETTING ASIDE (src/kept-work.cjs): asked for now, done at the next start before anything reads what it moves; Studio then starts again at
    once, as Reset Studio does, so nothing this run still holds in memory writes any of it back. `who` the account it belongs to; with none
-   known it goes aside under no account's name, never left for the next one. */
-function setAsideAtNextStart(who) {
-  try { Kept.moveAtNextStart(path.resolve(app.getPath("userData")), who || Kept.UNOWNED, ""); } catch { return; } /* plant:kw-unowned */
-  relaunchAfterReset();
+   known it goes aside under no account's name, never left for the next one. False where the mark could not be written, and then nothing
+   starts again. */
+function asideMarked(who) {
+  try { Kept.moveAtNextStart(path.resolve(app.getPath("userData")), who || Kept.UNOWNED, ""); return true; } catch { return false; } /* plant:kw-unowned */
 }
 function workMoverOf(userDataDir) {
   const ud = path.resolve(userDataDir), at = path.join(ud, "studio.json");
@@ -7262,22 +7276,25 @@ const KEY_END_OWED_RE = /^key-end-owed-[0-9a-f]{16}\.json$/;
 const keyEndOwedNames = () => { try { return fs.readdirSync(app.getPath("userData")).filter((n) => KEY_END_OWED_RE.test(n)); } catch { return []; } };
 async function keyEndOwe(open) {
   const own = open && open.computer, pub = own ? own.public : open ? open.public : await leadPub();
-  if (!pub) return;
+  if (!pub) return false;
   try {
     const K = await computerLib(), text = fs.readFileSync(await keyFileNow(), "utf8");
     writeWhole(path.join(app.getPath("userData"), "key-end-owed-" + pub.slice(0, 16) + ".json"), !own ? text
       : JSON.stringify(Object.assign(JSON.parse(text.replace(/^\uFEFF/, "")), { computer: K.readComputer(K.computerKeyFile(app.getPath("userData"))) })), { mode: OWNER_ONLY }); /* plant:key-end-owe */
-  } catch { /* nothing kept: the key lapses at the service with its proof */ }
+    return true;
+  } catch { return false; /* nothing kept: the key lapses at the service with its proof */ }
 }
 /* THIS COMPUTER SIGNED OUT at the service (keys/end naming its own key, or the signing key from a sign-in made before it had one). Which of the
    person's doors close is the service's to say, since it knows their computers (core.mjs endComputer): no door is set from here, and the
    relay's are closed only once it answers that no other computer is left. Not reached, the end is owed (keyEndOwe), the copy carrying the
    computer's own key and named by it, so it can end no other. */
-async function signedOutThere(open) {
+async function signedOutThere(open, owed) {
   let a = null;
   if (open) { try { a = await (await licenceClient()).keyEnd(wire.licenceRequest, open, (open.computer || open).public, Date.now()); } catch { a = null; } }
-  if (!a || (a.ok !== true && !ENDED_BEFORE.has(a.reason))) await keyEndOwe(open);
+  const taken = !!a && (a.ok === true || ENDED_BEFORE.has(a.reason));
+  if (!taken) { if (!owed) await keyEndOwe(open); }
   else if (a.ok === true && a.others !== true) Promise.resolve(relaySync(false, true)).catch(() => {}); /* plant:f4c-send */
+  if (taken && owed) keyEndOwedDrop((open.computer || open).public);
   await computerForget();
 }
 /* What an end is answered where there is nothing left to end: the computer ended before, or a key kept by an earlier Studio that names none. */
@@ -7288,7 +7305,8 @@ function keyEndOwedDrop(pub) {
 }
 async function keyEndOwedStep() {
   const names = keyEndOwedNames();
-  if (!names.length) return;
+  /* A Sign out under way asks for its own end. */
+  if (signingOut || !names.length) return;
   const S = await signLib(), C = await licenceClient();
   for (const n of names) {
     const at = path.join(app.getPath("userData"), n);
@@ -7372,7 +7390,7 @@ async function visitsGone() {
 function copyKeeper(kind) {
   return require("../src/engine.mjs").storeRules().store.keeper({ kind, ask: async (body) => {
     const open = await leadOpen(), C = await licenceClient();
-    if (!open || !open.computer) return { status: 403, bytes: Buffer.from(JSON.stringify({ reason: open ? "fresh" : "signin" })) };
+    if (!open || (!open.computer && !open.computerShut)) return { status: 403, bytes: Buffer.from(JSON.stringify({ reason: open ? "fresh" : "signin" })) };
     let raw = null;
     const a = await C.storeKeys(async (route, bytes) => (raw = await (kind === "lead" ? leadAsk : wire.licenceRequest)(route, bytes)), open, body, Date.now());
     if (kind === "lead" && Array.isArray(a.handed)) handedKept(a.handed, !!a.keys); /* plant:lk-handed-kept */
@@ -7644,7 +7662,8 @@ function replaceRun() {
 }
 /* `soon`: a sync's or a look's own word, which asks no more often than REPLACE_AGAIN_MS and never where only a sign-in can go on. */
 function replaceGoes(soon) {
-  const r = relayClosed ? null : replacingNow();
+  /* Unread policy holds the copies off, which would write them down as left for good. */
+  const r = relayClosed || policyWaits() ? null : replacingNow();
   if (!r || (soon && (r.waits === "signin" || Date.now() - replaceTried < REPLACE_AGAIN_MS))) return Promise.resolve();
   replaceTried = Date.now();
   return activeTeamActs.exit(() => asKeyHere(async () => { await replaceRun().go(); await replaceWaitsTell(); })).catch((err) => { process.stderr.write("studio  the keys could not be replaced yet: " + String(err && err.message || err) + "\n"); });
@@ -7652,6 +7671,7 @@ function replaceGoes(soon) {
 answer("studio:keys-replace", async (e) => guard(async () => {
   const R = await refusal(), st = readServiceState();
   if (st.by !== "signin") throw R.refuse(licenceSaid("signin-ask"));
+  await policyKnown(R);
   const r = replacingNow();
   if (r) { if (r.waits === "signin") await signInAsked(e, st.provider); }
   else {
@@ -8062,7 +8082,7 @@ async function leadStoreShown() {
   const held = (await all(leadStoreMade)) && (off || await all(workStoreMade));
   /* Policy keeps the catalogs here: said only on a Studio that holds a team leader's signing key and leads, or has led, a team here. */
   let stays = false;
-  if (off) {
+  if (off && !policyWaits()) {
     try { const K = await teamStore(), at = await teamsAt(); stays = !!(await leadPub()) && (K.relayTeams(at).length > 0 || K.watchedTeams(at).length > 0); } catch { stays = false; }
   }
   /* The person's other Studios, newest first, and how many there are with this one: no desk is on the roster of the leader's copy. */
@@ -8202,7 +8222,17 @@ answer("studio:licence-coadmin-add", async (e, who, shown) => guard(async () => 
     return a;
   }, String(shown == null ? "" : shown));
 }));
-answer("studio:licence-coadmin-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-coadmin-remove", async (e, person, shown) => guard(async () => {
+  const went = {};
+  const seats = await adminAct(await refusal(), async (C, open) => {
+    const a = await C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now());
+    /* Of those that co-administrator added: `withdrawn`, the addresses nobody had signed in with, gone with them; `standing`, the
+       co-administrators who still are. */
+    for (const k of ["withdrawn", "standing"]) if (a && Number.isSafeInteger(a[k]) && a[k] > 0) went[k] = a[k];
+    return a;
+  }, String(shown == null ? "" : shown));
+  return Object.keys(went).length ? Object.assign({}, seats, went) : seats;
+}));
 answer("studio:licence-transfer", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(typeof to === "string" ? to : ""), Date.now()), String(shown == null ? "" : shown))));
 /* Take ownership of a licence whose owner was erased: refused "owned", the sentence names who took it first, by name or address, or by neither. */
 answer("studio:licence-take", async (e, shown) => guard(async () => {
@@ -9741,16 +9771,43 @@ answer("studio:licence-check", async () => guard(async () => {
    Settings asks it a fixed sentence and no catalog text. "Remove my data" takes both files with it (RESET_KEEP_NAMES does
    not name them). */
 const customerAi = lazy("customer-ai.mjs");
-const { aiPolicyText } = require(path.join(ROOT, "src", "ai-policy.cjs"));
+const { aiPolicyText, aiPolicyLook } = require(path.join(ROOT, "src", "ai-policy.cjs"));
 /* A MANAGED INSTALLATION (decision 49, held for a ruling): the six values of the same key that say who may sign in here and
-   what this computer shows (src/managed-policy.cjs), read once, as the shell loads, as the desk reads it once a run: no act, a
-   publish included, starts reg.exe for it (tests/leak-hunt.mjs lh2), and a change pushed is taken at the next start. */
+   what this computer shows (src/managed-policy.cjs), read as the shell loads and held: no publish starts reg.exe for it
+   (tests/leak-hunt.mjs lh2), and a change pushed is taken at the next start. A reading that failed is never no policy: while
+   none has succeeded the computer is held as managed, it is read again unasked and at the press that needs it, and no
+   sign-in, renewal, AI ask or act such a computer may refuse goes on. */
 const managedPolicy = require(path.join(ROOT, "src", "managed-policy.cjs"));
+const POLICY_UNREAD = "The organisation's settings could not be read just now. Etiuda Studio will try again.";
 /* The key's text is read once and kept for PersonalStore too (leadStorePolicy), so no second reg.exe starts for it. */
-const policyTextRead = aiPolicyText(), managedRead = managedPolicy.managedPolicyFrom(policyTextRead);
+let policyTextRead = null, managedRead = managedPolicy.NONE;
+const policyWaits = () => policyTextRead === null;
+/** `text` as src/ai-policy.cjs answered it; true where it is the first reading that succeeded. */
+function policyTaken(text) {
+  if (!policyWaits() || typeof text !== "string") return false;
+  policyTextRead = text; managedRead = managedPolicy.managedPolicyFrom(text);
+  return true;
+}
+policyTaken(aiPolicyText());
+/* What was held back while it was unread is taken now, and the page reads the licence's answer again. */
+function policyArrived() {
+  noUpdateRead = { at: 0, off: false };
+  licenceSignal();
+  /* Reached from a timer too, where a throw would end the process. */
+  new Promise((done) => done(leadStoreLook(false))).then(() => replaceGoes()).catch((err) => { process.stderr.write("studio  what waited on the policy was not taken up: " + String(err && err.message || err) + "\n"); });
+}
+/** A press that needs the policy reads it again, and where it still cannot be read is refused and says so. */
+async function policyKnown(R) {
+  if (!policyWaits()) return;
+  if (policyTaken(await new Promise((done) => aiPolicyLook(done)))) policyArrived();
+  if (!policyWaits()) return;
+  const no = R.refuse(POLICY_UNREAD);
+  no.said.why = "policy-unread";
+  throw no;
+}
 function managedNow() { return managedRead; }
-/** Whether this computer is managed (Managed set), and shared (SharedComputer set with it). */
-const managedHere = () => managedNow().managed === true;
+/** Whether this computer is managed (Managed set, or the policy unread), and shared (SharedComputer set with it). */
+const managedHere = () => policyWaits() || managedNow().managed === true;
 const sharedHere = () => managedHere() && managedNow().shared === true;
 /** Whether the person signed in here owns the licence, as an act may treat them: never on a managed computer, where every act of
  *  the licence's owner is the organisation's (decision 49). */
@@ -9761,6 +9818,7 @@ const chosenRole = (st) => { const v = administersView(st), on = v.administers.f
  *  team's leader, a seat freed. The service judges each; a directory's licence is the directory's. */
 /** A managed computer refuses the act in the locked row's sentence, so the person is told why. */
 async function notManaged(R) {
+  await policyKnown(R);
   if (managedHere()) throw R.refuse(licenceSaid("managed-act")); /* plant:mp-refuse */
 }
 const adminHere = (st) => ownerHere(st) || (st.by === "signin" && !managedHere() && ["owner", "coadmin"].indexOf(chosenRole(st)) >= 0); /* plant:admin-here */
@@ -9789,10 +9847,13 @@ function aiKeyWrite(doc) {
 /* What is in force now: the policy read again on each ask, so a change an administrator pushes is taken without a restart. */
 async function aiNow() {
   const C = await customerAi();
-  const policy = C.aiPolicyFrom(aiPolicyText());
+  const text = aiPolicyText();
+  if (policyTaken(text)) policyArrived();
+  const unread = text === null ? { message: POLICY_UNREAD, said: { frame: POLICY_UNREAD, vars: {} } } : null;
+  const policy = C.aiPolicyFrom(text);
   const person = aiServiceRead();
   const cfg = C.aiConfig({ provider: person.provider, endpoint: person.endpoint, model: person.model }, policy.got);
-  return { C, policy, person, cfg, key: C.keyFor(policy.got, vault, aiKeyRead(), cfg) };
+  return { C, unread, policy, person, cfg, key: C.keyFor(policy.got, vault, aiKeyRead(), cfg) };
 }
 /** WHAT A JOB WOULD SEND AND WHERE (src/customer-ai.mjs, aiSends), for the line the lead reads before it goes: `job` one of
  *  JOBS, `texts` the strings it will send. Sends nothing and holds no key. */
@@ -9806,17 +9867,17 @@ async function aiSendsNow(job, texts) {
  *  names what it would send (`shown`, aiShownOf) and the stamp of what the lead was shown: where the two differ there is no ask
  *  and no refusal. Judged here, on the service, the address and the model the request itself is made with. */
 async function aiAskNow(job, shown, stamp) {
-  const { C, cfg, key } = await aiNow();
-  const no = C.aiReady(cfg);
+  const { C, unread, cfg, key } = await aiNow();
+  const no = unread || C.aiReady(cfg);
   if (no) return { ask: null, refusal: no };
   if (job !== "test" && (!shown || aiShownStamp(cfg, shown) !== stamp)) return { ask: null, refusal: null }; /* plant:ai-line-changed */
   return { ask: C.aiAsk({ provider: cfg.provider, endpoint: cfg.endpoint, model: cfg.model, key, keyAway: cfg.keyAway }, wire.customerAiRequest, job), refusal: null };
 }
 /* What the page may know: never the key, only whether one is kept. */
 async function aiShown() {
-  const { C, policy, cfg, key } = await aiNow();
+  const { C, unread, policy, cfg, key } = await aiNow();
   return { provider: cfg.provider, endpoint: cfg.given, address: cfg.endpoint, model: cfg.model, hasKey: !!key,
-    managed: cfg.managed, keyNoService: !!cfg.keyNoService, sealable: vault.available(), ready: !C.aiReady(cfg), said: policy.said,
+    managed: cfg.managed, keyNoService: !!cfg.keyNoService, sealable: vault.available(), ready: !unread && !C.aiReady(cfg), said: unread ? [unread] : policy.said,
     providers: Object.keys(C.PROVIDERS).map((id) => ({ id, endpoint: C.PROVIDERS[id].endpoint })) };
 }
 answer("studio:ai-settings", async () => guard(async () => aiShown()));
@@ -10175,10 +10236,11 @@ async function licenceStep(force) {
   if (plan === "none" || plan === "ask") return { plan };
   const open = await leadOpen();
   if (!open || open.public !== lead) return { plan, reason: "unreached" };
-  writeServiceState(Object.assign({}, st, { tried: now }));
+  writeServiceState(Object.assign({}, readServiceState(), { tried: now }));
   /* An administrator's check (decision 49) asks licence/admin for the card by a refreshed token; there is no licence to take. */
   if (st.by === "admin") { /* plant:admin-step */
     const after = await C.adminCheck(await signInIo(), C.providerOf(st.provider), readServiceState(), open, Date.now);
+    if (!sameSignIn(st, readServiceState())) return { plan };
     const ok = !!after.answer && after.answer.ok === true;
     writeServiceState(ok ? Object.assign(after.state, { lead: open.public, checked: now, tried: now }) : after.state);
     if (!ok) process.stderr.write("studio  the administrator's check was not answered: " + String(after.answer && after.answer.reason) + "\n");
@@ -10247,6 +10309,17 @@ async function erasedTeams() {
   }
   return out;
 }
+/* While the policy is unread it is looked at again, later each time, holding nothing open. */
+const POLICY_LOOK_MS = 5000, POLICY_LOOK_MAX_MS = 60000;
+function policyLookAgain(ms) {
+  if (!policyWaits()) return;
+  const t = setTimeout(() => aiPolicyLook((text) => {
+    if (policyTaken(text)) policyArrived();
+    else policyLookAgain(Math.min(ms * 2, POLICY_LOOK_MAX_MS));
+  }), ms);
+  if (t && t.unref) t.unref();
+}
+policyLookAgain(POLICY_LOOK_MS);
 /* Armed once the window is up: a check a minute in, whatever the last one, since Studio checks as it opens and Account has no
    Check now; then a look each hour on the schedule, each timer holding nothing open. */
 function armLicenceCheck() {
@@ -10312,7 +10385,7 @@ const NO_UPDATE_READ_MS = 600000;
 let noUpdateRead = { at: 0, off: false };
 function noUpdateNow(U) {
   const now = Date.now();
-  if (!noUpdateRead.at || now - noUpdateRead.at >= NO_UPDATE_READ_MS) noUpdateRead = { at: now, off: U.noUpdateFrom(aiPolicyText()) };
+  if (!noUpdateRead.at || now - noUpdateRead.at >= NO_UPDATE_READ_MS) noUpdateRead = { at: now, off: policyWaits() || U.noUpdateFrom(aiPolicyText()) };
   return noUpdateRead.off;
 }
 function armNoteCheck() {

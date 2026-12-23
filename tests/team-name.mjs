@@ -37,7 +37,7 @@
  *      language, in today's form ("[Full name]'s team", "Zespół: [full name]") and the older one from the first name; a typed name,
  *      another person's default and a team with no leader are none
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -210,7 +210,7 @@ async function loadShell(ud, thread, more) {
     net: { fetch: () => Promise.reject(new Error("network forbidden")) },
   };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }), execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }), execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", STUDIO_KEY_PASSPHRASE: PASS,
     STUDIO_PROJECTS: path.join(ud, "projects"), STUDIO_SIGNING_KEY: path.join(ud, Sign.KEY_FILE), STUDIO_TEST_RELAY_SYNC: "none" }, more || {});
   const was = {};

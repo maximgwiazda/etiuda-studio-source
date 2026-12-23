@@ -235,6 +235,7 @@ async function main() {
     'API_PREFIX = "' + PREFIX + '"',
     "PROVIDERS = " + JSON.stringify(JSON.stringify([PROVIDER])),
     'TEST_ROOT = "' + root.pub + '"',
+    'COMPUTER_KEYS = "off"',
     "[[d1_databases]]",
     'binding = "DB"',
     'database_name = "licence-workerd-leg"',

@@ -101,7 +101,7 @@ async function loadShell(name, o) {
   /* Every child call answers empty and none is started: the proxy's reg tool and the keyring's bus are never this machine's. */
   const quietChild = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const noop = (...a) => { const cb = a.find((x) => typeof x === "function"); if (cb) cb(null, "", ""); return quietChild; };
-  const cp = { execFileSync: () => { throw new Error("no child in this leg"); }, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: () => { throw Object.assign(new Error("no child in this leg"), { status: 1 }); }, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: noop, spawn: () => quietChild, exec: noop, fork: () => quietChild };
   const builtinCp = process.getBuiltinModule("node:child_process");
   const childNames = Object.keys(cp), childWas = {};

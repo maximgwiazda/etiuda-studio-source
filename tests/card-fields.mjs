@@ -24,6 +24,10 @@
  *   cfl17 a file taken through the review offers no change of the marks, and an added reply lands without them
  *   cfl18 a revision that holds the marks, compared with a later one or the draft, and a reply's history, show no change for them
  *   cfl19 a revision that holds the marks is restored without them, and a draft differing only in them is no change
+ *   cfl20 removing the primary language says which one becomes primary and what it lacks
+ *   cfl21 Add a language refuses a code it cannot name at the Name field, and says what is wrong with the other two
+ *   cfl22 a language added by its code alone is called what it calls itself, on a catalog and on New catalog alike
+ *   cfl23 a refused code is said beside the buttons and marked on the Code field, until it is typed in
  *   cfl10 every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the block looks in the pane, which is judged by eye against the sheet.
@@ -50,7 +54,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-fields");
-const EXPECTED = 28 + 1;
+const EXPECTED = 32 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -348,6 +352,80 @@ async function main(argv) {
   check(restored.restored === first && afterRestore === 0 && same2.refused === "no changes",
     "cfl19 a revision that holds the marks is restored without them, and a draft that differs from it only in them is no change: "
     + J({ restored: restored.restored === first, marks: afterRestore, again: same2.refused || same2.restored }));
+
+  /* ---- the languages' two bubbles --------------------------------------------------------------- */
+  const tongues = await S.newProject(root, "Tongues", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
+  const tShelf = (await S.addTag(tongues.dir, "shelf", { en: "Moorings", pl: "Cumowanie" })).tag.id;
+  await S.addCard(tongues.dir, tShelf, "Greeting", "Good morning.");
+  const langApi = { removeLang: (d, c, sure) => wire(S.removeLang(d, c, { confirm: !!sure })), addLang: (d, c, n) => wire(S.addLang(d, c, n)) };
+  const lp = loadPage({ uiLang: "en", api: langApi }), L = lp.page;
+  L.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } } };
+  const opens = async () => {
+    const o = await wire(S.openProject(tongues.dir));
+    L.S.open = Object.assign({}, o, { lint: o.lint || { errors: 0, warnings: 0, rows: [] }, awaiting: o.awaiting || [] });
+    L.S.screen = "project"; L.S.section = "settings"; L.S.cover = null; L.S.err = null;
+  };
+  const dlg = () => String((lp.doc.querySelector("#dlg") || {}).innerHTML || "").replace(/\u00a0/g, " ");
+  const asked = async (code) => { await L.ACTS["lang-rm"]({ getAttribute: () => code }); return dlg(); };
+  await opens();
+  const ofEn = await asked("en");
+  await opens();
+  const ofPl = await asked("pl");
+  check(ofEn.indexOf("<p>Polish becomes the primary language. Every reply must carry the primary language. Without text in this one: 1 reply.</p>") >= 0
+        && !/becomes the primary/.test(ofPl),
+    "cfl20 removing the primary language says which becomes primary, and what that one lacks; CONTROL: removing another says neither: "
+    + J([ofEn.slice(0, 400), ofPl.slice(0, 200)]));
+  await opens();
+  L.S.cover = "lang"; L.paintCover();
+  const add = async (code, name) => {
+    lp.node("#newLang").value = code; lp.node("#newLangName").value = name; L.S.err = null;
+    await L.ACTS["do-lang-new"]();
+    return dlg();
+  };
+  const declared = () => readJson(path.join(tongues.dir, DRAFT_FILE)).langs.map((l) => l.code + ":" + l.label).join(",");
+  const was21 = declared(), noName = await add("xx", ""), twice = await add("en", ""), bad = await add("x1", ""), after21 = declared();
+  await add("de", ""); /* a code the platform can name needs none */
+  L.S.cover = "lang"; L.paintCover();
+  await add("xx", "Example");
+  check(after21 === was21 && /<label for="newLangName">Name<\/label><div class="edp-missing" role="alert" id="newLangMiss">Required<\/div><input[^>]*id="newLangName"[^>]*aria-invalid="true"/.test(noName)
+        && twice.indexOf("The catalog already has this language.") >= 0 && !/Required/.test(twice) && bad.indexOf("A language code is two or three letters.") >= 0
+        && declared() === was21 + ",de:Deutsch,xx:Example",
+    "cfl21 a code with no name of its own is refused at the Name field, and the other two refusals say what is wrong: "
+    + J({ was: was21, after: after21, then: declared(), noName: noName.slice(-420), twice: twice.slice(-200), bad: bad.slice(-200) }));
+  /* a refused code: said on the buttons' own row, marked on the Code field, and both ended by typing there */
+  L.S.screen = "project"; L.S.section = "settings"; L.S.cover = "lang"; L.S.err = null; L.S.langUnnamed = null; L.paintCover();
+  const refused23 = await add("en", "");
+  const code23 = lp.node("#newLang"), line23 = lp.node("#newLangNo");
+  let focused23 = 0, gone23 = 0;
+  code23.focus = () => { focused23++; };
+  await add("x1", "");
+  line23.remove = () => { gone23++; };
+  code23.setAttribute("aria-invalid", "true");
+  const typing23 = (id) => lp.doc.heard.filter((l) => l.type === "input").forEach((l) => l.fn({ target: id === "newLang" ? code23 : lp.node("#" + id) }));
+  code23.id = "newLang"; lp.node("#newLangName").id = "newLangName";
+  typing23("newLangName");
+  const kept23 = !!L.S.err && !gone23;
+  typing23("newLang");
+  check(/<input class="field" id="newLang" maxlength="3" aria-invalid="true" aria-describedby="newLangNo">/.test(refused23)
+        && /<div class="foot"><b class="cd-no" id="newLangNo" role="alert" data-err>The catalog already has this language\.<\/b><button class="btn" data-act="cover-close">/.test(refused23)
+        && !/<p data-err>/.test(refused23) && focused23 === 1 && kept23 && !L.S.err && gone23 === 1 && !code23.hasAttribute("aria-invalid"),
+    "cfl23 a refused code is said beside the buttons and marked on the Code field, where the cursor stands, and typing there ends both: "
+    + J({ html: refused23.slice(-520), focused: focused23, kept: kept23, err: L.S.err, gone: gone23 }));
+  /* code-end */
+  /* by code alone, on a catalog born with them and on New catalog, whose field takes a code and no name */
+  const codes22 = ["en", "pl", "uk", "de", "ka", "tr", "tlh", "xx"];
+  const born22 = (await S.newProject(root, "Own names", codes22.map((code) => ({ code })))).dir;
+  const module22 = readJson(path.join(born22, DRAFT_FILE)).langs.map((l) => l.label);
+  L.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: {} } };
+  L.S.screen = "new"; L.S.newLangs = null;
+  const opening22 = L.__get("newLangs")().map((l) => l.label);
+  L.S.newLangs = [];
+  for (const code of codes22) { lp.node("#newProjLang").value = code; L.ACTS["new-lang-add"](); }
+  const page22 = L.S.newLangs.map((l) => l.label);
+  check(J(module22) === J(["English", "Polski", "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430", "Deutsch", "\u10e5\u10d0\u10e0\u10d7\u10e3\u10da\u10d8", "T\u00fcrk\u00e7e", "TLH", "XX"])
+        && J(page22) === J(module22) && J(opening22) === J(["English", "Polski"]),
+    "cfl22 a language added by its code alone is called what it calls itself, its capitals where the platform has no such name, the same on the page: "
+    + J({ module: module22, page: page22, opening: opening22 }));
 
   copyPlants({
     root: ROOT, self: SELF, label: "card-fields", onlyVar: "CARD_FIELDS_ONLY", check, skip,

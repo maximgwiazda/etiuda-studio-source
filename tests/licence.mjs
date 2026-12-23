@@ -2,10 +2,9 @@
  *
  *     node tests/licence.mjs
  *
- * By (Board 491) ruling: one End-User Licence for both installers, three
- * devices per named person, twelve months of updates, a fourteen-day organisational trial, the
- * seller's legal name and address bracketed until the registration (Board 523). It was wired into
- * Studio's installer, replacing the placeholder notice that stood there previously.
+ * By ruling: one End-User Licence for both installers, three devices per named person, a licence
+ * for every person, one fourteen-day trial a person for both programs, fourteen days of use past
+ * the paid time (none after a refund), and the seller's legal name. It is the page Studio's installer shows.
  *
  * WHAT COULD BE WRONG, AND IT IS ONE LEG EACH.
  *
@@ -52,8 +51,18 @@ async function main() {
   /* THE RULED TERMS, each asked for in both languages. */
   const RULED = [
     ["three devices", /up to three devices/, /do trzech urządzeń/],
-    ["twelve months of updates", /twelve months after purchase/, /dwunastu miesięcy od zakupu/],
-    ["a fourteen-day trial", /for fourteen days/, /przez czternaście dni/],
+    ["a licence for every person, the trial alone free", /Everyone who uses Etiuda needs a licence, for work and for their own affairs alike\. Only the trial is free\./,
+      /Licencji potrzebuje każda osoba, która korzysta z Etiudy, w pracy i do własnych spraw\. Bezpłatny jest tylko okres próbny\./],
+    ["one fourteen-day trial a person, for both programs", /Each person may use Etiuda in full for fourteen days, once, .*One trial covers both programs\./,
+      /Każda osoba może raz korzystać z pełnej Etiudy przez czternaście dni .*Jeden okres próbny obejmuje oba programy\./],
+    ["fourteen days past the paid time, then a stop", /Both programs work for another fourteen days after the paid time, .*and then stop\. The right to use Etiuda ends with those fourteen days\./,
+      /Oba programy działają jeszcze przez czternaście dni po jego końcu, .*a potem się zatrzymują\. Prawo do używania Etiudy kończy się wraz z tymi czternastoma dniami\./],
+    ["no such days after a refund", /After a refund there are no such fourteen days: Etiuda Studio stops at the next check of the licence, and Etiuda Desk within thirty days\./,
+      /Po zwrocie pieniędzy tych czternastu dni nie ma: Etiuda Studio zatrzymuje się przy najbliższym sprawdzeniu licencji, a Etiuda Desk w ciągu trzydziestu dni\./],
+    ["what goes after the stop", /Only open conversations and text not yet saved go: Etiuda Desk deletes them thirty days after it stops\./,
+      /Wyjątkiem są otwarte rozmowy i niezapisany jeszcze tekst: Etiuda Desk usuwa je trzydzieści dni po zatrzymaniu\./],
+    ["the licence ends with the right to use", /The licence ends when the right to use Etiuda ends, as set out under Paid time and updates, or whenever you remove the software\./,
+      /Licencja kończy się wraz z prawem do używania Etiudy, opisanym w części Opłacony czas i aktualizacje, albo wtedy, kiedy usuwasz oprogramowanie\./],
     ["the business as seller, its NIP and country, no address", /Stardust Maxim Gwiazda, NIP 5242711262, Poland\. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio\./,
       /Stardust Maxim Gwiazda, NIP 5242711262, Polska\. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio\./],
   ];

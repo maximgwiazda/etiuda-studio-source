@@ -166,7 +166,7 @@ export function keyFor(policy, vault, doc, config) {
   return keyOpened(vault, doc, config ? config.endpoint : "");
 }
 
-/* GROUP POLICY. HKLM\SOFTWARE\Policies\Etiuda, read by src/ai-policy.cjs as `reg query` prints it. The desk's reader
+/* GROUP POLICY. HKLM\SOFTWARE\Policies\Etiuda, handed by src/ai-policy.cjs in reg query's form. The desk's reader
    (the engine's shell/main.js, joinPolicyFacts) voids the whole key on a line it does not know; this one is lenient on
    purpose, since the key holds the desk's values beside these: a line it does not know is passed over, and a value of
    its own that it cannot use is said and ignored alone. Values are REG_SZ (or REG_EXPAND_SZ, taken as written). */

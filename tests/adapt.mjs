@@ -7,8 +7,8 @@
  * is already a CSV, so the gate imports it directly. Counts against the manifest and against
  * rows, groups and planted tokens parsed from the export file in this test; ids against the
  * source file; the importer's placeholder count on the draft against
- * manifest.counts.withPlaceholder and against the file; the one-language pile against the
- * awaiting-pl state the importer writes. A missing draft is a failed check, not an early
+ * manifest.counts.withPlaceholder and against the file; the one-language pile against a report
+ * that says nothing of a language it never declared. A missing draft is a failed check, not an early
  * return. EXPECTED, beside the leg list, is the floor on the tally. One HTML-only row per
  * shape that carries an HTML reply; one empty-plain action beside HTML on each of the three
  * shapes that carry a plain/HTML pair. Two refusals: missing comment_value, missing body.
@@ -19,7 +19,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { table } from "../src/csv.mjs";
-import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -32,13 +31,6 @@ const HTML_SHAPES = ["macros-actions", "folders-responses", "templates-list", "m
 /* 14 checks per JSON shape, 13 for csv-columns, 2+2 refusals, 2 per HTML shape,
    2+2+2 empty-plain, 4 for three groups, 1 floor. */
 const EXPECTED = 92;
-
-/* WHICH VERDICT THE PINNED ENGINE GIVES A LANGUAGE CARDS LACK: one error per card before engine
-   505, one awaiting finding after it (board 510). Read off the engine's own return shape and
-   never the pin's hash, the same probe tests/import.mjs uses and for the same reason - any
-   argument serves, because the newer lint carries the key on every return path and the older on
-   none. */
-const CLASSES_AWAITING = Array.isArray(Engine.lint().lintCatalog(null).awaiting);
 
 const HTML_TWO = "<p>One para.</p><p>Two para.</p>";
 const HTML_BODY = "One para.\n\nTwo para.";
@@ -285,37 +277,10 @@ function shapeLeg(shape, seed, rows) {
     String(f.what || "").indexOf("Etiuda's checks:") === 0);
   const awaiting = (report.findings || []).filter(f => f.severity === "awaiting");
   const eng = report.engineLint || {};
-  const sample = awaiting.length === 1 ? String(awaiting[0].sample || "") : "";
-  /* WRITTEN TO READ ON EITHER PIN (board 510): before engine 505 the absence was one error per
-     card and Studio classed them, after it the engine says it once itself, so what is asserted
-     is what both must be true of - the finding is one, it names pl, its card count is the
-     engine's and covers the pile, and classing moved every error it took out of the count
-     rather than losing one.
-     Amended for two clauses with no teeth at the newer pin.
-     `sample.length > 0` held for any non-empty string while the line claims the engine's own
-     verdict for pl, so the sample must NAME the language the finding names: `pl:` at the head of
-     the newer engine's line, `(pl)` inside the older one's. And `eng.errors + eng.awaiting ===
-     raw.errors` reads 0 + 0 === 0 at the newer pin, because engineLint.awaiting is the size of
-     the classed set and nothing is classed when the engine is ASKED rather than probed; measured
-     by calling awaitingOver with a stub lint of each shape rather than by reading the code. That
-     clause stands as arithmetic for the older pin; what carries a number on both is
-     engineFindings, one line there and one error per card here, and never nought.
-     Amended again at the pin move to 4c377cb, which turned the note above into a red
-     leg: 0 + 1 === 0 is false, and the build it reddened was correct. The identity is the
-     DIFFERENTIAL path's classing arithmetic and is asserted there; where the engine is ASKED,
-     what carries the number is its own awaiting line, whose count src/import.mjs parses, so the
-     leg asserts that line whole with the pile's card count in it. */
-  check(lintFindings.length === 0 && eng.errors === 0 && eng.warnings === 0
-    && awaiting.length === 1 && awaiting[0].lang === "pl"
-    && awaiting[0].cards === report.counts.cards
-    && awaiting[0].engineFindings > 0
-    && (CLASSES_AWAITING
-          ? new RegExp("^pl: " + report.counts.cards + " card\\(s\\) lacking text$").test(sample)
-          : eng.errors + eng.awaiting === (eng.raw || {}).errors)
-    && new RegExp("(^|[^a-z])" + awaiting[0].lang + "([^a-z]|$)").test(sample),
-    shape + " one-language pile is one awaiting finding for pl over "
-    + awaiting[0].cards + " card(s), " + JSON.stringify(eng) + " over " + awaiting.length
-    + " awaiting finding(s)");
+  check(lintFindings.length === 0 && eng.errors === 0 && eng.warnings === 0 && eng.awaiting === 0
+    && awaiting.length === 0,
+    shape + " a one-language pile is told of no language it never declared: " + JSON.stringify(eng)
+    + " and " + awaiting.length + " awaiting finding(s)");
 }
 
 function main(argv) {

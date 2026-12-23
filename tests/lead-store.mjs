@@ -148,7 +148,7 @@
  * Throwaway keys and invented names and addresses only; no window, no network, no registry. Lab folders are made under scratch/ and left
  * there. LEAD_STORE_ONLY=<check id> runs that check's section up to it and no plants (the plants' child).
  */
-import "./reg-stand-on.mjs";
+import { scriptedSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -270,7 +270,7 @@ function service() {
   const delegation = L.createTestDelegation({ key: { id: SERVICEK.id, pub: SERVICEK.pub }, may: ["licence", "relay-grant"],
     from: now - 10 * DAY, until: now + 300 * DAY }, grantKit.ROOT.privateKey, grantKit.ROOT.id);
   const svc = CORE.makeService({ rules: W.RULES, roots: [GRANT_ROOT_PUB], clock: () => Date.now(), fetch: idpFetch });
-  const env = { DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation), HASH_KEY: crypto.randomBytes(32).toString("hex"),
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation), HASH_KEY: crypto.randomBytes(32).toString("hex"),
     PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: MS_CLIENT }]), KEEP_KEYS: JSON.stringify({ now: 1, keys: { "1": hex(32) } }) };
   const personOf = (sub) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-person" + NL + msIss(TENANT) + NL + sub).digest("hex");
   const o = {
@@ -401,7 +401,7 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
     } },
   };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: (file, args) => (/reg\.exe$/i.test(String(file)) && Array.isArray(args) && args[1] === "HKLM\\SOFTWARE\\Policies\\Etiuda" ? String(policyText || "") : ""), execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: scriptedSync(policyText), execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", XDG_CURRENT_DESKTOP: "GNOME" }, env0);
   Object.assign(env, await seatEnv(ud, true, env0, grantKit.ROOT.privateKey), env0);

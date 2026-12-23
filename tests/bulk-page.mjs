@@ -479,9 +479,10 @@ async function main(argv) {
   Object.assign(none.page.S, { open: await wire(S.openProject(bare)), screen: "project", section: "intents", lang: "en" });
   none.page.paint();
   const empty = none.node("#main").innerHTML;
-  check(/<th/.test(empty) && !/<tr[^>]*data-id=/.test(empty) && /A scenario is what the customer writes about\./.test(empty) && /data-act="tag-new"/.test(empty)
+  check(/<th/.test(empty) && !/<tr[^>]*data-id=/.test(empty) && /<div class="rc-none"><h2>No scenarios yet<\/h2><p>A scenario is what the customer writes about\./.test(empty)
+        && !/class="dashed/.test(empty) && empty.split('data-act="tag-new"').length === 2
         && /<table/.test((await scenPage(0)).H.node("#main").innerHTML),
-    "bp10e the Scenarios page with no scenario says what one is for, over New scenario, under the column names and with no row: " + text(empty).slice(0, 200));
+    "bp10e the Scenarios page with no scenario says what one is for under the column names, with no row and no frame, New scenario standing once: " + text(empty).slice(0, 200));
 
   /* The deciding lines of Add every row as a new card, each made void in a scratch copy of the tree: its leg turns red. */
   copyPlants({

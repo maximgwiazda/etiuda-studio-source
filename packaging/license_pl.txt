@@ -15,17 +15,27 @@ każdej osoby, która korzysta z oprogramowania. Etiuda Studio jest objęta
 licencją, która ją zawiera, po jednej na każdego autora wskazanego przez
 organizację.
 
-Użytek własny i praca. Do własnych spraw Etiuda jest bezpłatna. Licencję
-kupuje się wtedy, gdy oprogramowanie służy pracy: dla pracodawcy, dla
-klienta albo we własnej firmie.
+Kto potrzebuje licencji. Licencji potrzebuje każda osoba, która korzysta z
+Etiudy, w pracy i do własnych spraw. Bezpłatny jest tylko okres próbny.
 
-Okres próbny. Organizacja może korzystać z pełnej Etiudy przez czternaście
-dni i sprawdzić, czy narzędzie odpowiada jej pracy. Potem kupuje licencję
-albo usuwa oprogramowanie.
+Okres próbny. Każda osoba może raz korzystać z pełnej Etiudy przez
+czternaście dni od pierwszego zalogowania bez licencji i sprawdzić, czy jej
+odpowiada. Jeden okres próbny obejmuje oba programy. Potem kupuje się
+licencję albo usuwa oprogramowanie.
 
-Aktualizacje. Licencja obejmuje wersje wydane w ciągu dwunastu miesięcy od
-zakupu, a ostatnia z nich zostaje do używania bez ograniczenia w czasie.
-Etiuda nie aktualizuje się sama.
+Opłacony czas i aktualizacje. Licencja obejmuje każdą wersję wydaną w
+opłaconym czasie. Oba programy działają jeszcze przez czternaście dni po
+jego końcu, żeby odnowienie zdążyło dotrzeć, a potem się zatrzymują. Prawo
+do używania Etiudy kończy się wraz z tymi czternastoma dniami. Po zwrocie
+pieniędzy tych czternastu dni nie ma: Etiuda Studio zatrzymuje się przy
+najbliższym sprawdzeniu licencji, a Etiuda Desk w ciągu trzydziestu dni. To,
+co dana osoba napisała, pozostaje jej: własne odpowiedzi, zmienione
+odpowiedzi i zgłoszenia nadal można zapisać jako pliki z Etiudy Desk, a
+szkice katalogów z tego komputera z Etiudy Studio. To, co powstało w
+programach, zostaje na komputerze. Wyjątkiem są otwarte rozmowy i
+niezapisany jeszcze tekst: Etiuda Desk usuwa je trzydzieści dni po
+zatrzymaniu. Po odnowieniu oba programy działają znowu. Etiuda nie
+aktualizuje się sama.
 
 Prywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do
 nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami
@@ -112,10 +122,11 @@ danych. Odpowiedzialność za śmierć lub uszczerbek na zdrowiu wskutek naszego
 niedbalstwa, za oszustwo oraz wszędzie tam, gdzie prawo nie dopuszcza
 ograniczenia, pozostaje nieograniczona.
 
-Zakończenie. Licencja kończy się, kiedy usuwasz oprogramowanie. Możemy ją
-zakończyć, jeśli jej warunki zostaną naruszone i naruszenie nie ustanie
-w ciągu trzydziestu dni od naszego wezwania; wtedy oprogramowanie usuwa się
-z każdego urządzenia.
+Zakończenie. Licencja kończy się wraz z prawem do używania Etiudy, opisanym
+w części Opłacony czas i aktualizacje, albo wtedy, kiedy usuwasz
+oprogramowanie. Możemy ją zakończyć, jeśli jej warunki zostaną naruszone i
+naruszenie nie ustanie w ciągu trzydziestu dni od naszego wezwania; wtedy
+oprogramowanie usuwa się z każdego urządzenia.
 
 Prawo właściwe. Licencję reguluje prawo polskie. Konsument może wnieść
 sprawę przed sąd swojego kraju; pozostałe sprawy rozpatrują sądy właściwe

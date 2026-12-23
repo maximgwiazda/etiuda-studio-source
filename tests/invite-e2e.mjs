@@ -59,7 +59,7 @@
  * Throwaway keys and invented names and addresses only; no window, no network, no registry. Lab folders are made under scratch/ and
  * left there. INVITE_E2E_ONLY=<check id> runs that check's kind up to that check and no plants (the plants' child).
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -178,7 +178,7 @@ function service() {
   const delegation = L.createTestDelegation({ key: { id: SERVICEK.id, pub: SERVICEK.pub }, may: ["licence", "relay-grant"],
     from: now - 10 * DAY, until: now + 300 * DAY }, grantKit.ROOT.privateKey, grantKit.ROOT.id);
   const svc = CORE.makeService({ rules: W.RULES, roots: [GRANT_ROOT_PUB], clock: () => Date.now(), fetch: idpFetch });
-  const env = { DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation), HASH_KEY: crypto.randomBytes(32).toString("hex"),
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation), HASH_KEY: crypto.randomBytes(32).toString("hex"),
     PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: MS_CLIENT }, { id: "google", clientId: GOOGLE_CLIENT }]) };
   const o = {
     db, env, calls: [],
@@ -285,7 +285,7 @@ async function loadShell(ud, svc, relayT, thread, env0) {
   };
   const threadStub = { call: (verb, ...a) => thread(verb, ...a) };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", XDG_CURRENT_DESKTOP: "GNOME" }, env0);
   /* A Studio that works, as a lead's does: its licence signed by the lab's root, which the shell trusts here (tests/seated.mjs). */

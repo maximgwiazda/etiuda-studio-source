@@ -1302,6 +1302,12 @@ body[data-discs] #main .cd .sx-page{padding-right:var(--app-pad)}
 .dlg.bub .cd-two{display:grid;grid-template-columns:72px 1fr;gap:10px;margin:0 0 6px}
 .dlg.bub .cd-two label{display:grid;gap:4px;font-size:12.5px}
 .dlg.bub .cd-two input{width:100%;box-sizing:border-box}
+/* The Name field's refusal stands on its label's own line, so neither field moves. */
+.dlg.bub .cd-named{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-content:start;align-items:end}
+.dlg.bub .cd-named input{grid-column:1/-1}
+/* A refused code takes the room left of the buttons and no more, so it widens nothing. */
+.dlg.bub .foot .cd-no{flex:1 1 0;min-width:0;contain:inline-size;font-size:12.5px;line-height:16px}
+.dlg.bub .cd-named .edp-missing{--edp-rd:#b42318;--edp-card:#fff;justify-self:start;margin:-3px 0 0;padding:0 8px;font-size:12.5px;line-height:18px}
 /* A held button wears the engine's own disabled weight (.tab-add:disabled, .field-clear). */
 .foot .btn[disabled],#bulk .btn[disabled],#findHead .btn[disabled]{opacity:.35;cursor:default}
 /* A REFUSED ANSWER'S LIST OF KEYS AND THE STATISTICS FOLDER'S PATH BREAK where they must,
@@ -4065,7 +4071,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .dlg.bub .rm-names{border-color:transparent;background:rgba(0,0,0,.14)}
 .dlg.bub .rm-names>li{color:var(--bub-ink)}
 .dlg.bub .btn[disabled]{opacity:.45}
-.dashed.empty[data-no-team]{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+/* A card, not a vacant area: the dark ground's rule for .dashed.empty would outrank it unnamed */
+.dashed.empty[data-no-team],:root[data-theme=dark] .dashed.empty[data-no-team]{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .dashed.empty[data-no-team] p{margin:0;color:var(--dim)}
 .tp-orphan{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 @media (max-width:1280px){.tm-grid{grid-template-columns:minmax(0,1fr)}.tm-set:nth-child(2){border-top:1px solid var(--line)}}

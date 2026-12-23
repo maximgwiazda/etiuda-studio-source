@@ -1,8 +1,8 @@
 "use strict";
 /* WHAT AN ORGANISATION SET FOR A MANAGED INSTALLATION (decision 49, held for a ruling). Six machine policy values of the key
- * HKLM\SOFTWARE\Policies\Etiuda, the key's own (never a subkey's), names compared without case, read from the text of reg query
- * (src/ai-policy.cjs aiPolicyText, the shell's one read of the key) and never written. The desk reads the same six from reg
- * export's text by the same rules, so one machine gives both apps one answer.
+ * HKLM\SOFTWARE\Policies\Etiuda, the key's own (never a subkey's), names compared without case, read in reg query's form of
+ * text (queryForm, from the file src/ai-policy.cjs has the reg tool write) and never written. The desk reads the same six from
+ * the same file by the same rules, so one machine gives both apps one answer.
  *
  * THE CRITERION (by ruling): a large company's IT decides, in tools it already uses and without touching each computer,
  * who may use Etiuda, in which role and with which account, and an ordinary user on a managed computer is shown nothing to buy,
@@ -32,6 +32,49 @@ const offValue = (v) => v === "" || v === "0" || /^0x0+$/i.test(v);
 function tenantKind(v) {
   if (GUID.test(v)) return "microsoft";
   return v.length >= 4 && v.length <= 253 && DOMAIN.test(v) ? "google" : "";
+}
+
+const EXPORT_LINE = "Windows Registry Editor Version 5.00\r\n";
+const OWN_HEAD = "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda";
+const WIDE = { "hex(2)": "REG_EXPAND_SZ", "hex(7)": "REG_MULTI_SZ" };
+
+/** reg query's form of the key's own values out of the file reg export writes (UTF-16LE with its mark), subkeys left out; null
+ *  where the bytes are not that file whole. A line break inside a name or value becomes a control character, which every reader
+ *  of the text refuses, so it cannot start a line of its own. */
+function queryForm(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 2 || bytes.length % 2 || bytes[0] !== 0xff || bytes[1] !== 0xfe) return null;
+  const t = bytes.toString("utf16le", 2);
+  if (!t.startsWith(EXPORT_LINE)) return null;
+  const HEAD = /\[([^\r\n]*)\]\r\n/y;
+  const VALUE = /(?:@|"((?:[^"\\]|\\[\\"])*)")=(?:"((?:[^"\\]|\\[\\"])*)"|dword:([0-9a-f]{8})|(hex(?:\([0-9a-f]{1,8}\))?):((?:[0-9a-f]{2}(?:,[0-9a-f]{2})*,?)?(?:\\\r\n {2}[0-9a-f]{2}(?:,[0-9a-f]{2})*,?)*))\r\n/y;
+  const plain = (s) => s.replace(/\\([\\"])/g, "$1");
+  const oneLine = (s) => s.replace(/[\u0000\r\n]/g, "\u0001");
+  const wide = (hex) => { const b = Buffer.from(hex.replace(/[^0-9a-f]/g, ""), "hex"); return b.length % 2 ? "" : b.toString("utf16le").replace(/\u0000+$/, ""); };
+  const lines = [];
+  let at = EXPORT_LINE.length, section = "";
+  while (at < t.length) {
+    if (t.startsWith("\r\n", at)) { at += 2; continue; }
+    HEAD.lastIndex = at;
+    let m = HEAD.exec(t);
+    if (m) {
+      const head = m[1].toLowerCase(), own = OWN_HEAD.toLowerCase();
+      if (!section && head === own) section = "own";
+      else if (section && head.startsWith(own + "\\")) section = "sub";
+      else return null;
+      at = HEAD.lastIndex;
+      continue;
+    }
+    VALUE.lastIndex = at;
+    m = section ? VALUE.exec(t) : null;
+    if (!m) return null;
+    if (section === "own" && m[1] !== undefined) {
+      const type = m[2] !== undefined ? "REG_SZ" : m[3] ? "REG_DWORD" : WIDE[m[4]] || "REG_BINARY";
+      const value = m[2] !== undefined ? plain(m[2]) : m[3] ? "0x" + parseInt(m[3], 16).toString(16) : WIDE[m[4]] ? wide(m[5]) : "";
+      lines.push("    " + oneLine(plain(m[1])) + "    " + type + "    " + oneLine(value) + "\r\n");
+    }
+    at = VALUE.lastIndex;
+  }
+  return section ? "\r\n" + OWN_HEAD + "\r\n" + lines.join("") + "\r\n" : null;
 }
 
 /** {any, managed, shared, personal, provider, tenant, closed, contact} from reg query's text of the key; NONE where it holds none
@@ -78,4 +121,4 @@ function managedPolicyFrom(text) {
   return Object.freeze({ any: true, managed, shared, personal, provider: provider || kind, tenant, closed, contact });
 }
 
-module.exports = { managedPolicyFrom, tenantKind, NONE, MSA_TENANT };
+module.exports = { managedPolicyFrom, queryForm, tenantKind, NONE, MSA_TENANT };

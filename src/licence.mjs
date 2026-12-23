@@ -9,8 +9,8 @@
  *              seenNow, seenFrom, onSeen, seenSign, seenHolds } from "./src/licence.mjs";
  *
  * A LICENCE IS READ BY ITS OWN DATES, AND NO BUILD IS "NEWER" THAN IT (by ruling, a
- * paid licence that ends stops Studio as it stops the desk). The EULA sells a licence once, with the versions released in the
- * twelve months after purchase; `updatesUntil` states them and is shown, and nothing here compares it with the day a build was
+ * paid licence that ends stops Studio as it stops the desk). The EULA's licence carries every version released while it is paid
+ * for; `updatesUntil` states that date and is shown, and nothing here compares it with the day a build was
  * released: no mark is put on what a build publishes, and no state is "newer". A paid licence's end is its paid time
  * (`paidUntil`: ms timestamp, or a day string whose last paid day still works), from which its state is `paid-ended`, paused and
  * unable to publish; a file without `paidUntil` (an older shape) reads active as before. A file older Studios wrote, or one that itself carries a field named for either

@@ -246,7 +246,7 @@ function fieldsWhy(f, keyId) {
 }
 
 /* AN ADMINISTRATOR TURNS THE HOURLY LOOK OFF (by, decision 10 ruling): StudioNoUpdateCheck under
-   HKLM\SOFTWARE\Policies\Etiuda, as `reg query` prints the key (src/ai-policy.cjs reads it; the desk's value beside it is
+   HKLM\SOFTWARE\Policies\Etiuda, the key in reg query's form (src/ai-policy.cjs reads it; the desk's value beside it is
    DeskNoUpdateCheck). Set to anything but 0, as a DWORD or a string, Studio asks for no version note and offers none; absent,
    empty or 0 leaves the look on. Only the key's own values count, never a subkey's. */
 function noUpdateFrom(text) {

@@ -35,7 +35,7 @@
  *    below it as the secondary way; a folder holding another lead's team keeps the folder line
  *    alone, as it was. Its plants run in a scratch copy (tests/plant-copy.mjs), each child running fd9 alone (TEAM_DESKS_ONLY).
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -525,7 +525,7 @@ async function loadShellForMove(ud, mockRelay, projects) {
 
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const cp = {
-    execFileSync: () => "",
+    execFileSync: quietSync,
     execSync: () => "",
     spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet,

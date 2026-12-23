@@ -49,6 +49,9 @@
  *   uw23 BACK CAN TAKE THE TICK OFF: the page's functions run as a person drives them; shown again after Back, the box stands as it was
  *       last left and unticked there it holds. Only the --delete-app-data switch skips the page
  *   uw24 THE LAST PAGE SAYS THE DATA STAYED, where ticked data was kept for an account or a failed hand-off; the reason only for another account
+ *   uw25 THE LIBRARY FOLDER LEFT IS NAMED: logged and handed to the last page where it is left with something in it, nothing where empty
+ *       or not there; handed back from the person's instance, never over a stronger note
+ *   uw26 THE LAST PAGE WRAPS A LONG PATH inside its label and shows an &
  * Each check is followed by its control: one deciding line changed in memory, which must read red alone.
  * ETIUDA_PLANTS=off skips the controls. */
 import fs from "node:fs";
@@ -167,30 +170,33 @@ const clearedWhere = (nsh, c) => {
       if (l === "${Else}") { open.push(!open.pop()); continue; }
       if (l === "${EndIf}") { if (!open.length) return; open.pop(); continue; }
       if (!open.every(Boolean)) continue;
-      if ((m = /^StrCpy (\$R\d) (\S+)$/.exec(l))) env.R[m[1]] = env.val(m[2]);
+      if ((m = /^StrCpy (\$R\d|\$etiudaKeptFolder) (\S+)$/.exec(l))) env.R[m[1]] = env.val(m[2]);
       else if ((m = /^Push (\$R\d)$/.exec(l))) env.stack.push(env.R[m[1]]);
       else if ((m = /^Pop (\$R\d)$/.exec(l))) env.R[m[1]] = env.stack.pop();
       else if ((m = /^Push "([^"$]*)"$/.exec(l))) env.stack.push(m[1]);
       else if (l === "Call un.etiudaLeftLog") out.push({ by: env.who, logged: env.stack.pop() });
-      else if ((m = /^StrCpy \$etiudaKeptNote "(\S*)"$/.exec(l))) env.note = m[1];
+      else if ((m = /^StrCpy \$etiudaKeptNote "(.*)"$/.exec(l))) env.note = m[1].replace("$etiudaKeptFolder", () => env.val("$etiudaKeptFolder"));
       else if (l === "SetShellVarContext current") env.ctx = "current";
       else if (l === "SetShellVarContext all") env.ctx = "all";
-      else if (l === "!insertmacro studioDataClear") out.push({ by: env.who, at: env.appdata() });
+      else if (l === "!insertmacro studioDataClear") { out.push({ by: env.who, at: env.appdata() }); env.R.$etiudaKeptFolder = c.left || ""; }
       else if ((m = /^!insertmacro etiudaAsUser (\w+)$/.exec(l))) {
         env.R.$R9 = "unreached";
         if (c.inner && c.outerAppdata) {
           const outer = { who: "person", ctx: "all", R: Object.assign({}, env.R), stack: [], appdata() { return this.ctx === "current" ? c.outerAppdata : "ProgramData"; } };
-          outer.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? outer.R[s] : s === "$APPDATA" ? outer.appdata() : s.replace(/^"(.*)"$/, "$1");
+          delete outer.R.$etiudaKeptFolder;
+          outer.val = s => valIn(outer, s);
           exec(macroBody(nsh, m[1]).split("\n"), outer);
-          Object.assign(env.R, outer.R);
+          for (const k of Object.keys(outer.R)) if (/^\$R\d$/.test(k)) env.R[k] = outer.R[k];
           env.outerCtx = outer.ctx;
         }
       }
     }
   };
-  const env = { who: c.inner ? "elevated" : "person", ctx: c.mode === "all" ? "all" : "current", R: { $R8: "r8", $R9: "r9" }, stack: [],
+  const valIn = (e, s) => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? e.R[s] : s === "$APPDATA" ? e.appdata()
+    : s === "$etiudaKeptFolder" ? e.R[s] || "" : s === "$etiudaKeptNote" ? e.note || "" : s.replace(/^"(.*)"$/, "$1");
+  const env = { who: c.inner ? "elevated" : "person", ctx: c.mode === "all" ? "all" : "current", R: { $R8: "r8", $R9: "r9" }, stack: [], note: c.note,
     appdata() { return this.ctx === "current" ? c.ownAppdata : "ProgramData"; } };
-  env.val = s => s === "$installMode" ? c.mode : /^\$R\d$/.test(s) ? env.R[s] : s === "$APPDATA" ? env.appdata() : s.replace(/^"(.*)"$/, "$1");
+  env.val = s => valIn(env, s);
   exec(body, env);
   return { out, note: env.note, kept: env.R.$R8 === "r8" && env.R.$R9 === "r9" && !env.stack.length, ctx: env.ctx, outerCtx: env.outerCtx };
 };
@@ -219,12 +225,13 @@ const docsHold = nsh => {
   const guarded = /\n[ \t]*!if "\$\{APP_ID\}" == "app\.etiuda\.studio"\n[ \t]*Function un\.ClearStudioDocs\n/.test("\n" + nsh);
   const body = fn(nsh, "un.ClearStudioDocs");
   const want = ["Push $R0", "Push $R1", "StrCpy $R0 \"$DOCUMENTS\\Etiuda Studio\"", "System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'",
-    "IntCmp $R1 -1 unStudioDocsDone", "IntOp $R1 $R1 & 0x410", "IntCmp $R1 0x10 0 unStudioDocsDone unStudioDocsDone",
-    "Push \"$APPDATA\\${APP_PACKAGE_NAME}\"", "Push \"studio.json\"", "Call un.etiudaAllRead", "Pop $R1", "StrCmp $R1 \"read\" 0 unStudioDocsDone",
+    "IntCmp $R1 -1 unStudioDocsDone", "IntOp $R1 $R1 & 0x410", "IntCmp $R1 0x10 0 unStudioDocsKept unStudioDocsKept",
+    "Push \"$APPDATA\\${APP_PACKAGE_NAME}\"", "Push \"studio.json\"", "Call un.etiudaAllRead", "Pop $R1", "StrCmp $R1 \"read\" 0 unStudioDocsKept",
     "nsExec::Exec `\"$SYSDIR\\findstr.exe\" /M /C:root /C:\"\\\"placed\\\"\" \"$APPDATA\\${APP_PACKAGE_NAME}\\studio.json\"`", "Pop $R1",
-    "StrCmp $R1 \"1\" 0 unStudioDocsDone", "Push \"$APPDATA\\${APP_PACKAGE_NAME}\"", "Push \"studio.json\"", "Call un.etiudaAllRead", "Pop $R1",
-    "StrCmp $R1 \"read\" 0 unStudioDocsDone", "Push $R0", "Call un.etiudaRemoveTree", "IfFileExists $R0 0 unStudioDocsDone", "Push $R0",
-    "Call un.etiudaLeftLog", "unStudioDocsDone:", "Pop $R1", "Pop $R0"].join("\n");
+    "StrCmp $R1 \"1\" 0 unStudioDocsKept", "Push \"$APPDATA\\${APP_PACKAGE_NAME}\"", "Push \"studio.json\"", "Call un.etiudaAllRead", "Pop $R1",
+    "StrCmp $R1 \"read\" 0 unStudioDocsKept", "Push $R0", "Call un.etiudaRemoveTree", "IfFileExists $R0 0 unStudioDocsDone", "Push $R0",
+    "Call un.etiudaLeftLog", "Push $R0", "Call un.etiudaCatalogIn", "Pop $R1", "StrCmp $R1 \"1\" 0 unStudioDocsDone", "StrCpy $etiudaKeptFolder $R0",
+    "Goto unStudioDocsDone", "unStudioDocsKept:", "Call un.StudioDocsKept", "unStudioDocsDone:", "Pop $R1", "Pop $R0"].join("\n");
   return { ok: first && guarded && body === want, first, guarded, body: body === want };
 };
 check(docsHold(PAGES).ok, "uw9 the default library folder, Documents\\Etiuda Studio, goes first, in the data step's own profile: a real folder only, never a"
@@ -233,19 +240,21 @@ check(docsHold(PAGES).ok, "uw9 the default library folder, Documents\\Etiuda Stu
   + " shipped Studio's uninstaller alone", JSON.stringify(docsHold(PAGES)));
 
 /* uw8: un.etiudaLeftLog run over a map of files, the time read as 1999-03-04 05:06:07. */
-function runLeftLog(nsh, entry, files) {
-  const lines = fn(nsh, "un.etiudaLeftLog").split("\n").filter(Boolean);
-  if (!lines.length) return null;
+function runLeftLog(nsh, entry, files, name) {
+  const first = name || "un.etiudaLeftLog";
+  if (!fn(nsh, first)) return null;
   const V = { $TEMP: "T", $R0: "r0", $R1: "r1", $R7: "r7" }, stack = [entry], handles = [];
   let errors = false;
   const DEF = { ETIUDA_FAIL_LOG: "etiuda-setup-failure.log", PRODUCT_NAME: "Etiuda Studio" };
   const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/\$\{(\w+)\}/g, (m, d) => DEF[d] !== undefined ? DEF[d] : m)
     .replace(/\$\\r/g, "\r").replace(/\$\\n/g, "\n").replace(/\$(R\d|TEMP)/g, (m, v) => V["$" + v] !== undefined ? V["$" + v] : m);
+  const run = f => { const lines = fn(nsh, f).split("\n").filter(Boolean); if (!lines.length) throw new Error("no function " + f);
   for (let pc = 0; pc < lines.length; pc++) {
     const raw = lines[pc], tk = raw.match(/"[^"]*"|'[^']*'|\S+/g), op = tk[0];
     if (/^\w+:$/.test(op)) continue;
     if (op === "Exch") { const top = stack.pop(); stack.push(V[tk[1]]); V[tk[1]] = top; }
-    else if (op === "Push") stack.push(V[tk[1]]);
+    else if (op === "Push") stack.push(/^"/.test(tk[1]) ? val(tk[1]) : V[tk[1]]);
+    else if (op === "Call") run(tk[1]);
     else if (op === "Pop") V[tk[1]] = stack.pop();
     else if (op === "System::Alloc") stack.push("mem");
     else if (op === "System::Call") {
@@ -266,24 +275,26 @@ function runLeftLog(nsh, entry, files) {
     else if (op === "FileWrite") { const p = handles[+V[tk[1]].slice(1)]; files.map.set(p, files.map.get(p) + val(tk[2])); }
     else if (op === "FileClose") { /* nothing held */ }
     else throw new Error("the log's reader does not know " + raw);
-  }
+  } };
+  run(first);
   return { stack, V };
 }
 const leftLogHolds = nsh => {
   let r1 = null, r2 = null, quiet = false;
   const files = { map: new Map([["T\\etiuda-setup-failure.log", "earlier\r\n\r\n"]]) };
-  try { r1 = runLeftLog(nsh, "P\\etiuda-studio\\Cache", files); r2 = runLeftLog(nsh, "P\\etiuda-studio\\work", files); } catch (e) { r1 = null; }
+  try { r1 = runLeftLog(nsh, "P\\etiuda-studio\\Cache", files); r2 = runLeftLog(nsh, "P\\Etiuda Studio", files, "un.etiudaKeptLog"); } catch (e) { r1 = null; }
   const text = files.map.get("T\\etiuda-setup-failure.log") || "";
-  const block = p => "Etiuda Studio uninstall left data\r\ntime: 1999-03-04 05:06:07\r\ncode: 0\r\nstep: " + p + " could not be removed\r\nwindows: none\r\n\r\n";
-  const wrote = !!r1 && !!r2 && text === "earlier\r\n\r\n" + block("P\\etiuda-studio\\Cache") + block("P\\etiuda-studio\\work") && files.map.size === 1;
-  const kept = !!r1 && r1.stack.length === 0 && r1.V.$R0 === "r0" && r1.V.$R1 === "r1" && r1.V.$R7 === "r7";
+  const block = line => "Etiuda Studio uninstall left data\r\ntime: 1999-03-04 05:06:07\r\ncode: 0\r\n" + line + "\r\nwindows: none\r\n\r\n";
+  const wrote = !!r1 && !!r2 && text === "earlier\r\n\r\n" + block("step: P\\etiuda-studio\\Cache could not be removed") + block("was kept: P\\Etiuda Studio")
+    && files.map.size === 1;
+  const kept = [r1, r2].every(r => !!r && r.stack.length === 0 && r.V.$R0 === "r0" && r.V.$R1 === "r1" && r.V.$R7 === "r7");
   const held = { map: new Map(), locked: true };
   try { quiet = !!runLeftLog(nsh, "P\\x", held) && held.map.size === 0; } catch (e) { quiet = false; }
   const defined = /\n!ifdef BUILD_UNINSTALLER\n\s*!ifndef ETIUDA_FAIL_LOG\n\s*!define ETIUDA_FAIL_LOG "etiuda-setup-failure\.log"\n\s*!endif\n!endif\n/.test("\n" + nsh);
   return { ok: wrote && kept && quiet && defined, wrote, kept, quiet, defined };
 };
-check(leftLogHolds(PAGES).ok, "uw8 un.etiudaLeftLog appends one block an entry to the failure log in the temp folder, its time, code 0 and the entry's path under"
-  + " \"<product> uninstall left data\", the file defined for the uninstaller's pass; a log that cannot be opened ends nothing", JSON.stringify(leftLogHolds(PAGES)));
+check(leftLogHolds(PAGES).ok, "uw8 what Remove my data left is appended to the failure log in the temp folder, one block an entry, its time, code 0 and the"
+  + " entry's path, as one that could not be removed or one that was kept, under \"<product> uninstall left data\", the file defined for the uninstaller's pass; a log that cannot be opened ends nothing", JSON.stringify(leftLogHolds(PAGES)));
 
 /* LogicLib's blocks as labels and jumps, for nsisRun: "@unless" goes to its label where the condition after it does not hold. */
 function lower(lines) {
@@ -315,7 +326,8 @@ function nsisRun(lines, o) {
   const DEF = Object.assign({ APP_PACKAGE_NAME: "etiuda-studio" }, o.DEF || {});
   let errors = false, steps = 0;
   const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1").replace(/\$\{(\w+)\}/g, (m, d) => DEF[d] !== undefined ? DEF[d] : m)
-    .replace(/\$(R\d|APPDATA|CMDLINE|UnRemoveData|UninstallerFrom|OUTDIR|installMode|INSTDIR|PROFILE|etiudaKeptNote)/g, (m, v) => v === "APPDATA" ? "A" : V["$" + v] !== undefined ? V["$" + v] : m);
+    .replace(/\$(R\d|APPDATA|CMDLINE|UnRemoveData|UninstallerFrom|OUTDIR|installMode|INSTDIR|PROFILE|etiudaKeptNote|etiudaKeptFolder|etiudaDepth)/g,
+      (m, v) => v === "APPDATA" ? "A" : V["$" + v] !== undefined ? V["$" + v] : /^etiuda/.test(v) ? "" : m);
   const labels = {};
   lines.forEach((l, i) => { if (/^\w+:$/.test(l)) labels[l.slice(0, -1)] = i; });
   /* A path as it stands on disk: one through a link is the place the link leads to. */
@@ -386,7 +398,7 @@ function nsisRun(lines, o) {
     else if (op === "FindFirst") {
       const p = val(tk[3]), cut = p.lastIndexOf("\\"), dir = real(p.slice(0, cut) + "\\").slice(0, -1), mask = p.slice(cut + 1);
       const re = new RegExp("^" + mask.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
-      const all = dirs.has(dir) ? (mask === "*.*" ? [".", ".."] : []).concat(kids(dir).filter(n => mask === "*.*" || re.test(n))) : []; /* Windows reads "*.*" as every name */
+      const all = dirs.has(dir) && !(o.unlisted && o.unlisted.indexOf(dir) > -1) ? (mask === "*.*" ? [".", ".."] : []).concat(kids(dir).filter(n => mask === "*.*" || re.test(n))) : []; /* Windows reads "*.*" as every name */
       finds.push(all); V[tk[1]] = String(finds.length - 1); V[tk[2]] = all.shift() || "";
       if (!V[tk[2]]) errors = true;
     }
@@ -398,11 +410,18 @@ function nsisRun(lines, o) {
     }
     else if (op === "System::Call" && /^'kernel32::GetFileAttributesW\(w (R\d)\) i \.(R\d)'$/.test(tk[1])) {
       const m = /\(w (R\d)\) i \.(R\d)/.exec(tk[1]), at = V["$" + m[1]];
-      V["$" + m[2]] = links[at] !== undefined ? "1040" : dirs.has(at) ? "16" : files[at] !== undefined ? "32" : "-1";
+      V["$" + m[2]] = links[at] !== undefined ? "1040" : dirs.has(real(at)) ? "16" : files[real(at)] !== undefined ? "32" : "-1";
     }
+    /* A folder opened through its link: Windows' code where nothing is there (2) or this account is barred (5). */
+    else if (op === "System::Call" && /^'kernel32::CreateFileW\(w R0, i 0, i 7, p 0, i 3, i 0x02000000, p 0\) i \.R2 \?e'$/.test(tk[1])) {
+      const at = real(V.$R0 + "\\").slice(0, -1), barred = (o.barred || []).indexOf(at) > -1;
+      V.$R2 = dirs.has(at) && !barred ? "1" : "-1"; stack.push(barred ? "5" : dirs.has(at) ? "0" : "2");
+    }
+    else if (op === "System::Call" && /^'kernel32::CloseHandle\(i R2\)'$/.test(tk[1])) { /* nothing held */ }
     /* o.sys answers a System::Call of the function's own. */
     else if (op === "System::Call" && o.sys) o.sys(raw, V);
-    else if (op === "IntOp" && tk[3] === "&") V[tk[1]] = String((parseInt(val(tk[2]), 0) || 0) & (parseInt(val(tk[4]), 0) || 0));
+    else if (op === "IntOp" && /^[&+-]$/.test(tk[3])) { const a = parseInt(val(tk[2]), 0) || 0, b = parseInt(val(tk[4]), 0) || 0;
+      V[tk[1]] = String(tk[3] === "&" ? a & b : tk[3] === "+" ? a + b : a - b); }
     /* findstr: o.exec its exit code, "1" for not found, or a function given its line; o.onExec(o) acts while it runs. */
     else if (op === "nsExec::Exec") { if (o.onExec) o.onExec(o);
       stack.push(String(typeof o.exec === "function" ? o.exec(val(" " + tk[1].slice(1, -1)), files) : o.exec === undefined ? "1" : o.exec)); }
@@ -411,6 +430,9 @@ function nsisRun(lines, o) {
   return { stack, V };
 }
 const fnLines = (nsh, name) => fn(nsh, name).split("\n").filter(Boolean);
+/* The two functions that name a library folder left, beside those given. */
+const keptFns = (nsh, more) => Object.assign({ "un.StudioDocsKept": fnLines(nsh, "un.StudioDocsKept"), "un.etiudaHolds": fnLines(nsh, "un.etiudaHolds"),
+  "un.etiudaCatalogIn": fnLines(nsh, "un.etiudaCatalogIn") }, more);
 const REGS = ["$R0", "$R1", "$R2", "$R3", "$R4", "$R5", "$R6", "$R7"];
 const regsIn = () => Object.fromEntries(REGS.map(r => [r, r.slice(1).toLowerCase()]));
 const regsBack = V => REGS.every(r => V[r] === r.slice(1).toLowerCase());
@@ -510,7 +532,7 @@ const scanHolds = nsh => {
   const logged = [];
   const after = (cmd, was, where, reg) => { try { const r = nsisRun(s.lines, { V: Object.assign(regsIn(), { $CMDLINE: cmd, $UnRemoveData: was },
     where || { $installMode: "all", $INSTDIR: "C:\\Program Files\\Etiuda Studio", $UninstallerFrom: "C:\\Program Files\\Etiuda Studio", $PROFILE: "C:\\Users\\admin" }), reg,
-    fns: { "un.etiudaOwnInstall": fnLines(nsh, "un.etiudaOwnInstall") }, stubs: { "un.etiudaLeftLog": st => logged.push(st.pop()),
+    fns: { "un.etiudaOwnInstall": fnLines(nsh, "un.etiudaOwnInstall") }, stubs: { "un.etiudaKeptLog": st => logged.push(st.pop()),
       /* un.etiudaOwnSession has its own check (uw22): here it answers what `where.session` says, or keeps what it was given. */
       "un.etiudaOwnSession": st => { if (where && where.session !== undefined) st[st.length - 1] = where.session; } } });
     return r.stack.length === 0 && regsBack(r.V) ? r.V.$UnRemoveData : "regs"; } catch (e) { return e.message; } };
@@ -571,7 +593,7 @@ const sessionRun = (nsh, c) => {
   };
   try {
     const r = nsisRun(lower(fnLines(nsh, "un.etiudaOwnSession")), { V: regsIn(), stack: [c.ticked === undefined ? "1" : c.ticked], sys, inner: c.inner,
-      stubs: { "un.etiudaLeftLog": st => logged.push(st.pop()) } });
+      stubs: { "un.etiudaKeptLog": st => logged.push(st.pop()) } });
     if (r.stack.length !== 1 || !regsBack(r.V) || freed !== (c.fails ? 0 : asked)) return "regs";
     return c.note ? r.V.$etiudaKeptNote || "" : r.stack[0] + "|" + logged.join(";");
   } catch (e) { return e.message; }
@@ -602,7 +624,7 @@ const keptPage = nsh => {
   const handed = c => clearedWhere(nsh, Object.assign({ mode: "all", ownAppdata: "A" }, c)).note || "";
   const FROM = "D:\\Apps\\Etiuda";
   const copy = (ticked, reg) => { try { return nsisRun(lower(fnLines(nsh, "un.etiudaOwnInstall")), { V: Object.assign(regsIn(), { $UninstallerFrom: FROM }),
-    stack: [ticked], reg, stubs: { "un.etiudaLeftLog": st => st.pop() } }).V.$etiudaKeptNote || ""; } catch (e) { return e.message; } };
+    stack: [ticked], reg, stubs: { "un.etiudaKeptLog": st => st.pop() } }).V.$etiudaKeptNote || ""; } catch (e) { return e.message; } };
   const lines = key => nsh.split("\n").map(l => l.trim()).filter(l => l.startsWith("LangString " + key + " ${ID} ")).map(l => l.slice(key.length + 18));
   const out = {
     otherAccount: note({}) === says("etiudaDataKeptOtherAccount"), otherDomain: note({ own: "CORP\\pat" }) === says("etiudaDataKeptOtherAccount"),
@@ -613,8 +635,14 @@ const keptPage = nsh => {
     ownCopy: copy("1", FROM) === "", copyNotTicked: copy("0", "C:\\Else") === "",
     handOffFailed: handed({ inner: true }) === says("etiudaDataMayBeKept"), handedOver: handed({ inner: true, outerAppdata: "P" }) === "",
     noHandOff: handed({ inner: false }) === "",
+    catalogsPerUser: handed({ mode: "user", inner: false, left: "K" }) === says("etiudaCatalogsKept") + "$\\r$\\nK",
+    catalogsSameAccount: handed({ inner: true, ownAppdata: "P", outerAppdata: "P", left: "K" }) === says("etiudaCatalogsKept") + "$\\r$\\nK",
+    catalogsHandedBack: handed({ inner: true, outerAppdata: "P", left: "K" }) === says("etiudaCatalogsKept") + "$\\r$\\nK",
+    strongerStands: handed({ mode: "user", inner: false, left: "K", note: "STRONGER" }) === "STRONGER",
+    catalogWords: JSON.stringify(lines("etiudaCatalogsKept").map(l => l.replace(/ ;.*$/, ""))) === JSON.stringify([
+      '"W\u00a0tym folderze mogły pozostać katalogi lub wprowadzone w\u00a0nich zmiany:"', '"Some catalogs, or changes made to them, may still be in this folder:"']),
     same: note({ own: "PC\\pat" }) === "", notTicked: note({ ticked: "0" }) === "", inner: note({ inner: true }) === "",
-    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 4,
+    nowhereElse: (nsh.match(/StrCpy \$etiudaKeptNote /g) || []).length === 5,
     page: nsh.includes('\nVar etiudaKeptNote\n!define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"\n'),
     words: JSON.stringify([lines("etiudaDataKeptOtherAccount"), lines("etiudaDataKept"), lines("etiudaDataMayBeKept")]) === JSON.stringify([
       ['"Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."',
@@ -660,8 +688,8 @@ const studioDocsHolds = nsh => {
   const DOCS = "$DOCUMENTS\\Etiuda Studio", S = "A\\etiuda-studio\\studio.json";
   const run = (exec, unread, onExec, text) => { const took = [], left = [];
     try { const r = nsisRun(fnLines(nsh, "un.ClearStudioDocs"), { files: { [S]: text || "{}" }, dirs: [DOCS, "A", "A\\etiuda-studio"], unread: unread || [],
-      V: regsIn(), stack: ["below"], exec, onExec, fns: { "un.etiudaAllRead": fnLines(nsh, "un.etiudaAllRead") },
-      stubs: { "un.etiudaRemoveTree": st => took.push(st.pop()), "un.etiudaLeftLog": st => left.push(st.pop()) } });
+      V: regsIn(), stack: ["below"], exec, onExec, fns: keptFns(nsh, { "un.etiudaAllRead": fnLines(nsh, "un.etiudaAllRead") }),
+      stubs: { "un.etiudaRemoveTree": st => took.push(st.pop()), "un.etiudaLeftLog": st => left.push(st.pop()), "un.etiudaKeptLog": st => st.pop() } });
       return r.stack.length === 1 && r.stack[0] === "below" && regsBack(r.V) ? took.join(";") : "regs"; } catch (e) { return e.message; } };
   const out = { free: run("1") === DOCS, named: run("0") === "", unread: run("1", [S]) === "",
     lockedDuring: run("1", [], o => o.unread.push(S)) === "" };
@@ -737,7 +765,8 @@ const reaches = (nsh, attrs) => {
   return out;
 };
 const linkStays = nsh => {
-  const D = "$APPDATA\\${APP_PACKAGE_NAME}", named = ["Push " + D, "Call un.etiudaLeftLog"].join("\n"), out = {};
+  const D = "$APPDATA\\${APP_PACKAGE_NAME}", out = {};
+  const named = ["Push " + D, "Call un.etiudaKeptLog", "!if \"${APP_ID}\" == \"app.etiuda.studio\"", "Call un.StudioDocsKept", "!endif"].join("\n");
   for (const [name, at] of [["junction", 0x410], ["cloudFolder", 0x80410], ["fileLink", 0x420]]) out[name] = reaches(nsh, at).join("\n") === named;
   const walks = r => ["Call un.ClearStudioDocs", "RMDir \"" + D + "\""].every(l => r.indexOf(l) > -1) && r.some(l => /^FindFirst /.test(l))
     && r.join("\n").indexOf(named) < 0;
@@ -768,7 +797,7 @@ const ELSEWHERE = ["D:\\Safe\\etiuda-studio-key-2026.json", "D:\\Catalogs\\One\\
   "B\\etiuda-studio\\signing-key.json", "A\\etiuda-studio.json", "$DOCUMENTS\\letter.txt", "D:\\Linked\\signing-key.json"];
 const everyKey = nsh => {
   const run = (chosen, o) => {
-    const files = {}, dirs = new Set(), links = { [S20 + "\\linked"]: "D:\\Linked" }, left = [];
+    const files = {}, dirs = new Set(), links = { [S20 + "\\linked"]: "D:\\Linked" }, left = [], stayed = [];
     for (const p of OWN_KEYS.concat(OWN_REST).map(n => S20 + "\\" + n).concat(ELSEWHERE, LIB + "\\Mine\\project.json")) {
       files[p] = "planted";
       for (let i = p.indexOf("\\"); i > 0; i = p.indexOf("\\", i + 1)) dirs.add(p.slice(0, i));
@@ -777,26 +806,85 @@ const everyKey = nsh => {
     const before = JSON.stringify([files, [...dirs], links]);
     const r = nsisRun(sectionLines(nsh), { files, dirs, links, locked: o && o.locked || [], exec: findstrIn, reg: "C:\\P",
       V: Object.assign(regsIn(), { $R8: "r8", $R9: "r9", $CMDLINE: "\"U.exe\"", $UnRemoveData: chosen, $installMode: "CurrentUser", $UninstallerFrom: "C:\\P" }), stack: ["below"],
-      fns: { "un.etiudaRemoveTree": PIN_TREE, "un.etiudaOwnInstall": fnLines(nsh, "un.etiudaOwnInstall"), "un.ClearStudioDocs": fnLines(nsh, "un.ClearStudioDocs"),
-        "un.etiudaAllRead": fnLines(nsh, "un.etiudaAllRead") },
-      stubs: { "un.checkAppRunning": () => {}, "un.etiudaLeftLog": st => left.push(st.pop()) } });
-    return { there: Object.keys(files).sort(), folder: dirs.has(S20), library: dirs.has(LIB), links: Object.keys(links), left, same: JSON.stringify([files, [...dirs], links]) === before,
+      fns: keptFns(nsh, { "un.etiudaRemoveTree": PIN_TREE, "un.etiudaOwnInstall": fnLines(nsh, "un.etiudaOwnInstall"), "un.ClearStudioDocs": fnLines(nsh, "un.ClearStudioDocs"),
+        "un.etiudaAllRead": fnLines(nsh, "un.etiudaAllRead") }),
+      stubs: { "un.checkAppRunning": () => {}, "un.etiudaLeftLog": st => left.push(st.pop()), "un.etiudaKeptLog": st => stayed.push(st.pop()) } });
+    return { there: Object.keys(files).sort(), folder: dirs.has(S20), library: dirs.has(LIB), links: Object.keys(links), left, stayed, same: JSON.stringify([files, [...dirs], links]) === before,
+      named: r.V.$etiudaKeptNote || "",
       whole: r.stack.length === 1 && r.stack[0] === "below" && r.V.$R8 === "r8" && r.V.$R9 === "r9" };
   };
   const out = {}, others = ELSEWHERE.slice().sort(), is = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   try {
     const taken = run("1"), rooted = run("1", { root: true }), kept = run("0"), key = S20 + "\\kept-work\\" + P2 + "\\signing-key.json", held = run("1", { locked: [key] });
     out.keysLeft = taken.there.filter(p => p.startsWith(S20 + "\\"));
-    out.taken = is(taken.there, others) && !taken.folder && !taken.library && !taken.links.length && !taken.left.length && taken.whole;
-    out.rooted = is(rooted.there, others.concat(LIB + "\\Mine\\project.json").sort()) && !rooted.folder && rooted.whole;
-    out.kept = kept.same && !kept.left.length && kept.whole;
-    out.held = is(held.there, others.concat(key).sort()) && is(held.left, [S20 + "\\kept-work"]) && held.whole;
+    out.taken = is(taken.there, others) && !taken.folder && !taken.library && !taken.links.length && !taken.left.length && !taken.stayed.length && taken.whole;
+    out.rooted = is(rooted.there, others.concat(LIB + "\\Mine\\project.json").sort()) && !rooted.folder && rooted.whole
+      && !rooted.left.length && is(rooted.stayed, [LIB]) && rooted.named === "$\\r$\\n$\\r$\\n$(etiudaCatalogsKept)$\\r$\\n" + LIB && !taken.named;
+    out.kept = kept.same && !kept.left.length && !kept.stayed.length && kept.whole;
+    out.held = is(held.there, others.concat(key).sort()) && is(held.left, [S20 + "\\kept-work"]) && !held.stayed.length && held.whole;
   } catch (e) { out.threw = e.message; }
   return { ok: out.taken === true && out.rooted === true && out.kept === true && out.held === true, out };
 };
 check(everyKey(PAGES).ok, "uw20 with Remove my data chosen every key in Studio's folder goes, retired, set aside under any account and backed up there, with the rest of it and"
   + " a link inside as itself; a key file saved elsewhere, a catalog in a chosen folder, another program's folder, the desk's, a test build's and another"
   + " Windows user's stay; not chosen, every file stays; a key that cannot be removed is named in the failure log", JSON.stringify(everyKey(PAGES)));
+
+/* uw25: what is left of the library folder, run over the data step's own look at it: the path the last page takes, only where a catalog
+   is left or a folder cannot be listed, the failure log's entries for what could not be removed, and those for what was kept. */
+const libraryLeft = nsh => {
+  const DOCS = "$DOCUMENTS\\Etiuda Studio", S = "A\\etiuda-studio\\studio.json", FAR = "D:\\Elsewhere";
+  const run = (o) => { const left = [], stayed = [];
+    try { const r = nsisRun(fnLines(nsh, o.fn || "un.ClearStudioDocs"), { files: Object.assign({ [S]: o.doc || "{}" }, o.files), dirs: ["A", "A\\etiuda-studio"].concat(o.dirs || []),
+      links: o.links, unlisted: o.unlisted, barred: o.barred, V: regsIn(), stack: ["below"], exec: o.exec || "1",
+      fns: keptFns(nsh, { "un.etiudaAllRead": fnLines(nsh, "un.etiudaAllRead") }),
+      stubs: { "un.etiudaRemoveTree": st => st.pop(), "un.etiudaLeftLog": st => left.push(st.pop()), "un.etiudaKeptLog": st => stayed.push(st.pop()) } });
+      return r.stack.length === 1 && r.stack[0] === "below" && regsBack(r.V) ? JSON.stringify([r.V.$etiudaKeptFolder || "", left, stayed]) : "regs"; } catch (e) { return e.message; } };
+  const said = JSON.stringify([DOCS, [], [DOCS]]), logged = JSON.stringify(["", [], [DOCS]]), nothing = JSON.stringify(["", [], []]);
+  /* A library holding these files, its folders with them, kept for studio.json. */
+  const holding = (names, more) => { const dirs = new Set([DOCS]), files = {};
+    for (const n of names) { const p = DOCS + "\\" + n; files[p] = "x"; for (let i = p.indexOf("\\", DOCS.length + 1); i > 0; i = p.indexOf("\\", i + 1)) dirs.add(p.slice(0, i)); }
+    return Object.assign({ exec: "0", dirs: [...dirs], files }, more); };
+  const full = holding(["Team\\project.json", "notes.txt"]), deep = n => holding([Array.from({ length: n }, (x, i) => i + 1).join("\\") + "\\project.json"]);
+  const linked = { links: { [DOCS]: FAR }, dirs: [FAR, FAR + "\\Team"], files: { [FAR + "\\Team\\project.json"]: "x" } };
+  const out = {
+    named: run(full) === said,
+    draftAlone: run(holding(["Team\\team.draft.json"])) === said,
+    ecAlone: run(holding(["Out\\Team.EC"])) === said,
+    others: run(holding(["notes.txt", "Team\\draft.json", "Team\\project.json.bak"])) === logged,
+    emptyProject: run({ exec: "0", dirs: [DOCS, DOCS + "\\Team"] }) === logged,
+    atBound: run(deep(8)) === said,
+    pastBound: run(deep(9)) === logged,
+    linkInside: run(holding([], { links: { [DOCS + "\\far"]: FAR }, dirs: [DOCS, FAR], files: { [FAR + "\\project.json"]: "x" } })) === logged,
+    linkNamed: run(holding([], { links: { [DOCS + "\\old.ec"]: FAR }, dirs: [DOCS, FAR] })) === logged,
+    unread: run(Object.assign({}, full, { fn: "un.StudioDocsKept" })) === said,
+    link: run(linked) === said,
+    linkToEmpty: run({ links: { [DOCS]: FAR }, dirs: [FAR] }) === nothing,
+    dangling: run({ links: { [DOCS]: "D:\\Gone" } }) === nothing,
+    unlisted: run({ exec: "0", dirs: [DOCS], unlisted: [DOCS] }) === said,
+    barred: run({ exec: "0", dirs: [DOCS], unlisted: [DOCS], barred: [DOCS] }) === said,
+    unlistedSub: run(holding(["Team\\notes.txt"], { unlisted: [DOCS + "\\Team"] })) === said,
+    empty: run({ exec: "0", dirs: [DOCS] }) === nothing,
+    notThere: run({ exec: "0" }) === nothing && run({}) === nothing,
+    aFile: run({ files: { [DOCS]: "x" } }) === nothing,
+    /* A folder the removal could not take: logged as not removed, and named only where a catalog is in it. */
+    stuckFull: run(Object.assign({}, full, { exec: "1" })) === JSON.stringify([DOCS, [DOCS], []]),
+    stuckOthers: run(Object.assign(holding(["notes.txt"]), { exec: "1" })) === JSON.stringify(["", [DOCS], []]),
+    stuckEmpty: run({ dirs: [DOCS] }) === JSON.stringify(["", [DOCS], []]) };
+  return { ok: Object.values(out).every(Boolean), out };
+};
+check(libraryLeft(PAGES).ok, "uw25 a library folder left with something in it is logged, as kept where studio.json keeps it or it is a link, and named for"
+  + " the last page only where a catalog is in it (project.json, a .draft.json or an .ec) or a folder cannot be listed; a link inside is not"
+  + " entered; one that is empty, not there or a link leading nowhere says nothing", JSON.stringify(libraryLeft(PAGES).out));
+
+/* uw26: the label MUI makes for the finish text cuts a path with no space in it at its edge and reads an & as a mnemonic. */
+const finishLabel = nsh => {
+  const m = macroBody(nsh, "customUninstallPage"), show = fn(nsh, "un.etiudaFinishShow").split("\n").map(l => l.replace(/\s+# plant:\S+$/, ""));
+  return /^!define MUI_PAGE_CUSTOMFUNCTION_SHOW un\.etiudaFinishShow$/m.test(m)
+    && show.includes("FindWindow $0 \"#32770\" \"\" $HWNDPARENT $0") && show.includes("FindWindow $1 \"Static\" \"\" $0 $1")
+    /* SS_EDITCONTROL 0x2000, which breaks a word longer than the line, and SS_NOPREFIX 0x80. */
+    && show.includes("${NSD_AddStyle} $1 0x2080") && show.includes("Call un.TurnResume");
+};
+check(finishLabel(PAGES), "uw26 the uninstaller's last page wraps a long path inside its label and shows an & in it, the turning resumed as before");
 
 if (PLANTS) {
   const sub = (text, from, to) => { const n = text.split(from).length - 1; return n === 1 ? text.replace(from, to) : null; };
@@ -827,11 +915,11 @@ if (PLANTS) {
       "uw7 control: the elevated instance clearing whatever the person's instance did reads red");
     gone(placeHolds(must(PAGES, "        ${OrIfNot} ${UAC_IsInnerInstance}\n", "        ${OrIf} $R9 == \"unreached\"\n")).ok,
       "uw7 control: the elevated instance clearing the administrator's profile where the hand-off failed reads red");
-    gone(placeHolds(must(PAGES, "  ${If} $APPDATA == $R8\n    StrCpy $R9 \"same\"\n  ${Else}\n    !insertmacro studioDataClear\n    StrCpy $R9 \"ran\"\n  ${EndIf}\n",
+    gone(placeHolds(must(PAGES, "  ${If} $APPDATA == $R8\n    StrCpy $R9 \"same\"\n  ${Else}\n    !insertmacro studioDataClear\n    StrCpy $R8 $etiudaKeptFolder\n    StrCpy $R9 \"ran\"\n  ${EndIf}\n",
       "  !insertmacro studioDataClear\n  StrCpy $R9 \"ran\"\n")).ok, "uw7 control: the same account's profile cleared from the person's instance reads red");
     /* uw9 controls: the folder taken though studio.json names one; a link entered. */
-    gone(docsHold(must(PAGES, "    StrCmp $R1 \"1\" 0 unStudioDocsDone\n", "")).ok, "uw9 control: the default taken though studio.json names a folder reads red");
-    gone(docsHold(must(PAGES, "    IntCmp $R1 0x10 0 unStudioDocsDone unStudioDocsDone\n    # A studio.json", "    # A studio.json")).ok, "uw9 control: a linked library folder not skipped reads red");
+    gone(docsHold(must(PAGES, "    StrCmp $R1 \"1\" 0 unStudioDocsKept\n", "")).ok, "uw9 control: the default taken though studio.json names a folder reads red");
+    gone(docsHold(must(PAGES, "    IntCmp $R1 0x10 0 unStudioDocsKept unStudioDocsKept\n    # A studio.json", "    # A studio.json")).ok, "uw9 control: a linked library folder not skipped reads red");
     /* uw10 control: the flag read and not acted on. */
     gone(flagHolds(must(PAGES, "    StrCpy $UnRemoveData \"1\"\n    StrCpy $UnRemoveAsked \"1\"\n    Goto unFlagDone\n", "    Goto unFlagDone\n")).ok, "uw10 control: the flag read and not acted on reads red");
     gone(flagHolds(must(PAGES, "    StrCpy $R4 $R0 1 17\n", "    StrCpy $R4 \"\"\n")).ok, "uw10 control: the name alone looked at, so =false asks, reads red");
@@ -850,9 +938,9 @@ if (PLANTS) {
     /* uw15 control: a file that cannot be opened counted as read. */
     gone(allReadHolds(must(PAGES, "    StrCpy $R4 \"unread\"\n", "")).ok, "uw15 control: a file that cannot be read counted as read reads red");
     /* uw9 control: studio.json not read first. */
-    gone(docsHold(must(PAGES, "    # A studio.json that is there and cannot be read keeps the folder: findstr would answer it as not found.\n    Push \"$APPDATA\\${APP_PACKAGE_NAME}\"\n    Push \"studio.json\"\n    Call un.etiudaAllRead\n    Pop $R1\n    StrCmp $R1 \"read\" 0 unStudioDocsDone\n", "")).ok,
+    gone(docsHold(must(PAGES, "    # A studio.json that is there and cannot be read keeps the folder: findstr would answer it as not found.\n    Push \"$APPDATA\\${APP_PACKAGE_NAME}\"\n    Push \"studio.json\"\n    Call un.etiudaAllRead\n    Pop $R1\n    StrCmp $R1 \"read\" 0 unStudioDocsKept\n", "")).ok,
       "uw9 control: the folder taken though studio.json cannot be read reads red");
-    gone(studioDocsHolds(must(PAGES, "    StrCmp $R1 \"read\" 0 unStudioDocsDone\n    Push $R0\n", "    Push $R0\n")).ok,
+    gone(studioDocsHolds(must(PAGES, "    StrCmp $R1 \"read\" 0 unStudioDocsKept\n    Push $R0\n", "    Push $R0\n")).ok,
       "uw16 control: studio.json not looked at again after findstr reads red");
     /* uw16 and uw17 controls: "placed" not looked for; looked for without its quotes. */
     const SEEK = " /C:\"\\\"placed\\\"\"";
@@ -865,8 +953,21 @@ if (PLANTS) {
     gone(checkedFirst(must(PAGES, ASK, "")).ok, "uw18 control: no running check before the clear reads red");
     /* uw19 controls: the folder not looked at; a link told only by being a folder. */
     gone(linkStays(must(PAGES, "      ${If} $R4 <> 0x10\n", "      ${If} 0 = 1\n")).ok, "uw19 control: a link walked as a folder reads red");
-    gone(linkStays(must(PAGES, "      IntOp $R4 $R4 & 0x410\n", "      IntOp $R4 $R4 & 0x10\n")).ok, "uw19 control: the link bit not looked at reads red");
-    gone(linkStays(must(PAGES, "        Push $R3\n        Call un.etiudaLeftLog\n      ${Else}\n", "        Push $R3\n        Call un.etiudaRemoveTree\n      ${Else}\n")).ok, "uw19 control: the link itself removed reads red");
+    gone(linkStays(must(PAGES, "      IntOp $R4 $R4 & 0x410\n      ${If}", "      IntOp $R4 $R4 & 0x10\n      ${If}")).ok, "uw19 control: the link bit not looked at reads red");
+    gone(linkStays(must(PAGES, "        Push $R3\n        Call un.etiudaKeptLog\n        !if", "        Push $R3\n        Call un.etiudaRemoveTree\n        !if")).ok, "uw19 control: the link itself removed reads red");
+    /* uw24 to uw26 controls: nothing handed back; a stronger note written over; an empty folder named; the label left as MUI makes it. */
+    gone(keptPage(must(PAGES, "        StrCpy $etiudaKeptFolder $R8\n", "")).ok, "uw24 control: the folder not handed back from the person's instance reads red");
+    gone(keptPage(must(PAGES, "        ${If} $etiudaKeptNote == \"\"\n", "        ${If} 1 == 1\n")).ok, "uw24 control: a stronger note written over reads red");
+    gone(libraryLeft(must(PAGES, "      StrCmp $R2 \".\" unHoldsNext\n", "")).ok, "uw25 control: an empty folder read as holding something reads red");
+    gone(libraryLeft(must(PAGES, "      Call un.StudioDocsKept\n    unStudioDocsDone:", "    unStudioDocsDone:")).ok, "uw25 control: a folder kept and not named reads red");
+    gone(libraryLeft(must(PAGES, "      StrCmp $R4 \".ec\" unCatalogFound unCatalogNext\n", "")).ok, "uw25 control: any file taken for a catalog reads red");
+    gone(libraryLeft(must(PAGES, "      StrCmp $R2 \"project.json\" unCatalogFound\n", "")).ok, "uw25 control: a catalog's own file not looked for reads red");
+    gone(libraryLeft(must(PAGES, "      IntOp $R4 $R4 & 0x410\n      IntCmp $R4 0x410", "      IntOp $R4 $R4 & 0x10\n      IntCmp $R4 0x410")).ok, "uw25 control: a link inside entered reads red");
+    gone(libraryLeft(must(PAGES, "      IntCmp $R4 0x410 unCatalogNext\n", "")).ok, "uw25 control: a linked folder taken for a catalog by its name reads red");
+    gone(libraryLeft(must(PAGES, "      IntCmp $etiudaDepth 8 unCatalogNext 0 unCatalogNext\n", "")).ok, "uw25 control: the walk with no bound reads red");
+    gone(libraryLeft(must(PAGES, "      IntCmp $R1 2 unHoldsNowhere\n", "")).ok, "uw25 control: a link leading nowhere read as a folder that cannot be listed reads red");
+    gone(leftLogHolds(must(PAGES, "    Push \"was kept: $R0\"\n", "    Push \"step: $R0 could not be removed\"\n")).ok, "uw8 control: what was kept on purpose logged as a failed removal reads red");
+    gone(finishLabel(must(PAGES, "      ${NSD_AddStyle} $1 0x2080\n", "")), "uw26 control: the label left as MUI makes it reads red");
     gone(linkStays(must(PAGES, "      StrCpy $R3 \"$APPDATA\\${APP_PACKAGE_NAME}\"\n", "      Call un.ClearStudioDocs\n      StrCpy $R3 \"$APPDATA\\${APP_PACKAGE_NAME}\"\n")).ok, "uw19 control: the settings read through the link reads red");
     /* uw12 and uw20 controls: a key kept by its name; the choice not asked for; the folders under Studio's own left. */
     const WALK = "            ${If} ${FileExists} \"$APPDATA\\${APP_PACKAGE_NAME}\\$R2\\*.*\"\n";

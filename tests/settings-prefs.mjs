@@ -16,7 +16,7 @@
  *
  * Node only, no Electron window.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -139,7 +139,7 @@ async function loadShellLab(ud) {
   const thread = { call: async () => ({}) };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const cp = {
-    execFileSync: () => "",
+    execFileSync: quietSync,
     execSync: () => "",
     spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet,

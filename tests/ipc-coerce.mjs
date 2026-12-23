@@ -29,7 +29,7 @@
  * Node only. It does not launch the program. Exit 0 when both plants go red and both legs
  * then hold, 1 otherwise.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -829,7 +829,7 @@ async function behaviour() {
   const thread = { call: (verb, ...a) => { const row = [verb].concat(a); calls.push(row); note("thread", row); return Promise.resolve({ verb }); } };
   const noted = (kind, fn) => (...a) => { note(kind, a); return fn(...a); };
   const cp = {
-    execFileSync: noted("execFileSync", () => ""), execSync: noted("execSync", () => ""),
+    execFileSync: noted("execFileSync", quietSync), execSync: noted("execSync", () => ""),
     spawnSync: noted("spawnSync", () => ({ status: 0, stdout: "", stderr: "" })),
     execFile: noted("execFile", () => ({ on() {}, unref() {} })),
     spawn: noted("spawn", () => ({ on() {}, unref() {}, stdout: { on() {} }, stderr: { on() {} } })),

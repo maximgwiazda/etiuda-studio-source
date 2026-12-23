@@ -127,7 +127,7 @@ async function main(argv) {
   check(builtIn.length === 2 && builtIn.join(",") === "en,pl"
         && built.builtIn.join(",") === builtIn.join(",") && built.endonyms.en === "English",
     "0a the pinned engine declares " + JSON.stringify(builtIn) + " as the languages it has of"
-    + " its own, read out of the pin rather than from a copy here, and names them "
+    + " its own, read out of the pin rather than from a copy here, and each is offered by its own name "
     + JSON.stringify(built.endonyms));
 
   /* WHICH PIN IS IN PLACE IS READ, NOT ASSUMED (board 646). Previously the engine's storage was

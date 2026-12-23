@@ -29,7 +29,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { importCsv, awaitingOver, awaitingCards, lintBlock } from "../src/import.mjs";
-import { detect, score } from "../src/lang.mjs";
+import { detect, plainly, score } from "../src/lang.mjs";
 import { mapColumn, mapHeaders } from "../src/mapping.mjs";
 import { translate, tokensMet, MAP } from "../src/placeholders.mjs";
 import { dice, findDuplicates, TITLE_NEAR, BODY_NEAR } from "../src/dedupe.mjs";
@@ -242,6 +242,32 @@ async function main(argv) {
         && /^Hello/.test((blCard.body || {}).en || ""),
     "1m a sheet headed Tytuł,Treść,body_en keeps its Polish text under pl beside body_en [primary "
     + bodyLangCsv.report.primary + ", first card's body " + JSON.stringify(blCard.body || null) + "]");
+
+  /* GERMAN HEADINGS ARE KNOWN, and a column headed by the name of a language the catalog declares is its text. */
+  const headed = (h, held) => mapHeaders(h, {}, null, null, held).columns.map(d => (d.field || "-") + (d.lang ? "." + d.lang : "")).join();
+  check(headed(["Kategorie", "Titel", "Text", "Notiz"]) === "shelf,title,body,note"
+        && headed(["Titel (Deutsch)", "Antwort (Deutsch)", "Notiz (Deutsch)"]) === "title.de,body.de,note.de"
+        && headed(["Titel", "Deutsch"], ["de"]) === "title,body.de"
+        && headed(["Titel", "German"], ["de"]) === "title,body.de",
+    "1q German heading words are known, and a language the catalog declares by its name: "
+    + JSON.stringify([headed(["Kategorie", "Titel", "Text", "Notiz"]), headed(["Titel (Deutsch)", "Antwort (Deutsch)", "Notiz (Deutsch)"]),
+      headed(["Titel", "Deutsch"], ["de"]), headed(["Titel", "German"], ["de"])]));
+  const clashes = [["Title", "Body", "Inhalt"], ["Category", "Bereich", "Body"], ["Hinweis", "Notiz", "Text"], ["Body", "Antwort"],
+    ["Titel", "Betreff", "Inhalt", "Antwort"], ["Kategorie", "Titel", "Antwort (Deutsch)", "Body (EN)"]].map((h) => headed(h, ["de", "en"]));
+  check(JSON.stringify(clashes) === '["title,body,-","shelf,-,body","-,-,body","body,-","-,-,-,-","shelf,title,body.de,body.en"]',
+    "1s a German name stays unclaimed where another column holds its field: " + JSON.stringify(clashes));
+  const hinted = [["en", "pl"], ["de", "en"]].map((held) => headed(["Kategorie", "Text", "body_en"], held));
+  check(JSON.stringify(hinted) === '["shelf,body.pl,body.en","shelf,body.de,body.en"]',
+    "1t \"Kategorie\" says Polish in a catalog of English and Polish alone: " + JSON.stringify(hinted));
+  const freshOf = (await importCsv({ dir: SCRATCH, id: "fresh-pl",
+    text: ["Kategorie,Text,body_en", "Ogólne,Dziękujemy za wiadomość i do zobaczenia,Thank you."].join(CRLF) + CRLF })).catalog.cards[0];
+  check(!!freshOf.body.pl && freshOf.body.en === "Thank you.",
+    "1u and with no catalog yet, of a column whose text surely reads as Polish: " + JSON.stringify(Object.keys(freshOf.body)));
+  const sheetOf = (text) => importCsv({ dir: SCRATCH, id: "de-en", held: ["de", "en"], text: ["Title,Text,body_de", "A," + text + ",Hallo."].join(CRLF) + CRLF });
+  const polishText = (await sheetOf("Dziękujemy za wiadomość i do zobaczenia")).catalog.cards[0];
+  check(!!polishText.body.pl && !polishText.body.en,
+    "1r a column with no language in its heading takes the one its text surely reads as, in a German catalog too: "
+    + JSON.stringify(Object.keys(polishText.body)));
 
   /* AND EACH CLAUSE OF THAT RULE, which 1m alone does not see (merge verdict on board 778: with
      the Polish alias keys removed, the sheet-wide reading removed, or the English fallback turned
@@ -507,6 +533,12 @@ async function main(argv) {
     "2e a body_en column holding Polish is flagged and the header is still obeyed, so nothing"
     + " is moved behind the author's back [" + swSaid.length + " finding(s)]");
 
+  /* "nie" with "sie" is Polish's own, and "sie" alone, which German writes, is nobody's. */
+  const pairs = ["Nie udalo sie, nie dalo sie, nie zgadza sie.", "Sie sehen sie in der Post, und sie ist in Ordnung.",
+    "Sie werden sie nie wieder sehen, wenn sie nie für uns kommen."].map((t) => plainly(t));
+  check(JSON.stringify(pairs) === '["pl",null,null]',
+    "2f Polish without its letters is Polish by \"nie\" with \"sie\", and German is not: " + JSON.stringify(pairs));
+
   /* ---- 3. A DUPLICATE FLAGGED -------------------------------------------------------------- */
 
   const dup = pile("near", 11, 40, ["near-duplicates"]);
@@ -717,56 +749,20 @@ async function main(argv) {
   check(e6.catalog.cards.some(c => String(c.title.en).includes(letters)),
     "6f and the letters come back as themselves [" + letters + "]");
 
-  /* 493: A LANGUAGE THE CATALOG NEVER DECLARED IS A STATE; ONE IT DECLARED AND A CARD LACKS IS
-     STILL AN ERROR. The pile is the clean one with its Polish columns dropped at the door, which
-     is the shape every vendor export arrives in, and the oracle is the pinned engine's own raw
-     count rather than anything this suite knows about the rule. */
+  /* A LANGUAGE THE CATALOG DOES NOT DECLARE IS NEVER SPOKEN OF: neither one the engine has of its own beside a declared third,
+     nor a second one a single-language pile never had. */
+  const enDe = await importCsv({ dir: SCRATCH, id: "en-de", text: ["Title,Body_en,Body (de)",
+    "Parking,Parking is free.,Das Parken ist kostenlos.", "Seats,Seats are chosen at booking.,"].join(CRLF) + CRLF });
+  const enDeWaits = enDe.report.findings.filter(f => f.severity === "awaiting");
+  check(enDe.catalog.langs.map(l => l.code).join() === "en,de" && enDeWaits.map(f => f.lang).join() === "de" && enDeWaits[0].cards === 1
+        && !enDe.report.findings.some(f => /Polish/.test(f.what)),
+    "6g a catalog in English and German is told of its German alone: " + JSON.stringify(enDeWaits.map(f => f.what)));
   const oneLang = await importCsv({ file: clean.csv, override: { title_pl: null, body_pl: null } });
   const awaiting = oneLang.report.findings.filter(f => f.severity === "awaiting");
-  check(oneLang.report.errors === 0 && oneLang.report.awaiting === 1
-        && awaiting.length === 1 && awaiting[0].lang === "pl"
-        /* The line claims the finding carries the
-           ENGINE'S own line for pl, and a non-empty string is not that claim. The sample must
-           name the language the finding names, which `pl: 40 card(s) lacking text` does at its
-           head and `card 3 ("T"): Polish (pl) is required` does inside, so one clause reads on
-           either pin. */
-        && new RegExp("(^|[^a-z])" + awaiting[0].lang + "([^a-z]|$)")
-             .test(String(awaiting[0].sample || "")),
-    "6g a pile carrying one language imports with 0 error(s) and one finding of class"
-    + " \"awaiting\" naming pl, carrying the engine's own line for it [errors "
-    + oneLang.report.errors + ", awaiting " + JSON.stringify(awaiting.map(f => f.lang)) + "]");
-  const oneRaw = oneLang.report.engineLint.raw;
-  check((CLASSES_AWAITING
-          ? oneRaw.errors === 0 && awaiting[0].engineFindings === 1
-          : oneRaw.errors === oneLang.catalog.cards.length
-            && awaiting[0].engineFindings === oneLang.catalog.cards.length)
-        && awaiting[0].cards === oneLang.catalog.cards.length
-        /* At the pin move to 4c377cb. The identity
-           `errors + awaiting === raw.errors` is the classing arithmetic of the DIFFERENTIAL
-           path, where every error taken out of the count became one awaiting finding. Where the
-           engine is ASKED it holds nothing: nothing is classed, so it reads 0 + 1 === 0 and the
-           leg reddened at a build that is correct. What carries a number on that path is the
-           engine's own line, whose count this repository parses in src/import.mjs's
-           cardsAwaiting - so the leg asserts it whole, with the pile's own card count in it, and
-           the cross-repository coupling on that wording is stated rather than implied. */
-        && (CLASSES_AWAITING
-              ? new RegExp("^pl: " + oneLang.catalog.cards.length + " card\\(s\\) lacking text$")
-                  .test(String(awaiting[0].sample || ""))
-              : oneLang.report.engineLint.errors + oneLang.report.engineLint.awaiting
-                  === oneRaw.errors)
-        && oneLang.catalog.langs.length === 1,
-    "6h and the pinned engine's verdict is kept whole beside it while the draft declares only"
-    + " the language it has [raw " + oneRaw.errors + " error(s) and " + oneRaw.awaiting
-    + " awaiting, " + oneLang.report.engineLint.awaiting + " of its error(s) classed, the"
-    + " finding counts " + awaiting[0].cards + " card(s) of " + oneLang.catalog.cards.length
-    + ", langs " + JSON.stringify(oneLang.catalog.langs.map(l => l.code)) + "]");
-  check(CLASSES_AWAITING
-        ? m6Awaiting.length === 1 && m6Awaiting[0].cards === plantedMissing
-          && plantedMissing < m6.catalog.cards.length
-        : m6.report.awaiting === 0 && m6.report.engineLint.errors === plantedMissing,
-    "6i and a language the catalog DOES declare and " + plantedMissing + " card(s) of "
-    + m6.catalog.cards.length + " lack is counted over those card(s) alone, not over the pile ["
-    + m6.report.engineLint.errors + " error(s), " + m6Awaiting.length + " awaiting]");
+  check(oneLang.report.errors === 0 && oneLang.report.awaiting === 0 && awaiting.length === 0 && oneLang.catalog.langs.length === 1
+        && !oneLang.report.findings.some(f => /Polish/.test(f.what)),
+    "6h and a pile carrying one language imports with 0 error(s) and nothing said of a second: "
+    + JSON.stringify([oneLang.report.errors, awaiting.map(f => f.lang)]));
 
   /* ---- 7. THE COUNT CONTRACT, AGAINST THE GATE'S OWN ARITHMETIC ---------------------------- */
 
@@ -872,19 +868,10 @@ async function main(argv) {
   }
 
 
-  /* ---- 9. THE ENGINE'S VERDICT IN THE REPORT, ON EITHER ENGINE ------------------------------
+  /* ---- 9. THE ENGINE'S VERDICT IN THE REPORT -------------------------------------------------
    *
-   * report.engineLint.awaiting was (boards 518)
-   * `classed.size`, `classed` holds engine ERROR lines, and it is filled on the differential
-   * path alone - so at an engine that emits the awaiting class it was empty and the field read
-   * 0 while forty cards waited. The count is now taken from the findings themselves, each of
-   * which carries how many engine findings it took.
-   *
-   * THE STUB IS THE POINT. A pin swap would measure one engine per run and would take a lab;
-   * a lint of four lines measures both in one, and what it stands in for is written beside it.
-   * Every number here counts ENGINE FINDINGS and not cards - errors, warnings and awaiting are
-   * lines the engine wrote - which is the only reading under which the three can be added up;
-   * how many cards wait is on the finding, as `cards`.
+   * The block's `awaiting` counts the engine's own awaiting lines the findings took, over a stub lint: errors, warnings and
+   * awaiting are lines the engine wrote, and how many cards wait is on the finding, as `cards`.
    */
   const stubCatalog = (langs) => ({
     format: 2, kind: "etiuda-catalog", id: "stub", name: "stub", rev: 1,
@@ -893,50 +880,24 @@ async function main(argv) {
     cards: Array.from({ length: 40 }, (_, i) => ({ id: "c-" + i, shelf: null,
       title: { en: "t" + i }, body: { en: "b" + i } })),
   });
-  const HASH = (c) => "stub:" + JSON.stringify(c).length;
-
-  /* An engine with a class of its own: it says nothing about a catalog that declares one
-     language and answers the probe - which declares the second and fills nothing - with one
-     awaiting line naming the language and the count. */
-  const classLint = (c) => {
-    const declared = (c.langs || []).map(l => l.code);
-    return { errors: [], warnings: [],
-             awaiting: declared.indexOf("pl") < 0 ? []
-               : ["pl: " + (c.cards || []).filter(x => !(x.body || {}).pl).length
-                  + " card(s) lacking text"] };
-  };
-  /* An older engine: one error per card, whatever the catalog's own langs say, and no class. */
+  const classLint = (c) => ({ errors: [], warnings: [], awaiting: (c.langs || []).slice(1)
+    .map(l => [l.code, (c.cards || []).filter(x => !(x.body || {})[l.code]).length]).filter(x => x[1])
+    .map(x => x[0] + ": " + x[1] + " card(s) lacking text") });
   const olderLint = (c) => ({
     errors: (c.cards || []).filter(x => !(x.body || {}).pl)
       .map(x => "card " + x.id + ": Polish (pl) is required"),
     warnings: [],
   });
 
-  const stubOneLang = stubCatalog(["en"]);
-  const classSaw = awaitingOver(stubOneLang, classLint(stubOneLang), classLint, ["en", "pl"], HASH);
-  const olderSaw = awaitingOver(stubOneLang, olderLint(stubOneLang), olderLint, ["en", "pl"], HASH);
-  const classBlock = lintBlock(classLint(stubOneLang), classSaw);
-  const olderBlock = lintBlock(olderLint(stubOneLang), olderSaw);
+  const stubLacking = stubCatalog(["en", "pl"]);
+  const classSaw = awaitingOver(stubLacking, classLint(stubLacking));
+  const classBlock = lintBlock(classLint(stubLacking), classSaw);
   check(classBlock.awaiting === 1 && classSaw.rows.length === 1
         && classSaw.rows[0].lang === "pl" && classSaw.rows[0].cards === 40,
-    "9a at an engine that emits the awaiting class the report counts the finding the state took"
-    + " rather than nought: engineLint.awaiting " + classBlock.awaiting + " over "
-    + classSaw.rows.length + " finding(s) naming " + JSON.stringify(classSaw.rows[0].lang)
-    + " on " + classSaw.rows[0].cards + " card(s)");
-  check(olderBlock.awaiting === 40 && olderBlock.errors === 0 && olderBlock.raw.errors === 40,
-    "9b and at an older engine it counts the forty errors the state accounts for, which leave"
-    + " the error count: " + JSON.stringify(olderBlock));
-  check(classBlock.errors === 0 && classBlock.raw.errors === 0
-        && classBlock.raw.awaiting === 0,
-    "9c with `raw` still the engine's untouched output on both - at the class engine a draft"
-    + " declaring one language gets nothing from it, because the class covers only the languages"
-    + " a catalog declares, and that nought is a fact about the engine: "
-    + JSON.stringify(classBlock.raw));
-  check(classSaw.rows[0].cards === olderSaw.rows[0].cards
-        && classSaw.rows[0].lang === olderSaw.rows[0].lang,
-    "9d and the finding a reader sees is the same on both engines, " + classSaw.rows[0].lang
-    + " on " + classSaw.rows[0].cards + " card(s), which is what the one classifier is for");
-
+    "9a the report counts the finding the state took rather than nought: engineLint.awaiting " + classBlock.awaiting + " over "
+    + classSaw.rows.length + " finding(s) naming " + JSON.stringify(classSaw.rows[0].lang) + " on " + classSaw.rows[0].cards + " card(s)");
+  check(classBlock.errors === 0 && classBlock.raw.errors === 0 && classBlock.raw.awaiting === 1,
+    "9b with `raw` still the engine's untouched output: " + JSON.stringify(classBlock.raw));
 
   /* ---- 10. WHICH CARDS ARE AWAITING, AND WHO SAYS SO ----------------------------------------
    *
@@ -983,9 +944,9 @@ async function main(argv) {
 
   /* THE THREE ANSWERS THE ATTRIBUTION CAN GIVE, DRIVEN AT A STUB for section 9's reason: a pin
      swap would measure one engine per run and take a lab. The stubs are section 9's own. */
-  const classIds = awaitingCards(stubOneLang, classSaw.rows, classLint);
+  const classIds = awaitingCards(stubLacking, classSaw.rows, classLint);
   check((classIds.pl || []).length === 40
-        && (classIds.pl || []).join("|") === stubOneLang.cards.map(c => c.id).join("|"),
+        && (classIds.pl || []).join("|") === stubLacking.cards.map(c => c.id).join("|"),
     "10c at an engine that emits the class the forty cards are named one at a time and the set"
     + " is the catalog's own: " + (classIds.pl || []).length + " id(s), first "
     + JSON.stringify((classIds.pl || [])[0]));
@@ -999,18 +960,17 @@ async function main(argv) {
              awaiting: ["pl: " + ((c.cards || []).filter(x => !(x.body || {}).pl).length + 1)
                         + " card(s) lacking text"] };
   };
-  const missSaw = awaitingOver(stubOneLang, missLint(stubOneLang), missLint, ["en", "pl"], HASH);
-  const missIds = awaitingCards(stubOneLang, missSaw.rows, missLint);
+  const missSaw = awaitingOver(stubLacking, missLint(stubLacking));
+  const missIds = awaitingCards(stubLacking, missSaw.rows, missLint);
   check(missSaw.rows[0].cards === 41 && !missIds.pl,
     "10d and where the per-card answers do not reproduce that number the whole attribution is"
     + " dropped rather than half-shown: the finding still says " + missSaw.rows[0].cards
     + " card(s) and names " + JSON.stringify(Object.keys(missIds)));
 
-  const olderIds = awaitingCards(stubOneLang, olderSaw.rows, olderLint);
-  check(!olderIds.pl && olderSaw.rows[0].cards === 40,
+  const olderIds = awaitingCards(stubLacking, classSaw.rows, olderLint);
+  check(!olderIds.pl,
     "10e and an engine with no class of its own is not asked which cards at all, because there"
-    + " every one of them is already an error naming it: " + olderSaw.rows[0].cards
-    + " card(s) awaiting, " + JSON.stringify(Object.keys(olderIds)) + " named");
+    + " every one of them is already an error naming it: " + JSON.stringify(Object.keys(olderIds)) + " named");
 
   /* ---- 11. THE KEYWORD BAG, AND WHAT IT BUYS ------------------------------------------------
    *

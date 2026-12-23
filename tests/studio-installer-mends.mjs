@@ -383,7 +383,7 @@ const oneSetupLogs = (nsh, cut) => {
   const logAt = m.findIndex(l => l.replace(/\s+#.*$/, "") === call);
   const errAt = m.indexOf("SetErrorLevel 1618");
   const quitAt = m.findIndex(l => /^Quit\b/.test(l));
-  /* The one other naming of the file is the uninstaller pass's, where the cut's define is not compiled, for un.etiudaLeftLog (uninstaller-page uw8). */
+  /* The one other naming of the file is the uninstaller pass's, where the cut's define is not compiled, for un.etiudaLogLine (uninstaller-page uw8). */
   const unPassName = /\n!ifdef BUILD_UNINSTALLER\n[ \t]*!ifndef ETIUDA_FAIL_LOG\n[ \t]*!define ETIUDA_FAIL_LOG "etiuda-setup-failure\.log"\n[ \t]*!endif\n!endif\n/;
   const noOwnBody = !/!macro[ \t]+etiudaFailLog\b/.test(nsh) && !/etiuda-setup-failure\.log/.test(("\n" + nsh).replace(unPassName, "\n"));
   const guardedOk = logAt > -1 && m[logAt - 1] !== "!ifmacrondef etiudaFailLog";

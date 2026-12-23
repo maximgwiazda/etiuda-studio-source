@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "numbers-check");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 33;
+const EXPECTED = 34;
 const ONLY = process.env.NUMBERS_ONLY || "";
 const NB = new RegExp(String.fromCharCode(160), "g");
 
@@ -184,6 +184,17 @@ async function runUnitChecks(N, ck = check) {
   /* nc12: Single active language card is silent. */
   const oneLang = N.cardNumbers(mk("Pay £20 within 5 days.", ""), ["en", "pl"]);
   ck(oneLang.differ === false, "nc12 single populated language stays silent: " + JSON.stringify(oneLang));
+
+  /* nc26: A language with no number words known may write a small count in words; an amount or a larger number is reported. */
+  const de = (en, text) => N.cardNumbers({ id: "c1", body: { en, de: text } }, ["en", "de"]);
+  const inWords = de("Choose one of three options, or 5 by post.", "Wählen Sie eine von drei Optionen, per Post fünf.");
+  const told = [de("Reply within 14 days.", "Antwort innerhalb von 30 Tagen."), de("We reply in 3 days.", "Wir antworten in drei Tagen."),
+    de("The fee is 5 EUR.", "Die Gebühr ist fünf Euro."), de("Save 10% today.", "Sparen Sie heute zehn Prozent."),
+    de("It weighs 2 to 3 kg.", "Es wiegt zwei bis drei Kilo."), de("We send 14 parcels.", "Wir senden vierzehn Pakete."),
+    de("Choose a parcel.", "Wählen Sie eines der 3 Pakete.")].map((n) => n.differ);
+  ck(inWords.differ === false && told.every((d) => d === true),
+    "nc26 a small count written in German words is no difference, and an amount, a larger number or another digit is: "
+    + JSON.stringify([inWords, told]));
 }
 
 async function runStudioAndUiChecks(N, ck = check) {
@@ -290,7 +301,7 @@ async function runPlantProofs(N) {
       name: "numbers-differ-guard",
       file: "src/numbers.mjs",
       reds: ["nc1", "nc2"],
-      from: "const differ = keys.length >= 2 && keys.some(k => !sameList(k, keys[0])); /* plant:numbers-differ */",
+      from: "const differ = languages.some(a => languages.some(b => !agree(a, b))); /* plant:numbers-differ */",
       to: "const differ = false;",
     },
     {

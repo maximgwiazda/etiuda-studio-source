@@ -29,7 +29,7 @@
  *   twb12  a refused Create keeps everything typed, says why in the window, and leaves the file as it was; either form alone makes a
  *          scenario, and neither is refused
  *   twb13  Delete refuses where replies use the tag, listing them and leaving the file, and deletes where none does
- *   twb19  Delete stays on for an entry in use: the press says why, with the replies to go to
+ *   twb19  a category with replies has Delete off, saying how many, the retired ones apart; every other entry keeps it on
  *   twb14  Save sends what is typed and the window stays, as the desk's Save does (moved: Done sent it and ended the window);
  *          Cancel ends a new one with nothing written
  *   twb15  the foot says Not saved yet while the window holds its typing (moved: Saving while it waited to save), Saved to the draft
@@ -653,8 +653,8 @@ async function main(argv) {
   const delOf = (id) => { const f = wy.win(id).foot;
     return [/<button class="btn" data-act="tw-del"[^>]*\bdisabled\b/.test(f), unesc((/<span class="tw-why"[^>]*>([^<]*)<\/span>/.exec(f) || [])[1] || "").replace(/\u00a0/g, " ")]; };
   const onShelf = delOf(wy.shelf), onIntent = delOf(wy.r1), onEmpty = delOf(wy.empty), onFree = delOf(wy.r3);
-  check(J(onShelf) === J([true, "Move or delete its replies first: 2."]) && [onIntent, onEmpty, onFree].every((x) => J(x) === J([false, ""])),
-    "twb19 a category with replies in it, a retired one counted, has Delete off with how many beside it; a free one and a scenario keep it on: "
+  check(J(onShelf) === J([true, "Move or delete its replies first: 1, retired: 1."]) && [onIntent, onEmpty, onFree].every((x) => J(x) === J([false, ""])),
+    "twb19 a category with replies in it has Delete off with how many beside it, the retired ones apart; a free one and a scenario keep it on: "
     + J([onShelf, onIntent, onEmpty, onFree]));
   /* the replies moved out and back while the window stands */
   wy.win(wy.shelf);
@@ -665,8 +665,12 @@ async function main(argv) {
   const gone19 = said19();
   held19[0].shelf = wy.shelf;
   const back19 = said19();
-  check(J(gone19) === J([false, false, ""]) && J(back19) === J([true, true, "Move or delete its replies first: 1."]),
-    "twb19b the standing window's Delete follows the replies moved out and back: " + J([gone19, back19]));
+  held19[0].shelf = wy.other;
+  held19[1].shelf = wy.shelf;
+  const retired19 = said19();
+  check(J(gone19) === J([false, false, ""]) && J(back19) === J([true, true, "Move or delete its replies first: 1."])
+        && J(retired19) === J([true, true, "Move or delete its retired replies first: 1."]),
+    "twb19b the standing window's Delete follows the replies moved out and back, and says where only retired ones are left: " + J([gone19, back19, retired19]));
 
   /* ---- twb20: a category's window has no fold of its replies (the owner's ruling), saved or new ---------------------------------- */
   const wsf = await world(2, "Shelf fold");

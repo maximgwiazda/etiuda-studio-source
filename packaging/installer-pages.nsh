@@ -601,6 +601,8 @@ Var UnRemoveAsked
 # The last page's own text, and under it a note where ticked data was kept, or a failed hand-off leaves that unknown.
 Var etiudaKeptNote
 !define MUI_FINISHPAGE_TEXT "$(MUI_UNTEXT_FINISH_INFO_TEXT)$etiudaKeptNote"
+# The library folder of Documents that Remove my data left with something in it, "" where none.
+Var etiudaKeptFolder
 !endif
 # The template's own reading of --delete-app-data stays out of the uninstaller (tools/patch-nsis.cjs): customUnInit reads the flag
 # for this file's data step, and the template's section would otherwise take the whole folder, key included, as the elevated account.
@@ -917,6 +919,7 @@ Var etiudaKeptNote
     LangString RemoveDataCheckbox ${ID} "Usuń także dane z tego komputera"
     LangString RemoveDataSubtext ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
     LangString etiudaDataKept ${ID} "Dane pozostały na tym komputerze."
+    LangString etiudaCatalogsKept ${ID} "W tym folderze mogły pozostać katalogi lub wprowadzone w nich zmiany:" ; the copywriter's words
     LangString etiudaDataKeptOtherAccount ${ID} "Dane pozostały na tym komputerze, ponieważ program odinstalowano z innego konta Windows niż to, które jest zalogowane."
     LangString etiudaDataMayBeKept ${ID} "Dane mogły pozostać na tym komputerze."
   !else
@@ -938,6 +941,7 @@ Var etiudaKeptNote
     LangString RemoveDataCheckbox ${ID} "Remove my data"
     LangString RemoveDataSubtext ${ID} "Catalogs in a folder you chose are not removed."
     LangString etiudaDataKept ${ID} "Your data is still on this computer."
+    LangString etiudaCatalogsKept ${ID} "Some catalogs, or changes made to them, may still be in this folder:" ; the copywriter's words
     LangString etiudaDataKeptOtherAccount ${ID} "Your data is still on this computer, because the uninstall ran under a different Windows account from the one signed in."
     LangString etiudaDataMayBeKept ${ID} "Your data may still be on this computer."
   !endif
@@ -1051,9 +1055,21 @@ Var etiudaKeptNote
   FunctionEnd
   UninstPage custom un.RemoveDataCreate un.RemoveDataLeave
   !ifdef BUILD_UNINSTALLER
-  # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
-  # of the account that ran the removal), one block an entry; the uninstall goes on. The desk's un.etiudaLeftLog, line for line.
+  # WHAT REMOVE MY DATA LEFT is named in the failure log (etiudaFailLog's file, in the temp folder of the account that ran the
+  # removal), the entry on the stack: what it could not remove, or what it kept on purpose. The desk's three, line for line.
   Function un.etiudaLeftLog
+    Exch $R0
+    Push "step: $R0 could not be removed"
+    Call un.etiudaLogLine
+    Pop $R0
+  FunctionEnd
+  Function un.etiudaKeptLog
+    Exch $R0
+    Push "was kept: $R0"
+    Call un.etiudaLogLine
+    Pop $R0
+  FunctionEnd
+  Function un.etiudaLogLine
     Exch $R0
     Push $R1
     Push $R2
@@ -1079,7 +1095,7 @@ Var etiudaKeptNote
       FileWrite $R7 "${PRODUCT_NAME} uninstall left data$\r$\n"
       FileWrite $R7 "time: $R1-$R2-$R3 $R4:$R5:$R6$\r$\n"
       FileWrite $R7 "code: 0$\r$\n"
-      FileWrite $R7 "step: $R0 could not be removed$\r$\n"
+      FileWrite $R7 "$R0$\r$\n"
       FileWrite $R7 "windows: none$\r$\n$\r$\n"
       FileClose $R7
     unLeftLogDone:
@@ -1121,7 +1137,7 @@ Var etiudaKeptNote
     unOwnNot:
     StrCpy $R0 "0"
     Push "the data of the Windows account this copy was installed for"
-    Call un.etiudaLeftLog
+    Call un.etiudaKeptLog
     StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaDataKept)"
     unOwnDone:
     Pop $R2
@@ -1170,7 +1186,7 @@ Var etiudaKeptNote
   unSessionNot:
     StrCpy $R0 "0"
     Push "the data of the account running this uninstall, which may not be the one signed in here"
-    Call un.etiudaLeftLog
+    Call un.etiudaKeptLog
   unSessionDone:
     Pop $R6
     Pop $R5
@@ -1228,31 +1244,162 @@ Var etiudaKeptNote
     System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
     IntCmp $R1 -1 unStudioDocsDone
     IntOp $R1 $R1 & 0x410
-    IntCmp $R1 0x10 0 unStudioDocsDone unStudioDocsDone
+    IntCmp $R1 0x10 0 unStudioDocsKept unStudioDocsKept
     # A studio.json that is there and cannot be read keeps the folder: findstr would answer it as not found.
     Push "$APPDATA\${APP_PACKAGE_NAME}"
     Push "studio.json"
     Call un.etiudaAllRead
     Pop $R1
-    StrCmp $R1 "read" 0 unStudioDocsDone
+    StrCmp $R1 "read" 0 unStudioDocsKept
     # Any "root" in studio.json counts as chosen, and so does its "placed" key: a catalog pointed at may lie deeper inside this folder
     # (shell/main.js placedMap). A search that cannot run keeps the folder.
     nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:root /C:"\"placed\"" "$APPDATA\${APP_PACKAGE_NAME}\studio.json"`
     Pop $R1
-    StrCmp $R1 "1" 0 unStudioDocsDone
+    StrCmp $R1 "1" 0 unStudioDocsKept
     # A studio.json locked while findstr searched reads "not found" too: it is looked at again after its answer.
     Push "$APPDATA\${APP_PACKAGE_NAME}"
     Push "studio.json"
     Call un.etiudaAllRead
     Pop $R1
-    StrCmp $R1 "read" 0 unStudioDocsDone
+    StrCmp $R1 "read" 0 unStudioDocsKept
     Push $R0
     Call un.etiudaRemoveTree
     IfFileExists $R0 0 unStudioDocsDone
       Push $R0
       Call un.etiudaLeftLog
+      Push $R0
+      Call un.etiudaCatalogIn
+      Pop $R1
+      StrCmp $R1 "1" 0 unStudioDocsDone
+      StrCpy $etiudaKeptFolder $R0
+      Goto unStudioDocsDone
+    unStudioDocsKept:
+      Call un.StudioDocsKept
     unStudioDocsDone:
     Pop $R1
+    Pop $R0
+  FunctionEnd
+  # "1" on the stack where the folder on it is there and holds an entry, or cannot be listed; "0" where it is empty, not there, no
+  # folder or a link leading nowhere. A link to a folder is read through, and nothing is changed.
+  Function un.etiudaHolds
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    StrCpy $R3 "0"
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unHoldsSaid
+    IntOp $R1 $R1 & 0x10
+    IntCmp $R1 0 unHoldsSaid
+    ClearErrors
+    FindFirst $R1 $R2 "$R0\*.*"
+    IfErrors unHoldsUnlisted
+    unHoldsEach:
+      StrCmp $R2 "" unHoldsClose
+      StrCmp $R2 "." unHoldsNext
+      StrCmp $R2 ".." unHoldsNext
+      StrCpy $R3 "1"
+      Goto unHoldsClose
+    unHoldsNext:
+      FindNext $R1 $R2
+      Goto unHoldsEach
+    unHoldsUnlisted:
+      # Opened through its link, a folder that only cannot be listed opens; one that is not there is not found (2 or 3).
+      System::Call 'kernel32::CreateFileW(w R0, i 0, i 7, p 0, i 3, i 0x02000000, p 0) i .R2 ?e'
+      Pop $R1
+      StrCpy $R3 "1"
+      StrCmp $R2 "-1" 0 unHoldsOpened
+      IntCmp $R1 2 unHoldsNowhere
+      IntCmp $R1 3 unHoldsNowhere
+      Goto unHoldsSaid
+    unHoldsNowhere:
+      StrCpy $R3 "0"
+      Goto unHoldsSaid
+    unHoldsOpened:
+      System::Call 'kernel32::CloseHandle(i R2)'
+      Goto unHoldsSaid
+    unHoldsClose:
+      FindClose $R1
+    unHoldsSaid:
+    StrCpy $R0 $R3
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # "1" on the stack where the folder on it holds a catalog (a catalog folder's project.json or .draft.json, or an .ec) itself or in
+  # a folder of it, or a folder there cannot be listed; "0" otherwise. A link inside is never entered, nor a folder over eight deep.
+  Var etiudaDepth
+  Function un.etiudaCatalogIn
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R3 "0"
+    ClearErrors
+    FindFirst $R1 $R2 "$R0\*.*"
+    IfErrors unCatalogUnlisted
+    unCatalogEach:
+      StrCmp $R2 "" unCatalogClose
+      StrCmp $R2 "." unCatalogNext
+      StrCmp $R2 ".." unCatalogNext
+      StrCpy $R5 "$R0\$R2"
+      System::Call 'kernel32::GetFileAttributesW(w R5) i .R4'
+      IntCmp $R4 -1 unCatalogFile
+      IntOp $R4 $R4 & 0x410
+      IntCmp $R4 0x410 unCatalogNext
+      IntCmp $R4 0x10 0 unCatalogFile unCatalogFile
+      IntCmp $etiudaDepth 8 unCatalogNext 0 unCatalogNext
+      IntOp $etiudaDepth $etiudaDepth + 1
+      Push $R5
+      Call un.etiudaCatalogIn
+      Pop $R3
+      IntOp $etiudaDepth $etiudaDepth - 1
+      StrCmp $R3 "1" unCatalogClose unCatalogNext
+    unCatalogFile:
+      StrCmp $R2 "project.json" unCatalogFound
+      StrCpy $R4 $R2 "" -11
+      StrCmp $R4 ".draft.json" unCatalogFound
+      StrCpy $R4 $R2 "" -3
+      StrCmp $R4 ".ec" unCatalogFound unCatalogNext
+    unCatalogFound:
+      StrCpy $R3 "1"
+      Goto unCatalogClose
+    unCatalogNext:
+      FindNext $R1 $R2
+      Goto unCatalogEach
+    unCatalogUnlisted:
+      StrCpy $R3 "1"
+      Goto unCatalogSaid
+    unCatalogClose:
+      FindClose $R1
+    unCatalogSaid:
+    StrCpy $R0 $R3
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # The library folder left on purpose: with something in it, it is logged, and with a catalog in it $etiudaKeptFolder takes its path
+  # for the last page.
+  Function un.StudioDocsKept
+    Push $R0
+    Push "$DOCUMENTS\Etiuda Studio"
+    Call un.etiudaHolds
+    Pop $R0
+    StrCmp $R0 "1" 0 unStudioKeptSaid
+      Push "$DOCUMENTS\Etiuda Studio"
+      Call un.etiudaKeptLog
+      Push "$DOCUMENTS\Etiuda Studio"
+      Call un.etiudaCatalogIn
+      Pop $R0
+      StrCmp $R0 "1" 0 unStudioKeptSaid
+      StrCpy $etiudaKeptFolder "$DOCUMENTS\Etiuda Studio"
+    unStudioKeptSaid:
     Pop $R0
   FunctionEnd
   !endif
@@ -1267,7 +1414,26 @@ Var etiudaKeptNote
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE TurnResume # plant:turn-files-resume
 !macroend
 !macro customUninstallPage
-  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnResume # plant:turn-unfinish-resume
+  # A folder's path in the note wraps inside its label and an & in it shows: SS_EDITCONTROL and SS_NOPREFIX on the page's statics.
+  Function un.etiudaFinishShow
+    Push $0
+    Push $1
+    StrCpy $0 0
+    unShowPage:
+      FindWindow $0 "#32770" "" $HWNDPARENT $0
+      IntCmp $0 0 unShowDone
+      StrCpy $1 0
+    unShowStatic:
+      FindWindow $1 "Static" "" $0 $1
+      IntCmp $1 0 unShowPage
+      ${NSD_AddStyle} $1 0x2080
+      Goto unShowStatic
+    unShowDone:
+    Pop $1
+    Pop $0
+    Call un.TurnResume # plant:turn-unfinish-resume
+  FunctionEnd
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.etiudaFinishShow
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.TurnStill # plant:turn-unfinish-still
 !macroend
 # THE INSTALLER'S FINISH PAGE IS THE TEMPLATE'S OWN, line for line (tests/install-plan-selftest.mjs 18b holds the copy), with a
@@ -1313,7 +1479,10 @@ Var etiudaKeptNote
       IntOp $R4 $R4 & 0x410
       ${If} $R4 <> 0x10
         Push $R3
-        Call un.etiudaLeftLog
+        Call un.etiudaKeptLog
+        !if "${APP_ID}" == "app.etiuda.studio"
+          Call un.StudioDocsKept
+        !endif
       ${Else}
         !if "${APP_ID}" == "app.etiuda.studio"
           Call un.ClearStudioDocs
@@ -1352,6 +1521,7 @@ Var etiudaKeptNote
     StrCpy $R9 "same"
   ${Else}
     !insertmacro studioDataClear
+    StrCpy $R8 $etiudaKeptFolder
     StrCpy $R9 "ran"
   ${EndIf}
   ${If} $installMode == "all"
@@ -1407,6 +1577,10 @@ Section "un.RemoveUserData"
       Push $R9
       StrCpy $R8 $APPDATA
       !insertmacro etiudaAsUser studioDataRun
+      # What the person's instance left, handed back in $R8: its own variables are not seen here.
+      ${If} $R9 == "ran"
+        StrCpy $etiudaKeptFolder $R8
+      ${EndIf}
       ${If} $R9 != "ran"
         # An elevated instance whose hand-off to the person's failed clears nothing: never the administrator's own profile in its place.
         ${If} $R9 == "same"
@@ -1420,6 +1594,12 @@ Section "un.RemoveUserData"
       ${EndIf}
       Pop $R9
       Pop $R8
+      # A library folder left with something in it is named on the last page, where no stronger note is set.
+      ${If} $etiudaKeptFolder != ""
+        ${If} $etiudaKeptNote == ""
+          StrCpy $etiudaKeptNote "$\r$\n$\r$\n$(etiudaCatalogsKept)$\r$\n$etiudaKeptFolder"
+        ${EndIf}
+      ${EndIf}
       # The data step switched an all-users uninstall to the current user. Put that
       # context back before electron-builder's uninstall section writes the registry
       # and the shortcuts, or the machine registration and the all-users shortcuts stay.

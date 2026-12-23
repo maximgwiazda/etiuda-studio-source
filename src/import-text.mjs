@@ -1224,8 +1224,7 @@ async function importText(o) {
   catalog.hash = F.contentHash(catalog);
 
   const engineLint = lintCatalog(catalog);
-  const awaits = awaitingOver(catalog, engineLint, lintCatalog,
-    Engine.builtInLangs(), F.contentHash);
+  const awaits = awaitingOver(catalog, engineLint);
   if (false) ; /* plant:frames-scan */
   const engineNote = (line) => noteOf("Etiuda's checks: {LINE}", { LINE: importLintSaid(line) || line });
   engineLint.errors.forEach(e => { if (!awaits.classed.has(e)) note("error", engineNote(e)); });

@@ -5,7 +5,7 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 export const regStand = require("./reg-stand.cjs").regStand(require("node:child_process"));
-export const { queryText } = require("./reg-stand.cjs");
+export const { queryText, scriptedSync, quietSync } = require("./reg-stand.cjs");
 process.on("exit", () => {
   if (regStand.held()) return; /* plant:rs-exit */
   console.log("  FAIL reg-stand: a reg call reached this computer's registry (" + regStand.said() + ")");

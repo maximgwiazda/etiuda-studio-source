@@ -2,11 +2,11 @@
  *
  *     node tests/licence-handling.mjs [--keep]
  *
- * A licence carries the versions released in the twelve months after purchase, and a build
- * released after those months is read as every other build is (a paid licence that ends stops
+ * A licence carries every version released while it is paid for, and a build released after its
+ * `updatesUntil` is read as every other build is (a paid licence that ends stops
  * Studio, so no build is "newer" than a licence). With no licence, nothing is open: no period is counted for it. The file
  * states a count of seats with three devices
- * each, as the EULA does, and names nobody: the customer keeps the list of names. An organisation's trial is fourteen days.
+ * each, as the EULA does, and names nobody: the customer keeps the list of names. A person's trial is fourteen days.
  *
  * Every leg runs inside `leg()`, which turns a throw into a failure of that leg alone, so that
  * run against the licence handling this replaced the gate reads red leg by leg rather than dying

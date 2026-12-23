@@ -220,32 +220,6 @@ function builtInLangs() {
   return langSupport().grammar;
 }
 
-/* WHAT A LANGUAGE IS CALLED IN ITSELF, taken from the pin for the reason above it.
- *
- * The engine names an offered language by its endonym and a missing one by its code, and board
- * 532 keeps that split (`langEndonym`, src/modules/lang-tabs.js at the pin). Studio's settings
- * screen offers languages, so it says English and Polski where the engine would, and it takes
- * the table from the pin rather than keeping a second one: the day the engine learns a fourth
- * endonym, the screen says it at the next fetch.
- *
- * THE FALLBACK IS THE ENGINE'S OWN and is not a defect: a code the table does not know reads as
- * its own capitals, which is what `langEndonym` returns, and the settings screen lets a person
- * write the name themselves for exactly that case. */
-function langEndonyms() {
-  const p = at("src", "modules", "lang-tabs.js");
-  const src = fs.readFileSync(p, "utf8");
-  const marker = "const LANG_ENDONYM=";
-  const i = src.indexOf(marker);
-  if (i < 0) throw new Error("the pinned engine has no " + JSON.stringify(marker)
-    + " in src/modules/lang-tabs.js; the table of endonyms has moved and this slice must follow"
-    + " it rather than guess");
-  const lit = src.slice(i + marker.length, src.indexOf("\n", i)).replace(/;\s*$/, "");
-  const out = new Function("return (" + lit + ")")();
-  if (!out || typeof out !== "object" || !out.en)
-    throw new Error("the endonym table read from the pin has no en: " + lit);
-  return out;
-}
-
 /* THE EDITION RULES THE ENGINE HAS, sliced for the same reason and with one addition: a clock.
  *
  * What an edition IS and which of two is older are the engine's: `editionParts` reads the one
@@ -934,6 +908,12 @@ function addressForms() {
   return { en: v.VAR_ADDRESS_EN.filter((k) => k !== "first"), pl: v.VAR_ADDRESS_PL.filter((k) => k !== "first") };
 }
 
+/** The languages the pinned engine greets in with no words from the catalog. */
+function greetLangs() {
+  return Object.keys(rulesFrom(fs.readFileSync(at("src", "modules", "variables.js"), "utf8"), ["const VAR_GREETINGS="],
+    { where: "the pinned engine", file: "src/modules/variables.js", names: ["VAR_GREETINGS"] }).VAR_GREETINGS);
+}
+
 /** What a team's variable may be named: the pinned variables.js's pattern, and Etiuda's own names, which none may take. */
 function variableNames() {
   const v = rulesFrom(fs.readFileSync(at("src", "modules", "variables.js"), "utf8"),
@@ -1043,8 +1023,8 @@ function flagRules() {
   return FLAG;
 }
 
-export { format, formatNow, lint, converter, readCatalogV1, cardTokens, builtInLangs, langSupport, bodyRules, flagRules,
-  langSupportFrom, langEndonyms,
+export { format, formatNow, lint, converter, readCatalogV1, cardTokens, builtInLangs, greetLangs, langSupport, bodyRules, flagRules,
+  langSupportFrom,
          editionRules, sigRules, sigRulesFrom, ringRules, ringRulesFrom, wordRules, fileStem,
          deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, teamNameRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,
          teamFileRules, teamFileRulesFrom, relayRules, storeRules, relayStatusNames, relayStatusNamesFrom, placeRules, placeRulesFrom, driveLook, driveLookFor, folderRules, folderRulesFrom,

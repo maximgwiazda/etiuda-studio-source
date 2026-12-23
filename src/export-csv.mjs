@@ -3,7 +3,8 @@
  * It lived in tools/export-csv.mjs, which the installer does not carry (electron-builder takes src/**
  * and ui/**), the same reason src/csv.mjs exists. The command line is a wrapper over this now.
  *
- * Writes three files the importer already reads: macros.csv (one row per card, `id` first),
+ * Writes three files the importer already reads: macros.csv (one row per card not retired, `id` first: the columns cannot say
+ * retired, so a row would come back in use; where only retired replies would go, nothing is written and the export is refused),
  * categories.csv (key, label, then label_<code> for each other language), intents.csv (clause_<primary>,
  * then clause_<code> for each other language, then topic_<code> for each language where a scenario has a nominative). The headers are the generator's and the mapping table's,
  * so an import of this folder is a round trip rather than a second guess; a catalog in one language
@@ -19,6 +20,9 @@ import * as Engine from "./engine.mjs";
 import { readProject } from "./publish.mjs";
 import { csvOf } from "./csv.mjs";
 import { readJson } from "./plain-json.mjs";
+import { refuse } from "./refusal.mjs";
+
+const RETIRED_ONLY = "Only retired replies are selected, and these are not exported.";
 
 /* The one CSV writer in the tree is src/csv.mjs's (board 606). */
 const csv = csvOf;
@@ -93,7 +97,9 @@ async function exportCsv(opts) {
   const all = Array.isArray(catalog.cards) ? catalog.cards : [];
   /* A ROW KEEPS ITS PLACE IN THE DRAFT whatever is left out, because `role` is read by position. */
   const only = Array.isArray(o.ids) ? new Set(o.ids.map(String)) : null;
-  const cards = all.filter(c => !only || only.has(String(c.id)));
+  const picked = all.filter(c => !only || only.has(String(c.id)));
+  const cards = picked.filter(c => !c.retired), left = picked.length - cards.length;
+  if (left && !cards.length) throw refuse(RETIRED_ONLY); /* before any file, so an earlier export stands */
   const fallbackShelf = shelves.length ? shelfKey[shelves[0].id] : "imported";
 
   const rows = cards.map((card) => {
@@ -131,8 +137,8 @@ async function exportCsv(opts) {
     requests.map(t => [formOf(t, "clause", primary)].concat(others.map(code => formOf(t, "clause", code)), topicCols.map(code => formOf(t, "topic", code))))));
   return {
     macros: macrosAt, categories: catsAt, intents: intentsAt,
-    cards: cards.length, cats: shelves.length, intents: requests.length, primary,
+    cards: cards.length, left, cats: shelves.length, intents: requests.length, primary,
   };
 }
 
-export { exportCsv, draftOf };
+export { exportCsv, draftOf, RETIRED_ONLY };

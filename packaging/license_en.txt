@@ -13,17 +13,25 @@ on. An organisation holds a licence for each person who uses the software.
 Etiuda Studio is covered by the licence that includes it, held for each
 author an organisation names.
 
-Personal use and work. Etiuda is free for your own affairs. A licence is
-bought when the software is used for work, whether for an employer, a
-client, or a business of your own.
+Who needs a licence. Everyone who uses Etiuda needs a licence, for work and
+for their own affairs alike. Only the trial is free.
 
-Trial. An organisation may use Etiuda in full for fourteen days to see
-whether it suits the work. After that a licence is bought, or the software
+Trial. Each person may use Etiuda in full for fourteen days, once, from the
+first time they sign in without a licence, to see whether it suits them. One
+trial covers both programs. After that a licence is bought, or the software
 is removed.
 
-Updates. A licence carries the versions released in the twelve months after
-purchase, and the last of those stays in use without limit of time. Etiuda
-does not update itself.
+Paid time and updates. A licence carries every version released while it is
+paid for. Both programs work for another fourteen days after the paid time,
+so that a renewal has time to arrive, and then stop. The right to use Etiuda
+ends with those fourteen days. After a refund there are no such fourteen
+days: Etiuda Studio stops at the next check of the licence, and Etiuda Desk
+within thirty days. The work a person made stays theirs: own replies, edited
+replies and flags can still be saved as files from Etiuda Desk, and the
+drafts of the catalogs on that computer from Etiuda Studio. The work stays
+on the computer. Only open conversations and text not yet saved go: Etiuda
+Desk deletes them thirty days after it stops. After a renewal both programs
+work again. Etiuda does not update itself.
 
 Privacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's
 catalogs, its replies or its conversations with customers to us or to anyone
@@ -102,7 +110,8 @@ twelve months before the claim; lost profit, lost time and lost or damaged
 data are excluded. Liability for death or personal injury caused by our
 negligence, for fraud, and wherever the law forbids a limit, is unlimited.
 
-Termination. The licence ends whenever you remove the software. We may end
+Termination. The licence ends when the right to use Etiuda ends, as set out
+under Paid time and updates, or whenever you remove the software. We may end
 it if its terms are broken and not put right within thirty days of our
 asking, and the software is then removed from every device.
 

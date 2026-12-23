@@ -239,7 +239,7 @@ function world(K, o) {
     throw new Error("no fake answers " + url);
   };
   const service = K.core.makeService({ rules: W.RULES, roots: [ROOTK.pub], clock: () => clock.now, fetch, paddleTimeoutMs: 150 });
-  const env = Object.assign({ DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: HASHK,
+  const env = Object.assign({ DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: HASHK,
     STRIPE_WEBHOOK_SECRET: SECRET, STRIPE_API_KEY: API_KEY, STRIPE_VERSION: VERSION, STRIPE_PRICES: JSON.stringify(PRICES), STRIPE_MODE: "test", PAY_PROVIDERS: "stripe" }, opts.env || {});
   for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
   const w = { clock, db, stripe, env, service, AT: K.AT };

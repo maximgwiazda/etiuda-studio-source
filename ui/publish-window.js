@@ -4,7 +4,7 @@
    the window, stacks it and gives it its keys; this file draws it, reads its plan and presses. One a catalog, and always of the draft as
    it stands: after a publish it says that nothing is new, and the team loads the revision. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).publishing = function (core) {
-  const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, aiSet, cardById, cardOpen, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,
+  const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, aiSet, cardById, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,
     ctWent, ctWhy, ctxStub, edCatalog, edDay, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere, errOf, errText, esc, faultCopyBtn,
     faultSeen, findingLine, firstText, flush, flushFacts, flushTag, focusFinding, fullNameOf, handHeld, hhmm, knownName, langCode, langName, langSaid, langs, licenceSaid, listMissed, listedTook,
     loadProjects, namedIn, newerOut, newerShutSaid, notelessSaid, onDir, phraseHtml, onRelay, onScreen, openDir, paint, paintDiscs, paintEds, plBound, prInitials, prLater, prNothing, prOwedSaid, prRows, prStateOf,
@@ -29,6 +29,7 @@
     out: (n) => C(n, "One editor has unsaved changes. They are not published.", "{N} editors have unsaved changes. They are not published."),
     stop: (n) => C(n, "{N} stops publishing", "{N} stop publishing"),
     waits: (l, n) => C(n, "{LANG} is still missing in {N} reply", "{LANG} is still missing in {N} replies").split("{LANG}").join(l),
+    noGreeting: (l) => T("No greeting in {LANG}", { LANG: l }),
     led: (person) => T("led by {PERSON} ##publish", { PERSON: person }),
     sending: (n) => T("Sending rev {N}… ##publish", { N: n }),
     have: (a, b, n) => REV(C(b, "{A} of {N} computer has rev {REV}", "{A} of {N} computers have rev {REV}"), n).split("{A}").join(String(a)),
@@ -187,13 +188,14 @@
     const off = busy ? " disabled" : "", done = new Set(), r0 = g[0], lone = (r) => r.spot == null && (r.alone || !many.has(r.e));
     const heads = g.filter((r) => r.spot == null && !lone(r) && !done.has(r.e) && done.add(r.e)), several = heads.length + g.filter(lone).length > 1, timed = heads.length > 1;
     const at = (r) => (r.e.elsewhere ? "" : hhmm(r.e.at)), clock = (r) => '<span class="pb-t mono">' + esc(at(r)) + "</span>";
-    const back = (r, word) => btn("pr-undo", word, ' data-n="' + r.e.n + '"' + (r.e.print ? ' data-of="' + esc(r.e.print) + '"' : "") + (r.alone ? ' data-part="order"' : "") + (several ? ' aria-label="' + esc(T("Undo") + ": " + [r0.t, at(r)].filter(Boolean).join(", ")) + '"' : "") + off, "undo");
+    const named = (r) => !!chgBrings(r.e); /* its words say what they bring back, so no time stands in for them */
+    const back = (r, word) => btn("pr-undo", word, ' data-n="' + r.e.n + '"' + (r.e.print ? ' data-of="' + esc(r.e.print) + '"' : "") + (r.alone ? ' data-part="order"' : "") + (several ? ' aria-label="' + esc((named(r) ? word : T("Undo")) + ": " + [r0.t, at(r)].filter(Boolean).join(", ")) + '"' : "") + off, "undo");
     const lines = g.map((r) => {
       const side = r.spot == null ? (lone(r) ? clock(r) + back(r, r.alone ? T("Undo") : prUndoWords(r.e)) : "") : r.off ? '<span class="pb-t">' + esc(T("undone")) + "</span>" : btn("pr-spot", T("Undo here"), ' data-n="' + r.e.n + '" data-i="' + r.spot + '"' + off);
       return '<div class="pb-w' + (r.off ? " off" : "") + '">' + (r.what ? '<span class="pb-k">' + esc(r.what) + "</span>" : "") + '<div class="pb-x">' + runOut(r.run) + "</div>" + side + "</div>";
     }).join("");
     return '<li class="pb-c" data-ctx="change" data-n="' + r0.e.n + '"><div class="pb-ct"><b>' + esc(r0.t || (g[1] && g[1].t) || T("Other changes")) + '</b>'
-      + (heads.length ? (timed ? "" : clock(heads[0])) + '<span class="pb-u">' + heads.map((r) => back(r, timed && at(r) ? at(r) : prUndoWords(r.e))).join("") + "</span>" : "") + "</div>" + lines + (w.roll && g.some((r) => r.e.n === w.roll.n) ? undoRestoreHtml(w.roll) : "") + "</li>";
+      + (heads.length ? (timed ? "" : clock(heads[0])) + '<span class="pb-u">' + heads.map((r) => back(r, timed && at(r) && !named(r) ? at(r) : prUndoWords(r.e))).join("") + "</span>" : "") + "</div>" + lines + (w.roll && g.some((r) => r.e.n === w.roll.n) ? undoRestoreHtml(w.roll) : "") + "</li>";
   }
   function groupHtml(w, k, head, rows, busy, many) {
     const gs = [];
@@ -249,6 +251,7 @@
     const drafted = aiSet() ? aiDrafts().length : 0, one = (said, side) => row("one", esc(said), "", side == null ? "" : '<span class="pb-t' + (side.mono ? " mono" : "") + '">' + esc(side.said) + "</span>");
     const also = deadOf(p) ? "" : [one(T("Languages"), { said: (p.langs || []).map((c, i) => (i ? langSaid : langName)(c)).join(", ") })]
       .concat(waits.map((a) => one(a.cards == null ? T("Awaiting its {LANG} text.", { LANG: langName(a.lang) }) : W.waits(langSaid(a.lang), a.cards | 0))),
+        (p.noGreeting || []).map((c) => row("one", esc(W.noGreeting(langSaid(c))), "", btn("pb-open", T("Open"), ' data-sec="variables" data-id="GREET" data-l="' + esc(c) + '"'))),
         drafted ? [one(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted }))] : [],
         sg.opens || on("sign") ? [] : [row("one", esc(T("The revision goes out unsigned")), restore ? esc(T("Sign in again to restore signing")) : "")],
         [one(T("File name"), { said: p.fileName, mono: true })]).join("");
@@ -609,7 +612,10 @@
     "pb-open": async (el) => {
       const at = (a) => el.getAttribute("data-" + a) || "", id = at("id"), sec = at("sec"), l = at("l"), f = at("fld");
       if (sec === "intents" || sec === "categories") return edJumpTag(id, sec, f, l);
-      if (sec === "variables" && id) return vnOpen(id);
+      if (sec === "variables" && id) {
+        if (l && langs().indexOf(l) >= 0) S.lang = l;
+        return vnOpen(id);
+      }
       if (sec !== "cards" || !cardById(id)) return ACTS.jump(el);
       if (l && langs().indexOf(l) >= 0) S.lang = l;
       await cardOpen(id);

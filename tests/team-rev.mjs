@@ -20,7 +20,7 @@
  *
  * Invented teams, keys and catalogs only.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -559,7 +559,7 @@ async function loadShellHelper(ud) {
   };
 
   const cp = {
-    execFileSync: () => "", execSync: () => "",
+    execFileSync: quietSync, execSync: () => "",
     spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => ({ on() {}, unref() {} }), spawn: () => ({ on() {}, unref() {} }),
     fork: () => ({ on() {}, unref() {} })

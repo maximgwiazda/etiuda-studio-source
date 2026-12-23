@@ -1,4 +1,4 @@
--- THE UNDO OF migrations/0061_computers.sql, kept outside migrations/ so no deploy applies it; run by hand only, with COMPUTER_KEYS unset and only
+-- THE UNDO OF migrations/0061_computers.sql, kept outside migrations/ so no deploy applies it; run by hand only, with COMPUTER_KEYS "off" and only
 -- once the Worker from before it is deployed again, which reads none of this. Each Studio works on under its leader's key alone, as before it, and
 -- signs in once more when the migration is applied again. The keys registered stay, each once.
 DROP TRIGGER computers_key_gone;

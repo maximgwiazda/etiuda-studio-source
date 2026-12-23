@@ -38,6 +38,9 @@
  *   mp16 the shell's own sign-in on a managed computer that is not shared: a sign-in ended from elsewhere holds nobody, so another
  *        account signs in, held still to the tenant and to a work account; signed in, lapsed, its licence ended or the service not reached,
  *        another account is refused "signin-other" as before
+ *   mp17 a policy that could not be read is not no policy: a key not there, a refused read and a slow one told apart and a later
+ *        failure keeping the last reading, Polish letters whole; meanwhile no sign-in, renewal, AI ask, Buy or act a managed computer
+ *        refuses goes on, each press reads again and says so, and the first reading lifts it
  *   mp13 each guard red under its plant, planted in memory (the plant:mp-* marks), nothing on disk changed
  */
 import "./reg-stand-on.mjs";
@@ -51,6 +54,7 @@ import { loadPage } from "./page-stand-in.mjs";
 import { textHolder } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
 import { dropEntry } from "./cache-drop.mjs";
+import { aiShellSection } from "./ai-shell-section.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -349,6 +353,7 @@ async function shellOn(policyText, state, mainText) {
   /* The wire is loaded afresh with each shell, so what it sends is this shell's `sent`. */
   dropEntry(path.join(ROOT, "src", "wire.cjs"));
   let reads = 0;
+  const policyNow = () => (typeof policyText === "function" ? policyText() : policyText);
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (/studio-thread\.cjs$/.test(req)) return { call: () => Promise.resolve({}) };
@@ -356,7 +361,7 @@ async function shellOn(policyText, state, mainText) {
        fetched loads its shell. */
     if (/engine[\\/]pinned[\\/]shell[\\/]/.test(req)) return new Proxy({}, { get: (t, k) => (k === "APP_IDS" ? {} : k === "windowsProxySwitches" ? () => [] : () => undefined) });
     /* The policy's one read, stood in: the real key is never asked here. */
-    if (/ai-policy\.cjs$/.test(req)) return { aiPolicyText: () => { reads++; return policyText; } };
+    if (/ai-policy\.cjs$/.test(req)) return { aiPolicyText: () => { reads++; return policyNow(); }, aiPolicyLook: (done) => { reads++; done(policyNow()); } };
     return load.apply(this, arguments);
   };
   try {
@@ -664,7 +669,7 @@ async function heldHolds(mainText) {
       };
       const shared = (values || []).some((v) => v[0] === "SharedComputer");
       const stands = { Date: { now: () => NOW }, SIGNIN_PREVIEW_ASKED: false, signInRun: null, signInLoop: null, signInOpened: "", refusal: async () => ({ refuse: (w) => new Error(String(w)) }),
-        licenceClient: async () => Object.assign({}, C, { providerOf: () => p }), licenceSaid: (w) => w, signInIo: async () => io, readServiceState: () => st,
+        licenceClient: async () => Object.assign({}, C, { providerOf: () => p }), policyKnown: async () => {}, licenceSaid: (w) => w, signInIo: async () => io, readServiceState: () => st,
         /* The profile, the kept work and this computer's own key, none of them this part's subject. */
         app: { getPath: () => "" }, keyNone: async () => false, Kept: { lastOf: () => "" }, computerFor: async () => ({ open: computerOpen, doc: {} }), computerKeep: async () => {}, signInKeyFor: async () => null,
         writeServiceState: () => {}, managedHere: () => true, sharedHere: () => shared, signInLanding: () => "",
@@ -691,6 +696,107 @@ async function heldHolds(mainText) {
   const o = await heldHolds(TEXT.main);
   check(all(o), "mp16 a managed computer that is not shared lets another account in once the sign-in here has ended from elsewhere, still held to the tenant"
     + " and to a work account; signed in, lapsed, its licence ended or the service not reached, another account is refused: " + parts(o));
+}
+
+/* ---- mp17, a policy that could not be read ------------------------------------------------------------------------------- */
+const UNREAD_SAID = "The organisation's settings could not be read just now. Etiuda Studio will try again.";
+/** src/ai-policy.cjs itself, on a stand for the reg tool: `reg(file)` writes the export or returns the failure it throws. */
+function readerOver(reg) {
+  const file = path.join(ROOT, "src", "ai-policy.cjs"), load = Module._load, was = Object.getOwnPropertyDescriptor(process, "platform");
+  const places = [];
+  const run = (argv) => { if (argv[0] !== "export") return Object.assign(new Error("not an export"), { status: 1 }); places.push(argv[2]); return reg(argv[2]); };
+  const stand = {
+    execFileSync: (tool, argv) => { const failed = run(argv); if (failed) throw failed; },
+    execFile: (tool, argv, opt, cb) => { const failed = run(argv); cb(failed ? Object.assign(failed, { code: failed.status }) : null); },
+  };
+  const m = new Module(file, null);
+  m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
+  Module._load = function (req) { return req === "node:child_process" ? stand : load.apply(this, arguments); };
+  try { m._compile(fs.readFileSync(file, "utf8"), file); } finally { Module._load = load; }
+  const asWindows = (f) => { Object.defineProperty(process, "platform", { value: "win32" }); try { return f(); } finally { Object.defineProperty(process, "platform", was); } };
+  return { text: () => asWindows(() => m.exports.aiPolicyText()),
+    look: () => asWindows(() => { let got; if (m.exports.aiPolicyLook) m.exports.aiPolicyLook((t) => { got = t; }); return got; }),
+    gone: () => places.length > 0 && places.every((f) => !fs.existsSync(f) && !fs.existsSync(path.dirname(f))) };
+}
+function exportedHolds() {
+  const contact = "Zespół IT, pokój Łódź", doc = "Windows Registry Editor Version 5.00\r\n\r\n[" + KEY + "]\r\n\"Managed\"=dword:00000001\r\n\"SupportContact\"=\"" + contact + "\"\r\n\r\n";
+  let mode = "missing";
+  const fail = (status, code) => Object.assign(new Error(mode), { status, code });
+  const r = readerOver((file) => {
+    if (mode === "missing") return fail(1);
+    if (mode === "refused") return fail(null, "EPERM");
+    if (mode === "slow") return fail(null, "ETIMEDOUT");
+    fs.writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(doc, "utf16le")]));
+    return null;
+  });
+  const missing = r.text(), missingLook = r.look();
+  const unread = (how) => { mode = how; const fresh = readerOver(() => fail(null, "EPERM")); return fresh.text() === null && fresh.look() === null; };
+  const refused = unread("refused"), slow = unread("slow");
+  mode = "good";
+  const read = MP.managedPolicyFrom(r.text());
+  mode = "slow";
+  const held = MP.managedPolicyFrom(r.text());
+  mode = "missing";
+  return { missing: missing === "" && missingLook === "", unread: refused && slow, whole: read.managed === true && read.contact === contact,
+    held: held.managed === true && held.contact === contact, later: r.text() === "", gone: r.gone() };
+}
+async function unreadShellHolds(mainText) {
+  let policyText = null;
+  const s = await shellOn(() => policyText, OWNER_STATE, mainText);
+  const soon = (p) => Promise.race([p, new Promise((done) => { const t = setTimeout(() => done(null), 3000); if (t.unref) t.unref(); })]);
+  const said = (r) => !!r && r.error === UNREAD_SAID;
+  const lic = await s.ask("studio:licence");
+  const free = await s.ask("studio:licence-people-act", "release", ["b".repeat(64)], "ab".repeat(16));
+  const signin = await soon(s.ask("studio:licence-signin", "microsoft"));
+  const sentUnread = s.sent.length;
+  /* The same shell once the key answers. */
+  policyText = regText(MANAGED);
+  const after = await s.ask("studio:licence-people-act", "release", ["b".repeat(64)], "ab".repeat(16));
+  const licAfter = await s.ask("studio:licence");
+  return {
+    page: !!lic && lic.error === null && !("policy" in lic) && lic.signinOwner === false && lic.buy === null,
+    signin: said(signin), release: said(free),
+    nothingSent: sentUnread === 0,
+    lifted: !!after && after.error === LOCKED && !!licAfter && !!licAfter.policy && licAfter.policy.managed === true,
+  };
+}
+/** The AI section of shell/main.js: its channels are not reached through a signed-out shell. */
+async function aiHolds() {
+  const box = aiShellSection({ root: RUN, scratch: RUN, chosen: {}, Studio: {}, policyFn: () => null });
+  const ai = await box.handlers["studio:ai-settings"](), test = await box.handlers["studio:ai-test"]();
+  return { ai: ai.ready === false && !!ai.said[0] && ai.said[0].said.frame === UNREAD_SAID && test.error === UNREAD_SAID && box.sent.length === 0 };
+}
+/** shell/main.js signInIo's token request, which is every renewal's and every sign-in's way to the provider. */
+async function providerWaitsHolds(mainText) {
+  const at = mainText.indexOf("\nasync function signInIo("), end = mainText.indexOf("\n}\n", at);
+  if (at < 0 || end < 0) return { sliced: false };
+  let waits = true, asked = 0;
+  const signInIo = new Function("licenceClient", "wire", "vault", "signInLinkTo", "openSignInPage", "signInPage", "SIGNIN_TRACE_ASKED", "policyWaits",
+    mainText.slice(at, end + 3) + "\nreturn signInIo;")(async () => C, { identityRequest: async () => { asked++; return "answered"; } }, {}, () => {}, () => {}, () => "", false, () => waits);
+  const io = await signInIo(null);
+  const first = await io.tokenAsk("https://provider.invalid/token", "x").then(() => "asked", () => "not reached");
+  const none = asked === 0;
+  waits = false;
+  return { sliced: true, held: first === "not reached" && none, read: (await io.tokenAsk("https://provider.invalid/token", "x")) === "answered" && asked === 1 };
+}
+/** What the first reading takes up, called from a timer: a throw inside it must not leave it, since it would end the process. */
+async function arrivalHolds(mainText) {
+  const at = mainText.indexOf("\nfunction policyArrived("), end = mainText.indexOf("\n}\n", at), line = mainText.indexOf("\n", at + 1);
+  if (at < 0) return { sliced: false };
+  const text = mainText.slice(at, mainText[line - 1] === "}" ? line : end + 3);
+  let told = 0, said = 0;
+  const arrived = new Function("noUpdateRead", "licenceSignal", "leadStoreLook", "replaceGoes", "process", text + "\nreturn policyArrived;")(
+    null, () => { told++; }, () => { throw new Error("no store here"); }, () => {}, { stderr: { write: () => { said++; } } });
+  let threw = false;
+  try { arrived(); } catch { threw = true; }
+  await new Promise((done) => setTimeout(done, 0));
+  return { kept: !threw && told === 1 && said === 1 };
+}
+{
+  let o = null;
+  try { o = Object.assign(exportedHolds(), await unreadShellHolds(), await aiHolds(), await providerWaitsHolds(TEXT.main), await arrivalHolds(TEXT.main)); } catch (e) { o = { threw: String(e && e.message).slice(0, 120) }; }
+  check(all(o), "mp17 a policy that could not be read is not no policy: not there, refused and slow told apart, Polish letters whole; until it is read no"
+    + " sign-in, renewal, AI ask or managed act goes on and a press says why; the first reading lifts it: " + parts(o));
 }
 
 /* ---- mp13, each guard red under its plant --------------------------------------------------------------------------------- */

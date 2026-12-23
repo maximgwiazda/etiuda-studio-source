@@ -821,8 +821,6 @@
       "brakuje części treści ({LANG}): „{SAYS}”. Wymagany jest tylko język główny, więc katalog można opublikować w tej postaci.",
     "the engine reports a language awaiting text under a name this draft does not declare: {LINE}":
       "silnik zgłasza język oczekujący na tekst pod nazwą, której ten szkic nie deklaruje: {LINE}",
-    "the engine could not be asked which of its findings the absence of {LANG} causes, because the test catalog added findings of its own: {N} (the first: {FIRST}). So all of them stand as errors":
-      "nie dało się ustalić, które ustalenia silnika wynikają z braku języka {LANG}, bo katalog testowy dodał własne: {N} (pierwsze: {FIRST}). Dlatego wszystkie pozostają błędami",
     "Read as {ENC}. Check that the accented letters are right.":
       "Odczytano jako {ENC}. Należy sprawdzić, czy litery ze znakami diakrytycznymi są poprawne.",
     "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them":
@@ -1056,7 +1054,7 @@
     "Steps without Alternatives do nothing: the blocks split only when the reply has Alternatives":
       "Kroki bez Wariantów niczego nie zmieniają: bloki dzielą się tylko wtedy, gdy odpowiedź ma Warianty",
     "the {PRIMARY} text has blocks: {BASE}, and the {LANG} text: {N}. Copies at the same place will not match":
-      "bloki w treści w języku {PRIMARY}: {BASE}, a w języku {LANG}: {N}. Kopie na tych samych miejscach nie będą sobie odpowiadać",
+      "bloki w\u00a0treści ({PRIMARY}): {BASE}, a\u00a0w\u00a0treści ({LANG}): {N}. Kopie na tych samych miejscach nie będą sobie odpowiadać",
     "the team list has the same entry twice: \"{W}\"":
       "lista zespołu zawiera ten sam wpis dwa razy: \u201E{W}\u201D",
     "the scenarios' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones":
@@ -2002,9 +2000,8 @@
     /* The five a person meets when they declare a language (board 579). The removal puts its
        counts behind a colon as a bare statement of quantity, which is the second of the three
        shapes above; nothing in it takes a finite verb after a count. */
-    "{CODE} is not a language code: a code is two or three letters, as en and pl are":
-      "{CODE} nie jest kodem języka: kod to dwie albo trzy litery, takie jak en i pl",
-    "this catalog already declares {CODE}": "ten katalog ma już język {CODE}",
+    "A language code is two or three letters.": "Kod języka ma dwie lub trzy litery.",
+    "The catalog already has this language.": "Ten język już jest w\u00a0katalogu.",
     "a catalog speaks at least one language, and none was declared":
       "katalog musi mieć co najmniej jeden język, a nie podano żadnego",
     "{CODE} is the only language this catalog declares, and a catalog speaks at least one":
@@ -2251,6 +2248,8 @@
 
     /* Something is still in use. The Polish takes the bare number behind a colon, because "są na niej 2 odpowiedzi" would need the count's own verb forms. */
     "Move or delete its replies first: {N}.": "Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0{N}.",
+    "Move or delete its replies first: {N}, retired: {M}.": "Najpierw należy przenieść albo usunąć jej odpowiedzi:\u00a0{N}, wycofane:\u00a0{M}.",
+    "Move or delete its retired replies first: {M}.": "Najpierw należy przenieść albo usunąć jej wycofane odpowiedzi:\u00a0{M}.",
     "The category “{TAG}” holds {CARDS}. Move or delete them first.":
       "W kategorii „{TAG}” są jeszcze odpowiedzi: {N}. Najpierw należy je przenieść albo usunąć.",
     "The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.":
@@ -3146,6 +3145,11 @@
     "Something is missing": "Czegoś brakuje",
     "Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}.": "Nazwa sytuacji na liście. Wypełnia {SCENARIO_NOMINATIVE}.",
     "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.": "Czyta się po słowach „pomoc z”. Wypełnia {SCENARIO_INSTRUMENTAL}.",
+    "It fills {SCENARIO_INSTRUMENTAL}.": "Wypełnia {SCENARIO_INSTRUMENTAL}.",
+    "No greeting in {LANG}": "Brak powitania: {LANG}",
+    "Retired replies left out: {N}.": "Pominięto wycofane odpowiedzi: {N}.",
+    "Only retired replies are selected, and these are not exported.": "Wybrano tylko wycofane odpowiedzi, a\u00a0te nie są eksportowane.",
+    "Commitments are found only in English and Polish texts. In other languages, they are marked by hand.": "Zobowiązania są wykrywane tylko w\u00a0tekstach po angielsku i\u00a0po polsku. W\u00a0innych językach oznacza się je ręcznie.",
     "What was done, for an internal comment. It fills {ACTION}.": "Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
 
     /* NEXT REPLIES (ui/next-replies.js), the designer's words. */
@@ -3659,6 +3663,10 @@
     "Restore {N} categories": "Przywróć kategorie ({N})",
     "Restore {N} scenarios": "Przywróć sytuacje ({N})",
     "Undo the whole change": "Cofnij całą zmianę",
+    "Bring back {LANG}": "Przywróć język {LANG}",
+    "Greetings": "Powitania",
+    "Words that search skips": "Słowa pomijane w\u00a0wyszukiwaniu",
+    "{LANG} becomes the primary language.": "Językiem głównym będzie {LANG}.",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
     "Undone: {LINE}": "Cofnięto: {LINE}",
@@ -4053,6 +4061,7 @@
     "Only the account already signed in can sign in again on this computer, and that was another account, so nothing was changed.":
       "Na tym komputerze może zalogować się ponownie tylko konto, które jest już zalogowane, a wybrano inne, więc nic nie zmieniono.",
     "Set by the organisation's IT department, so it cannot be changed here.": "Ustawione przez dział IT organizacji, więc nie można tego tutaj zmienić.",
+    "The organisation's settings could not be read just now. Etiuda Studio will try again.": "Nie udało się teraz odczytać ustawień organizacji. Etiuda Studio spróbuje ponownie.",
     /* The sign-in preview (shell/main.js signInOffer): the copywriter's two lines, the first in its two sentences, the shell's
        refusal the second. */
     "Preview only.": "Tylko podgląd.",
@@ -4671,6 +4680,8 @@
     "co-administrator since {DATE}": "współadministrator od {DATE}",
     "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
     "Remove co-administrator": "Usuń współadministratora",
+    "Co-administrator addresses added by {PERSON} and not yet used to sign in were removed too:\u00a0{N}.": "Usunięto też dodane przez tę osobę adresy współadministratorów, którymi nikt się jeszcze nie zalogował:\u00a0{N}.",
+    "Co-administrators added by {PERSON} who still administer the licence:\u00a0{N}.": "Współadministratorzy dodani przez tę osobę, którzy nadal zarządzają licencją:\u00a0{N}.",
     "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
     /* A licence whose owner was erased: the designer's words. */
     "This licence has no owner": "Licencja nie ma właściciela",
@@ -4883,6 +4894,7 @@
     "Transfer ownership": "Przenieś własność",
     "Make team leader": "Ustanów liderem zespołu",
     "Remove as team leader": "Odbierz rolę lidera zespołu",
+    "{PERSON}'s access as team leader ends at once. Until a new team leader is chosen, this leader's catalogs get no new revisions and nobody can join. Members keep the catalogs they have and can go on sharing with each other for up to 75 days.": "Dostęp tej osoby jako lidera zespołu kończy się od razu. Dopóki nie zostanie wybrany nowy lider, jej katalogi nie dostają nowych wersji i nikt nie może dołączyć. Członkowie zachowują katalogi, które mają, i mogą dzielić się odpowiedziami jeszcze najwyżej przez 75 dni.",
     "This makes {PERSON} a team leader.": "Ta osoba otrzyma rolę lidera zespołu.",
     "On this team, not a team leader yet": "W tym zespole, bez roli lidera",
     "Not a team leader yet": "Bez roli lidera",

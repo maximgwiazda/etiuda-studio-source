@@ -278,7 +278,7 @@ function paddleWorld() {
     throw new Error("no fake answers " + url);
   };
   const service = K.core.makeService({ rules: W.RULES, roots: [ROOTK.pub], clock: () => clock.now, fetch, paddleTimeoutMs: 150 });
-  const env = { DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: HASHK,
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: HASHK,
     PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]), PADDLE_WEBHOOK_SECRET: P_SECRET, PADDLE_API_KEY: P_KEY,
     PADDLE_ENV: "sandbox", PADDLE_PRICES: JSON.stringify(P_PRICES), PAY_PROVIDERS: "paddle" };
   const w = { clock, db, paddle };

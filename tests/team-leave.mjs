@@ -30,7 +30,7 @@
  * tlpl   a catalog pointed at outside the projects folder and sealed to the team lets the team go with B, by the thread and through the shell
  * tlP    plants proved in a scratch copy
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import "./scrypt-once.mjs";
 import { licensedOpts } from "./licensed.mjs";
 const LIC = await licensedOpts();
@@ -247,7 +247,7 @@ async function loadShell(ud, thread, more) {
     net: { fetch: () => Promise.reject(new Error("network forbidden")) },
   };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }), execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }), execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", STUDIO_KEY_PASSPHRASE: PASS,
     STUDIO_PROJECTS: path.join(ud, "projects"), STUDIO_SIGNING_KEY: path.join(ud, Sign.KEY_FILE), STUDIO_TEST_RELAY_SYNC: "none",
     /* The relay counts as holding what a press writes; tl7, whose refusal is the wait running out, turns it off. */

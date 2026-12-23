@@ -46,7 +46,7 @@
  *   pr24 what is typed while a removed catalog goes to the Recycle Bin is saved before the window closes
  *   pr23 a Catalogs filter with nothing to show says so, with a way back, and draws no column heads
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -242,7 +242,7 @@ async function shell() {
   };
   const thread = { call: () => Promise.resolve({}) };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: (f, a, o, cb) => { const done = [a, o, cb].find((x) => typeof x === "function"); if (done) done(null, "", ""); return quiet; },
     spawn: () => quiet, exec: (c, o, cb) => { const done = [o, cb].find((x) => typeof x === "function"); if (done) done(null, "", ""); return quiet; },
     fork: () => quiet };

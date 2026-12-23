@@ -105,7 +105,7 @@ async function loadShellProxy(name, opts) {
       const key = Array.isArray(argv) ? String(argv[1] || "") : "";
       /* The licence line's shell reads its policy key once as it loads (src/ai-policy.cjs), through this same stand-in. It is
          counted apart, so that regCalls stays what the proxy reader asked; where the shell has no such read the list is empty. */
-      if (key === POLICY_KEY) { policyCalls.push([file, argv]); return QUIET; }
+      if (key === POLICY_KEY) { policyCalls.push([file, argv]); if (argv[0] === "export") throw Object.assign(new Error("no such key"), { status: 1 }); return QUIET; }
       regCalls.push([file, argv]);
       if (key === CONN_KEY || key === MACHINE_CONN_KEY) return QUIET_CONN;
       return QUIET;

@@ -7,7 +7,7 @@
  * Runs in bare node with Electron stand-ins.
  * British English, no em or en dashes.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -121,7 +121,7 @@ function loadWaitingShell(ud, projectsDir) {
   };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const cp = {
-    execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+    execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet,
   };
   const env = {

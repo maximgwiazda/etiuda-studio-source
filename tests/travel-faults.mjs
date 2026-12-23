@@ -33,7 +33,7 @@
  *
  * Throwaway keys and invented names only; no window, no network, no registry. Lab folders are made under scratch/ and left there.
  */
-import "./reg-stand-on.mjs";
+import { scriptedSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -254,7 +254,7 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
     } },
   };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: (file, args) => (/reg\.exe$/i.test(String(file)) && Array.isArray(args) && args[1] === "HKLM\\SOFTWARE\\Policies\\Etiuda" ? String(policyText || "") : ""), execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: scriptedSync(policyText), execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", XDG_CURRENT_DESKTOP: "GNOME" }, env0);
   Object.assign(env, await seatEnv(ud, true, env0, grantKit.ROOT.privateKey), env0);

@@ -215,7 +215,7 @@ function world(K, o) {
     throw new Error("no fake answers " + url);
   };
   const service = K.core.makeService({ rules: W.RULES, roots: [ROOTK.pub], clock: () => clock.now, fetch, paddleTimeoutMs: 150 });
-  const env = Object.assign({ DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation()), HASH_KEY: HASHK,
+  const env = Object.assign({ DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(delegation()), HASH_KEY: HASHK,
     PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]), PADDLE_WEBHOOK_SECRET: SECRET, PADDLE_API_KEY: API_KEY,
     PADDLE_ENV: "sandbox", PADDLE_PRICES: JSON.stringify(PRICES), PAY_PROVIDERS: "paddle" }, opts.env || {});
   const w = { clock, db, paddle, env, service, AT: K.AT };
@@ -933,7 +933,7 @@ async function legs(K, ck) {
      subtracted; one still inside its paid time is left. */
   await leg("P90", async () => {
     const paidNamed = day => Date.parse(day + "T00:00:00Z") + DAY - 1;
-    const monthDay = "2026-12-14", monthEnd = paidNamed(monthDay);
+    const monthDay = "2026-12-14", monthEnd = paidNamed(monthDay) + GRACE, subEnd = Date.parse(monthDay + "T00:00:00Z") + GRACE;
     const copy = "(SELECT paid_until FROM licences WHERE id = ";
     const settle = "UPDATE pay_subs SET seats = 0, updated_at = ";
     const attach = async (w, code, o) => {
@@ -958,15 +958,15 @@ async function legs(K, ck) {
       return { annual, made, row, raised: w.licence(lic.id), held: w.outcome(e) };
     };
     const on = await releaseOnto(monthDay, monthDay);
-    ck(on.held === "held:unknown-code" && on.row.paid_until === monthEnd && on.raised.paid_until === on.annual && on.annual !== monthEnd
-      && on.made.sql.indexOf(copy) < 0 && on.made.sql.indexOf(String(monthEnd)) > 0 && on.made.sql.indexOf(settle) < 0,
-      "P90a a held monthly subscription released onto an annual licence with --paid-until and --pay-period-end of the same day records that day's end, not the licence's, and no renewal settle is printed: "
-      + JSON.stringify({ held: on.held, sub: on.row.paid_until, want: monthEnd, licence: on.raised.paid_until, copied: on.made.sql.indexOf(copy) >= 0 }));
+    ck(on.held === "held:unknown-code" && on.row.paid_until === subEnd && on.raised.paid_until === on.annual && on.annual !== monthEnd
+      && on.made.sql.indexOf(copy) < 0 && on.made.sql.indexOf(String(subEnd)) > 0 && on.made.sql.indexOf(settle) < 0,
+      "P90a a held monthly subscription released onto an annual licence with --paid-until and --pay-period-end of the same day records that day and the days of grace, not the licence's, and no renewal settle is printed: "
+      + JSON.stringify({ held: on.held, sub: on.row.paid_until, want: subEnd, licence: on.raised.paid_until, copied: on.made.sql.indexOf(copy) >= 0 }));
     const off = await releaseOnto(null, monthDay);
-    ck(off.row.paid_until === monthEnd && off.raised.paid_until === off.annual && off.annual !== monthEnd
+    ck(off.row.paid_until === subEnd && off.raised.paid_until === off.annual && off.annual !== monthEnd
       && off.made.sql.indexOf(copy) < 0 && off.made.sql.indexOf(settle) < 0,
-      "P90b control: with --pay-period-end and no --paid-until the released subscription's paid end is that day's end, the licence's dates are left as they were, and the licence's end is copied nowhere: "
-      + JSON.stringify({ sub: off.row.paid_until, want: monthEnd, licence: off.raised.paid_until, annual: off.annual }));
+      "P90b control: with --pay-period-end and no --paid-until the released subscription's paid end is that day and the days of grace, the licence's dates are left as they were, and the licence's end is copied nowhere: "
+      + JSON.stringify({ sub: off.row.paid_until, want: subEnd, licence: off.raised.paid_until, annual: off.annual }));
     const wFresh = world(K);
     const c = await signin(wFresh, "p90-fresh", "acme.example");
     const freshSub = subscription(wFresh, UNHELD_CODE, [[PRICE.deskMonth, 2]]);
@@ -975,8 +975,8 @@ async function legs(K, ck) {
     const freshPerson = (wFresh.db.raw.prepare("SELECT person FROM persons WHERE code = ?").get(c.me) || {}).person;
     const fresh = (freshPerson && wFresh.paidOf(freshPerson)[0]) || {};
     const freshRow = wFresh.db.raw.prepare("SELECT paid_until FROM pay_subs WHERE sub = ?").get(freshSub.id) || {};
-    ck(fresh.paid_until === monthEnd && freshRow.paid_until === fresh.paid_until,
-      "P90c a fresh licence made by the same release carries that same paid end, on the licence and on the subscription: "
+    ck(fresh.paid_until === monthEnd && freshRow.paid_until === subEnd,
+      "P90c a fresh licence made by the same release carries that same day and the days of grace, on the licence to the day's end and on the subscription from its start: "
       + JSON.stringify({ licence: fresh.paid_until, sub: freshRow.paid_until, want: monthEnd }));
     const passed = async (name, ends) => {
       const w = world(K);
@@ -1055,9 +1055,9 @@ async function legs(K, ck) {
       return { made, annual, first, after: row(), outcome: w.outcome(ev), licence: w.licence(lic.id), seatsBefore };
     };
     const named = await inPeriod(monthDay);
-    ck(named.first.paid_until === monthEnd && named.licence.paid_until === named.annual && named.annual !== monthEnd && named.made.sql.indexOf(copy) < 0,
-      "P90g --pay-period-end records that day's end as the subscription's paid end and leaves the licence's dates alone: "
-      + JSON.stringify({ sub: named.first.paid_until, want: monthEnd, licence: named.licence.paid_until, annual: named.annual, copied: named.made.sql.indexOf(copy) >= 0 }));
+    ck(named.first.paid_until === subEnd && named.licence.paid_until === named.annual && named.annual !== monthEnd && named.made.sql.indexOf(copy) < 0,
+      "P90g --pay-period-end records that day and the days of grace as the subscription's paid end and leaves the licence's dates alone: "
+      + JSON.stringify({ sub: named.first.paid_until, want: subEnd, licence: named.licence.paid_until, annual: named.annual, copied: named.made.sql.indexOf(copy) >= 0 }));
     ck(named.outcome === "applied" && named.after.seats === 5 && named.licence.seats === named.seatsBefore + 1,
       "P90h one more desk added inside the attached subscription's period is applied: the subscription then holds 1 lead and 4 desks, and a notice is no earlier than the paid end it was attached with: "
       + JSON.stringify({ outcome: named.outcome, before: [named.first.lead_seats, named.first.seats], after: [named.after.lead_seats, named.after.seats], licence: [named.seatsBefore, named.licence.seats] }));

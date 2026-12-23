@@ -134,11 +134,11 @@ async function main(argv) {
      this build can be pinned to. */
   const broken = await plant(projects, "c-broken", pile("broken", 54, 12, []),
     "broken-catalog", "Travel desk", (c) => { c.cards[2].title.en = ""; });
-  /* The one-language shape, which is what a vendor export is: the Polish columns dropped at the
-     importer's door, so the draft declares en alone. Its quick facts carry one line over the
-     lint's 100 characters, a warning and not an error. */
+  /* The Polish columns dropped at the importer's door and Polish declared by hand, so every reply
+     awaits it. Its quick facts carry one line over the lint's 100 characters, a warning and not an error. */
   const waiting = await plant(projects, "d-waiting", pile("waiting", 55, 12, []),
-    "waiting-catalog", "Pilot desk", (c) => { c.facts = "Ondrave plasule: " + "zubynt ".repeat(16); },
+    "waiting-catalog", "Pilot desk",
+    (c) => { c.facts = "Ondrave plasule: " + "zubynt ".repeat(16); c.langs.push({ code: "pl", label: "Polski" }); },
     { title_pl: null, body_pl: null });
 
   /* ONE KEY FOR BOTH DOORS (the test architect's read of first-key, condition 4): a screen with no key now makes one at its first

@@ -118,9 +118,10 @@
  *      another key or verb however it is built, a second listing, or anything else there that starts a program is claim
  *      12, and the same text in any other file is claim 3
  *  13  the FIFTH exception to claim 3 (board 992, the customer's own AI service): Studio's own src/ai-policy.cjs may start
- *      Windows' reg tool at its fixed system path, on Windows alone, for one read of HKLM\SOFTWARE\Policies\Etiuda's own
- *      values, and export the one function. Held as claim 12 holds its file; another key, a subkey, another verb, a second
- *      call or anything else there that starts a program is claim 13, and the same text in any other file is claim 3
+ *      Windows' reg tool at its fixed system path, on Windows alone, to export HKLM\SOFTWARE\Policies\Etiuda into a folder of
+ *      its own that it removes, in one form that waits and one that does not, and hand out the two. Held as claim 12 holds its
+ *      file; another key, verb or file written, another call or anything else there that starts a program is claim 13, and the
+ *      same text in any other file is claim 3
  *  14  THE ONE ADDRESS (board 992): a request to an AI service goes only to the endpoint the person or the policy configured
  *      for the service they chose, or that service's own published address where they named none. Held three ways. In
  *      src/customer-ai.mjs a vendor's address stands only on its own service's line of PROVIDERS, each line, the routes and
@@ -464,15 +465,26 @@ const PLANT_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bexecFile\b/, /\
   /\bnew\s+Function\b/, /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/];
 const POLICY_FILE = "src/ai-policy.cjs";
 const POLICY_STATEMENTS = [
-  'const { execFileSync } = require("node:child_process");',
+  'const { execFileSync, execFile } = require("node:child_process");',
+  'const fs = require("node:fs");',
+  'const os = require("node:os");',
+  'const path = require("node:path");',
+  'const { queryForm } = require("./managed-policy.cjs");',
   'const REG_TOOL = "C:\\\\Windows\\\\System32\\\\reg.exe";',
+  'const POLICY_KEY = "HKLM\\\\SOFTWARE\\\\Policies\\\\Etiuda";',
+  'const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-policy-"));',
+  'if (!failed) { try { now = queryForm(fs.readFileSync(at.file)); } catch { now = null; } }',
+  'try { fs.unlinkSync(at.file); } catch { /* none was written */ }',
+  'try { fs.rmdirSync(at.dir); } catch { /* none was made */ }',
   'function aiPolicyText() { if (process.platform !== "win32") return "";',
-  'return execFileSync(REG_TOOL, ["query", "HKLM\\\\SOFTWARE\\\\Policies\\\\Etiuda"], { windowsHide: true, timeout: 5000, encoding: "utf8", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });',
-  'module.exports = { aiPolicyText };',
+  'execFileSync(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], { windowsHide: true, timeout: 5000, stdio: "ignore" });',
+  'function aiPolicyLook(done) { if (process.platform !== "win32") { done(""); return; }',
+  'execFile(REG_TOOL, ["export", POLICY_KEY, at.file, "/y"], { windowsHide: true, timeout: 5000 }, (err) => done(kept(at, err)));',
+  'module.exports = { aiPolicyText, aiPolicyLook };',
 ];
-const POLICY_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bREG_TOOL\b/, /\brequire\s*\(/, /\bprocess\s*\.\s*platform\b/,
+const POLICY_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bexecFile\b/, /\bREG_TOOL\b/, /\bPOLICY_KEY\b/, /\brequire\s*\(/, /\bprocess\s*\.\s*platform\b/,
   /["'`](?:HK(?:CU|LM|U|CR|CC)|HKEY_[A-Z_]+):?\\\\/, /["'`](?:query|add|delete|export|import|copy|save|restore|load|unload|flags|compare)["'`]/i,
-  /["'`]\/(?:s|v|ve|f|t|d|se|z|reg:\d+)["'`]/i,
+  /["'`]\/(?:s|v|ve|f|t|d|se|y|z|reg:\d+)["'`]/i,
   /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/,
   /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/, /powershell|pwsh|cmd\.exe|dbus-send|reg\.exe/, /\bfs\b/];
 /* THE ONE ADDRESS (claim 14). In src/customer-ai.mjs, these word for word and once each: the services' lines (a vendor's
@@ -1402,15 +1414,15 @@ async function main() {
   const policyReal = policyFile ? policyFile.text : "";
   const policySaid = exceptionProblems(policyReal, POLICY_STATEMENTS, POLICY_ELSEWHERE);
   check(!!policyFile && scan([{ rel: POLICY_FILE, text: policyReal }]).length === 0 && byClaim(13).length === 0,
-    "13a the shipped " + POLICY_FILE + " is in the package and holds the exception's exact shape: the one require of child_process"
-    + " naming execFileSync, the reg tool's fixed path, Windows alone as the function's first statement, the one read of the"
-    + " policy key and the one export" + (policyFile ? "" : " (NOT FOUND)") + (policySaid.length ? " (problems: " + policySaid.join("; ") + ")" : ""));
+    "13a the shipped " + POLICY_FILE + " is in the package and holds the exception's exact shape: the one require of child_process,"
+    + " the reg tool's fixed path, Windows alone as each function's first statement, the two exports of the policy key into a"
+    + " folder of its own and the two functions" + (policyFile ? "" : " (NOT FOUND)") + (policySaid.length ? " (problems: " + policySaid.join("; ") + ")" : ""));
   const widenedPolicy = (id, why, edit) => {
     const text = edit(policyReal), got = scan([{ rel: POLICY_FILE, text }]).join();
     check(!!policyFile && text !== policyReal && got === "13 " + POLICY_FILE, id + " " + why + " is claim 13: " + (got || "found clean"));
   };
-  widenedPolicy("13b", "the export verb, which writes a file", t => t.replace('["query", "HKLM', '["export", "HKLM'));
-  widenedPolicy("13c", "the subkeys asked too", t => t.replace('Policies\\\\Etiuda"]', 'Policies\\\\Etiuda", "/s"]'));
+  widenedPolicy("13b", "another verb", t => t.replace('["export", POLICY_KEY', '["save", POLICY_KEY'));
+  widenedPolicy("13c", "a second file written", t => t.replace("module.exports", 'fs.writeFileSync("x", "");\nmodule.exports'));
   widenedPolicy("13d", "another key", t => t.replace("Policies\\\\Etiuda", "Policies\\\\Microsoft"));
   widenedPolicy("13e", "the Windows test taken out", t => t.replace('if (process.platform !== "win32") return "";', ""));
   widenedPolicy("13f", "a second call of the tool", t => t.replace("module.exports", 'execFileSync(REG_TOOL, ["add", "HKCU\\\\Software\\\\X"]);\nmodule.exports'));

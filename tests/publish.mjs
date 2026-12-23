@@ -727,11 +727,10 @@ async function main(argv) {
   /* 510: A ONE-LANGUAGE DRAFT PUBLISHES, AND THE FILE SAYS WHAT IT IS WAITING FOR. It was ruled
      that the absence of a second language is a state, so it takes no override note
      and no tick, and the count per language is what travels instead. The pile is the same one
-     with its Polish columns dropped at the door, which is the shape a vendor export arrives in.
-     Asserted on either pin: where the engine has no awaiting class of its own the classifier
-     asks it differentially, which is why the count below is the engine's either way. */
+     with its Polish columns dropped at the door and Polish declared by hand. */
   const oneLang = await project("one-language", plainCsv, "one-language-pile",
-                                { title_pl: null, body_pl: null });
+                                { title_pl: null, body_pl: null },
+                                (c) => c.langs.push({ code: "pl", label: "Polski" }));
   const oneFolder = path.join(SCRATCH, "one-language-out");
   const oneDone = await publishFull({ project: oneLang.dir, folder: oneFolder, notes: "pilot",
                                       now: CLOCK });
@@ -751,6 +750,16 @@ async function main(argv) {
         && oneReport.lint.awaitingLines[0] === "pl: replies lacking text: " + oneLang.catalog.cards.length,
     "1i and the archive note carries that count per language with no override anywhere in it, so"
     + " nobody reads the file as finished [" + JSON.stringify(oneReport.lint.awaitingLines) + "]");
+
+  /* A language has a greeting only where every part of the day has words, and a team's own only by its catch-all rule. */
+  const greeted = async (name, hurt) => (await Studio.publishPlan((await project(name, plainCsv, name + "-pile", null, hurt)).dir)).noGreeting;
+  const german = (c) => c.langs.push({ code: "de", label: "Deutsch" });
+  const greetings = [await greeted("greet-part", (c) => { german(c); c.greet = { de: ["Guten Morgen", "Guten Tag", ""] }; }),
+    await greeted("greet-all", (c) => { german(c); c.greet = { de: ["Guten Morgen", "Guten Tag", "Guten Abend"] }; }),
+    await greeted("greet-own", (c) => { c.variables = { list: [{ name: "GREET", rules: [
+      { when: [{ fact: "daypart", op: "is", value: "morning" }], write: { en: "Morning", pl: "Dzień dobry" } }, { when: [], write: { pl: "Dzień dobry" } }] }] }; })];
+  check(JSON.stringify(greetings) === '[["de"],[],["en"]]',
+    "1j a greeting with an empty part of the day is missing, and a team's own counts by its catch-all rule: " + JSON.stringify(greetings));
 
   /* ---- 2. THE EDITION STAMP, AGAINST A FIXED CLOCK ----------------------------------------- */
 

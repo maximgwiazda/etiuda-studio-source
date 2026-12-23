@@ -301,7 +301,7 @@
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import "./scrypt-once.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -2440,7 +2440,7 @@ async function loadStudioShell(ud, o) {
   };
   const thread = { call: (verb, ...a) => (opts.thread ? opts.thread(verb, ...a) : Promise.resolve({})) };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1",
     XDG_CURRENT_DESKTOP: "GNOME" }, opts.env || {});
@@ -4232,10 +4232,11 @@ LEGS.rs926d = async () => {
     state(P, { cover: null, open: project(share), desks: Object.assign(await api.desks(), { folder: share }) });
     P.paintMain();
     const policy = home.node("#main").innerHTML.indexOf("data-it") >= 0 && desksHtml.indexOf("data-it") >= 0;
-    /* MOVED 2026-12-01 (the owner's ruling: the Team page loses its internals): was named over
-       [desksHtml, settings, row, stats], every one naming the relay. The Team page names no relay now (unnamed); the other two still
-       name it, and the mirror's path, the address and the relay team id are still shown nowhere (nothing, below). */
-    shown[lang] = { named: [settings, row].every((h) => h.indexOf(name.replace(/'/g, "&#39;")) >= 0), unnamed: desksHtml.indexOf(name.replace(/'/g, "&#39;")) < 0, policy,
+    /* The Library's row names the relay. The Team page and Catalog details name none: neither says where a catalog is written, and
+       Catalog details still lists the file (painted, so its silence is read off the page). The path, address and id show nowhere. */
+    const word = name.replace(/'/g, "&#39;");
+    shown[lang] = { named: row.indexOf(word) >= 0, unnamed: [desksHtml, settings].every((h) => h.indexOf(word) < 0),
+      painted: settings.indexOf('data-row="file"') >= 0 && settings.indexOf("lanterns.ec") >= 0, policy,
       nothing: [mirror, mirror.split("\\").join("/"), ud, ud.split("\\").join("/"), rt, Relay.RELAY_URL, "etiuda.dev"].every((x) => all.indexOf(x) < 0),
       noChange: settings.indexOf('data-act="settings-folder"') < 0 };
   }
@@ -4250,8 +4251,8 @@ LEGS.rs926d = async () => {
   Object.keys(tell).forEach((k) => { if (tell[k] !== true) bad.push("tell " + k); });
   check(bad.length === 0 && seen.en.labels[0] !== seen.pl.labels[0],
     "rs926d the page makes a team on the relay with no catalog asked for, and"
-    + " shows the relay in place of the mirror's path, the address and the relay team id, in Settings, the Library row and Statistics, and"
-    + " names no relay on the Team page (was: on the Team page too), in English and in Polish: "
+    + " shows the relay in place of the mirror's path, the address and the relay team id in the Library row, and names no relay on the"
+    + " Team page or on Catalog details, in English and in Polish: "
     + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds") + "; labels " + JSON.stringify(seen.en.labels) + " / " + JSON.stringify(seen.pl.labels));
 };
 

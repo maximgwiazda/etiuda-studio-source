@@ -239,6 +239,13 @@ function lintLang(code) {
   return String(code || "").toUpperCase();
 }
 
+/* The engine's line puts the count before the language's name, which reads "1 German blocks": both doors say it the other way. */
+const BLOCKS = "{BASE} {PRIMARY} blocks vs {N} {LANG} blocks - copies at the same index will diverge";
+function blockLang(code) {
+  const said = lintLang(code);
+  return typeof said === "string" ? langNamed(String(code).toLowerCase(), said) : said;
+}
+
 function catMapLabel(name) {
   const s = String(name || "");
   const code = s === "categoriesPl" ? "pl" : s.startsWith("categories:") ? s.slice(11) : "";
@@ -295,10 +302,10 @@ const IMPORT_REWRITE = {
   "seq without alt does nothing (blocks only split when alt is set)": () => ({
     frame: "Steps without Alternatives do nothing: the blocks split only when the reply has Alternatives", vars: {},
   }),
-  "{BASE} {PRIMARY} blocks vs {N} {LANG} blocks - copies at the same index will diverge": (v) => ({
+  [BLOCKS]: (v) => ({
     frame: "the {PRIMARY} text has blocks: {BASE}, and the {LANG} text: {N}. Copies at the"
       + " same place will not match",
-    vars: { PRIMARY: lintLang(v.PRIMARY), BASE: v.BASE, LANG: lintLang(v.LANG), N: v.N },
+    vars: { PRIMARY: blockLang(v.PRIMARY), BASE: v.BASE, LANG: blockLang(v.LANG), N: v.N },
   }),
   "who: duplicate entry \"{ENTRY}\"": (v) => ({
     frame: 'the team list has the same entry twice: "{W}"', vars: { W: v.ENTRY },
@@ -356,6 +363,7 @@ const VARIABLE_RULE = /^variables \{NAME\} rule \{N\} \(\{LANG\}\): /;
 function displayLintSaid(said) {
   if (!said) return said;
   if (said.frame === COVERS) return noNameSaid(said.vars || {});
+  if (said.frame === BLOCKS) return IMPORT_REWRITE[BLOCKS](said.vars || {});
   const frame = DISPLAY_FRAME.get(said.frame) || said.frame;
   let vars = said.vars && said.vars.WHAT ? { ...said.vars, WHAT: displayLintSaid(said.vars.WHAT) } : said.vars;
   if (VARIABLE_RULE.test(said.frame) && vars) /* plant:lint-variable-said */

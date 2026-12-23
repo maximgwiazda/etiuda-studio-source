@@ -16,15 +16,15 @@
  *   - the import findings: 5 items (1, 2, 3, 4a, 4b) share the 5 cover sites of List 1 #41, #42, #45, #43, #44
  *     under the cover's lower-case note rule (0 separate rows).
  *
- * Rule 3 base counts on commit b26b020a:
+ * Rule 3 base counts:
  *   clean:    1 ["warning"]
  *   dupid:    2 ["warning","error"]
  *   orphan:   2 ["warning","warning"]
  *   missing:  2 ["warning","awaiting"]
  *   encoding: 3 ["warning","warning","note"]
- *   oneLang:  2 ["warning","awaiting"]
- *   f10a:     4 ["warning","warning","note","awaiting"]
- *   model:    2 ["awaiting","error"]
+ *   oneLang:  1 ["warning"]
+ *   f10a:     3 ["warning","warning","note"]
+ *   model:    1 ["error"]
  *
  * Rules:
  *   r1  Every framed note raised through real code renders character-for-character in EN and PL.
@@ -283,7 +283,7 @@ const WORDS_LIST2 = {
   },
   "110": {
     en: "the {PRIMARY} text has blocks: {BASE}, and the {LANG} text: {N}. Copies at the same place will not match",
-    pl: "bloki w treści w języku {PRIMARY}: {BASE}, a w języku {LANG}: {N}. Kopie na tych samych miejscach nie będą sobie odpowiadać",
+    pl: "bloki w\u00a0treści ({PRIMARY}): {BASE}, a\u00a0w\u00a0treści ({LANG}): {N}. Kopie na tych samych miejscach nie będą sobie odpowiadać",
   },
   "112": {
     en: 'the team list has the same entry twice: "{W}"',
@@ -674,9 +674,11 @@ async function rule1(enPage, plPage) {
     put(WORDS_LIST1["17-repeats"].en, { K: 2, C: 2, W: 2, O: 1, R: 1 }),
     put(WORDS_LIST1["17-repeats"].pl, { K: 2, C: 2, W: 2, O: 1, R: 1 }));
 
-  assertPair("12-count", byEn(repCsv.report.findings, /^replies with no .* text:/),
-    put(WORDS_LIST1["12-count"].en, { LANG: "Polish", N: 2, TOTAL: 2 }),
-    put(WORDS_LIST1["12-count"].pl, { LANG: "Polski", N: 2, TOTAL: 2 }));
+  const stubCat = { langs: [{ code: "en" }, { code: "pl" }], cards: [{ id: "c-1", title: { en: "Hi" }, body: { en: "Body" } }] };
+  const stubCounts = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["pl: 2 card(s) lacking text"] });
+  assertPair("12-count", stubCounts.rows[0],
+    put(WORDS_LIST1["12-count"].en, { LANG: "Polish", N: 2, TOTAL: 1 }),
+    put(WORDS_LIST1["12-count"].pl, { LANG: "Polski", N: 2, TOTAL: 1 }));
 
   /* Two pages in one file, which no reading takes clean: "Z\u00e1" in 852 and in 1250. */
   const encFile = path.join(SCRATCH, "mixed.csv");
@@ -687,24 +689,15 @@ async function rule1(enPage, plPage) {
   assertPair("34", byEn(encRes.report.findings, /^Read as /),
     put(WORDS_LIST1["34"].en, { ENC: enc }), put(WORDS_LIST1["34"].pl, { ENC: enc }));
 
-  const stubCat = { langs: [{ code: "en" }, { code: "pl" }], cards: [{ id: "c-1", title: { en: "Hi" }, body: { en: "Body" } }] };
-  const stubUnk = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["zz: 1 card(s) lacking text"] }, () => ({ errors: [], warnings: [] }), ["en", "pl"], () => "h");
+  const stubUnk = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["zz: 1 card(s) lacking text"] });
   assertPair("L2.6", stubUnk.notes[0],
     put(WORDS_LIST2["6"].en, { LINE: "zz: 1 card(s) lacking text" }),
     put(WORDS_LIST2["6"].pl, { LINE: "zz: 1 card(s) lacking text" }));
 
-  const stubSays = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["pl: unparsed awaiting shape"] }, () => ({ errors: [], warnings: [] }), ["en", "pl"], () => "h");
+  const stubSays = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["pl: unparsed awaiting shape"] });
   assertPair("12-says", stubSays.rows[0],
     put(WORDS_LIST1["12-says"].en, { LANG: "Polish", SAYS: "pl: unparsed awaiting shape" }),
     put(WORDS_LIST1["12-says"].pl, { LANG: "Polski", SAYS: "pl: unparsed awaiting shape" }));
-
-  const stubFail = awaitingOver({ langs: [{ code: "en" }], cards: [{ id: "c-1", title: { en: "Hi" }, body: { en: "Body" } }] },
-    { errors: ["card 1 (\"Hi\"): Polish (pl) is required"], warnings: [] },
-    () => ({ errors: ["card 1 (\"Hi\"): Polish (pl) is required", "probe extra 1", "probe extra 2"] }),
-    ["en", "pl"], () => "h");
-  assertPair("L2.7", stubFail.notes[0],
-    put(WORDS_LIST2["7"].en, { LANG: "Polish", N: 2, FIRST: "probe extra 1" }),
-    put(WORDS_LIST2["7"].pl, { LANG: "Polski", N: 2, FIRST: "probe extra 1" }));
 
   /* List 1 #35, #36, #39, #40, #48 & List 2 #115..#122 through importText */
   const txtHead = Buffer.from("Greeting\nHello, caf", "utf8");
@@ -911,9 +904,9 @@ async function rule3() {
     orphan: ["warning", "warning"],
     missing: ["warning", "awaiting"],
     encoding: ["warning", "note"],
-    oneLang: ["warning", "awaiting"],
-    f10a: ["warning", "warning", "note", "awaiting"],
-    model: ["awaiting", "error"],
+    oneLang: ["warning"],
+    f10a: ["warning", "warning", "note"],
+    model: ["error"],
   };
   const f10Dir = path.join(dir, "f10a");
   fs.mkdirSync(f10Dir, { recursive: true });

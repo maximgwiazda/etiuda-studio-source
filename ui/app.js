@@ -488,7 +488,7 @@
     /* WHICH DECLARED LANGUAGE HAS ITS REMOVAL WARNING OPEN, and nothing else: the confirmation
        itself crosses the wire on the second press, so this value cannot remove anything on its
        own and a page that lost it has lost only a block on a screen. */
-    langGoing: null, langPrimary: null,
+    langGoing: null, langNext: null, langPrimary: null, langUnnamed: null,
     /* THE LANGUAGES THE NEW PROJECT COVER IS HOLDING (board 579). A project used to be born
        with English and Polish written into src/studio.mjs; this is where the person says
        otherwise, and it opens on the pinned engine's own built-in set. */
@@ -586,9 +586,18 @@
      tests/langs.mjs holds these two literals against the module's byte for byte.
      THE CODE RULE IS COPIED FOR THE SAME REASON AND UNDER THE SAME LEG. */
   const LANG_CODE = /^[a-z]{2,3}$/;
-  const LANG_CODE_REFUSAL = "{CODE} is not a language code: a code is two or three letters,"
-    + " as en and pl are";
-  const LANG_TWICE_REFUSAL = "this catalog already declares {CODE}";
+  const LANG_CODE_REFUSAL = "A language code is two or three letters.";
+  const LANG_TWICE_REFUSAL = "The catalog already has this language.";
+
+  /** A language's own name, src/studio.mjs's ownName for a code no answer of the shell's carries; "" where the platform has none. */
+  function ownName(code) {
+    try {
+      if (!Intl.DisplayNames.supportedLocalesOf([code]).length) return "";
+      const n = new Intl.DisplayNames([code], { type: "language", fallback: "none" }).of(code) || "";
+      const first = n.charAt(0).toLocaleUpperCase(code);
+      return /[\u1c90-\u1cbf]/.test(first) ? n : first + n.slice(1);
+    } catch (e) { return ""; }
+  }
 
   /* WHAT THE NEW PROJECT COVER IS HOLDING, and what it opens on. The opening set is the pinned
      engine's own built-in pair rather than a literal here, which is the whole of board 579's
@@ -604,7 +613,7 @@
         list.unshift(cur);
       }
       S.newLangs = list.map((c) =>
-        ({ code: c, label: (h.endonyms || {})[c] || c.toUpperCase() }));
+        ({ code: c, label: (h.endonyms || {})[c] || ownName(c) || c.toUpperCase() }));
     }
     return S.newLangs;
   }
@@ -1898,7 +1907,7 @@
     return pathChip(whole);
   }
   function sentLine(p) {
-    return p ? '<p class="lede" style="margin-top:12px">' + pathObject(p) + "</p>" : "";
+    return p ? '<p class="lede" style="margin-top:12px">' + leftBeside(p) + pathObject(p) + "</p>" : "";
   }
 
   /* ---- the cards table and the card's fields ------------------------------------------------ */
@@ -2079,7 +2088,7 @@
     const last = (x, y, v) => (!x || !y ? (x ? -1 : 0) + (y ? 1 : 0) : v);
     if (s.key === "title") return (a, b) => titleShown(a).localeCompare(titleShown(b), loc) * d;
     if (s.key === "scen") {
-      const sc = (c) => { const t = byId.get((c.requests || [])[0]); return t ? label(t, shown()) : ""; };
+      const sc = (c) => { const t = byId.get((c.requests || [])[0]); return t ? intentLabel(t) : ""; };
       return (a, b) => { const x = sc(a), y = sc(b); return last(x, y, x.localeCompare(y, loc) * d); };
     }
     const e = (c) => Date.parse(((S.open && S.open.edits) || {})[c.id] || "") || 0;
@@ -2209,7 +2218,7 @@
       marks: (k === "n" ? ptMark("new", T("new")) : "") + (c.retired ? ptMark("", T("retired")) : "")
         + shape + (miss.length ? ptMark("miss", regNoText(miss)) : "")
         + (why ? ptMark("", why === "keys" ? T("Found in its keywords") : T("Found in its note")) : ""),
-      side: esc(sc.length ? label(sc[0], ctx.langs) + (sc.length > 1 ? " +" + (sc.length - 1) : "") : ""),
+      side: esc(sc.length ? intentLabel(sc[0]) + (sc.length > 1 ? " +" + (sc.length - 1) : "") : ""),
       endCell: regEdCell(((S.open && S.open.edits) || {})[c.id]),
       acts: ptAct("card-edit", c.id, "edit", T("Edit reply")) } });
   }
@@ -2951,7 +2960,7 @@
   function mlNorm(s) { return String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim(); }
   function mlCount(text, raw) { return String(text == null ? "" : text).split(raw).length - 1; }
   /* The findings of one box, in reading order and then the other languages. A name the card's own text already carried is the lead's
-     and not flagged. A language finding needs the card as it opened: this box changed against it, and another language still
+     and not flagged. A language finding needs the card as it opened: this box held words and changed, and another language still
      holds its words, which are not empty. `silenced` is what Leave it as it is answered: a name by how many times it stood, a
      language by the words that tab held. */
   function mlFindings(o) {
@@ -2964,7 +2973,7 @@
       nth[x.raw] = (nth[x.raw] || 0) + 1;
       out.push({ kind: "field", at: x.at, end: x.end, raw: x.raw, nth: nth[x.raw], sug: mlNear(x.inner, known) });
     });
-    if (o.base != null && mlNorm(text) !== mlNorm(o.base)) (o.others || []).forEach((x) => {
+    if (mlNorm(o.base) && mlNorm(text) !== mlNorm(o.base)) (o.others || []).forEach((x) => {
       const now = mlNorm(x.text);
       if (!mlNorm(x.base) || now !== mlNorm(x.base)) return;
       if (sil.langs && Object.prototype.hasOwnProperty.call(sil.langs, x.l) && sil.langs[x.l] === now) return;
@@ -6525,7 +6534,7 @@
     bar.innerHTML = '<b title="' + esc(T("Shift+click selects a range")) + '">' + esc(sel.said(n)) + "</b>"
       + (off || only ? '<button class="sel-off" data-act="sel-show" aria-pressed="' + only + '">' + (off ? esc(T("{N} of them not shown", { N: off })) + " · " : "")
         + "<u>" + esc(only ? T("Show all") : T("Show ##selection")) + "</u></button>" : "")
-      + '<span class="spacer"></span>' + (S.bulkSent && list === "cards" ? pathObject(S.bulkSent) : "")
+      + '<span class="spacer"></span>' + (S.bulkSent && list === "cards" ? leftBeside(S.bulkSent) + pathObject(S.bulkSent) : "")
       + acts.filter((a) => a.bar).map((a) => btn(a)).join("")
       + (acts.some((a) => !a.bar) ? '<button class="btn sm" data-act="sel-more" aria-haspopup="menu">' + esc(T("More")) + "</button>" : "")
       + '<button class="btn sm sel-clear" data-act="bulk-untick" title="' + esc(T("Clear ##selection")) + '">' + esc(T("Clear ##selection")) + "</button>";
@@ -6630,6 +6639,13 @@
     const q = $("#q");
     if (q && q.focus) { q.focus(); if (q.select) q.select(); }
   }
+  /** What an export left out, "" where nothing, kept beside the folder it went to. */
+  const leftOut = (r) => {
+    const said = r.left ? T("Retired replies left out: {N}.", { N: window.STUDIO_T.N(r.left) }) : "";
+    S.leftOut = said ? { at: r.folder, said } : null;
+    return said;
+  };
+  const leftBeside = (p) => (S.leftOut && S.leftOut.at === p ? "<span>" + esc(S.leftOut.said) + "</span> " : "");
   /** The replies named to a spreadsheet; the bar says where it went. */
   async function exportThese(ids) {
     const dir = S.open && S.open.dir, to = await API.csvPick(T("Export replies"));
@@ -6637,7 +6653,8 @@
     const r = await API.exportCards(dir, ids, to.folder);
     if (!onDir(dir)) return;
     if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
-    S.err = null; S.bulkSent = r.folder; paintBulk();
+    const said = leftOut(r);
+    S.err = null; S.bulkSent = r.folder; paintBulk(); tell(said);
   }
 
   /* ---- find and replace ---- */
@@ -6836,9 +6853,7 @@
         acts: st.no.rules.length ? '<button class="btn sm" data-act="vn-open" data-id="' + esc(st.no.rules[0]) + '">' + esc(T("Edit the variable")) + "</button>" : "" })));
     });
     if (!list.length) rows.push(ptLine("none", "rw-empty", "", !all.length
-      ? '<div class="dashed empty rc-empty">' + I("intents").replace('class="ic"', 'class="empty-ic"') + '<span class="empty-t">' + esc(T("No scenarios yet")) + "</span>"
-        + '<span class="empty-s">' + esc(plBound(() => T("A scenario is what the customer writes about. Replies are offered for it."))) + "</span>"
-        + '<button class="btn" data-act="tag-new">' + I("add") + esc(T("New scenario")) + "</button></div>"
+      ? ptNoneHtml({ said: T("No scenarios yet"), more: plBound(() => T("A scenario is what the customer writes about. Replies are offered for it.")) })
       : ptNoneHtml({ said: q ? T("No scenario matches “{WORDS}”", { WORDS: S.q.trim() }) : T("No scenario is shown"),
         acts: (q ? '<button class="btn" data-act="bar-clear">' + esc(T("Clear the search")) + "</button>" : "")
           + (st.only || onlyOf("request") ? '<button class="btn" data-act="sc-unfilter">' + esc(T("Show every scenario")) + "</button>" : "") })));
@@ -7277,13 +7292,15 @@
     /* What each of a scenario's three forms is for, under its field. */
     const sub = { topic: T("Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}."), text: T("Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}."),
       action: T("What was done, for an internal comment. It fills {ACTION}.") };
+    /* The words a scenario reads after are known in English and Polish alone. */
+    const subFor = (f, l) => (f === "text" && !TAG_HINT.text[l] ? T("It fills {SCENARIO_INSTRUMENTAL}.") : sub[f]);
     const field = (f, l, word, ph, first) => '<div class="tw-f"><label for="' + fid(f, l) + '">' + esc(word) + "</label>"
       + '<input class="field" id="' + fid(f, l) + '" data-tw="' + f + '" data-l="' + esc(l) + '"' + (first ? " data-tw-first" : "")
       + (missing(f, l) ? ' aria-invalid="true" data-missing="' + (req ? "names" : "name") + '"' : "") /* plant:rq-mark */
       + (missing(f, l) && missSaid ? ' aria-describedby="' + missId + '"' : "") /* plant:rq-said */
       + ' value="' + esc(v[f](l)) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' autocomplete="off" spellcheck="false">'
       + (missing(f, l) && missSaid ? edMissHtml(missSaid, missId) : "") /* plant:rq-line */
-      + (req ? "<small>" + esc(sub[f]) + "</small>" : "")
+      + (req ? "<small>" + esc(subFor(f, l)) + "</small>" : "")
       + "</div>";
     const primary = langs()[0] || "";
     /* THE COMMENT ACTION SHOWS ONLY WHERE IT CAN BE USED (the desk's own, editors.js): a card in the catalog carries {ACTION} or {SCENARIO_NOMINATIVE}, this
@@ -7333,14 +7350,19 @@
         ? '<span class="spacer"></span>' + err + '<span class="edp-status" role="status"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel"))
           + '</button><button class="btn solid" data-act="tw-create">' + I("add") + esc(T("Create")) + "</button>"
         : '<button class="btn" data-act="tw-del"' + (held ? ' disabled aria-describedby="twWhy' + sfx + '"' : "") + ">" + I("delete") + esc(T("Delete")) + "</button>"
-          + (req ? "" : '<span class="tw-why" id="twWhy' + sfx + '"' + (held ? ">" + esc(catHeldSaid(held)) : " hidden>") + "</span>") + '<span class="spacer"></span>' + err
+          + (req ? "" : '<span class="tw-why" id="twWhy' + sfx + '"' + (held ? ">" + esc(catHeldSaid(w.id)) : " hidden>") + "</span>") + '<span class="spacer"></span>' + err
           + '<span class="edp-status tw-saved" role="status">' + esc(tagWinStatus(w)) + '</span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + "</button>"
           + '<button class="btn solid" data-act="tw-save">' + esc(T("Save")) + "</button>",
     };
   }
   /** Replies standing in category `id`, retired ones too: while there are any, its window's Delete is off and the foot says why. */
   const catHeld = (id) => cards().filter((c) => c.shelf === id).length;
-  const catHeldSaid = (n) => T("Move or delete its replies first: {N}.", { N: n });
+  /** What still holds it: the retired replies are said apart, since the list of replies hides them. */
+  const catHeldSaid = (id) => {
+    const held = cards().filter((c) => c.shelf === id), m = held.filter((c) => c.retired).length, n = held.length - m;
+    return !m ? T("Move or delete its replies first: {N}.", { N: n }) : n ? T("Move or delete its replies first: {N}, retired: {M}.", { N: n, M: m })
+      : T("Move or delete its retired replies first: {M}.", { M: m });
+  };
   /** Replies as rows, each with its category's dot; a press is the lint list's own Jump, which opens the reply's editor. */
   const edReplyRows = (list) => '<div class="edp-rows">' + list.map((c) => '<button type="button" class="edp-row ed-reply" data-act="jump" data-id="' + esc(c.id) + '">'
     + dotOf((cardById(c.id) || {}).shelf) + "<span>" + esc(c.title) + "</span></button>").join("") + "</div>";
@@ -8478,7 +8500,7 @@
     const del = document.querySelector("#edw-" + k + ' [data-act="tw-del"]'), why = document.querySelector("#edw-" + k + " .tw-why");
     if (!del || !why) return;
     const held = catHeld(w.id);
-    del.disabled = !!held; why.hidden = !held; why.textContent = held ? catHeldSaid(held) : "";
+    del.disabled = !!held; why.hidden = !held; why.textContent = held ? catHeldSaid(w.id) : "";
   }
 
   /* ---- THE EDITORS' MOTION, the desk's (src/modules/dialog.js edFlyOut and edFlyIn, motion.js animateModalHeightFrom): a minimised
@@ -10659,6 +10681,11 @@
   }
   /* A note on the Changes list, not a change: the open's line that a {PAX} was left in place (src/dated.mjs noted). */
   const chgNote = (e) => !!(e && e.did && e.did.names && e.did.places === 0 && e.did.kept > 0); /* plant:note-not-change */
+  /** The language a removal took away, by the removal's own mark, or "": a change found only against the last revision has none. */
+  const chgBrings = (e) => (e.did && e.did.kind === "lang-remove" ? e.did.code : "");
+  /** A language a change names, in the interface's words, else by the name `declared` gives a code the platform has none for. */
+  const chgLangName = (code, declared, inside) => (langName(code) !== String(code).toUpperCase() ? (inside ? langSaid : langName)(code)
+    : ((declared || []).find((x) => x && x.code === code) || {}).label || String(code).toUpperCase());
   /** What a change was, in one line, and its size beneath. */
   function chgLine(e) {
     const d = e.did, cs = e.cards || [], one = cs[0], cards = (n) => C(n, "{N} reply", "{N} replies");
@@ -10687,7 +10714,7 @@
     if (d && ["place", "tag-move", "tag-link"].indexOf(d.kind) >= 0) return { line: bulkSaid(d), size: "" };
     if (d && d.kind === "tags-delete" && d.off) return { line: bulkSaid(d), size: cards(d.off) };
     /* A language's removal touches many replies: the line names the language, not the first of them. */
-    const codes = (o) => ((o && o.langs) || []).map((x) => x.code), kept = !d && e.other ? codes(e.other.now) : [];
+    const codes = (o) => ((o && o.langs) || []).map((x) => x.code), kept = (!d || chgBrings(e)) && e.other ? codes(e.other.now) : [];
     const off = kept.length ? codes(e.other.was).filter((c) => kept.indexOf(c) < 0) : [];
     if (off.length === 1) return { line: T("Removed the language {LANG}", { LANG: langSaid(off[0]) }), size: cs.length ? cards(cs.length) : "" };
     if (!one && e.facts) return { line: T("Edited the quick facts"), size: "" };
@@ -10747,8 +10774,8 @@
     Array.from(new Set([...Object.keys(was), ...Object.keys(now)])).filter((f) => f !== "id" && f !== "kind" && stable(was[f]) !== stable(now[f])).forEach((f) => {
       const what = diffField({ verb: "changed", field: f }), pre = ["label", "topic", "clause"].indexOf(f) >= 0 ? "" : label(now) + " · ";
       if (["label", "topic", "clause", "action"].indexOf(f) < 0) out.push(row(what, pre, said(f, was[f]), said(f, now[f])));
-      else chgMoved(was[f], now[f]).forEach((l) => out.push(row(what + (langs().length > 1 ? " · " + langName(l) : ""), pre,
-        (was[f] || {})[l] || "", (now[f] || {})[l] || "")));
+      else chgMoved(was[f], now[f]).forEach((l) => out.push(row(langs().length > 1 || langs().indexOf(l) < 0
+        ? langName(l) + " · " + what.charAt(0).toUpperCase() + what.slice(1) : what, pre, (was[f] || {})[l] || "", (now[f] || {})[l] || "")));
     });
     return out;
   }
@@ -10867,9 +10894,21 @@
         }
         const said = (v) => (Array.isArray(v) ? v.map((z) => (z && typeof z === "object" ? z.code || z.name || z.id || stable(z) : String(z))).join(", ")
           : v && typeof v === "object" ? Object.keys(v).sort().map((z) => z + ": " + (typeof v[z] === "string" ? v[z] : stable(v[z]))).join("; ") : v == null ? "" : String(v));
-        const p = chgWords(said(was[key]), said(now[key]));
-        out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : T("Catalog"), what: key === "notes" ? diffField({ verb: "changed", field: key }) : "",
-          run: chgRun(p.pre, p.was, p.now, p.post), key: "other:" + key });
+        const row = (t, what, x, y) => { const p = chgWords(x, y); out.o.push({ e, t, what, run: chgRun(p.pre, p.was, p.now, p.post), key: "other:" + key }); };
+        /* A table by language has a heading of its own and a row a language, as a reply does. */
+        const head = key === "greet" ? T("Greetings") : key === "stop" ? T("Words that search skips") : key === "notes" ? T("Note") : "";
+        if (head) {
+          const x = was[key] || {}, y = now[key] || {};
+          chgMoved(x, y).forEach((l) => row(head, langName(l), said(x[l]), said(y[l])));
+          return;
+        }
+        if (key === "langs" || key === "commentLang") {
+          const declared = [].concat(was.langs || [], now.langs || [], S.open.draft.langs || []);
+          const names = (v) => [].concat(v || []).map((z, i) => chgLangName(z.code || z, declared, i > 0)).join(", ");
+          row(T("Languages"), "", names(was[key]), names(now[key]));
+          return;
+        }
+        row(T("Catalog"), "", said(was[key]), said(now[key]));
       });
       if (e.facts) { const p = chgWords(e.facts.was, e.facts.now); out.o.push({ e, t: T("Quick facts"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "facts" }); }
       ordered(e);
@@ -10893,7 +10932,8 @@
   /** What one change's Undo takes back, said by the count that is honest for it: the replies of a change, the categories or scenarios
    *  deleted together, or the whole of a change with no single count (a find and replace, a sheet, a revision brought back). */
   function prUndoWords(e) {
-    const d = e.did || {}, n = (e.cards || []).length;
+    const d = e.did || {}, n = (e.cards || []).length, off = chgBrings(e);
+    if (off) return T("Bring back {LANG}", { LANG: chgLangName(off, (((e.other || {}).was) || {}).langs, true) });
     if (d.kind === "tags-delete" && d.tags > 1) return d.of === "request" ? T("Restore {N} scenarios", { N: d.tags }) : T("Restore {N} categories", { N: d.tags });
     if (d.kind === "replace" || d.kind === "rollback") return T("Undo the whole change");
     return n > 1 ? T("Undo for all {N} replies", { N: n }) : T("Undo");
@@ -11222,12 +11262,12 @@
       + '<div class="c">' + (ctl || "") + "</div>" + (sub ? '<div class="sx-sub">' + sub + "</div>" : "") + "</div>";
   }
 
-  /* The second language leads by one press, a later one moves up one place; a catalog of one language has nothing to remove. */
+  /* Every language but the primary leads by one press, and from the third on also moves up one place among the others. */
   function langRowHtml(r, i, n) {
     const v = ' data-v="' + esc(r.code) + '"';
-    const move = i === 1 ? cdBtn("lang-up", T("Make it the primary"), "", v)
-      : i > 1 ? '<button class="btn sm cd-ic" data-act="lang-up"' + v + ' title="' + esc(T("Move up")) + '" aria-label="'
-        + esc(T("Move up")) + '">' + I("move-up") + "</button>" : "";
+    const move = (i ? cdBtn("lang-up", T("Make it the primary"), "", v + ' data-places="' + i + '"') : "")
+      + (i > 1 ? '<button class="btn sm cd-ic" data-act="lang-up"' + v + ' title="' + esc(T("Move up")) + '" aria-label="'
+        + esc(T("Move up")) + '">' + I("move-up") + "</button>" : "");
     const lack = cdLacks(r.code);
     return cdRow("lang-" + r.code, '<span class="cd-code lsk">' + esc(r.code.toUpperCase()) + "</span>",
       esc(cdName(r)) + (r.primary ? ' <span class="chip">' + esc(T("Primary")) + "</span>" : ""),
@@ -11273,9 +11313,10 @@
     $("#main").innerHTML = plBound(projectSettingsHtml); /* a Polish line never ends on a word of one letter */
   }
 
-  /* The two questions of a language's row, each a bubble at its button. */
-  const cdAsk = (head, body, go) => "<h2>" + esc(head) + '</h2><div class="body">' + body
-    + (S.err ? '<p data-err><b>' + esc(errText()) + "</b></p>" : "") + '</div><div class="foot"><span class="spacer"></span>'
+  /* The two questions of a language's row, each a bubble at its button. `no` is a refusal said on the buttons' own row, in the
+     spacer's place, so neither button moves and the bubble keeps its height; any other is said under the body. */
+  const cdAsk = (head, body, go, no) => "<h2>" + esc(head) + '</h2><div class="body">' + body
+    + (S.err && !no ? '<p data-err><b>' + esc(errText()) + "</b></p>" : "") + '</div><div class="foot">' + (no || '<span class="spacer"></span>')
     + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>" + go + "</div>";
   const cdGo = (act, said, more) => '<button class="btn solid" data-act="' + act + '"' + (more || "") + ">" + esc(said) + "</button>";
   function langRemoveCoverHtml() {
@@ -11283,11 +11324,17 @@
     const r = S.open && S.open.langs.rows.find((x) => x.code === S.langGoing);
     if (!r) return "";
     const list = cdGoes(r);
+    /* the language that leads once this one is gone, and what it lacks, as the answer to the first press counted it */
+    const next = S.langNext, heir = next && S.open.langs.rows.find((x) => x.code === next.lang);
+    const lack = heir ? cdCounted(next.lacking, next.lackingIntents, next.lackingCats).join(", ") : "";
+    const leads = !heir ? "" : T("{LANG} becomes the primary language.", { LANG: cdName(heir, true) })
+      + (lack ? " " + T("Every reply must carry the primary language. Without text in this one: {CARDS}.", { CARDS: lack }) : "");
     return cdAsk(T("Remove {LANG} and its text?", { LANG: cdName(r, true) }),
       "<p>" + esc(list ? T("Text to be removed: {LIST}.", { LIST: list }) : T("It has no text yet.")) + "</p>"
         /* a pin is no text, and it goes with the language */
         + (r.pins ? "<p>" + esc(T("Pinned replies") + ": " + r.pins) + "</p>" : "")
         + (list ? "<p>" + esc(r.held ? T("Published revisions keep the text they were published with.") : T("This catalog has no other copy of it.")) + "</p>" : "")
+        + (leads ? "<p>" + esc(leads) + "</p>" : "")
         + "<p>" + esc(T("The removal can be undone from the list of changes in the Publish window, until the next publish.")) + "</p>",
       cdGo("lang-go", T("Confirm"), ' data-v="' + esc(r.code) + '"'));
   }
@@ -13569,16 +13616,33 @@
     delete S.screenFrom.new;
   }
 
-  /* TWO FIELDS, AND THE SECOND IS OPTIONAL BECAUSE THE PIN OFTEN KNOWS IT. The engine's own
-     `langEndonym` names English, Polski and one more in themselves, and a code it does not know
-     falls back to its own capitals - which is why a person may write the name here, and why it
-     is not asked for twice when the answer is already known. */
+  /* TWO FIELDS, AND THE SECOND IS OPTIONAL BECAUSE THE PLATFORM OFTEN KNOWS IT: a language left unnamed is called what it calls
+     itself (src/studio.mjs ownName), and a code the platform cannot name is asked for its name. */
   function langCoverHtml() {
     onScreen("langs");
+    /* an unknown code's Name left empty, said after the label as every required field says it */
+    const miss = !!S.open && S.langUnnamed === S.open.dir, no = codeRefused();
     return cdAsk(T("Add a language"), "<p>" + esc(T("A code, as en and pl are. A name is needed only if Studio does not know the code.")) + "</p>"
-      + '<div class="cd-two"><label>' + esc(T("Code")) + '<input class="field" id="newLang" maxlength="3"></label><label>' + esc(T("Name"))
-      + '<input class="field" id="newLangName"></label></div>', cdGo("do-lang-new", T("Add")));
+      + '<div class="cd-two"><label>' + esc(T("Code")) + '<input class="field" id="newLang" maxlength="3"'
+      + (no ? ' aria-invalid="true" aria-describedby="newLangNo"' : "") + '></label><div class="cd-named">'
+      + '<label for="newLangName">' + esc(T("Name")) + "</label>" + (miss ? edMissHtml(T("Required"), "newLangMiss") : "")
+      + '<input class="field" id="newLangName"' + (miss ? ' aria-invalid="true" aria-describedby="newLangMiss"' : "") + "></div></div>",
+      cdGo("do-lang-new", T("Add")), no ? '<b class="cd-no" id="newLangNo" role="alert" data-err>' + esc(errText()) + "</b>" : "");
   }
+  /** Whether the refusal standing is one of the code itself, which is said beside the buttons and marked on the Code field. */
+  const codeRefused = () => !!S.err && (S.err.frame === LANG_CODE_REFUSAL || S.err.frame === LANG_TWICE_REFUSAL);
+  /** Typing ends a refusal in place, so the caret stays where it is: the code's in Code, the missing name's in either field. */
+  document.addEventListener("input", (e) => {
+    const t = e.target, id = t && t.id;
+    if (S.cover !== "lang" || (id !== "newLang" && id !== "newLangName")) return;
+    const ended = (line, field) => {
+      const el = $(line);
+      if (el && el.remove) el.remove();
+      edMissGone($(field));
+    };
+    if (id === "newLang" && codeRefused()) { S.err = null; ended("#newLangNo", "#newLang"); }
+    if (S.langUnnamed) { S.langUnnamed = null; ended("#newLangMiss", "#newLangName"); }
+  });
 
   /* NEW INTENT AND NEW CATEGORY ARE NO LONGER A COVER: the window's new mode stands in the editors' host (edOpenTag). */
 
@@ -14573,7 +14637,8 @@
     if (!to || to.error || !to.folder) { if (to && to.error) { S.err = errOf(to); paint(); } return false; }
     const r = await API.exportCards(dir, null, to.folder);
     if (!r || r.error) { S.err = errOf(r); S.sent = ""; paint(); return false; }
-    S.fileToast = T("Replies exported to {FOLDER}.", { FOLDER: r.folder });
+    const said = leftOut(r);
+    S.fileToast = T("Replies exported to {FOLDER}.", { FOLDER: r.folder }) + (said ? " " + said : "");
     S.err = null; S.sent = r.folder; paint(); tell(S.fileToast);
     return true;
   }
@@ -15898,6 +15963,8 @@
     main.innerHTML = '<div class="pad stk" id="stk"><div class="rvw-page" id="stkStage" tabindex="-1"><h1 class="rvw-h">' + esc(T("Review")) + "</h1>"
       + '<div class="rvw-ask" id="stkAsk">' + stkAskHtml() + "</div>"
       + '<p class="rvw-lede" id="stkLede"></p>'
+      + (!authorOn() && langs().some((l) => l !== "en" && l !== "pl") /* the languages src/commitment.mjs reads */
+        ? '<p class="rvw-sub rvw-read">' + esc(T("Commitments are found only in English and Polish texts. In other languages, they are marked by hand.")) + "</p>" : "")
       + (authorOn() ? '<p class="rvw-by" hidden>' + esc(authorSaid(authorOn())) + "</p>" : "")
       + (S.err ? '<div class="dashed rvw-err">' + esc(errText()) + "</div>" : "")
       + '<div id="stkList"></div></div></div>';
@@ -18674,7 +18741,8 @@
       if (!to || to.error || !to.folder) return;
       const r = await API.exportCards(S.open.dir, ids, to.folder);
       if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }
-      S.err = null; S.sent = r.folder; paintMain();
+      const said = leftOut(r);
+      S.err = null; S.sent = r.folder; paintMain(); tell(said);
     },
     "find-open": () => {
       if (S.screen !== "project" || S.section !== "cards" || S.cover) return;
@@ -18960,7 +19028,7 @@
      * without `confirm` whoever asks, so a page that lost its state between the two presses
      * cannot remove anything, and neither can a script that never saw the warning.
      */
-    "lang-new": () => { S.cover = "lang"; S.err = null; paint(); },
+    "lang-new": () => { S.cover = "lang"; S.err = null; S.langUnnamed = null; paint(); },
     /* THE COVER'S OWN SET IS EDITED IN THE PAGE AND CHECKED AGAIN IN src/studio.mjs, which is
        where the refusals live: nothing is on disk yet, so there is no verb to call and no
        answer to paint. A duplicate and a malformed code are both caught here so that the
@@ -18979,7 +19047,7 @@
         newRepaint(); return;
       }
       S.newLangs = newLangs().concat([
-        { code, label: (h.endonyms || {})[code] || code.toUpperCase() }]);
+        { code, label: (h.endonyms || {})[code] || ownName(code) || code.toUpperCase() }]);
       el.value = "";
       S.err = null; newRepaint();
     },
@@ -18994,12 +19062,14 @@
       const name = ($("#newLangName") || {}).value || "";
       if (!String(code).trim()) return;
       const dir = S.open.dir;
+      S.langUnnamed = null;
       const r = await API.addLang(dir, code, name);
-      if (!onDir(dir)) { settleCover(dir, !r || r.error ? errOf(r) : null); return; }   /* as deskAsk */
-      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      if (!onDir(dir)) { if (!r || !r.refused) settleCover(dir, !r || r.error ? errOf(r) : null); return; }   /* as deskAsk */
+      if (!r || r.error) { S.err = errOf(r); paintCover(); const c = codeRefused() ? $("#newLang") : null; if (c && c.focus) c.focus(); return; }
+      if (r.refused) { S.err = null; S.langUnnamed = dir; paintCover(); const f = $("#newLangName"); if (f && f.focus) f.focus(); return; }
       S.cover = null; S.err = null; tookLangs(r); paint();
     },
-    "lang-up": (el) => moveLang(el.getAttribute("data-v"), -1),
+    "lang-up": (el) => moveLang(el.getAttribute("data-v"), -(+el.getAttribute("data-places") || 1)),
     "lang-primary-go": () => {
       const p = S.langPrimary; if (p) return moveLang(p.code, p.delta, true);
     },
@@ -19011,7 +19081,7 @@
       if (!onDir(dir)) return;
       if (!asked || asked.error) { cdFail("lang-" + code, errOf(asked)); return; }
       if (asked.langs) S.open.langs = asked.langs;
-      S.langGoing = code; S.err = null; S.cover = "lang-rm"; paint();
+      S.langGoing = code; S.langNext = asked.next || null; S.err = null; S.cover = "lang-rm"; paint();
     },
     "lang-go": async (el) => {
       const dir = S.open.dir;
@@ -20866,7 +20936,7 @@
     handLetGo, onDir, openDir, worded, typingSoon: () => edKept.soon(), replyCardHtml, varPlain,
     signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
     updateSeeHtml, CUT_EPS,
-    EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
+    EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
     phraseHtml, prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
     CTX_KINDS, cardNameField, catalogMoving: () => renaming, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,

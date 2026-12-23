@@ -8,7 +8,7 @@ import path from "node:path";
 import { importCsv, idOf, noCategoryNote, engineFindings, lintBlock } from "./import.mjs";
 import { examine } from "./source.mjs";
 import { mapHeaders } from "./mapping.mjs";
-import { plainly } from "./lang.mjs";
+import { plainly, KNOWN } from "./lang.mjs";
 import * as Engine from "./engine.mjs";
 import { noteOf, refuse } from "./refusal.mjs";
 import { createRequire } from "node:module";
@@ -38,17 +38,17 @@ async function readImport(o) {
   if (pieces && !pieces.length) throw refuse("the paste has no reply in it");
   const columns = {};
   Object.keys(choices.columns || {}).forEach((h) => { columns[h] = choices.columns[h] || null; });
+  const langs = (catalog.langs || []).map((l) => (typeof l === "string" ? l : l.code));
   let made;
   try {
-    made = await importCsv({ file: o.cut && o.cut.name ? path.join(path.dirname(o.file), o.cut.name) : o.file, pieces, id: o.id || "import", override: columns, sheets: choices.sheets,
+    made = await importCsv({ held: langs, file: o.cut && o.cut.name ? path.join(path.dirname(o.file), o.cut.name) : o.file, pieces, id: o.id || "import", override: columns, sheets: choices.sheets,
       encoding: choices.encoding, primary: choices.lang || undefined });
   } catch (e) {
     if (!e || !e.said) throw e;
-    return Object.assign(nothing(), { refused: { error: e.message, said: e.said } }, pieces ? {} : headingsOf(o.file, choices, columns));
+    return Object.assign(nothing(), { refused: { error: e.message, said: e.said } }, pieces ? {} : headingsOf(o.file, choices, columns, langs));
   }
   const { catalog: doc, report, rowNumbers, rowSheets, ownIds } = made;
 
-  const langs = (catalog.langs || []).map((l) => (typeof l === "string" ? l : l.code));
   const cards = catalog.cards || [], bare = !cards.length;
   const found = {};
   doc.cards.forEach((c) => Object.keys(c.body || {}).forEach((l) => { found[l] = (found[l] || 0) + 1; }));
@@ -201,12 +201,14 @@ async function readImport(o) {
     landing.push(c);
   });
 
-  /* A language is asked for only of text that names none, in a catalog of more than one, and only where some reply reads as
-     neither and no language is most of the replies'. */
+  /* A language is asked for only of text that names none, in a catalog of more than one: of running text where some reply reads
+     as neither and no language is most of the replies' (in a catalog holding a language not told apart, wherever one does), of a
+     table where nothing was read for sure. */
+  const blind = langs.some((l) => !KNOWN.includes(l));
   const guesses = replies.map((r) => plainly(Object.values(r.body)[0]));
   const readingAs = (l) => guesses.filter((g) => g === l).length;
-  const unsure = textual && !choices.lang && langs.length > 1 && guesses.includes(null) && readingAs("en") === readingAs("pl")
-    ? "lang" : "";
+  const unsure = !choices.lang && langs.length > 1 && (textual ? guesses.includes(null) && (blind || readingAs("en") === readingAs("pl"))
+    : made.unread) ? "lang" : "";
   const count = (test) => replies.filter(test).length;
   /* What was changed is counted over the replies that would land, not over the rows left out. */
   const kept = new Set(replies.map((r) => r.sheet + "\n" + r.row));
@@ -257,11 +259,11 @@ function nothing() {
 }
 
 /** What a refused reading can still say: the headings, so that a column can be chosen, and the sheets and encodings. */
-function headingsOf(file, choices, columns) {
+function headingsOf(file, choices, columns, held) {
   try {
     const src = examine({ buf: fs.readFileSync(file), name: file, sheets: choices.sheets, encoding: choices.encoding });
     const first = src.table.rows[0] || {};
-    return { columns: src.table.head.length ? mapHeaders(src.table.head, columns).columns.map((c) =>
+    return { columns: src.table.head.length ? mapHeaders(src.table.head, columns, null, null, held).columns.map((c) =>
       Object.assign({ first: String(first[c.header] || "") }, c)) : [],
       sheets: src.sheets, encoding: src.encoding, encodings: src.samples };
   } catch (e) {

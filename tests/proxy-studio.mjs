@@ -36,7 +36,7 @@
  *
  * PLANTS. Each guard's line is replaced once in a scratch copy (tests/plant-copy.mjs) and its leg must go red; ETIUDA_PLANTS=off
  * skips the phase. */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -282,7 +282,7 @@ LEGS.ps4 = async () => {
     ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on: (ch, fn) => { listeners[ch] = fn; } },
   };
   const thread = { call: (verb) => Promise.resolve({ verb }) };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => ({ on() {}, unref() {} }), spawn: () => ({ on() {}, unref() {}, stdout: { on() {} }, stderr: { on() {} } }), exec: () => ({ on() {}, unref() {} }), fork: () => ({ on() {}, unref() {} }) };
   let hands = null;
   const envWas = {};

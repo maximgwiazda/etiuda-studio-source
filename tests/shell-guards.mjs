@@ -339,6 +339,8 @@ async function loadShell(name, o) {
     if (file === "/usr/bin/dbus-send") { got.busCalls.push(part.argv); if (!opts.bus) throw new Error("no session bus"); return opts.bus(part.argv); }
     got.regCalls.push([file, part.argv]);
     const key = String(part.argv && part.argv[1] || "");
+    /* The machine policy read asks a file be written: answered as a key that is not there, never as written. */
+    if (part.argv[0] === "export") throw Object.assign(new Error("no such key"), { status: 1 });
     const planted = typeof opts.reg === "function" ? opts.reg(part.argv) : opts.reg;
     if (planted instanceof Error) throw planted;
     if (planted === undefined) return (key === CONN_KEY || key === MACHINE_CONN_KEY) ? QUIET_CONN : QUIET;

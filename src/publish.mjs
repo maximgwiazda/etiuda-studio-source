@@ -688,19 +688,10 @@ function lintOf(catalog) {
  * on the count. Errors refuse as before, and they are a different thing - a broken catalog, not
  * an unfinished one.
  *
- * THE LINES THE STATE ACCOUNTS FOR LEAVE THE ERROR COUNT, and that is what makes the ruling
- * true on the pin this build stands at rather than only on a later one. An engine without an
- * awaiting class of its own calls each such card an error - forty cards, forty errors - so a
- * refusal reading the error count would refuse the very draft the ruling lets through, and the
- * cover would ask for a note the publisher no longer wants. `classed` is the classifier's own
- * set of those lines, the importer builds it the same way for its own report, and the raw count
- * is kept in the archived report so nothing the engine said is lost.
- *
  * The classifier is the IMPORTER'S, one implementation of it in the tree, so the cover, the
  * command line and this gate cannot come to different views of what a draft is waiting for. */
-function awaitingOf(catalog, base, contentHash) {
-  const { lintCatalog } = Engine.lint();
-  const got = awaitingOver(catalog, base, lintCatalog, Engine.builtInLangs(), contentHash);
+function awaitingOf(catalog, base) {
+  const got = awaitingOver(catalog, base);
   return { rows: got.rows, classed: got.classed, notes: got.notes };
 }
 
@@ -1276,7 +1267,7 @@ async function publishFull(o) {
    * edition and leaves no folder.
    */
   const engineLint = lintOf(catalog);
-  const found = awaitingOf(catalog, engineLint, F.contentHash);
+  const found = awaitingOf(catalog, engineLint);
   const awaiting = found.rows;
   const lint = verdictOf(engineLint, found.classed, catalog);
   const override = String(opts.override || "").trim();

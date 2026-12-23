@@ -35,7 +35,7 @@
  *
  * Node only. No window. STATS_EXPORT_ONLY=sxw1, sxe1 or sxl1 runs that one leg.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -479,7 +479,7 @@ function loadShell(ud, envExtra) {
   } };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
   const cp = {
-    execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+    execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet,
   };
   const env = Object.assign({

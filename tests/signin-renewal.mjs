@@ -68,7 +68,7 @@ const ROOT = path.resolve(path.dirname(SELF), "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "signin-renewal");
 const ONLY = process.env.SIGNIN_RENEWAL_ONLY || "";
-const EXPECTED = 83; /* no member key: 86 less sr10c and two plants; + sr18 and its seven plants (a sign-in ended from elsewhere); + sr16d and its two plants (the account button's dot for the sign-in); + sr16c and its plant (the daily check tells the page too); + sr16b and its three plants (the page told at once); + sr16 and its five plants (sign out everywhere, live); + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
+const EXPECTED = 85; /* no member key: 86 less sr10c and two plants; + sr18 and its seven plants (a sign-in ended from elsewhere); + sr16d and its two plants (the account button's dot for the sign-in); + sr16c and its plant (the daily check tells the page too); + sr16b and its three plants (the page told at once); + sr16 and its five plants (sign out everywhere, live); + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); + sr16e (an administrator's Sign out during their check); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
    tests/licence-service.mjs reads it. */
@@ -184,7 +184,7 @@ const jwksFetch = async (url) => {
 
 const db = standInD1(fs.readFileSync(path.join(SERVICE, "schema.sql"), "utf8"));
 const service = Core.makeService({ rules: W.RULES, roots: [ROOTK.public], clock: () => clock.now, fetch: jwksFetch });
-const env = { DB: db, SERVICE_KEY: SERVICEK.privateKey.export({ type: "pkcs8", format: "der" }).toString("hex"), DELEGATION: JSON.stringify(DELEGATION),
+const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.privateKey.export({ type: "pkcs8", format: "der" }).toString("hex"), DELEGATION: JSON.stringify(DELEGATION),
   HASH_KEY: crypto.randomBytes(32).toString("hex"), PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: MS_CLIENT, service: MS_SERVICE }]) };
 /* The organisation's paid licence of five seats, one per person, admitting its tenant as admits keeps it (the keyed form,
    restated with node's own HMAC: "etiuda-licence-org", then the provider and the tenant, a newline between each). */
@@ -969,9 +969,9 @@ await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads
 });
 
 /** The shell's own licenceStep over `box` {st, key, signals}, the service asked through `door` (else ask). */
-function checkShell(box, door) {
+function checkShell(box, door, opened) {
   const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (x) => { box.st = x; },
-    licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, leadPub: async () => box.key.public,
+    licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: opened || (async () => box.key), leadPub: async () => box.key.public,
     signInIo: async () => Object.assign({}, io, door ? { ask: door } : {}), accountRenewed: async () => {}, keyEndOwedStep: async () => {}, revokedSerialNow: async () => 0, keepRevokedSerial: async () => {},
     licenceCtx: async () => ctx(), wire: { licenceRequest: door || ask }, process: { stderr: { write: () => true } }, seatedNow: async () => false,
     seatRenewNow: async () => {}, leadStoreLook: () => {}, relaySync: () => {}, relayBusy: false, erasedStep: async () => {},
@@ -998,6 +998,56 @@ await leg("sr16c", "the daily check tells the page as the renewal does: a Studio
     && provider.asked.join(",") === "refresh_token" && box.signals === 1;
   return { ok, said: JSON.stringify({ licence: !!lic, out: out.status, check: got && (got.reason || got.plan), asked: box.st.signinAsk === true, sealed: !!box.st.refreshSealed,
     renewed: provider.asked.join(","), signals: box.signals }) };
+});
+
+/* An administrator's check out at the service while Sign out is pressed here: what it brings back belongs to the sign-in that has gone. */
+await leg("sr16e", "an administrator's Sign out pressed while their own check is out stays a sign-out: the check writes nothing over it, its sealed sign-in not put back", async () => {
+  clock.now = T0 + 232 * DAY;
+  const key = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
+  provider.refresh.set("rt-admin-out", "admin-out");
+  const box = { st: { by: "admin", provider: "microsoft", lead: key.public, checked: 1, tried: 1, refreshSealed: C.sealRefresh(vault, "rt-admin-out") }, key, signals: 0 };
+  let pressed = false;
+  const step = checkShell(box, async () => { pressed = true; box.st = { signedOutHere: true }; return { status: 503, bytes: Buffer.from("{}") }; });
+  await step(true);
+  return { ok: pressed && box.st.signedOutHere === true && box.st.by === undefined && !box.st.refreshSealed,
+    said: JSON.stringify({ asked: pressed, by: box.st.by || "", sealed: !!box.st.refreshSealed }) };
+});
+
+/* The shell's own computerHere over a computer key kept in this leg's folder, and a service that takes no request without a computer:
+   a check named none is answered "signin", a renewal "computer". While another program holds the file, nothing may be sent. */
+await leg("sr16f", "a computer key file another program holds is not a computer with no key: the check sends nothing, says not reached and the sealed sign-in stays; freed, the check names the computer again; a file that is not there goes on as before", async () => {
+  clock.now = T0 + 234 * DAY;
+  const K = await import(pathToFileURL(path.join(ROOT, "src", "computer-key.mjs")).href);
+  const { unreadOf } = module.createRequire(import.meta.url)(path.join(ROOT, "src", "whole-write.cjs"));
+  const dir = fs.mkdtempSync(path.join(SCRATCH, "held-"));
+  const key = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
+  const at = K.computerKeyFile(dir);
+  fs.writeFileSync(at, JSON.stringify(K.makeComputer(vault)));
+  provider.refresh.set("rt-held", "held-lead");
+  const sealed = C.sealRefresh(vault, "rt-held");
+  const stands = { computerLib: async () => K, app: { getPath: () => dir }, vault, unreadOf };
+  const computerHere = new Function(...Object.keys(stands), mainFn("computerHere") + "\nreturn computerHere;")(...Object.values(stands));
+  const box = { st: { by: "signin", provider: "microsoft", lead: key.public, checked: 1, tried: 1, refreshSealed: sealed }, key, signals: 0 };
+  const sent = [];
+  const door = async (route, bytes) => {
+    const body = JSON.parse(Buffer.from(bytes).toString("utf8"));
+    sent.push(route + (body.computer ? "+computer" : ""));
+    return body.computer ? { status: 503, bytes: Buffer.from("{}") }
+      : { status: 403, bytes: Buffer.from(JSON.stringify({ ok: false, reason: route === "check" ? "signin" : "computer" })) };
+  };
+  const step = checkShell(box, door, async () => Object.assign({}, key, await computerHere()));
+  const real = fs.readFileSync;
+  fs.readFileSync = (p, ...a) => { if (path.resolve(String(p)) === at) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: at }); return real(p, ...a); };
+  let got = null;
+  try { got = await step(true); } finally { fs.readFileSync = real; }
+  const held = { sent: sent.splice(0).join(), reason: got && got.reason, kept: box.st.refreshSealed === sealed, asked: box.st.signinAsk === true };
+  await step(true);
+  const freed = sent.splice(0).join();
+  fs.unlinkSync(at);
+  await step(true);
+  const none = sent.splice(0).join();
+  return { ok: held.sent === "" && held.reason === "unreached" && held.kept && !held.asked && freed === "check+computer" && none.split(",")[0] === "check",
+    said: JSON.stringify({ held, freed, none }) };
 });
 
 /* The page learns it at once: an Account page open when the shell's signal comes reads the licence again and asks for the sign-in, with

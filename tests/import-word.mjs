@@ -16,7 +16,10 @@
  *   wd15 a column headed by a language's name is that language's text
  *   wd16 a reply under a heading or pasted comes in as the language it plainly reads as
  *   wd17 columns read as one are named
- *   wd18 a line alone above a table of replies is no reply: it is named as not read, and no column takes it for its example */
+ *   wd18 a line alone above a table of replies is no reply: it is named as not read, and no column takes it for its example
+ *   wd19 text not read as a language told apart takes a German catalog's first language and is asked, and is not Polish
+ *   wd20 a sure reading stands in a German catalog too: plain English and Polish are filed as they read
+ *   wd21 a table with no language in its headings and nothing surely read is asked about */
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -28,7 +31,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-word");
-const EXPECTED = 62;
+const EXPECTED = 65;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -415,6 +418,35 @@ async function main() {
   check(JSON.stringify(bodies(dropped)) === JSON.stringify([mixed[0][1]]) && dropped.out.length === 1
     && JSON.stringify(bodies(again)) === JSON.stringify([mixed[0][1], mixed[1][1]]) && again.out.length === 1,
     "wd16 a line alone under a reply that is left out goes with it: " + JSON.stringify([bodies(dropped), bodies(again)]));
+
+  /* ---- wd19: a language not known ---- */
+  const german = [["Lampen", "Wir prüfen die Lampen, und wenn sie heil sind, schicken wir sie zurück. Kommen sie beschädigt an, ersetzen wir sie."],
+    ["Dank", "Vielen Dank."]];
+  const deutsch = await paste(german, {}, { langs: ["de", "en"], cards: [], tags: [] });
+  const anew = await paste(german, {}, {});
+  check(JSON.stringify(langsOf(deutsch)) === '["de/de","de/de"]' && deutsch.unsure === "lang" && deutsch.primary === "de" && anew.primary === "en",
+    "wd19 German pasted into a German catalog is German and asked, and a new catalog of it is not Polish: "
+    + JSON.stringify([langsOf(deutsch), deutsch.unsure, deutsch.primary, anew.primary]));
+
+  /* ---- wd20: a sure reading in a German catalog ---- */
+  const deen = { langs: ["de", "en"], cards: [], tags: [] };
+  const plainEn = await paste([["Refund", "Thank you for your message. We will refund the order to your card."],
+    ["Delay", "Please accept our apology for the delay of your parcel."]], {}, deen);
+  const plainPl = await paste([["Zwrot", "Dziękujemy za wiadomość. Zwrócimy pieniądze na kartę."], ["Opóźnienie", "Przepraszamy za opóźnienie przesyłki."]], {}, deen);
+  const both = await paste([german[0], ["Refund", "Thank you for your message. We will refund the order to your card."]], {}, deen);
+  check(JSON.stringify([langsOf(plainEn), langsOf(plainPl), langsOf(both)]) === '[["en/en","en/en"],["pl/pl","pl/pl"],["de/de","en/en"]]'
+      && !plainEn.unsure && plainPl.foreign.map((f) => f.lang).join() === "pl" && both.unsure === "lang",
+    "wd20 a sure reading stands in a German catalog, and only the unsure takes its first language: "
+    + JSON.stringify([langsOf(plainEn), langsOf(plainPl), plainPl.foreign, langsOf(both), both.unsure]));
+
+  /* ---- wd21: a table asked about ---- */
+  const bilingual = { langs: ["en", "pl"], cards: [], tags: [] };
+  const shortTable = await readImport({ file: (() => { const f = path.join(SCRATCH, "short.csv"); fs.writeFileSync(f, "Title,Body\nA,Sure.\nB,Done.\n"); return f; })(),
+    choices: {}, catalog: bilingual, id: "word-test" });
+  const headedTable = await readImport({ file: (() => { const f = path.join(SCRATCH, "named.csv"); fs.writeFileSync(f, "Title,body_en\nA,Sure.\n"); return f; })(),
+    choices: {}, catalog: bilingual, id: "word-test" });
+  check(shortTable.unsure === "lang" && !headedTable.unsure, "wd21 a short table is asked about, one whose heading names its language is not: "
+    + JSON.stringify([shortTable.unsure, headedTable.unsure]));
 
   /* ---- wd17: columns read as one ---- */
   const together = (x, a, b) => whats(x).includes('Read as one column, because no row fills more than one of them: “' + a + '” and “' + b + '”.');

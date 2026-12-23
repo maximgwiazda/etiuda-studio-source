@@ -57,7 +57,8 @@
  *   oc21 with no catalog open, the catalogs' column holds no New catalog card and, beside the teams' vacant area, a vacant area of its
  *        own whose button makes a catalog (pressed, the New catalog page stands); with a catalog open neither is drawn. Every dashed
  *        or dotted area on the Overview is transparent, and so are .dashed, .dashed.empty and .strip placed on the page, in both themes.
- *        The key under the canvas stands only while a line or a team's computer is drawn
+ *        The key under the canvas stands only while a line or a team's computer is drawn. The Team page with no team is a solid
+ *        card on the panel's ground in light and dark
  *
  * THE WIRES ON THEIR PORTS:
  *   oc22 every wire leaves from the centre of its catalog's out-port and lands on the centre of its team's in-port, within a pixel, on
@@ -635,6 +636,22 @@ async function main() {
       await sleep(400);
       const led = await shut.evaluate(() => !!document.querySelector("#main .pad.cats"));
       await shut.close();
+      /* the Team page with no team: a card on the panel's ground, as solid in dark as in light */
+      const solo = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [], teams: [] });
+      await press(solo, '#rail [data-act="home"][data-v="team"]');
+      await sleep(400);
+      const card = await solo.evaluate(() => ["light", "dark"].map((t) => {
+        document.documentElement.setAttribute("data-theme", t);
+        const e = document.querySelector("#main [data-no-team]");
+        if (!e) return null;
+        const probe = e.appendChild(document.createElement("i"));
+        probe.style.background = "var(--panel)";
+        const panel = getComputedStyle(probe).backgroundColor, cs = getComputedStyle(e);
+        probe.remove();
+        return { edge: cs.borderTopStyle, ground: cs.backgroundColor, panel };
+      }));
+      await solo.close();
+      const carded = card.every((c) => c && c.edge === "solid" && c.ground === c.panel && c.panel !== "rgba(0, 0, 0, 0)");
       /* the key under the canvas, with a line and a team's computers to explain */
       const tied = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [cat(0).dir], teams: [team("t1", [cat(0)])] });
       const keyed = await read(tied);
@@ -645,9 +662,9 @@ async function main() {
       const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
       const placedOk = ["light", "dark"].every((t) => Object.values(placed[t]).every(clear));
       check(!a.key && !b.key && keyed.key && a.newCard === 0 && a.vacant && a.make && a.first === "home library" && led && a.words > 0 && a.beside && made && b.newCard === 0 && !b.vacant
-        && a.areas.length >= 2 && a.areas.every((x) => x.a === 0) && b.areas.every((x) => x.a === 0) && placedOk,
-        "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent; the key to lines and dots stands only while there is one to explain",
-        { keyed: keyed.key, a, made, led, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
+        && a.areas.length >= 2 && a.areas.every((x) => x.a === 0) && b.areas.every((x) => x.a === 0) && placedOk && carded,
+        "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent; the key to lines and dots stands only while there is one to explain; the Team page with no team is a solid card in light and dark",
+        { keyed: keyed.key, a, made, led, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed, card });
     }
     if (on("oc22")) {
       const cats = [0, 1, 2, 3, 4].map((i) => cat(i));

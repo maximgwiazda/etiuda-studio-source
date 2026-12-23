@@ -35,11 +35,13 @@
  * the owner's own personal account, under the provider they signed in with. Where it already holds a paid licence, that row
  * is raised in place and keeps its id, so seats follow without moving: --seats are seats bought, added
  * to its counts, and its dates become the later of its own and the order's (none named, they stay). With --renew the counts
- * are the new totals and the dates are extended: the later of its own and the order's, or a year past the later of its own
- * and today where the order names none. A renewal also settles, before those totals, a cancelled subscription whose own paid
+ * are the new totals, and --paid-until is required: the licence's own date does not say whether it carries the days of grace below, so no year is
+ * counted from it. Its updates run to the same day where --updates-until names none. A renewal also settles, before those totals, a cancelled subscription whose own paid
  * end has passed, its seats to nothing, so they are not subtracted from the new counts. A live subscription, and a cancelled
  * one still inside its paid time, are left as they are. Where the organisation holds no paid licence, a new one admits it, with the order's counts and
- * dates (a year from today where none are named). Either way the licence admits its owner too. --seats counts people: one seat
+ * dates (a year from today where none are named). An invoice's licence stands GRACE_DAYS (pay.mjs) past the day it is paid to, updates
+ * included, as one paid by card does: the licence holds, and every program shows, the end of the grace, so --paid-until and --updates-until are
+ * the invoice's own days, never the ones a program shows. A held payment released here has the same. Either way the licence admits its owner too. --seats counts people: one seat
  * serves a person's desk and Studio alike, and leading a team is a role, not a seat. --allow-personal writes the provider's personal accounts into the licence's admits as
  * before, which no route reads since desks sign in themselves: a lead admits a personal account by its code (person/admit).
  *
@@ -80,7 +82,7 @@
  * route applies its renewals, rises, cancellation and refund as any known subscription's. Not with
  * --renew, whose counts are totals rather than what this payment bought; a subscription already known refuses the whole order.
  * --pay-period-end names the day the PROVIDER's current period of that subscription ends (its next invoice's date, as the provider
- * shows it), and the subscription's row records that day's end as its own paid end, whatever the licence's or --paid-until's.
+ * shows it), and the subscription's row records that day and the days of grace as its own paid end, whatever the licence's or --paid-until's.
  * Name it: the route judges a notice against that paid end, and a row left on the licence's
  * date, a year past a monthly period, takes a rise inside the period for an earlier one and keeps the held count, so the customer
  * pays for seats they do not get. Without it, --paid-until, else the licence's own end, is copied as before.
@@ -101,6 +103,7 @@ import crypto from "node:crypto";
 import { NO_KEY, PERSON, PERSONAL, SEAT_CODE_RE, ORG_DESKS_DEFAULT, ADDRESS_MAX } from "../core.mjs";
 import { adminOrgBytes } from "../requests.mjs";
 import { attachStatements, renderSql, statement } from "../attach.mjs";
+import { GRACE_DAYS } from "../pay.mjs";
 import { buildWranglerCommand, consumeTargetArg, executeSql, printTargetAndCommand, resolveTarget } from "./target.mjs";
 
 export { executeSql };
@@ -194,6 +197,8 @@ export function checkArgs(o) {
   for (const [k, v] of [["--paid-until", o.paidUntil], ["--updates-until", o.updatesUntil], ["--pay-period-end", o.payPeriodEnd]])
     if (v !== undefined && (!DAY_RE.test(v) || isNaN(Date.parse(v + "T00:00:00Z")))) throw new Error(k + " is a day, YYYY-MM-DD");
   if (o.revenueYear !== undefined && !/^20[2-9][0-9]$/.test(o.revenueYear)) throw new Error("--revenue-year is the year the invoice's revenue arose, YYYY");
+  if (o.renew && o.paidUntil === undefined) throw new Error("--renew needs --paid-until, the last day the invoice is paid to: the licence's own date does not say whether it already carries the "
+    + GRACE_DAYS + " days of grace");
   if (o.order !== undefined && !/^[A-Za-z0-9][A-Za-z0-9/_.-]{0,59}$/.test(o.order)) throw new Error("--order is the order's or invoice's id: letters, digits, / _ . -");
   if (o.payPeriodEnd !== undefined && o.paddleSub === undefined) throw new Error("--pay-period-end is the held subscription's period end: it needs --pay-sub (--paddle-sub)");
   if (o.paddleSub !== undefined || o.paddleTxn !== undefined || o.paddleBuyer !== undefined || o.payProvider !== undefined) {
@@ -206,6 +211,16 @@ export function checkArgs(o) {
     if (o.renew) throw new Error("--paddle-sub records what this payment bought, so not with --renew, whose counts are totals");
   }
   return { seats };
+}
+
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+const GRACE = GRACE_DAYS * DAY;
+/** The operator's line on both days: the one the order is paid to and the one its grace ends on. The SQL alone knows a standing licence's own. */
+function daysSaid(o, at) {
+  const both = ms => dayOf(ms) + ", in use until " + dayOf(ms + GRACE) + " with " + GRACE_DAYS + " days of grace";
+  const named = o.paidUntil !== undefined ? o.paidUntil : o.payPeriodEnd;
+  if (named !== undefined) return "dates: paid until " + both(Date.parse(named + "T00:00:00Z")) + "; a licence that " + (o.paidUntil !== undefined ? "already runs later" : "stands") + " keeps its own";
+  return "dates: a new licence is paid until " + both(at + YEAR) + "; a licence that stands keeps its own";
 }
 
 /** The SQL that attaches an order's seats to its organisation's one paid licence; {sql, tag, org}, org the keyed form admits
@@ -221,18 +236,19 @@ export async function makeAttachSql(o, now) {
   const tag = (o.paddleSub !== undefined ? (o.payProvider === "stripe" ? "stripe:" : "paddle:") : "") + "attach:" + (o.order !== undefined ? o.order : crypto.randomBytes(12).toString("hex")); /* plant:attach-release-key */
   const run = o.run !== undefined ? String(o.run) : crypto.randomBytes(12).toString("hex");
   const name = o.org.trim();
-  /* The order's dates: the end of the day named, or a year from now for a new licence. */
-  const paidNamed = o.paidUntil !== undefined ? Date.parse(o.paidUntil + "T00:00:00Z") + DAY - 1 : null;
-  const updNamed = o.updatesUntil !== undefined ? o.updatesUntil : null;
-  /* The provider's own period end, the day's end as --paid-until is: the subscription's paid end, which the licence's dates never decide.
-     A held payment's attach requires it (checkArgs), so the licence's end is never copied in its place. */
-  const periodNamed = o.payPeriodEnd !== undefined ? Date.parse(o.payPeriodEnd + "T00:00:00Z") + DAY - 1 : null;
+  /* The order's dates: the end of the day named, or a year from now for a new licence, each with the days of grace. */
+  const paidNamed = o.paidUntil !== undefined ? Date.parse(o.paidUntil + "T00:00:00Z") + DAY - 1 + GRACE : null;
+  const updDay = o.updatesUntil !== undefined ? o.updatesUntil : o.renew ? o.paidUntil : undefined;
+  const updNamed = updDay !== undefined ? dayOf(Date.parse(updDay + "T00:00:00Z") + GRACE) : null;
+  /* The provider's own period end and the days of grace: the subscription's paid end, which the licence's dates never decide. From the start of the
+     day named, never its end: the provider's own hour is later, and a row past it would take a rise inside the period for an earlier one's. A held payment's
+     attach requires it (checkArgs), so the licence's end is never copied in its place. */
+  const periodNamed = o.payPeriodEnd !== undefined ? Date.parse(o.payPeriodEnd + "T00:00:00Z") + GRACE : null;
   /* A fresh licence for a released payment ends with the period that payment paid, never a year on, where no --paid-until names its end. */
-  const newPaid = paidNamed !== null ? paidNamed : periodNamed !== null ? periodNamed : at + YEAR; /* plant:attach-fresh-period-end */
-  const newUpd = updNamed !== null ? updNamed : new Date(at + YEAR).toISOString().slice(0, 10);
-  const raisedPaid = q => (paidNamed !== null ? "MAX(paid_until, " + q(paidNamed) + ")" : o.renew ? "MAX(paid_until, " + q(at) + ") + " + q(YEAR) : "paid_until");
-  const raisedUpd = q => (updNamed !== null ? "MAX(updates_until, " + q(updNamed) + ")"
-    : o.renew ? "date(MAX(updates_until, date(" + q(at) + " / 1000, 'unixepoch')), '+365 days')" : "updates_until");
+  const newPaid = paidNamed !== null ? paidNamed : periodNamed !== null ? periodNamed + DAY - 1 : at + YEAR + GRACE; /* plant:attach-fresh-period-end */
+  const newUpd = updNamed !== null ? updNamed : dayOf(at + YEAR + GRACE);
+  const raisedPaid = q => (paidNamed !== null ? "MAX(paid_until, " + q(paidNamed) + ")" : "paid_until");
+  const raisedUpd = q => (updNamed !== null ? "MAX(updates_until, " + q(updNamed) + ")" : "updates_until");
   const counts = q => (o.renew ? "seats = " + q(seats) : "seats = seats + " + q(seats));
   const ownerOf = o.ownerAddress !== undefined ? ownerByAddress(o) : q => "(SELECT person FROM persons WHERE code = " + q(o.owner) + ")";
   const org = o.personal
@@ -245,7 +261,7 @@ export async function makeAttachSql(o, now) {
   const revenueYear = o.revenueYear !== undefined ? Number(o.revenueYear) : undefined;
   const made = attachStatements({ tag, run, now: at, once: true, revenueYear, code: o.owner, owner: o.ownerAddress !== undefined ? ownerOf : undefined, org, owned: !!o.personal, allowPersonal: o.allowPersonal, release,
     noKey: NO_KEY, personPrefix: PERSON, personal: PERSONAL,
-    /* An order that names or extends a date is an invoice covering it (invoiced_until); one adding seats alone covers no date, and a
+    /* An order that names a date is an invoice covering it (invoiced_until); one adding seats alone covers no date, and a
        released Paddle payment (--paddle-sub) is covered by its pay_subs row, never as an invoice. */
     raise: (q, e) => counts(q) + ", paid_until = " + raisedPaid(q) + ", updates_until = " + raisedUpd(q) + ", org = " + q(name) + ", owner = " + e.OWNER(q)
       + (!release && (paidNamed !== null || o.renew) ? ", invoiced_until = MAX(COALESCE(invoiced_until, 0), " + raisedPaid(q) + ")" : "")
@@ -264,7 +280,7 @@ export async function makeAttachSql(o, now) {
     + made.expr.OWNER(q) + " AND licence = " + made.expr.L(q) + " AND " + made.expr.G(q)),
     /* When it turned "entra", kept from the first such order: a licence bought on a person's own before it stays theirs (core.mjs ownBefore). */
     statement(q => "UPDATE licences SET entra_at = COALESCE(entra_at, " + q(at) + ") WHERE id = " + made.expr.L(q) + " AND " + made.expr.G(q)));
-  return { sql: renderSql(made.statements), tag, org: o.personal ? null : o.orgKeyed };
+  return { sql: renderSql(made.statements), tag, org: o.personal ? null : o.orgKeyed, days: daysSaid(o, at) };
 }
 
 /** The organisation as admits keeps it, asked of the service's admin/org route at `o.service` (its API prefix, https), signed
@@ -344,6 +360,7 @@ async function main() {
   const cmd = buildWranglerCommand(res.sql, o, target);
   console.log(res.sql);
   printTargetAndCommand(target, cmd);
+  console.log(res.days);
   if (o.execute && !o.plan) executeSql(res.sql, o, target);
 }
 

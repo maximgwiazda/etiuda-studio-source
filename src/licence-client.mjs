@@ -55,6 +55,8 @@ const ANSWER_MAX = 256 * 1024;
 /* A request's signature: the leader's key's, in hex; and where this computer has a key of its own (`open.computer`, src/computer-key.mjs), that
    key's over the same bytes beside it, as the two fields the service reads, which call() puts into the body. Every signed request passes here. */
 function signHex(open, bytes) {
+  /* This computer's key file is there and was not read (shell/main.js computerHere): nothing is signed and `call` sends nothing. */
+  if (open.computerShut) return { unsent: true };
   const sign = (k) => crypto.sign(null, Buffer.from(bytes), k).toString("hex"), own = open.computer;
   return own ? { sig: sign(open.privateKey), computer: own.public, csig: sign(own.privateKey) } : sign(open.privateKey);
 }
@@ -70,6 +72,7 @@ function readJsonOr(at) {
 /* One call: the body as JSON bytes through `ask`; the service's answer where it said ok, else {ok: false, reason, said}.
    A service that does not answer, or answers something that is not its JSON, is "unreached", and nothing is changed. */
 async function call(ask, route, body, max) {
+  if (body.sig && body.sig.unsent) return { ok: false, reason: "unreached" };
   let res = null;
   const sent = body.sig && typeof body.sig === "object" ? Object.assign({}, body, body.sig) : body;
   try { res = await ask(route, Buffer.from(JSON.stringify(sent), "utf8")); } catch { return { ok: false, reason: "unreached" }; }
@@ -713,7 +716,8 @@ async function licenceAdmin(ask, open, provider, idToken, now, seed, accessToken
 }
 /* THE SILENT REDEMPTION (section 11.11): the refresh token this sign-in already holds, exchanged at the same token address for the
    service's scope, with no browser and no prompt. Microsoft's AADSTS50105 here is the organisation not having assigned the account
-   to the service: its refusal, "signin-org"; a pin's refusal stays its own; anything else is the sign-in not finishing. */
+   to the service: its refusal, "signin-org"; a pin's refusal stays its own; a provider not reached, failing or busy is
+   "unreached", as at a renewal; anything else is the sign-in not finishing. */
 async function redeem(io, provider, refreshToken, hide, clock) {
   const extra = serviceScopeOf(provider);
   if (!extra || !refreshToken) {
@@ -722,10 +726,14 @@ async function redeem(io, provider, refreshToken, hide, clock) {
   }
   let res = null;
   try { res = await io.tokenAsk(provider.token, refreshForm(provider, refreshToken, extra)); } catch (err) { /* plant:ma-silent */
-    trace(io, provider.id, "redeem", "signin-refused", { detail: err && err.message }, hide);
-    return { ok: false, reason: "signin-refused" };
+    trace(io, provider.id, "redeem", "unreached", { detail: err && err.message }, hide);
+    return { ok: false, reason: "unreached" };
   }
   const said = traceSaid(res, hide);
+  if (res && (res.status === 429 || res.status >= 500)) {
+    trace(io, provider.id, "redeem", "unreached", said, hide);
+    return { ok: false, reason: "unreached" };
+  }
   if (NOT_ASSIGNED_CODE.test(String(said.error_description || ""))) { /* plant:ma-50105 */
     trace(io, provider.id, "redeem", "signin-org", said, hide);
     return { ok: false, reason: "signin-org" };

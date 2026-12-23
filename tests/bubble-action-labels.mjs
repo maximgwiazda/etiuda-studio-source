@@ -12,7 +12,8 @@
  *     ("Publish rev {n}" and "Publish rev {n}").
  * A form's own verb ("Add" under "Add a language") differs from its opener and passes. Words are
  * compared in English and in the Polish the table gives, the ellipsis ignored. A label is any
- * table key written between `<button` and `</button>`, so a ternary of labels is read arm by arm.
+ * table key written between `<button` and `</button>`, so a ternary of labels is read arm by arm,
+ * or handed as `T("…")` to the builders cdBtn and cdGo, whose act is their first argument.
  *
  * BLIND SPOT: an opener whose label has no ellipsis and whose answer's act is not `do-` plus its
  * own is not seen. The review of the bubble that adds one is what checks it.
@@ -39,7 +40,7 @@ const en = loadPage({ api: {}, uiLang: "en" }), pl = loadPage({ api: {}, uiLang:
 const keys = new Set(pl.sandbox.STUDIO_T.table().plain);
 const said = { en: (k) => en.sandbox.STUDIO_T.T(k), pl: (k) => pl.sandbox.STUDIO_T.T(k) };
 
-/* [{ file, line, act, key }] for every table key written in a button. */
+/* [{ file, line, act, key }] for every table key written in a button or handed to a button's builder. */
 const buttonsOf = (file, text) => {
   const out = [];
   for (const m of text.matchAll(/<button\b([^>]*)>/g)) {
@@ -49,6 +50,9 @@ const buttonsOf = (file, text) => {
     for (const s of text.slice(m.index, end).matchAll(/"([^"\\\n]{1,80})"/g)) {
       if (keys.has(s[1])) out.push({ file, line: text.slice(0, m.index).split("\n").length, act, key: s[1] });
     }
+  }
+  for (const m of text.matchAll(/\bcd(?:Btn|Go)\("([^"]+)",\s*T\("([^"\\\n]{1,80})"/g)) {
+    if (keys.has(m[2])) out.push({ file, line: text.slice(0, m.index).split("\n").length, act: m[1], key: m[2] });
   }
   return out;
 };
@@ -73,8 +77,11 @@ for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js"))) all.push(..
 const openers = all.filter((b) => ELLIPSIS.test(b.key)).length, answers = all.filter((b) => /^do-/.test(b.act)).length;
 
 /* six do- buttons carry their label as a literal key; the new-catalog form's takes its label from a variable, which this scan does not read */
-check(keys.size > 500 && all.length > 100 && openers >= 5 && answers >= 6,
-  "bl1 the scan reads the table and the page's buttons, not nothing: " + JSON.stringify({ keys: keys.size, buttons: all.length, openers, answers }));
+/* the presses of Catalog details and its bubbles, which only the two builders write */
+const built = ["lang-rm", "lang-up", "lang-new", "file-name", "lang-go", "lang-primary-go", "do-lang-new", "file-name-set"];
+const unread = built.filter((a) => !all.some((b) => b.act === a));
+check(keys.size > 500 && all.length > 100 && openers >= 5 && answers >= 6 && !unread.length,
+  "bl1 the scan reads the table and the page's buttons, not nothing: " + JSON.stringify({ keys: keys.size, buttons: all.length, openers, answers, unread }));
 const real = repeats(all).map((r) => r.text);
 check(real.length === 0, "bl2 no button repeats the label of the ellipsis-ended control or the act it answers, English or Polish" + (real.length ? "; OFF: " + real.join("; ") : ""));
 

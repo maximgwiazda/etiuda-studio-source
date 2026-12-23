@@ -46,7 +46,7 @@
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import Module, { createRequire } from "node:module";
@@ -173,7 +173,7 @@ async function shellWorld() {
     return S[verb](...a);
   }) };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: (f, a, o, cb) => { const d = [a, o, cb].find((x) => typeof x === "function"); if (d) d(null, "", ""); return quiet; },
     spawn: () => quiet, exec: (c, o, cb) => { const d = [o, cb].find((x) => typeof x === "function"); if (d) d(null, "", ""); return quiet; }, fork: () => quiet };
   const load = Module._load;

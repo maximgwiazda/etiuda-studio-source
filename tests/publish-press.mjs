@@ -22,7 +22,7 @@ import { dayWords } from "./date-words.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 71;
+const EXPECTED = 73;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -827,6 +827,39 @@ async function main(argv) {
     const stNow = await waitsNow(0);
     check(!!stWas && stWas.join() === "2,2" && !gone.err && !!stNow && stNow.join() === "0,0",
       "pr3st an Undo from the Publish window is followed by the Replies page's count of changes to publish and its rows' dots: " + JSON.stringify([stWas, gone.err || null, stNow]));
+    /* ---- A LANGUAGE REMOVED, as the Changes list says it ------------------------------------------------------------ */
+    const lgDir = (await S.newProject(root, "Tongues", [{ code: "en" }, { code: "pl" }, { code: "uk" }])).dir;
+    const lgCat = (await S.addTag(lgDir, "shelf", { en: "Moorings", pl: "Cumowanie", uk: "Причал" })).tag.id;
+    await S.addTag(lgDir, "request", { en: "a late boat", pl: "spóźnioną łódź" }, { en: "Late boat", pl: "Spóźniona łódź" });
+    for (const t of ["One", "Two"]) await S.addCard(lgDir, lgCat, t, "Hello " + t + ".");
+    const lgAt = path.join(lgDir, "draft.json"), lgDraft = JSON.parse(fs.readFileSync(lgAt, "utf8"));
+    for (const c of lgDraft.cards) { c.title.pl = "Tytuł"; c.body.pl = "Dzień dobry."; }
+    Object.assign(lgDraft, { greet: { en: ["Good morning", "Good afternoon", "Good evening"], pl: ["Dzień dobry", "Dzień dobry", "Dobry wieczór"] },
+      stop: { en: ["the"], pl: ["oraz", "albo"] }, notes: { en: "New hours", pl: "Nowe godziny" } });
+    fs.writeFileSync(lgAt, JSON.stringify(lgDraft, null, 2) + "\n", "utf8");
+    await S.removeLang(lgDir, "pl", { confirm: true });
+    const lgApi = { publishPlan: (d) => wire(S.publishPlan(d)), open: (d) => wire(S.openProject(d)), changesSince: (d) => wire(S.changesSince(d)), teams: () => Promise.resolve({ error: null, teams: [] }) };
+    const lgN = (await S.changesSince(lgDir)).list.find((e) => e.other && e.other.keys.includes("langs")).n;
+    const lgBacks = [];
+    for (const lang of ["en", "pl"]) {
+      const at = await windowOn({ api: lgApi, opened: await lgApi.open(lgDir), lang });
+      const words = Array.from(at.sec("changes").matchAll(new RegExp('<button[^>]*data-act="pr-undo" data-n="' + lgN + '"[^>]*>(.*?)</button>', "g")), (m) => said(m[1]));
+      lgBacks.push([words.length, Array.from(new Set(words))]);
+    }
+    /* a removal the list does not hold, found against the last revision, has no such mark */
+    const lgFound = (await windowOn({ api: lgApi, opened: await lgApi.open(lgDir) })).P.__get("prUndoWords")({ elsewhere: true, cards: [],
+      other: { keys: ["langs"], was: { langs: [{ code: "en" }, { code: "pl" }] }, now: { langs: [{ code: "en" }] } } });
+    check(lgBacks[0][0] >= 6 && lgBacks[0][1].join("|") === "Bring back Polish" && lgBacks[1][0] === lgBacks[0][0] && lgBacks[1][1].join("|") === "Przywróć język polski" && lgFound === "Undo",
+      "pr3lb every button of a language's removal says it brings that language back, by its name: " + JSON.stringify([lgBacks, lgFound]));
+    const lgPage = (await windowOn({ api: lgApi, opened: await lgApi.open(lgDir) })).P;
+    const lgRows = lgPage.__get("prRows")().o.filter((r) => r.e.n === lgN).map((r) => [r.t, r.what, said(r.run.replace(/<[^>]+>/g, ""))]);
+    const lgHas = (t, what, words) => lgRows.some((r) => r[0] === t && r[1] === what && r[2] === words);
+    check(lgHas("Greetings", "Polish", "Dzień dobry, Dzień dobry, Dobry wieczór") && lgHas("Words that search skips", "Polish", "oraz, albo")
+          && lgHas("Note", "Polish", "Nowe godziny") && lgHas("Languages", "", "English, Polish, Ukrainian")
+          && lgHas("Category", "Polish · Name", "Cumowanie") && lgHas("Scenarios", "Polish · Name", "Spóźniona łódź")
+          && !lgRows.some((r) => /\b(en|pl|uk)\b|\[|\{/.test(r[2])),
+      "pr3lc the removal's other rows are words: a heading of their own, the language at the left or first in the label, languages by name: "
+      + JSON.stringify(lgRows));
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));
   }

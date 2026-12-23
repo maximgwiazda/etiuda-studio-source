@@ -316,6 +316,12 @@
     const w = codes.map((l) => esc(langSaid(l)));
     return w.length < 2 ? w.join("") : mix("{LIST} and {LAST}", { LIST: w.slice(0, -1).join(", "), LAST: w[w.length - 1] });
   };
+  /* The language most of the replies were filed under, which the question, the column list and the footer name. */
+  const imFiled = (R) => {
+    const n = {};
+    R.replies.forEach((r) => Object.keys(r.body).forEach((l) => { n[l] = (n[l] || 0) + 1; }));
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || R.primary;
+  };
   function imAsks(im) {
     const R = im.R, m = im.memo, q = [];
     const ask = (p, c, cls) => q.push('<div class="im-q' + (cls ? " " + cls : "") + '"><p>' + p + "</p>" + c + "</div>");
@@ -326,7 +332,7 @@
         '<button type="button" role="radio" aria-checked="' + (e.encoding === now) + '" class="im-o" data-act="im-enc" data-v="'
         + esc(e.encoding) + '"><span>' + esc(e.sample) + "</span></button>").join("") + "</div>", "wide");
     }
-    if (m.lang) ask(esc(T("Which language are these replies in?")), seg("im-lang", langs().map((l) => [l, langName(l)]), R.primary));
+    if (m.lang) ask(esc(T("Which language are these replies in?")), seg("im-lang", langs().map((l) => [l, langName(l)]), im.ch.lang || imFiled(R)));
     if (!im.file) Field.askHtml(im, ask);
     if (!im.file && !Field.view(im).ask && Field.view(im).pieces.length === 1 && im.text.length > 220)
       ask(esc(T("This was read as one reply. If there are several, a blank line between them separates them.")), "");
@@ -509,13 +515,15 @@
     if (!R) return imHead(esc(T("The file"))) + again;
     /* What the file holds and the reading left out. */
     const notes = imLost(R.notes);
+    /* Every language the reading holds is offered, so that the choice shown is one of the options. */
+    const langOf = (c) => c.lang || (["title", "body", "note"].includes(c.field) ? imFiled(R) : "");
     const codes = langs().slice();
-    R.columns.forEach((c) => { if (c.lang && codes.indexOf(c.lang) < 0) codes.push(c.lang); });
+    R.take.concat(R.columns.map(langOf)).forEach((l) => { if (l && codes.indexOf(l) < 0) codes.push(l); });
     const opts = [["", T("Do not import")]];
     ["title", "body", "note"].forEach((f) => codes.forEach((l) => opts.push([f + "." + l, imWhat(f, l)])));
     ["shelf", "requests", "role", "keys", "id"].forEach((f) => opts.push([f, imWhat(f, "")]));
     const col = (c) => {
-      const lang = c.lang || (["title", "body", "note"].includes(c.field) ? R.primary : "");
+      const lang = langOf(c);
       const now = c.field ? c.field + (lang ? "." + lang : "") : "";
       const name = c.label ? T(c.label) : c.header;
       return '<div class="im-col' + (now ? "" : " no") + '"><div><b>' + esc(name || T("no heading")) + "</b><small>" + esc(imClip(c.first))
@@ -535,10 +543,8 @@
   /* The language and the category of a text's replies, which name none. */
   function imChoices(im) {
     const R = im.R, into = im.to === "into" && im.key;
-    const codes = langs().slice(), n = {};
-    R.replies.forEach((r) => Object.keys(r.body).forEach((l) => { n[l] = (n[l] || 0) + 1; }));
-    /* The language named is the one most of the replies were read in. */
-    const now = im.ch.lang || Object.keys(n).sort((a, b) => n[b] - n[a])[0] || R.primary;
+    const codes = langs().slice();
+    const now = im.ch.lang || imFiled(R);
     if (now && codes.indexOf(now) < 0) codes.push(now);
     return (into && codes.length > 1 ? '<label class="im-kv"><span>' + esc(T("Language")) + '</span><select class="field" data-im="lang">'
       + codes.map((l) => '<option value="' + esc(l) + '"' + (l === now ? " selected" : "") + ">" + esc(langSaid(l)) + "</option>").join("") + "</select></label>" : "")

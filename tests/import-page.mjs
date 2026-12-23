@@ -33,7 +33,8 @@
  *   ip54        a table waiting over an open catalog is kept with its choices, and Sign out says it would be lost
  *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English)
  *   ip44 to ip53  an import with no catalog: opened from the question, by paste or a dropped file; Cancel, a used name, a disk
- *               that refuses and an opening that fails leave nothing; kept like other typing; Save makes the catalog whole */
+ *               that refuses and an opening that fails leave nothing; kept like other typing; Save makes the catalog whole
+ *   ip55        the language question and the column list name the language most replies were filed under */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +49,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 53;
+const EXPECTED = 54;
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -620,6 +621,27 @@ async function main(argv) {
     && !!im() && JSON.stringify(im().ch) === chose4 && !!im().R && im().R.replies.length === count4,
     "ip54 a table waiting over an open catalog is kept with its choices, and Sign out says it would be lost: "
     + JSON.stringify([chose4, keep4 && [keep4.im.file === noCat, keep4.im.ch], im() && [im().base, im().ch]]));
+
+  /* A Polish table into a catalog whose first language is English: both replies are filed as Polish. */
+  const poles = path.join(SCRATCH, "poles.csv");
+  fs.writeFileSync(poles, "Title,Text\nZgubiony bagaż,Szukamy bagażu i odpiszemy jeszcze dzisiaj wieczorem.\nBilet,Bilet zachowuje ważność przez cały rok.\n");
+  act("im-cancel");
+  picked = poles;
+  St.section = "cards"; P.paint();
+  act("import");
+  act("im-pick");
+  await read();
+  const wasLangs = St.open.draft.langs;
+  St.open.draft.langs = [{ code: "en" }, { code: "pl" }];
+  im().memo.lang = true;
+  P.paint();
+  const askSeg = main().split('role="radiogroup"').find((s2) => s2.includes('data-act="im-lang"')) || "";
+  const askedOn = (/class="on"[^>]*data-v="(\w+)"/.exec(askSeg) || [])[1];
+  const listedAs = (/<option value="body\.(\w+)" selected/.exec(main()) || [])[1];
+  St.open.draft.langs = wasLangs;
+  check(askedOn === "pl" && listedAs === "pl", "ip55 the question and the column list name the language the replies were filed under: "
+    + JSON.stringify([askedOn, listedAs, im().R.primary]));
+  act("im-cancel");
 
   await beforeACatalog();
 

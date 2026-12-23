@@ -83,7 +83,7 @@
  *         Planted by hand (src/wire.cjs is held to its exact statements by tests/no-model.mjs 11, so it carries no plant
  *         mark): the installed-copy test taken out turns ls13c red, and the host widened to any turns ls13b red.
  */
-import "./reg-stand-on.mjs";
+import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -196,7 +196,7 @@ function service() {
   const db = standInD1(SCHEMA);
   const svc = CORE.makeService({ rules: W.RULES, roots: [ROOTK.pub], clock: () => Date.now(), fetch: jwksFetch });
   /* HASH_KEY, the third secret: organisations and persons are kept keyed under it. */
-  const env = { DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: crypto.randomBytes(32).toString("hex"),
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: crypto.randomBytes(32).toString("hex"),
     PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: MS_CLIENT }]) };
   const o = {
     db, env,
@@ -296,7 +296,7 @@ async function loadShell(ud, svc, o) {
   };
   const thread = { call: (verb, ...a) => (opts.thread ? opts.thread(verb, ...a) : Promise.resolve({})) };
   const quiet = { on() {}, unref() {}, kill() {}, pid: 0, stdout: { on() {} }, stderr: { on() {} }, stdin: { end() {}, write() {} } };
-  const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
+  const cp = { execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }),
     execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1",
     XDG_CURRENT_DESKTOP: "GNOME", STUDIO_VENDOR_KEY: ROOTK.pub, STUDIO_RELAY_ROOT: ROOTK.pub, STUDIO_PROJECTS: path.join(ud, "projects") }, opts.env || {});

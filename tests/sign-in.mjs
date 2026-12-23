@@ -4082,7 +4082,7 @@ async function adminAnswers(root, waiting) {
     return h + "." + crypto.sign("sha256", Buffer.from(h), rsa.privateKey).toString("base64url"); };
   const db = D1.standInD1(fs.readFileSync(path.join(root, "service", "licence", "schema.sql"), "utf8"));
   const hashKey = crypto.randomBytes(32).toString("hex"), hmac = (t) => crypto.createHmac("sha256", Buffer.from(hashKey, "hex")).update(t).digest("hex");
-  const env = { DB: db, SERVICE_KEY: serviceK.der, DELEGATION: JSON.stringify(delegation), HASH_KEY: hashKey,
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: serviceK.der, DELEGATION: JSON.stringify(delegation), HASH_KEY: hashKey,
     PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: CLIENT, service: AUD }]) };
   const svc = CORE.makeService({ rules: W.RULES, roots: [rootK.pub], clock: now, fetch: fetchOut });
   const org = hmac("etiuda-licence-org\nmicrosoft\n" + TID), t0 = now();
@@ -7114,16 +7114,19 @@ await leg("si153", async () => {
 });
 
 /* ---- si154, a Sign out the service did not take: said, and asked again at each connection until the service has ended that key ---- */
-/* The key is kept aside under a name no clear takes; Account says the service has not been told; a check while it is still not reached
+/* What is owed is on disk before the service is asked, so a Studio quit while it waits finishes at the next start.
+   The key is kept aside under a name no clear takes; Account says the service has not been told; a check while it is still not reached
    keeps it; the next check the service answers sends keys/end signed under that kept key, after the key file itself is gone, and the copy
    and the line go. */
 await leg("si154", async () => {
   const sh = await shellOn({ env: { STUDIO_TEST_RELAY_SYNC: "none" } });
   const was = answer, sent = [];
-  let up = false;
+  let up = false, atAsk = null;
   answer = async (url, init) => {
     const route = String(url).replace(/^.*\/v1\//, "");
     sent.push({ route, up, body: init && init.body ? JSON.parse(Buffer.from(init.body).toString("utf8")) : null });
+    /* What a quit at this instant would leave for the next start. */
+    if (route === "keys/end" && !atAsk) atAsk = { by: JSON.parse(fs.readFileSync(sh.file("licence-service.json"), "utf8")).by, owed: owed().length, aside: fs.existsSync(sh.file(".work-pending")) };
     return route === "keys/end" && up ? { status: 200, body: '{"ok":true,"ended":true}' } : { status: 503, body: '{"ok":false,"reason":"unreached"}' };
   };
   let out = null, owedAfterOut = [], owedAfterMiss = [], owedAfterTaken = [], pub = "", after = null;
@@ -7152,6 +7155,7 @@ await leg("si154", async () => {
   const pl = await studio(Object.assign({}, HELD0, { keyEndOwed: true }), { lang: "pl" });
   const parts = {
     signedOut: !!out && !out.error && out.by === null && out.keyEndOwed === true,
+    writtenFirst: !!atAsk && atAsk.by === undefined && atAsk.owed === 1 && atAsk.aside === true,
     kept: owedAfterOut.length === 1 && owedAfterOut[0] === "key-end-owed-" + pub.slice(0, 16) + ".json",
     retriedKept: owedAfterMiss.length === 1 && ends.filter((x) => !x.up).length >= 2,
     taken: signedLast && owedAfterTaken.length === 0 && !!after && after.keyEndOwed === false,

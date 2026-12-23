@@ -160,7 +160,7 @@ function world() {
   const db = standInD1(SCHEMA);
   const idp = standInIdp();
   const service = C.makeService({ rules: W.RULES, roots: [ROOTK.pub], clock: () => clock.now, fetch: (url, init) => idp.fetch(url, init) });
-  const env = { DB: db, SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: HASHK, PROVIDERS: TEST_PROVIDERS };
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: SERVICEK.der, DELEGATION: JSON.stringify(DELEGATION), HASH_KEY: HASHK, PROVIDERS: TEST_PROVIDERS };
   return { clock, db, env, service, hashKey: HASHK,
     async call(route, body) {
       const init = { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": freshIp() }, body: JSON.stringify(body) };

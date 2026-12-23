@@ -37,9 +37,9 @@
 # A payment provider answers only where the variable PAY_PROVIDERS names it (decision 48, by ruling): unset, as here until
 # configured, every POST .../pay/<provider> is "not there" (404) and reads nothing.
 #
-# One optional variable, COMPUTER_KEYS (core.mjs, computerNo): set to exactly "required", a Studio's request that names no computer is refused,
-# its check asked to sign in. Unset, a Studio from before computers had keys of their own works on, and a computer signed out elsewhere can still
-# pass for one; set it once every Studio in use has signed in with a key of its computer's own.
+# COMPUTER_KEYS is left unset here and in every deploy (core.mjs, computerNo): a Studio's request that names no computer is then refused, its check
+# asked to sign in. Only exactly "off" answers one, and a computer signed out elsewhere can then go on by leaving its name out; the tests that
+# speak as an earlier Studio set it.
 #
 # One optional variable, STORE_OFFER (core.mjs, signin/desk): set to exactly "closed", no answer of signin/desk says "storeOffer", so
 # sync ends on every desk at its next seating answer, a daily renewal included, with no deploy of code and no pin move (store/grant

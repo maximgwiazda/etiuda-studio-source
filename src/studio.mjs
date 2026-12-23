@@ -26,7 +26,7 @@ import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
 import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany, renameVariableIn } from "./bulk.mjs";
-import { exportCsv } from "./export-csv.mjs";
+import { exportCsv, RETIRED_ONLY } from "./export-csv.mjs";
 import { personName } from "./full-name.mjs";
 import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted, writeLog, whoDecides, sha256 } from "./review.mjs";
 import * as Drafts from "./model-drafts.mjs";
@@ -126,9 +126,8 @@ const ID_REFUSAL = "{TEXT} gives the id {ID}, which the format refuses: an id is
    copies of one sentence would be two keys the copywriter has to keep in step by hand. Each
    puts its counted nouns at the head of a clause, behind a colon, because a counted phrase in
    Polish is nominative and can stand nowhere else. */
-const LANG_CODE_REFUSAL = "{CODE} is not a language code: a code is two or three letters,"
-  + " as en and pl are";
-const LANG_TWICE_REFUSAL = "this catalog already declares {CODE}";
+const LANG_CODE_REFUSAL = "A language code is two or three letters.";
+const LANG_TWICE_REFUSAL = "The catalog already has this language.";
 const LANG_NONE_REFUSAL = "a catalog speaks at least one language, and none was declared";
 const LANG_LAST_REFUSAL = "{CODE} is the only language this catalog declares, and a catalog"
   + " speaks at least one";
@@ -303,6 +302,19 @@ function langUses(draft, code) {
 
 const variablesOf = (draft) => (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []);
 
+/* The declared languages with no greeting. The team's own GREET rules replace the rest, and count only by the rule that writes
+   when no other holds; else each of the three parts of the day is written, in the catalog's table or by the engine. */
+function noGreetingIn(draft) {
+  const own = variablesOf(draft).find((d) => d && d.name === "GREET"), built = Engine.greetLangs();
+  const rest = own && (own.rules || []).find((r) => r && !(r.when && r.when.length));
+  const greets = (code) => {
+    if (own) return !!rest && inLang(rest.write, code);
+    const said = (draft.greet || {})[code];
+    return said ? [0, 1, 2].every((i) => String(said[i] || "").trim()) : built.includes(code);
+  };
+  return (draft.langs || []).map((l) => l.code).filter((code) => !greets(code));
+}
+
 /** What a language could not be the primary of: replies with no title or no body in it, scenarios with neither form, categories with no name. */
 function langLacking(draft, code) {
   const tags = draft.tags || [];
@@ -339,7 +351,6 @@ function langState(draft, home) {
   const held = home ? langsHeldInArchive(home) : new Set();
   const support = Engine.langSupport();
   const builtIn = support.grammar;
-  const endonyms = Engine.langEndonyms();
   return {
     builtIn,
     /* WHETHER THIS PIN REFUSES A CODE OF ITS OWN ACCORD. False since board 646, and the screen's
@@ -353,10 +364,8 @@ function langState(draft, home) {
     commentLang: draft.commentLang || "",
     of: Object.assign(countsOf(draft), { cards: (draft.cards || []).length, vars: variablesOf(draft).length }),
     rows: declared.map((l, i) => Object.assign(langUses(draft, l.code), {
-      /* THE NAME IS THE ENGINE'S ENDONYM WHERE IT HAS ONE and the declared label otherwise,
-         which is the order the engine itself uses: `langEndonym` falls back to the code's own
-         capitals, and the label a person wrote is a better answer than that. */
-      name: endonyms[l.code] || String(l.label || "").trim() || String(l.code).toUpperCase(),
+      /* The language's own name where the platform has one; else what a person wrote, which beats the code's capitals. */
+      name: ownName(l.code) || String(l.label || "").trim() || String(l.code).toUpperCase(),
       label: l.label || "",
       primary: i === 0,
       /* TWO QUESTIONS, NOT ONE. Whether a desk built from this pin will READ the catalog at all,
@@ -541,7 +550,7 @@ async function awaitingFor(draft) {
   const doc = withHash(draft);
   const F = await Engine.format();
   FORMAT = F;
-  const found = awaitingOf(doc, lintOf(doc), F.contentHash);
+  const found = awaitingOf(doc, lintOf(doc));
   const { lintCatalog } = Engine.lint();
   const byCard = awaitingCards(doc, found.rows, lintCatalog);
   return {
@@ -664,7 +673,7 @@ function looksOf(draft) {
 async function newProject(root, name, langs, opts) {
   const clean = String(name || "").trim();
   if (!clean) throw refuse("a catalog needs a name");
-  const declared = declaredFrom(langs, Engine.builtInLangs(), Engine.langEndonyms());
+  const declared = declaredFrom(langs, Engine.builtInLangs());
   const F = await Engine.format();
   const id = newCatalogId(F);
   const { named, dir } = claimProjectDir(root, clean, !!(opts && opts.numbered));
@@ -3311,7 +3320,8 @@ async function saveDrafts(root, into, o) {
     try {
       fs.mkdirSync(out, { recursive: true });
       await exportCatalogFile(p.dir, path.join(out, name + ".ec"), o); /* plant:sd-draft */
-      await exportCards(p.dir, null, out);
+      /* A catalog of retired replies alone has its file and no sheets. */
+      await exportCards(p.dir, null, out).catch((e) => { if (!(e.said && e.said.frame === RETIRED_ONLY)) throw e; });
       saved++;
       folders.push(name);
     } catch (e) {
@@ -4786,7 +4796,7 @@ async function exportCards(dir, ids, folder) {
   const draft = draftOn(dir);
   const list = ids == null ? null : knownCards(draft, ids);
   const r = await exportCsv({ catalog: draft, out: folder, ids: list });
-  return { folder: path.resolve(folder), cards: r.cards, files: [r.macros, r.categories, path.join(path.resolve(folder), "intents.csv")] };
+  return { folder: path.resolve(folder), cards: r.cards, left: r.left, files: [r.macros, r.categories, path.join(path.resolve(folder), "intents.csv")] };
 }
 
 const FILE_GONE = "The file is no longer at {P}, so nothing was imported.";
@@ -5556,11 +5566,24 @@ async function changeFileName(dir, name, o) {
  * person meets carries the numbers rather than the word "permanently".
  */
 
-/** What a desk built from the pin can READ, and what the engine calls each language in itself:
- *  the two halves of the answer the New project cover and the settings screen both open on.
- *  Both come out of the pinned engine's own source, so neither is a second table here. */
+/** A language's own name: the platform's word for it in that language, its first letter large; "" where the platform has none. ui/app.js
+ *  has this function too, and tests/card-fields.mjs holds the two to one answer. */
+function ownName(code) {
+  try {
+    /* a locale the platform has no words in would be answered in this computer's language instead */
+    if (!Intl.DisplayNames.supportedLocalesOf([code]).length) return "";
+    const n = new Intl.DisplayNames([code], { type: "language", fallback: "none" }).of(code) || "";
+    const first = n.charAt(0).toLocaleUpperCase(code);
+    /* Georgian heads no word with a capital: what its letters raise to is a hand for whole lines */
+    return /[\u1c90-\u1cbf]/.test(first) ? n : first + n.slice(1);
+  } catch { return ""; }
+}
+
+/** What a desk built from the pin can READ, out of the pinned engine's own source, and what each of those languages calls itself: the
+ *  two halves of the answer the New project cover and the settings screen both open on. */
 function builtLangs() {
-  return { builtIn: Engine.builtInLangs(), endonyms: Engine.langEndonyms() };
+  const builtIn = Engine.builtInLangs();
+  return { builtIn, endonyms: Object.fromEntries(builtIn.map((c) => [c, ownName(c) || c.toUpperCase()])) };
 }
 
 /** The end-user agreement in `lang` (pl, or English for anything else), as the About's "Read the licence"
@@ -5573,7 +5596,7 @@ function agreementText(lang) {
 }
 
 /** The declared set a caller asked for, checked; `fallback` is what nothing asks for. */
-function declaredFrom(langs, fallback, endonyms) {
+function declaredFrom(langs, fallback) {
   const want = Array.isArray(langs) && langs.length ? langs : fallback;
   const out = [];
   for (const x of want) {
@@ -5581,27 +5604,32 @@ function declaredFrom(langs, fallback, endonyms) {
     if (!LANG_CODE.test(code)) throw refuse(LANG_CODE_REFUSAL, { CODE: JSON.stringify(code) });
     if (out.some(l => l.code === code)) throw refuse(LANG_TWICE_REFUSAL, { CODE: code });
     const label = String((x && x.label) || "").trim()
-      || (endonyms || {})[code] || code.toUpperCase();
+      || ownName(code) || code.toUpperCase();
     out.push({ code, label });
   }
   if (!out.length) throw refuse(LANG_NONE_REFUSAL);
   return out;
 }
 
+/** Whether the platform can name a code, as the page's langName asks it; one it cannot needs a name typed. */
+const platformNames = (code) => !!new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(code);
+
 async function addLang(dir, code, label) {
   const want = String(code || "").trim().toLowerCase();
   if (!LANG_CODE.test(want)) throw refuse(LANG_CODE_REFUSAL, { CODE: JSON.stringify(want) });
-  const endonyms = Engine.langEndonyms();
   return withDraft(dir, (draft) => {
     const langs = draft.langs || (draft.langs = []);
     if (langs.some(l => l && l.code === want)) throw refuse(LANG_TWICE_REFUSAL, { CODE: want });
-    const name = String(label || "").trim() || endonyms[want] || want.toUpperCase();
+    const given = String(label || "").trim() || ownName(want);
+    /* A value rather than a throw: the page marks the empty Name field with it, as it marks any other. */
+    if (!given && !platformNames(want)) return { refused: "no name" };
+    const name = given || want.toUpperCase();
     langs.push({ code: want, label: name });
     return { lang: { code: want, label: name } };
   });
 }
 
-/** Up or down by one, and the entry that reaches the head IS the primary: nothing else in the
+/** Up or down by `delta` places, and the entry that reaches the head IS the primary: nothing else in the
  *  format says which language a catalog reads first. The refusal at either end is the tag
  *  list's, a value rather than a throw, because pressing an arrow on the top row is not a
  *  mistake a person needs a sentence about.
@@ -5616,10 +5644,10 @@ async function moveLang(dir, code, delta, opts) {
     const at = langs.findIndex(l => l && l.code === code);
     if (at < 0) throw new Error("no language " + JSON.stringify(String(code))
       + " in this catalog; moveLang is called with a code the draft it was handed declares");
-    const to = at + (+delta < 0 ? -1 : 1);
+    const to = at + (Math.trunc(+delta) || 1);
     if (to < 0 || to >= langs.length) return { refused: "at the end", moved: false };
     const was = langs[0].code;
-    const keep = langs[at]; langs[at] = langs[to]; langs[to] = keep;
+    const keep = langs.splice(at, 1)[0]; langs.splice(to, 0, keep);
     const head = langs[0].code;
     const gap = head === was ? null : langLacking(draft, head);
     if (gap && gap.total && !o.confirm) return Object.assign({ refused: "not confirmed", moved: false,
@@ -5653,7 +5681,10 @@ async function removeLang(dir, code, opts) {
     const uses = langUses(draft, code);
     if (!o.confirm) {
       const held = langsHeldInArchive(path.resolve(dir)).has(code);
-      return Object.assign({ refused: "not confirmed", uses, removed: false, held, langs: langState(draft, path.resolve(dir)) },
+      /* Removing the primary makes the next one primary without asking about it, so this answer says what that one lacks. */
+      const heir = at === 0 ? langs[1].code : "", gap = heir ? langLacking(draft, heir) : null;
+      const next = gap ? { next: { lang: heir, lacking: gap.cards, lackingIntents: gap.intents, lackingCats: gap.cats } } : {};
+      return Object.assign({ refused: "not confirmed", uses, removed: false, held, langs: langState(draft, path.resolve(dir)) }, next,
         refusalOf(held ? LANG_GOING_HELD_REFUSAL : LANG_GOING_REFUSAL, {
           CODE: code,
           CARDS: counted(uses.cards, "{N} reply", "{N} replies"),
@@ -5682,7 +5713,8 @@ async function removeLang(dir, code, opts) {
     for (const d of (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []))
       for (const r of (d && Array.isArray(d.rules) ? d.rules : [])) if (r && r.write && typeof r.write === "object") delete r.write[code]; /* plant:lang-off-variables */
     if (draft.commentLang === code) draft.commentLang = langs[0].code;
-    return { uses, removed: true, primary: langs[0].code };
+    /* The mark the list of changes keeps: the change's Undo is then worded as bringing this language back. */
+    return { uses, removed: true, primary: langs[0].code, did: { kind: "lang-remove", code } };
   });
 }
 
@@ -7170,6 +7202,7 @@ async function publishPlan(dir, opts) {
     counts: countsOf(p.draft),
     lint,
     awaiting,
+    noGreeting: noGreetingIn(p.draft),
     /* The codes the lead's note can be written in, one box each on the cover. */
     langs: (p.draft.langs || []).map(l => l.code),
     licence: await licenceLine(opts),

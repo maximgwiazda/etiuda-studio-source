@@ -26,9 +26,8 @@
  *                verbatim. Studio does not have an opinion about a catalog that the engine
  *                does not have, and where it CLASSES one of the engine's own errors rather
  *                than repeating it, the engine's untouched count stays in engineLint.raw.
- *   awaiting     one finding per language the pinned engine says the draft is waiting for
- *                text in, whether the catalog declares that language or not. A state, not an
- *                error: see AWAITING A LANGUAGE below.
+ *   awaiting     one finding per declared language the pinned engine says the draft is waiting
+ *                for text in. A state, not an error: see AWAITING A LANGUAGE below.
  *
  * THE COUNT CONTRACT, which tests/round-trip.mjs holds this file to and which is therefore
  * written here in the same words:
@@ -57,7 +56,7 @@ import * as Engine from "./engine.mjs";
 import { decode, rows, table, delimiterOf, cellText } from "./csv.mjs";
 import { examine } from "./source.mjs";
 import { mapHeaders, FIELDS, guessColumns, fuller } from "./mapping.mjs";
-import { detect, plainly } from "./lang.mjs";
+import { detect, plainly, KNOWN } from "./lang.mjs";
 import { translate, verify as verifyPlaceholders, tokensMet, untold } from "./placeholders.mjs";
 import { findDuplicates } from "./dedupe.mjs";
 import { htmlToText } from "./adapt.mjs";
@@ -217,39 +216,9 @@ function shapeOf(body, codes, marker) {
   return !m ? "plain" : m[1] === "step" ? "steps" : "alts";
 }
 
-/* AWAITING A LANGUAGE IS A STATE, NOT FORTY ERRORS Board item 493, settled by the spec).
- *
- * A vendor export carries one language, and a catalog without a second one is not a broken
- * catalog. Spec 2.7: every card must carry title and body in the PRIMARY language, and "any
- * other language is optional, and a card missing one speaks the primary instead" (by ruling,
- * catalogs are language agnostic). So the absence is reported ONCE,
- * as a state named `awaiting` carrying the language and the number of cards waiting for it.
- *
- * THE VERDICT IS THE PINNED ENGINE'S, AND TWO ENGINES ANSWER DIFFERENTLY (board 510):
- *   - one whose lint returns an `awaiting` list has the class of its own, so it is ASKED: the
- *     draft is linted with the language DECLARED and nothing filled, and the engine's own line
- *     and count are taken whole;
- *   - an older one calls every such card an error - `card N ("T"): Polish (pl) is required`,
- *     whatever the file's own `langs` says - so the question is asked DIFFERENTIALLY instead:
- *     the draft is linted with the language declared and FILLED from the primary, and what
- *     disappears is what the absence caused. One error per card is what that engine writes, so
- *     the number of findings that disappear is the number of cards.
- * Which of the two is decided by the shape of the lint's own return, never by the pin's hash.
- *
- * WHICH FINDINGS THE ABSENCE CAUSED IS ASKED OF THE ENGINE, NEVER OF A REGEX. Matching the
- * lint's prose would be a copy of the engine's wording living in Studio, and it would fail
- * SILENTLY the day the wording changed. THE PROBE MUST COME BACK CLEAN OR IT PROVES NOTHING - a
- * catalog the reader REFUSES returns the refusal and nothing else, so every finding would look
- * as though it had disappeared. Measured while this was written: with the draft's own `hash`
- * left on the probe the reader refuses it for the hash alone and all forty findings "vanish".
- * Hence the hash is recomputed and any error the probe ADDS voids the class.
- *
- * STUDIO CLASSES, IT DOES NOT OVERRULE. Every other error stands as an error and the engine's
- * untouched counts stay at engineLint.raw. PUBLISH SHOWS THE STATE AND DOES NOT REFUSE IT by
- * ruling (board 510): src/publish.mjs asks this same classifier and counts
- * what is awaited per language onto the publish window and into the release notes, and only
- * errors still refuse. An importer that refused would be a wall, and this is a floor.
- */
+/* AWAITING A LANGUAGE IS A STATE, NOT AN ERROR. A card must carry the primary language; any other declared one is optional, so
+ * a gap is said once, from the pinned engine's own `awaiting` line, and publishing shows it and does not refuse it.
+ * A language the catalog does not declare is never spoken of. */
 
 /** The number of cards the pinned engine says lack a language, read out of its own awaiting
  *  line. THE PARSE IS TIMID, as the lint jump's in src/studio.mjs is: a line it cannot read
@@ -260,43 +229,10 @@ function cardsAwaiting(code, line) {
   return m ? +m[1] : null;
 }
 
-function absentLanguages(catalog, base, lintCatalog, builtIn, contentHash) {
-  const declared = (catalog.langs || []).map(l => l.code);
-  const primary = declared[0];
-  const asked = Array.isArray(base.awaiting);
-  const out = [];
-  for (const code of builtIn) {
-    if (declared.indexOf(code) > -1) continue;
-    const probe = JSON.parse(JSON.stringify(catalog));
-    probe.langs = probe.langs.concat([{ code, label: code.toUpperCase() }]);
-    if (!asked) {
-      const fill = (o, fields) => fields.forEach(f => {
-        const m = o && o[f];
-        if (m && typeof m === "object" && m[primary] != null && m[code] == null) m[code] = m[primary];
-      });
-      (probe.cards || []).forEach(c => fill(c, ["title", "body", "note"]));
-      (probe.tags || []).forEach(t => fill(t, ["label", "clause", "action", "topic"]));
-    }
-    delete probe.hash;
-    probe.hash = contentHash(probe);
-    const after = lintCatalog(probe);
-    const added = after.errors.filter(e => base.errors.indexOf(e) < 0);
-    const gone = asked ? [] : base.errors.filter(e => after.errors.indexOf(e) < 0);
-    const said = asked ? (after.awaiting || []).filter(a =>
-      String(a).indexOf(code + ":") === 0 && base.awaiting.indexOf(a) < 0) : [];
-    const lines = asked ? said : gone;
-    out.push({ code, gone, lines, added,
-               cards: asked ? cardsAwaiting(code, lines[0]) : gone.length,
-               sound: added.length === 0 && lines.length > 0 });
-  }
-  return out;
-}
-
-/* ONE CLASSIFIER, TWO DOORS. The importer reports this state and src/publish.mjs refuses on it,
- * so both ask this function and a draft that imports as awaiting cannot publish as clean.
- * Returns the finished findings, the notes to raise where the engine could not be asked, and
- * the engine errors that were classed rather than repeated. */
-function awaitingOver(catalog, base, lintCatalog, builtIn, contentHash) {
+/* ONE CLASSIFIER, TWO DOORS. The importer reports this state and src/publish.mjs counts it, so both ask this function.
+ * Returns the findings, the notes for a line that names no declared language, and `classed`, the engine errors the state
+ * accounts for, which holds none. */
+function awaitingOver(catalog, base) {
   const declared = (catalog.langs || []).map(l => l.code);
   const primary = declared[0];
   const nCards = (catalog.cards || []).length;
@@ -327,20 +263,6 @@ function awaitingOver(catalog, base, lintCatalog, builtIn, contentHash) {
     row(code, cardsAwaiting(code, line), [line]);
   });
 
-  /* A language the engine has and the catalog never declared at all. */
-  absentLanguages(catalog, base, lintCatalog, builtIn, contentHash).forEach(a => {
-    if (!a.sound) {
-      /* The classification failed rather than found nothing, so say which, and leave every
-         finding exactly as the engine wrote it. Silence here would read as agreement. */
-      if (a.added.length) notes.push(noteOf("the engine could not be asked which of its findings the"
-        + " absence of {LANG} causes, because the test catalog added findings of its own: {N}"
-        + " (the first: {FIRST}). So all of them stand as errors",
-        { LANG: langFrame(a.code), N: a.added.length, FIRST: String(a.added[0]) }));
-      return;
-    }
-    a.gone.forEach(e => classed.add(e));
-    row(a.code, a.cards, a.lines);
-  });
   return { rows, notes, classed };
 }
 
@@ -366,29 +288,22 @@ function awaitingOver(catalog, base, lintCatalog, builtIn, contentHash) {
  * loses its ids and the screen shows the count with no marks. Silence is the right failure
  * here - a chip on the wrong row is worse than no chip.
  *
- * AN ENGINE WITHOUT THE CLASS IS NOT ASKED AT ALL. Where `awaiting` is not an array the pin is
- * one of the older ones (board 510), and there every such card is already an ERROR naming that
- * card, which the lint list has always shown per card and can jump to. Nothing is lost by
- * leaving the marks off; what would be lost by guessing is the one thing this file protects.
+ * AN ENGINE WITHOUT THE CLASS IS NOT ASKED AT ALL: where `awaiting` is not an array, nothing is marked.
  *
  * Cost with the pinned lint: 258 one-card probes over a
  * 258-card catalog take ~4 ms, against ~2 ms for the one whole-catalog lint beside them. */
 function awaitingCards(catalog, rows, lintCatalog) {
   const out = Object.create(null);
   const cards = Array.isArray(catalog.cards) ? catalog.cards : [];
-  const declared = (catalog.langs || []).map(l => l.code);
   (rows || []).forEach(r => {
     const code = r.lang;
     /* No count came back from the engine's own line, so there is nothing to hold an
        attribution to and the timid answer is none. */
     if (r.cards == null) return;
-    const langs = declared.indexOf(code) > -1
-      ? catalog.langs
-      : (catalog.langs || []).concat([{ code, label: code.toUpperCase() }]);
     const ids = [];
     let asked = true;
     for (const card of cards) {
-      const probe = Object.assign({}, catalog, { langs, cards: [card] });
+      const probe = Object.assign({}, catalog, { cards: [card] });
       /* The hash is the whole catalog's and this is not the whole catalog, so it is dropped
          rather than recomputed: the reader accepts a document that carries none, and every
          finding would otherwise be the hash's. */
@@ -407,17 +322,8 @@ function awaitingCards(catalog, rows, lintCatalog) {
  * lines of its the state accounts for, which is the only reading under which the three can be
  * added up. How many CARDS are waiting is on the finding itself, as `cards`.
  *
- * IT IS COUNTED FROM THE FINDINGS AND NOT FROM `classed`(board 518): `classed` holds engine ERROR lines and it is filled on the
- * differential path alone, so at an engine that emits the awaiting class it is empty and the
- * field read 0 while forty cards waited. Each finding carries the number of engine findings it
- * took - the gone errors on one path, the engine's own awaiting lines on the other - so the sum
- * of those is the one number that means the same thing on either pin. This is covered by
- * tests/import.mjs over awaitingOver with a stub lint.
- *
- * `raw` stays the engine's untouched output, so a report can be read against that engine's own
- * console: at an older pin its awaiting list does not exist and the count is 0, and at a newer
- * one a draft declaring one language gets nothing from it either, because the class covers only
- * the languages a catalog declares. That 0 is a fact about the engine and not about the draft.
+ * IT IS COUNTED FROM THE FINDINGS AND NOT FROM `classed`: each finding carries the number of engine lines it took.
+ * `raw` stays the engine's untouched output, so a report can be read against that engine's own console.
  */
 function lintBlock(engineLint, awaits) {
   const classed = awaits.classed;
@@ -481,7 +387,7 @@ function engineFindings(F, lintCatalog, catalog, twins) {
   const say = (severity, what) => found.push(Object.assign(typeof what === "object"
     ? { severity, what: what.message, said: what.said } : { severity, what }, { engine: true }));
   const engineLint = lintCatalog(catalog);
-  const awaits = awaitingOver(catalog, engineLint, lintCatalog, Engine.builtInLangs(), F.contentHash);
+  const awaits = awaitingOver(catalog, engineLint);
   const classed = awaits.classed;
   /* THE ENGINE'S LINE INSIDE, as its own frame where src/lint-said.mjs has one. */
   const engineNote = (line) => noteOf("Etiuda's checks: {LINE}", { LINE: importLintSaid(line) || line });
@@ -556,7 +462,10 @@ async function importCsv(opts) {
   /* ---- columns to fields ----------------------------------------------------------------- */
 
   const chosenColumns = o.override || {};
-  const guess = guessColumns(t.head, h => t.rows.map(r => r[h]));
+  const guess = guessColumns(t.head, h => t.rows.map(r => r[h]), o.held);
+  /* The catalog's own languages, its primary first. Where one of them is not told apart here, a reply read as none of those
+     that are may well be in it, so it takes the primary; a sure reading stands in every catalog. */
+  const held = o.held || [], blind = held.some(l => !KNOWN.includes(l));
   /* A REPLY UNDER A HEADING OR PASTED IS IN THE LANGUAGE IT PLAINLY READS AS. Where that is not sure it is in the main one, which
      is the one most of them read as, never the side with the most Polish letters. */
   const prose = src.prose ? src.prose.header : null;
@@ -564,7 +473,8 @@ async function importCsv(opts) {
   const reads = new Map(mine.map(r => [r, plainly(r[prose])]));
   const readingAs = (l) => mine.filter(r => reads.get(r) === l).length;
   const main = readingAs("pl") > readingAs("en") ? "pl" : readingAs("en") > readingAs("pl") ? "en" : null;
-  const mapped = mapHeaders(t.head, chosenColumns, guess, src.prose && src.prose.alone ? { header: prose, main } : null);
+  const mapped = mapHeaders(t.head, chosenColumns, guess, src.prose && src.prose.alone ? { header: prose, main } : null, held,
+    (h) => detect(t.rows.map(r => r[h])).verdict);
   mapped.columns.forEach((c) => { if (src.labels && src.labels[c.header]) c.label = src.labels[c.header]; });
   /* Columns under one field of which no row fills two, as a document's replies and its table are, are one column in two
      places: each row's own cell is read, and there is nothing to ask. */
@@ -641,16 +551,17 @@ async function importCsv(opts) {
      unambiguous verdict of the detector over the one bare body column is better evidence than
      the default. Undetermined stays English, as before. */
   const bare = mapped.columns.find(c => c.field === "body" && !c.lang);
+  const unsure = (r) => !reads.get(r) && String(r[prose] || "").trim();
   const readAs = (!o.primary && !headerLangs.length && bare)
-    ? main || detect(t.rows.map(r => r[bare.header])).verdict : null;
-  const primary = o.primary || headerLangs[0] || readAs || "en";
+    ? (blind && mine.some(unsure)) ? held[0] : main || (blind && mine.length ? null : detect(t.rows.map(r => r[bare.header])).verdict) : null;
+  const primary = o.primary || headerLangs[0] || readAs || held[0] || "en";
   if (!headerLangs.includes(primary)) headerLangs.unshift(primary);
   /* What a person said of the text, by the language or by its column, holds for every reply not plainly in another. */
   const chosen = o.primary || (mapped.columns.find(c => c.header === prose && c.rule === "override") || {}).lang;
   mine.forEach((r) => {
     if (!String(r[prose] || "").trim()) return;
     const v = reads.get(r);
-    r.__lang = v && v !== main ? v : chosen || main || primary;
+    r.__lang = v && v !== main ? v : chosen || (!v && blind ? held[0] : main) || primary;
     if (!headerLangs.includes(r.__lang)) headerLangs.push(r.__lang);
   });
   const codes = [primary].concat(headerLangs.filter(l => l !== primary));
@@ -1055,6 +966,8 @@ async function importCsv(opts) {
            rowSheets: t.rows.map(r => r.__sheet || ""), source: src.source, sheets: src.sheets, samples: src.samples,
            /* Text that names no language, and the run each row split as a paste is (src/word.mjs). */
            textual: src.source === "text" || !!src.textual, loose: t.rows.map(r => r.__loose || 0),
+           /* A table no heading of which names a language, and whose text was not surely read as one either. */
+           unread: !o.primary && !readAs && !mapped.columns.some(c => c.lang),
            first: Object.fromEntries(t.head.map(h => [h, cellText((t.rows.find(r => String(r[h] || "").trim()) || {})[h] || "")])),
            /* Platform tokens the engine has nothing for, by the card that carries them. */
            unfilled: placeholders.filter(p => !p.to).map(p => ({ card: p.card, token: p.token })), twiceHeaded: t.duplicateHeaders.slice(),
@@ -1084,6 +997,6 @@ function writeImport(outDir, catalog, report, stem) {
   return { draftAt, lintAt };
 }
 
-export { idOf, NO_CATEGORY, noCategoryNote, engineFindings, importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
+export { idOf, NO_CATEGORY, noCategoryNote, engineFindings, importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, awaitingOver, awaitingCards,
          lintBlock, bagOnly,
          SCHEMA };

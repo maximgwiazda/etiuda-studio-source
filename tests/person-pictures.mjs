@@ -32,7 +32,7 @@ async function world() {
   const db = standInD1(fs.readFileSync(path.join(ROOT, "service", "licence", "schema.sql"), "utf8"));
   const delegation = L.createTestDelegation({ key: { id: "studio-" + sha(Buffer.from(service.pub, "hex")).slice(0, 16), pub: service.pub }, may: ["licence", "relay-grant"], from: now - DAY, until: now + 300 * DAY },
     grantKit.ROOT.privateKey, grantKit.ROOT.id);
-  const env = { DB: db, SERVICE_KEY: der, DELEGATION: JSON.stringify(delegation), HASH_KEY: hex(32), PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: "00001111-aaaa-2222-bbbb-3333cccc4444" }]),
+  const env = { DB: db, COMPUTER_KEYS: "off", SERVICE_KEY: der, DELEGATION: JSON.stringify(delegation), HASH_KEY: hex(32), PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: "00001111-aaaa-2222-bbbb-3333cccc4444" }]),
     KEEP_KEYS: JSON.stringify({ now: 1, keys: { 1: hex(32) } }) };
   const svc = serviceWith({ roots: [GRANT_ROOT_PUB], clock: () => now, fetch: async () => new Response("{\"ok\":true}", { status: 200 }) });
   const run = (sql, ...v) => db.raw.prepare(sql).run(...v), one = (sql, ...v) => db.raw.prepare(sql).get(...v);

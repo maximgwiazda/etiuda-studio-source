@@ -483,7 +483,7 @@ try {
       for (const v of pages.filter((x) => ["cards", "intents"].indexOf(x) < 0)) {
         await section(page, v);
         const g = await page.evaluate(() => {
-          const h1 = document.querySelector("#main .pad > h1"), next = h1 && h1.nextElementSibling;
+          const h1 = document.querySelector("#main .pad > h1, #main .sx-page > h2"), next = h1 && h1.nextElementSibling;
           return h1 && next && next.getBoundingClientRect().height > 0 ? Math.round((next.getBoundingClientRect().top - h1.getBoundingClientRect().bottom) * 10) / 10 : null;
         });
         if (g !== null) s.titles[v] = g;

@@ -1,5 +1,5 @@
 /* A STAND-IN FOR reg.exe, for every Studio leg that loads shell/main.js in bare node (the engine's tests/reg-stand.cjs, Studio's
- * own). Studio reads the registry in two places, each through reg.exe: src/ai-policy.cjs's `reg query HKLM\SOFTWARE\Policies\Etiuda`,
+ * own). Studio reads the registry in two places, each through reg.exe: src/ai-policy.cjs's `reg export HKLM\SOFTWARE\Policies\Etiuda`,
  * which the licence's managed policy, the customer's AI service and the update look all take, and src/sync-roots.cjs's four reads of
  * where a synced folder lives (HKCU\Software\Microsoft\OneDrive\Accounts, HKCU\Software\Google\DriveFS,
  * HKLM\SOFTWARE\Policies\Google\DriveFS and HKCU\Network), answered here as missing. A leg that ran the real reg.exe would answer
@@ -8,13 +8,14 @@
  *
  * It replaces node:child_process's execFile, execFileSync, exec, execSync, spawn and spawnSync in place and syncs the ES module
  * bindings, so any require or import taken afterwards gets it. A call whose program is reg or reg.exe, by any path, is answered
- * here and never reaches the machine: `reg query` of the policy key answers the scripted policy (setPolicy, the text reg query
- * prints) or, with none, fails as reg.exe does for a key that is not there; every other reg call fails the same way and is
+ * here and never reaches the machine: of the policy key, `reg query` answers the scripted policy (setPolicy, the text reg query
+ * prints) and `reg export` writes it into the file asked, in the form reg export writes, or, with none, fails as reg.exe does for a key that is not there; every other reg call fails the same way and is
  * counted. A call to cmd, PowerShell or pwsh whose words carry reg or a registry path (HKLM:, HKCU:, Registry::, HKEY_) is a
  * registry read by another way: it is never run, fails as missing, and is counted as reached, so the leg fails at its exit. Every
  * other program goes to the real function unchanged. spawn of reg, or of such a shell, throws, as not stood in. */
 "use strict";
 const path = require("node:path");
+const fs = require("node:fs");
 const { syncBuiltinESMExports } = require("node:module");
 
 const norm = (x) => String(x).replace(/\//g, "\\");
@@ -30,6 +31,29 @@ const words = (cmd) => Array.from(String(cmd).matchAll(/"([^"]*)"|(\S+)/g), (m) 
 function queryText(values) {
   return "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda\r\n" + (values || []).map(([n, t, v]) => "    " + n + "    " + t + "    " + v + "\r\n").join("") + "\r\n";
 }
+
+/** The file `reg export` writes for the policy holding what `text` (queryText's form) holds: UTF-16LE with its mark. */
+function exportBytes(text) {
+  const quoted = (s) => '"' + String(s).replace(/[\\"]/g, "\\$&") + '"';
+  let out = "Windows Registry Editor Version 5.00\r\n\r\n";
+  for (const line of String(text).split(/\r?\n/)) {
+    const v = /^ {4}(.*?) {4}(REG_[A-Z_]+) {4}(.*)$/.exec(line);
+    if (/^HKEY_/.test(line)) out += "[" + line + "]\r\n";
+    else if (v) out += quoted(v[1]) + "=" + (v[2] === "REG_DWORD" ? "dword:" + Number(v[3]).toString(16).padStart(8, "0") : quoted(v[3])) + "\r\n";
+  }
+  return Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(out + "\r\n", "utf16le")]);
+}
+
+/** The execFileSync of a leg that stubs child_process itself: the policy `text` (queryText's form), or none, answered as reg.exe
+ *  does, a missing key where there is none, since a `reg export` that wrote nothing is a policy not read. Every other call "". */
+const scriptedSync = (text) => (file, args) => {
+  const a = Array.isArray(args) ? args.map(String) : [];
+  if (!isReg(file) || !POLICY.test(norm(a[1] || ""))) return "";
+  if (!text) throw Object.assign(new Error("ERROR: The system was unable to find the specified registry key or value."), { status: 1 });
+  if (a[0].toLowerCase() === "export") fs.writeFileSync(a[2], exportBytes(text));
+  return a[0].toLowerCase() === "export" ? "" : String(text);
+};
+const quietSync = scriptedSync("");
 
 function regStand(real, opts) {
   if (real.__regStand) return real.__regStand;
@@ -48,9 +72,12 @@ function regStand(real, opts) {
     if (!isReg(file)) return null; /* plant:rs-not-reg */
     const a = (Array.isArray(args) ? args : []).map(String), keys = a.map(norm), verb = String(a[0] || "").toLowerCase();
     if (keys.some((x) => POLICY.test(x))) {
-      if (verb !== "query") { calls.other++; return missing(); }
+      if (verb !== "query" && verb !== "export") { calls.other++; return missing(); }
       calls.query++;
-      return policy == null ? missing() : { stdout: policy };
+      if (policy == null) return missing();
+      if (verb === "query") return { stdout: policy };
+      fs.writeFileSync(a[2], exportBytes(policy));
+      return { stdout: "" };
     }
     calls[keys.some((x) => HIVE.test(x)) ? "machine" : "user"]++;
     return missing();
@@ -123,4 +150,4 @@ function regStand(real, opts) {
   return handle;
 }
 
-module.exports = { regStand, queryText, isReg, isRegShell };
+module.exports = { regStand, queryText, isReg, isRegShell, scriptedSync, quietSync };

@@ -74,14 +74,13 @@ function eraseStatements(o) {
     statement(q => "DELETE FROM admitted_by WHERE person = " + P(q) + " OR lead = " + P(q)),
     /* A row a change of leader carried names the leader it left no more, its place among the others kept. */
     ...["admitted_by", "move_kept"].map(t => statement(q => "UPDATE " + t + " SET came_from = replace(came_from, " + P(q) + ", 'erased') WHERE instr(came_from, " + P(q) + ") > 0")), /* plant:erase-came-from */
-    statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
     statement(q => "UPDATE lead_names SET named_by = 'erased' WHERE named_by = " + P(q)),
     /* Their place as a co-administrator, one pending for their address, an administrator's proof of theirs and a move of ownership naming
        them go, one done to them apart (below); a co-administrator they added stays, its adder written 'erased', and one still pending that
-       they added as an owner is withdrawn, so no invitee becomes an administrator of a licence left with no owner. */
+       they added is withdrawn, as coadmin/remove withdraws it: no invitee becomes an administrator of a licence left with no owner, nor another
+       account of theirs one again. */
     statement(q => "DELETE FROM co_admins WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-coadmins */
-    statement(q => "DELETE FROM co_admins WHERE became_at IS NULL AND added_by = " + P(q)
-      + " AND licence IN (SELECT id FROM licences WHERE owner = " + P(q) + ")"), /* plant:erase-pending-withdrawn */
+    statement(q => "DELETE FROM co_admins WHERE became_at IS NULL AND added_by = " + P(q)), /* plant:erase-pending-withdrawn */
     statement(q => "UPDATE co_admins SET added_by = 'erased' WHERE added_by = " + P(q)),
     statement(q => "DELETE FROM coadmin_revokes WHERE person = " + P(q)), /* plant:erase-revokes */
     statement(q => "DELETE FROM admin_proofs WHERE person = " + P(q)), /* plant:erase-admin-proofs */
@@ -103,12 +102,10 @@ function eraseStatements(o) {
     statement(q => "INSERT OR IGNORE INTO teams_left (licence, team, rt, url, at) SELECT t.licence, t.team, t.rt, t.url, " + q(o.now) + " FROM teams t WHERE t.person = " + P(q)
       + " AND t.ended_at = 0 AND t.licence IS NOT NULL AND t.rt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM move_orders m WHERE m.licence = t.licence AND m.team = t.team AND m.whole = 1)"
       + " AND EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = t.licence AND a.team = t.team)"), /* plant:erase-team-left */
-    statement(q => "UPDATE teams SET person = NULL WHERE person = " + P(q)), /* plant:erase-team-record */
     /* The catalogs they published to other leaders' teams: ended first, so each team's relay is told (catalog_offers' trigger), then gone. */
     statement(q => "UPDATE catalog_offers SET ended_at = " + q(o.now) + ", ended_by = 'key' WHERE ended_at = 0 AND " + OFFERED(q)),
     statement(q => "DELETE FROM catalog_offers WHERE " + OFFERED(q)), /* plant:erase-offers */
     statement(q => "UPDATE catalog_offers SET offered_by = NULL WHERE offered_by = " + P(q)), /* plant:erase-offered-by */
-    statement(q => "DELETE FROM doors WHERE lead IN (" + leads(q) + ")"),
     /* A move order keeps no erased person. One to them into no team goes with its desks, and a whole team's such order, whose doors went with
        it, keeps that team by its relay team (teams_left) so it can be moved again; one to them into a team keeps its desks and forgets
        who leads it ("left:" and the team, as its members are kept), so the owner's next order of that team hands those desks on from where
@@ -139,7 +136,6 @@ function eraseStatements(o) {
     /* An order kept as ended (move_ended) names no erased leader: a former one is no longer one, so its team reads as having none. */
     statement(q => "UPDATE move_ended SET from_person = NULL, leads = 0 WHERE from_person = " + P(q)), /* plant:erase-ended-from */
     statement(q => "UPDATE move_ended SET to_person = NULL WHERE to_person = " + P(q)), /* plant:erase-ended-to */
-    statement(() => NAMES_LEFT), /* plant:erase-names-left */
     statement(q => "DELETE FROM departures WHERE person = " + P(q)), /* plant:erase-departures */
     statement(q => "DELETE FROM proofs WHERE lead IN (" + leads(q) + ")"),
     /* Where the managed half and the relay seats met this (the integration of 2026-11-14): the person's Studio keys on an Entra licence,
@@ -153,11 +149,18 @@ function eraseStatements(o) {
       + " FROM desk_keys m" + " WHERE m.person = " + P(q) /* plant:erase-freed */
       + " AND " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-freed-shared */
       + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED), /* plant:erase-freed-merge */
-    /* Each Studio key bound through the person, named freed on its licence until a certificate issued before now has ended (o.keyUntil),
+    /* Each Studio key bound through the person, named freed on its licence, past its last proof where a renewal's clock ran ahead, until a certificate issued before now has ended (o.keyUntil),
        as every other freeing of a lead names it (core.mjs freedLeadKeys); read before the bindings go below. */
-    statement(q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, lead, " + q(o.now) + ", " + q(o.keyUntil) /* plant:erase-lead-keys-end */
+    statement(q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, lead, MAX(" + q(o.now) + ", proved_at + 1), " + q(o.keyUntil) /* plant:erase-lead-keys-end */
       + " FROM bindings WHERE person = " + P(q) /* plant:erase-lead-keys */
       + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED),
+    /* After every key above is named freed, since the notice each relay team is sent is written from the doors, the ties and the teams as they stand then
+       (freed_notices' triggers): the erased leader's own teams refuse their key at once, and an erased member's leader's team their desk. Before
+       the bindings, which the doors are found through. */
+    statement(q => "DELETE FROM doors WHERE lead IN (" + leads(q) + ")"),
+    statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
+    statement(q => "UPDATE teams SET person = NULL WHERE person = " + P(q)), /* plant:erase-team-record */
+    statement(() => NAMES_LEFT), /* plant:erase-names-left */
     statement(q => "UPDATE stores SET ended_at = " + q(o.now) + ", unseated_at = 0 WHERE (ended_at = 0 OR unseated_at > 0) AND person = " + P(q)), /* plant:erase-stores */
     /* The keys kept of their copies, of every kind, and when each was handed out. */
     statement(q => "DELETE FROM store_keys WHERE person = " + P(q)),

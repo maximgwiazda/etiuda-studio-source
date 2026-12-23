@@ -38,7 +38,7 @@
  *        section says Something is missing
  *   sv23 a scenario, category, variable or reply just made is brought into view in its list and selected there
  *   sv24 at 1440 by 900 a reply's window is tall enough for its note, and a variable in its text, or in a new reply's, stands marked
- *   sv25 a catalog with no scenario says so in the middle of the page, with its mark and New scenario
+ *   sv25 a catalog with no scenario says so under the column names, a bold line and a sentence, with no frame and no button of its own
  *   sv26 a category or a variable just made at its list's foot stands clear of the round buttons
  *   sv27 with motion on, a scenario just made stands clear of the bar that rose for it
  *
@@ -569,16 +569,17 @@ try {
     await page.tap(T + ' [data-act="ed-x"]'); await act(page, "card-new"); await put(page, "#newCardBody", "Ask {AGENT} at the desk.");
     seen.made = await marks(); f.typed = seen.made.some((m) => m.said === "{AGENT}" && m.ground);
   });
-  await leg("sv25", "a catalog with no scenario says so in the middle of the page, with its mark and New scenario", "intents", async (page, f, seen) => {
+  await leg("sv25", "a catalog with no scenario says so under the column names, a bold line and a sentence, with no frame and no button of its own", "intents", async (page, f, seen) => {
     await S.saveVariables(C.dir, { list: [] });
     await S.deleteTags(C.dir, Object.values(C.T));
     await readAgain(page);
-    seen.empty = await page.evaluate(() => { const e = document.querySelector("#main .reg .rc-empty"); if (!e) return null;
-      return { mark: !!e.querySelector("svg.empty-ic"), title: e.querySelector(".empty-t").textContent, act: (e.querySelector("button[data-act]") || { textContent: "" }).textContent.trim(),
-        middle: getComputedStyle(e).textAlign === "center" }; });
+    seen.empty = await page.evaluate(() => { const e = document.querySelector("#main .reg tr.rw-empty td"); if (!e) return null;
+      const h = e.querySelector(".rc-none h2"), p = e.querySelector(".rc-none p");
+      return { title: h && h.textContent, more: !!p && /^A scenario is what/.test(p.textContent), left: !!h && ["left", "start"].includes(getComputedStyle(h).textAlign),
+        frame: !!e.querySelector(".dashed"), acts: e.querySelectorAll("button").length }; });
     const e = seen.empty;
-    f.form = !!e && e.mark && e.middle && e.title === "No scenarios yet" && e.act === "New scenario";
-    await page.tap('#main .reg .rc-empty [data-act="tag-new"]');
+    f.form = !!e && e.title === "No scenarios yet" && e.more && e.left && !e.frame && e.acts === 0;
+    await page.tap('#main .rc-head [data-act="tag-new"]');
     f.opens = await page.evaluate(() => !!document.querySelector('.edw[data-wk]:not([hidden]) input[data-tw="topic"]'));
   });
   /* where a row stands: inside its pane, above the bar and above the round buttons, once every motion has ended */

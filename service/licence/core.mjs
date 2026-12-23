@@ -745,6 +745,8 @@ const DESKS_PER_PERSON = 3;
    the one judge of a door's address. A door carries no lead's signature over its address, so no lead key, a co-lead's or a stolen
    one, can steer a desk the service certifies to a relay a lead never chose. When a customer's own relay becomes a product
    feature this list becomes a setting here and on the desk. */
+/* A team past DOORS_PER_LEAD that its leader's Studio never named in a set is in no row here, doors or teams: a key freed is not told to its relay team
+   (freedNotices), which refuses that key only from a grant that lists it, or once the key's certificate ends. */
 const DOORS_PER_LEAD = 16, DOORS_HANDED = 16, DOORS_CLOSED = 64; /* DOORS_CLOSED: the teams one set may name as closed */
 const DOOR_RELAYS = Object.freeze(["https://etiuda.dev/relay/v1"]);
 const DOOR_RELAYS_STAGING = Object.freeze(["https://etiuda.dev/relay-staging/v1"]);
@@ -1295,7 +1297,7 @@ function makeService(o) {
      and none leaves here that the pinned relay's own grantWhy would refuse.
      THE PAID END (agreed: a paid licence that ends stops Studio as it stops the
      desk): a paid licence also states `paidUntil`, the instant (ms) its paid time ends, the row's paid_until: a subscription's period end
-     plus GRACE_DAYS (pay.mjs), an invoice's paid date, the very instant its grants and its desks' certificates end on (grantFor,
+     or an invoice's paid day, either plus GRACE_DAYS (pay.mjs, scripts/attach-seats.mjs), the very instant its grants and its desks' certificates end on (grantFor,
      certificateFor). A top-level field like the rest, so inside the signed form (the pin's v2SignedBytes takes every field but hash and
      sig.value); a Studio before it never reads it (src/licence.mjs shapeOk takes any further field). `updatesUntil` is issued as before,
      since every Studio in the field calls a file without it unusable. A trial's licence states its own end (`ends`) and no other. */
@@ -1437,8 +1439,8 @@ function makeService(o) {
   /* THE COMPUTER BEHIND A STUDIO'S REQUEST, judged here alone, once the leader's signature holds, for every route a Studio signs (`own`, set by
      route from studioAsks): null where it stands, else the refusal. A computer is known by its sign-in in the browser; one ended, unknown, of
      another person than the leader's key is bound through, or unproved since that key's proof was last ended, is asked to sign in, and nothing is
-     done for it. A request with no computer is answered as an earlier Studio's only while COMPUTER_KEYS is not "required" and the route does not
-     always need one; its check is asked to sign in, so the Studio shows its door. `own.row` is the computer's row for the route, `own.turns`
+     done for it. A request with no computer is answered, as an earlier Studio's, only where COMPUTER_KEYS is exactly "off", which the tests that
+     speak as one set and no deploy does, and the route does not always need one; its check is asked to sign in, so the Studio shows its door. `own.row` is the computer's row for the route, `own.turns`
      that it signs under another leader's key of its person than it last did (leadTurned). */
   async function computerNo(db, own, bytes, now) {
     if (!own.computer) return own.needed ? answer(403, { ok: false, reason: own.route === "check" ? "signin" : "computer" }) : null;
@@ -2617,12 +2619,13 @@ function makeService(o) {
   }
   /* THE FREED NOTICE: the service names the keys it freed straight to each relay team its door names, so that team refuses them
      without waiting for a lead's Studio to carry a grant. freed_notices holds one row per team and key, written by its triggers whenever
-     freed_desks names a key (migrations/0043_freed_notices.sql), for each door on the licence whose team the key may be on at that
-     instant, so a door deleted in the same batch is still told. Each team is told only the keys its lead key's grant would name now
+     freed_desks names a key (migrations/0043_freed_notices.sql, 0078_freed_teams.sql), for each door on the licence and each standing team's
+     record (teams) whose team the key may be on at that instant, so a door closed before, or deleted in the same batch, is still told. Each team is told only the keys its lead key's grant would name now
      (freedLoose, seatsOf), so a freeing scoped to one team reaches that team alone, and a row that grant no longer names (its span over,
-     its key seated again) goes unposted, so the table holds no more than the doors times the keys freed within KEY_FREED_MS. Posted
-     after every call, at most FREED_POSTS teams, and on the Worker's schedule; a relay that does not take it is tried again later,
-     backing off to an hour. */
+     its key seated again) goes unposted, so the table holds no more than the teams times the keys freed within KEY_FREED_MS. Posted
+     after every call, at most FREED_POSTS of them, and on the Worker's schedule; a relay that does not take it is tried again later,
+     backing off to an hour. One relay team may have keys waiting under two licences, or two leads: each such group is asked of its own grant, posted
+     and put back alone, since another licence's would drop the key, or name it as of its earlier leaving. */
   const FREED_NOTICE_KEYS = 20, FREED_POSTS = 8, FREED_SWEEP_POSTS = 500, FREED_BACKOFF_MS = HOUR;
   /* How far past the posting call's clock a named instant is carried (FREED_AT names one just past the act's clock where a renewal's clock ran
      ahead of it), well inside the five minutes either way the relay allows a notice's issue. */
@@ -2661,26 +2664,26 @@ function makeService(o) {
   }
   async function freedNotices(db, cfg, env, now, most) {
     if (!db || !cfg || typeof rules.noticeBytes !== "function" || typeof rules.noticeWhy !== "function") return 0;
-    const due = await db.prepare("SELECT rt, MIN(url) AS url, MIN(lead) AS lead, MIN(licence) AS licence FROM freed_notices WHERE next_at <= ?1 "
-      + "GROUP BY rt ORDER BY MIN(next_at), rt LIMIT ?2").bind(now, most).all();
+    const due = await db.prepare("SELECT rt, licence, lead, MIN(url) AS url FROM freed_notices WHERE next_at <= ?1 "
+      + "GROUP BY rt, licence, lead ORDER BY MIN(next_at), rt, licence, lead LIMIT ?2").bind(now, most).all();
     if (!due.results.length) return 0;
     let told = 0;
     for (const team of due.results) {
-      const rows = (await db.prepare("SELECT desk_key, at FROM freed_notices WHERE rt = ?1").bind(team.rt).all()).results;
+      const rows = (await db.prepare("SELECT desk_key, at FROM freed_notices WHERE rt = ?1 AND licence = ?2 AND lead = ?3").bind(team.rt, team.licence, team.lead).all()).results;
       const named = await grantFreedOf(db, team.licence, team.lead, now, rows.map(r => r.desk_key));
       const gone = rows.filter(r => !named.has(r.desk_key)).map(r => r.desk_key);
-      if (gone.length) await db.prepare("DELETE FROM freed_notices WHERE rt = ?1 AND desk_key IN (SELECT value FROM json_each(?2))")
-        .bind(team.rt, JSON.stringify(gone)).run(); /* plant:freed-notice-scope */
+      if (gone.length) await db.prepare("DELETE FROM freed_notices WHERE rt = ?1 AND licence = ?2 AND lead = ?3 AND desk_key IN (SELECT value FROM json_each(?4))")
+        .bind(team.rt, team.licence, team.lead, JSON.stringify(gone)).run(); /* plant:freed-notice-scope */
       const keys = rows.filter(r => named.has(r.desk_key)).map(r => ({ key: r.desk_key, at: Math.min(named.get(r.desk_key), now + NOTICE_AHEAD_MS) })) /* plant:freed-notice-named */
         .sort((p, q) => q.at - p.at || (p.key < q.key ? -1 : p.key > q.key ? 1 : 0));
       for (let i = 0; i < keys.length; i += FREED_NOTICE_KEYS) {
         const part = keys.slice(i, i + FREED_NOTICE_KEYS), names = JSON.stringify(part.map(k => k.key));
         if (await postFreed(cfg, team, part, now)) {
           told++;
-          await db.prepare("DELETE FROM freed_notices WHERE rt = ?1 AND desk_key IN (SELECT value FROM json_each(?2))").bind(team.rt, names).run(); /* plant:freed-notice-sent */
+          await db.prepare("DELETE FROM freed_notices WHERE rt = ?1 AND licence = ?2 AND lead = ?3 AND desk_key IN (SELECT value FROM json_each(?4))").bind(team.rt, team.licence, team.lead, names).run(); /* plant:freed-notice-sent */
         } else {
-          await db.prepare("UPDATE freed_notices SET tries = tries + 1, next_at = ?3 + MIN(?4, 60000 * (1 << MIN(tries, 10))) "
-            + "WHERE rt = ?1 AND desk_key IN (SELECT value FROM json_each(?2))").bind(team.rt, names, now, FREED_BACKOFF_MS).run(); /* plant:freed-notice-retry */
+          await db.prepare("UPDATE freed_notices SET tries = tries + 1, next_at = ?5 + MIN(?6, 60000 * (1 << MIN(tries, 10))) "
+            + "WHERE rt = ?1 AND licence = ?2 AND lead = ?3 AND desk_key IN (SELECT value FROM json_each(?4))").bind(team.rt, team.licence, team.lead, names, now, FREED_BACKOFF_MS).run(); /* plant:freed-notice-retry */
         }
       }
     }
@@ -3747,8 +3750,15 @@ function makeService(o) {
       c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-desk-places */
     ];
   };
+  /* A PERSON'S ONE SEAT ON L (HERE, over ?1 the person and ?2 the licence, read in the batch) follows them here from wherever they were before: a
+     desk or a Studio key left on an earlier licence and not opened since would renew onto this one, or go on administering another. So where the
+     seat is here, released or not, every desk, key and administrator's proof of theirs ends with those on L, each named freed on the licence it was
+     left on, until a sign-in in the browser: a release first must not save what a sign-out alone would end. Where the seat has moved to another
+     licence since, nothing off L is touched. */
   const signOutStatements = (c, admin, P) => {
     const L = admin.licence, now = c.now;
+    const HERE = "EXISTS (SELECT 1 FROM seats h WHERE h.person = ?1 AND h.licence = ?2)";
+    const off = (sql, ...more) => c.db.prepare(sql + " AND " + HERE).bind(P, L, ...more);
     return [
       seatlessEnded(c.db, P, L),
       freedLeadKeys(c.db, P, L, now, "1", []), /* plant:everywhere-studio-keys */
@@ -3758,6 +3768,17 @@ function makeService(o) {
       c.db.prepare("UPDATE admin_proofs SET proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-admin-proofs */
       /* And every administrator's card of theirs there, so a lost computer holding one reads no more; the next card proves it again. */
       c.db.prepare("DELETE FROM directory_cards WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-cards */
+      /* What they left on any other licence. */
+      c.db.prepare("INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, lead, " + KEY_FREED_AT("?3") + ", " + KEY_FREED_AT("?3") + " + " + KEY_FREED_MS
+        + " FROM bindings WHERE person = ?1 AND licence <> ?2 AND " + HERE + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(P, L, now),
+      off("UPDATE bindings SET proved_at = 0 WHERE person = ?1 AND licence <> ?2"),
+      freedPlaces(c.db, "person = ?1 AND licence <> ?2 AND " + HERE + " AND " + NOBODY_ELSE_ON_KEY, [P, L], now),
+      off("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence <> ?2"),
+      off("UPDATE person_desks SET out_at = MAX(?3, signed_at) WHERE person = ?1", now),
+      off("UPDATE admin_proofs SET proved_at = 0 WHERE person = ?1 AND licence <> ?2"),
+      off("DELETE FROM directory_cards WHERE person = ?1 AND licence <> ?2"),
+      /* A key bound to nothing is reached by no trigger on bindings (seatlessEnded), and its proofs elsewhere have just ended. */
+      off("UPDATE computers SET proved_at = 0, fresh_at = 0 WHERE person = ?1 AND ended_at = 0"),
     ];
   };
 
@@ -6340,7 +6361,9 @@ function makeService(o) {
 
     /* A CO-ADMINISTRATOR REMOVED (rule 5): a key the gate admits names a co-administrator by the pseudonym seat/list gives, or one still
        pending by its handle, and they are one no more at once; their seat, teams and work stay as they are, and a transfer of ownership to
-       them still open is made void in the same batch. The owner is answered "owner" (rule 2: nobody removes the owner); anyone not a
+       them still open is made void in the same batch. The additions they made that still wait on an address go with them, or an account of
+       their own under one of those would bring them back; `withdrawn` says how many, where there were any, and `standing` how many they added who have signed in and stay co-administrators,
+       which only whoever acts here can judge. The owner is answered "owner" (rule 2: nobody removes the owner); anyone not a
        co-administrator here is answered alike, as removed, and nothing is written. */
     async "coadmin/remove"(c) {
       const b = c.body, byHandle = b.coadmin !== undefined;
@@ -6369,9 +6392,10 @@ function makeService(o) {
         /* A revoke ends both routes: a pending addition by the address the person last signed in with goes with the role. */
         const kept = await c.db.prepare("SELECT address FROM persons WHERE person = ?1").bind(r.person).first();
         const keyed = kept ? await addressKeyed(c.cfg, kept.address) : null;
-        await c.db.batch([
+        const res = await c.db.batch([
           c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-row */
           adminAct(c, admin, "coadmin/remove", { whom: r.person, when: "changes() > 0" }),
+          c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND added_by = ?2 AND became_at IS NULL RETURNING address").bind(L, r.person),
           c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND address = ?2 AND became_at IS NULL").bind(L, keyed), /* plant:coadmin-remove-address */
           /* ...and one by any other address waits on this row: added at or before it, it makes them nothing (coadminsBecome). */
           c.db.prepare("INSERT INTO coadmin_revokes (licence, person, at) VALUES (?1, ?2, ?3) ON CONFLICT (licence, person) DO UPDATE SET at = excluded.at")
@@ -6380,8 +6404,10 @@ function makeService(o) {
           seatlessEnded(c.db, r.person, L),
           c.db.prepare("UPDATE ownership_moves SET void_at = ?3 WHERE licence = ?1 AND to_person = ?2 AND " + MOVE_OPEN).bind(L, r.person, c.now), /* plant:coadmin-remove-void */
           c.db.prepare("DELETE FROM owner_notes WHERE licence = ?1 AND person = ?2 AND kind <> 'passed'").bind(L, r.person), /* plant:coadmin-remove-notes */
+          c.db.prepare("SELECT COUNT(*) AS n FROM co_admins WHERE licence = ?1 AND added_by = ?2 AND became_at IS NOT NULL").bind(L, r.person),
         ]);
-        break;
+        const withdrawn = res[2].results.length, standing = res[res.length - 1].results[0].n;
+        return answer(200, Object.assign({ ok: true }, withdrawn ? { withdrawn } : {}, standing ? { standing } : {}));
       }
       return answer(200, { ok: true });
     },
@@ -6725,12 +6751,12 @@ function makeService(o) {
       return answer(200, { ok: true, freed: "seat", seats: await seatCounts(c.db, row, c.now) });
     },
 
-    /* WHO STAYS (piece b): the licence's owner alone replaces this licence's choice, in one batch (the owner's ruling on the sign-in bug hunt's
-       finding 9: only the owner chooses who keeps a seat when a licence shrinks). Persons are the pseudonyms seat/list and person/list give, in
-       the order named, which is the priority (oldest at first). The owner's seat is never a choice this route can take away: stayingPersons
-       keeps the owner whether or not they are named. A managed key is answered "managed"; a key with no current seat and role "not-lead"; a
-       lead who is not the owner "not-yours"; a person not seated on this licence no-seat, and so is the whole ask, writing nothing. More names
-       than the seats in force is "full", writing nothing. */
+    /* WHO STAYS (piece b): the licence's owner or a co-administrator replaces this licence's choice, in one batch, and never a team leader, so no
+       leader overwrites another's when a licence shrinks. Persons are the pseudonyms seat/list and person/list give, in the order named, which
+       is the priority (oldest at first). The owner's seat is never a choice this route can take away: stayingPersons keeps the owner whether or
+       not they are named. A managed key is answered "managed"; a key with no current seat and role "not-lead"; a team leader who is neither
+       "not-yours"; a person not seated on this licence no-seat, and so is the whole ask, writing nothing. More names than the seats in force is
+       "full", writing nothing. */
     async "seat/stay"(c) {
       const b = c.body;
       if (!exactly(b, ["lead", "persons", "t", "sig"])
@@ -6790,7 +6816,11 @@ function makeService(o) {
 
     /* THE OWNER UNMAKES A TEAM LEADER: a key adminOf admits names a team leader on its licence by pseudonym, and they hold the role no more;
        their seat stays, and the people and asks they held pass to the owner (unnamed), so their team keeps its seats. The owner's own role is
-       never taken. A person who is no leader here is answered alike, so a retry is safe; any key but the owner's as a key with no seat. */
+       never taken. A person who is no leader here is answered alike, so a retry is safe; any key but the owner's as a key with no seat.
+       THEIR STUDIO KEYS ARE NAMED FREED with the role, since a certificate already issued says leader to its end: each relay team refuses it at
+       once, and the next one issued says so no more. Only where this batch took the role, so a press repeated frees no later certificate, and
+       after it, so what they gave other teams ends for the role. A freed leader's Studio renews no team's time at the relay: a team of theirs
+       runs out unless a new leader takes it, and org/teams names it with no team leader. */
     async "lead/stop"(c) {
       const b = c.body;
       if (!exactly(b, ["person", "lead", "t", "sig"]) || !HEX64.test(String(b.person)) || !HEX64.test(String(b.lead))
@@ -6804,7 +6834,8 @@ function makeService(o) {
       const named = await c.db.prepare("SELECT person FROM lead_names WHERE licence = ?1").bind(admin.licence).all();
       for (const r of named.results) {
         if (await personOutOf(c.cfg, admin.licence, r.person) !== b.person) continue;
-        await c.db.batch(unnamed(c.db, admin.licence, r.person, admin.owner).concat([ /* plant:stop-unnames */
+        const freed = [freedLeadKeys(c.db, r.person, admin.licence, c.now, "changes() > 0", [])];
+        await c.db.batch(unnamed(c.db, admin.licence, r.person, admin.owner, freed).concat([ /* plant:stop-unnames */
           adminAct(c, admin, "lead/stop", { whom: r.person })]));
         break;
       }
@@ -8773,8 +8804,8 @@ function makeService(o) {
 
   /* A LEAD UNNAMED BY THE OWNER (a team is its lead's own): its name on the licence goes, and the people it admitted become the
      owner's, so its team keeps its seats. Statements for a batch adminOf has already passed; the first returns the person where a
-     name went. */
-  function unnamed(db, licence, person, owner) {
+     name went, and `gone` stands right after it, so its `changes() > 0` reads whether this batch took the role. */
+  function unnamed(db, licence, person, owner, gone) {
     return [
       /* A TEAM KEEPS ITS PEOPLE: an admission of theirs naming no team, which counts on their one team (orgTeamsOf's reading, on a licence that
          does not follow Entra), is written onto that team before it passes to the owner, so it stays there. Their teams are their live team
@@ -8785,6 +8816,7 @@ function makeService(o) {
         + "AND EXISTS (SELECT 1 FROM licences WHERE id = ?1 AND seat_source <> 'entra') AND (SELECT COUNT(*) FROM k) = 1").bind(licence, person, owner),
       ownPlace(db, licence, person, owner, "?2 <> ?3"), /* plant:unname-own-place */
       db.prepare("DELETE FROM lead_names WHERE licence = ?1 AND person = ?2 AND ?2 <> ?3 RETURNING person").bind(licence, person, owner), /* plant:unname */
+      ...(gone || []),
       ...oneInvite.map(sql => db.prepare(sql(i => i + ".licence = ?1 AND " + i + ".lead = ?2 AND ?2 <> ?3", () => "?3")).bind(licence, person, owner)), /* plant:unname-one-invite */
       /* AN ORDER NOBODY TOOK TO THEM: what of it falls to the owner below is marked on its kept rows, so putting it back or its running out of
          time still returns it (restoreMoved): an admission with the team the owner's then stands on, the owner's own where it meets one. */
@@ -8893,7 +8925,7 @@ function makeService(o) {
     const asks = studioAsks(name, asked);
     let own = null;
     if (asks) {
-      own = { route: name, lead: asks.lead, needed: !asks.may && (asks.always || env.COMPUTER_KEYS === "required") };
+      own = { route: name, lead: asks.lead, needed: !asks.may && (asks.always || env.COMPUTER_KEYS !== "off") };
       if (asked.computer !== undefined || asked.csig !== undefined) {
         if (!HEX64.test(String(asked.computer)) || !HEX128.test(String(asked.csig)) || asked.computer === asks.lead) return malformed();
         own.computer = asked.computer;

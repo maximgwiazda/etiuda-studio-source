@@ -25,7 +25,8 @@
  *   ma5  P5: the access token never reaches a trace line, the landing page, a seal, the flow's answer or the state a check keeps
  *   ma6  a renewal: remembered, it asks the scope and carries the token; met with "access-token", it redeems once and remembers
  *   ma7  the redemption's refusals: AADSTS50105 is the organisation's ("signin-org"); a refused grant, no service id, no refresh
- *        token, a second "access-token" each the sign-in not finishing ("signin-refused"); an access token past 4096 not carried
+ *        token, a second "access-token" each the sign-in not finishing ("signin-refused"); the second request unanswered, failing or
+ *        busy is "unreached"; an access token past 4096 not carried
  *   ma8  each guard red under its plant, planted in memory (the plant:ma-* marks), nothing on disk changed
  */
 import fs from "node:fs";
@@ -329,6 +330,8 @@ async function refusalsHold(K) {
   const noService = await base(() => json(200, { id_token: idToken(MS), access_token: AT_REDEEMED }), null, MS_BARE);
   const twice = await base(() => json(200, { id_token: idToken(MS), access_token: AT_REDEEMED }), () => ACCESS_NEEDED);
   const noRefresh = await flowOn(K, null, MS, { code: () => json(200, { id_token: idToken(MS, { nonce: f0.nonce() }) }), refresh: () => json(200, {}), service: (r, b, n) => (n === 1 ? ACCESS_NEEDED : SEATED) });
+  /* The second request not answered, or answered by a provider that is failing or busy, has refused nothing. */
+  const down = await base(() => { throw new Error("ECONNRESET"); }), failing = await base(() => json(503, {})), busy = await base(() => json(429, {}));
   const long = K.tokensOf(json(200, { id_token: idToken(MS), access_token: "e" + "x".repeat(C.ACCESS_MAX) }), MS, null, NOW, true);
   const at4096 = K.tokensOf(json(200, { id_token: idToken(MS), access_token: "x".repeat(C.ACCESS_MAX) }), MS, null, NOW, true);
   const unasked = K.tokensOf(json(200, { id_token: idToken(MS), access_token: AT_FIRST }), MS, null, NOW);
@@ -336,6 +339,7 @@ async function refusalsHold(K) {
   return {
     notAssigned: notAssigned.r.answer.reason === "signin-org" && oneEach(notAssigned) && notAssigned.rec.forms.length === 2,
     refusedGrant: refusedGrant.r.answer.reason === "signin-refused" && oneEach(refusedGrant),
+    notReached: [down, failing, busy].every((x) => x.r.answer.reason === "unreached" && oneEach(x)),
     noService: noService.r.answer.reason === "signin-refused" && oneEach(noService) && noService.rec.forms.length === 1,
     noRefresh: noRefresh.r.answer.reason === "signin-refused" && oneEach(noRefresh) && noRefresh.rec.forms.length === 1,
     twice: twice.r.answer.reason === "signin-refused" && twice.rec.asks.length === 2 && twice.rec.forms.length === 2 && twice.rec.opened.length === 1,
@@ -426,7 +430,7 @@ const LEGS = [
   ["ma5", hiddenHolds, "P5: the access token never reaches a trace line, the landing page, a seal, the flow's answer or the state a check keeps; only its one request"],
   ["ma6", renewalHolds, "a remembered renewal asks the service's scope and carries the token; one met with \"access-token\" redeems once, silently, and remembers"],
   ["ma7", refusalsHold, "the redemption's refusals: AADSTS50105 is the organisation's (signin-org); a refused grant, no service id, no refresh token and a second"
-    + " \"access-token\" are the sign-in not finishing (signin-refused); an access token past 4096 characters is not carried, and none unless asked"],
+    + " \"access-token\" are the sign-in not finishing (signin-refused); the second request unanswered, failing or busy is unreached; an access token past 4096 characters is not carried, and none unless asked"],
   ["ma9", directoryHolds, "Sign out everywhere on a licence of the directory's seats: a kept token refreshed for the service's scope with no browser, the route"
     + " asked once with both tokens and the licence named, signed over the bytes rebuilt here, the rotation sealed; none kept asks nothing and says the browser's"
     + " way; no role, a token too old or refused, the directory not reached and another licence's directory each said as itself, the seal kept or its rotation;"
