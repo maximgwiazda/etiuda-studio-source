@@ -4087,7 +4087,7 @@ LEGS.rs926d = async () => {
   const seen = {};
   for (const lang of ["en", "pl"]) {
     const home = loadPage({ api, uiLang: lang }), P = home.page, T = P.T;
-    const labels = [T("Etiuda's servers")];
+    const labels = [T("Etiuda's servers ##tile")];
     /* The cover names the relay and no catalog, and its press is teamNew with nothing. */
     state(P, { desks: { folder: null, file: "none", signing: "studio-0123456789abcdef", requests: [], canKeep: true, team: null }, cover: null });
     P.paintMain();
@@ -5412,7 +5412,7 @@ LEGS.g2s4 = async () => {
   const rowBefore = JSON.stringify(L.row()), grantedBefore = JSON.stringify(L.kept().granted);
   L.said.length = 0;
   await L.sync();
-  const k = L.kept(), badGrant = L.world.B.REASONS["bad-grant"].replace("the relay", "the server");
+  const k = L.kept(), badGrant = "The licence could not be confirmed, so this was not done.";
   const ok = { posted: L.grantPosts().length === 1, relayRowUnchanged: JSON.stringify(L.row()) === rowBefore,
     grantedUnchanged: JSON.stringify(k.granted) === grantedBefore && !!k.granted && k.granted.until === g1.until,
     noLapseFromIt: !k.lapse || k.lapse.until === g1.until,
@@ -5669,7 +5669,7 @@ LEGS.g2s6 = async () => {
       gone: "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended. Nothing on the team's computers or in Studio was deleted. Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account." },
     pl: { grace: "Licencja tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
       "read-only": "Licencja tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} zespół może tylko odczytywać to, co jest na serwerach Etiudy: nic nowego przez nie nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
-      lapsed: "Licencja albo okres próbny tego zespołu skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już jego wersji katalogu. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół mógł działać dalej, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
+      lapsed: "Licencja albo okres próbny tego zespołu skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już jego wersji. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół mógł działać dalej, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
       gone: "Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji. Z komputerów zespołu i ze Studia nic nie zostało usunięte. Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszą wersją, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto." },
   };
   /* Where the relay told no sweep date, the sentence that holds it alone is left out, and nothing else changes. */
@@ -7260,7 +7260,7 @@ LEGS.g2s50 = async () => {
         "Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta. " + NOTHING.pl, KEEPS.pl],
       "read-only": ["Licencja tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} zespół może tylko odczytywać to, co jest na serwerach Etiudy: nic nowego przez nie nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie.",
         SWEPT.pl + " " + NOTHING.pl, KEEPS.pl],
-      lapsed: ["Licencja albo okres próbny skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już wersji katalogu tego zespołu.", SWEPT.pl + " " + NOTHING.pl,
+      lapsed: ["Licencja albo okres próbny skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już wersji tego zespołu.", SWEPT.pl + " " + NOTHING.pl,
         "Aby zespół mógł działać dalej, to Studio potrzebuje licencji."],
       gone: ["Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji.", "Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
         "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszą wersją, a członkowie z listy zespołu dołączą sami."] },
@@ -9942,7 +9942,7 @@ LEGS.rs932c = async () => {
     + (bad.length || pageBad.length ? "failing " + bad.join(", ") + " (" + JSON.stringify(reply && { error: reply.error, frame: reply.said && reply.said.frame }) + "); page " + pageBad.join(", ") : "every part holds"));
 };
 
-const HANDOVER_REFUSAL_GONE = "The team's licence has ended and Etiuda's servers no longer keep the team, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
+const HANDOVER_REFUSAL_GONE = "The team's licence has ended and Etiuda's servers no longer keep the team, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team page.";
 const HANDOVER_REFUSAL_NOGRANT = Relay.HANDOVER_NOGRANT_SAID;
 const HANDOVER_REFUSAL_COUNT = "The new signing key already leads 25 teams, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when a team's copy is deleted from Etiuda's servers after its licence ends, or write to us through etiuda.dev.";
 const HANDOVER_REFUSAL_CATCHALL = Relay.HANDOVER_CATCHALL_SAID;

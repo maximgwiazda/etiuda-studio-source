@@ -1894,7 +1894,8 @@ function workListCheck() {
   const names = [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).concat(["STATE_NAME", "OWN_NAME", "MIRROR_DIR", "LEAD_STATE_NAME", "LEAD_MIRROR_DIR"].filter((k) => list[1].indexOf("leadStoreLib." + k) >= 0).map((k) => LS[k]));
   const fields = [...list[2].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const STAYS = ["Dictionaries", "studio.json", "licence-service.json", "signin-token.json", "ai-service.json", "ai-key.json", "update-note.json", "key-end-owed-", ".reset-pending",
-    consts.WORK_NAME, "tray-trace.txt", "signing-key.json"], ROW_STAYS = ["adminLicence"];
+    consts.WORK_NAME, "tray-trace.txt", "signing-key.json",
+    "people-pictures" /* a copy of what the service holds, removed at a sign-out, at another account and at a start with nobody signed in */], ROW_STAYS = ["adminLicence"];
   const loose = [...named].filter((n) => names.indexOf(n) < 0 && STAYS.indexOf(n) < 0), looseRows = [...rows].filter((k) => fields.indexOf(k) < 0 && ROW_STAYS.indexOf(k) < 0);
   const left = personLeftNames.filter((n) => names.indexOf(n) < 0), lost = ROWS.filter((k) => fields.indexOf(k) < 0);
   check(named.size > 12 && rows.size > 3 && !loose.length && !looseRows.length && !left.length && !lost.length,

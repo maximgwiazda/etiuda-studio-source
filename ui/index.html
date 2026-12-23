@@ -813,24 +813,47 @@ tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--
   #main .projects .asked{display:none}
 }
 #main .projects .wt .desk{align-items:center}
-#main .projects .none .row2{margin-top:10px;flex-wrap:wrap}
-/* THE EMPTY PROJECTS SCREEN'S MARK (ui/app.js projectsMark): the block fills the pad, the figure stands on
-   .e-fifth-spot above the sentence, and the canvas lies over the whole block so the arrival comes from across it. */
+/* NO CATALOG YET (ui/repertoire-home.js emptyBlockHtml): the block fills the pad, the question and its answers at the left, each
+   answer a whole row, and the mark at the right. The designer's values. */
 #main .projects:has(>.none){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box}
-#main .projects>.none{flex:1 1 auto;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  text-align:center;padding:24px 24px 64px;color:var(--dim);font-size:13px}
-#main .projects>.none>*{position:relative;z-index:1}
-#main .projects>.none .row2{justify-content:center;margin-top:14px}
-#main .projects>.none .none-dir{margin-top:14px}
-#main .projects>.none>.e-fifth-spot{width:280px;height:280px;margin:0 auto 18px;flex:none}
-#main .projects>.none>canvas.e-fifth{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;
-  color:var(--mark);--fifth-halo:#7c3aed}
-:root[data-theme=dark] #main .projects>.none>canvas.e-fifth{color:#ddd6fe;--fifth-halo:#a78bfa}
-/* Studio's shortest window is 900 by 560: the figure steps down so the screen never scrolls. */
+#main .projects>.fh-none{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,640px) minmax(200px,300px);justify-content:center;
+  align-content:center;align-items:center;gap:20px clamp(28px,7vw,110px);padding:24px 24px 70px;color:var(--ink)}
+#main .fh-none>.fh-mk{grid-area:1/2;width:min(280px,100%);color:var(--mark)}
+#main .fh-mk svg{display:block;width:100%;height:auto;aspect-ratio:1}
+#main .fh-ask{grid-area:1/1;min-width:0}
+#main .fh-ask h1{margin:0 0 18px;max-width:none;font:300 33px/1.22 var(--sans-display);letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
+.fh-ways{display:grid;gap:4px;margin:0 -16px}
+.fh-way{display:grid;grid-template-columns:24px minmax(0,1fr) 16px;gap:16px;align-items:center;width:100%;padding:13px 16px;
+  border:1px solid transparent;border-radius:12px;background:none;color:var(--ink);text-align:left;cursor:default;font:15px/1.45 var(--sans)}
+.fh-way>svg{width:22px;height:22px;color:var(--mark);background:var(--bg);border-radius:4px}
+.fh-way>svg:last-child{width:16px;height:16px;color:var(--dim);opacity:0;background:none}
+.fh-way span>*{display:block;width:fit-content;background:var(--bg);border-radius:4px}
+.fh-way b{font:600 17px/1.4 var(--sans)}
+.fh-way small{font-size:14px;color:var(--dim)}
+.fh-way:focus-visible{outline:2px solid var(--mark);outline-offset:2px;box-shadow:none}
+.fh-way:hover,.fh-way:focus-visible{background:var(--panel);border-color:var(--line-strong);box-shadow:0 1px 3px rgba(15,23,42,.07)}
+.fh-way:hover span>*,.fh-way:focus-visible span>*,.fh-way:hover>svg,.fh-way:focus-visible>svg{background:none}
+.fh-way:hover>svg:last-child,.fh-way:focus-visible>svg:last-child{opacity:1}
+#main .fh-dir{margin:10px 0 0;max-width:none;font:13.5px/1.5 var(--sans);color:var(--dim);overflow-wrap:anywhere}
+#main .fh-dir+.fh-dir{margin-top:2px}
+#main .fh-ways+.fh-dir{margin-top:18px}
+#main .fh-bad{margin:16px 0 0;max-width:none;width:fit-content;font:14.5px/1.5 var(--sans);color:var(--ink);padding:9px 14px;
+  border-left:3px solid var(--state-look);background:var(--panel);border-radius:0 8px 8px 0;overflow-wrap:anywhere}
+@media (max-width:1180px){
+  #main .projects>.fh-none{grid-template-columns:minmax(0,640px)}
+  #main .fh-none>.fh-mk{display:none}
+  #main .fh-ask{grid-area:auto}
+  #main .fh-ask h1{font-size:28px}
+}
+/* The new catalog's name on the Import page of a Studio with none. */
+.fh-name{display:flex;align-items:center;gap:10px;font:14px var(--sans);color:var(--dim)}
+.fh-name span{background:var(--bg);border-radius:4px}
+.fh-name .field{width:min(300px,36vw);color:var(--ink)}
+/* Studio's shortest window is 900 by 560: the rows close up so the question never scrolls. */
 @media (max-height:640px){
-  #main .projects>.none{padding:8px 24px 16px}
-  #main .projects>.none>.e-fifth-spot{width:160px;height:160px;margin-bottom:8px}
-  #main .projects>.none .row2,#main .projects>.none .none-dir{margin-top:8px}
+  #main .projects>.fh-none{padding:8px 24px 16px}
+  #main .fh-ask h1{margin-bottom:8px}
+  .fh-way{padding:8px 16px}
 }
 /* THE OPENING (board 957, the designer handover, decisions 30 and 31): variant A, ink #8b5cf6 over the window's
    own ground, landing in Studio's corner mark (.brand svg, 25 x 25 where the band lays it out). Nothing of the UI shows
@@ -1432,7 +1455,8 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .fchip .dot.w{background:var(--mark)} .fchip .dot.m{background:var(--wait-ink)}
 .rc-shown{font:12.5px/18px var(--sans);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rc-head .btn.sm{flex:0 0 auto;background:var(--panel)}
-#main.rc-on > .pad.rc > .pane.rc-pane{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;container-type:inline-size;container-name:reg}
+/* the table's foot margin is room for the round buttons, so a row brought into view stops above it and not at the pane's foot */
+#main.rc-on > .pad.rc > .pane.rc-pane{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;container-type:inline-size;container-name:reg;scroll-padding-bottom:72px}
 /* the table: fixed columns, the scenario's joining once the list is wide enough */
 #main table.reg{table-layout:fixed;border-collapse:separate;border-spacing:0;margin-bottom:72px}
 #main table.reg.plain{margin-bottom:0} .reg.plain thead th{position:static;padding:0 0 0 6px}
@@ -2207,6 +2231,8 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 .disc.im-held::before{content:"";position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:var(--state-look);box-shadow:0 0 0 2px var(--panel)}
 @container im (max-width:860px){
   #main .im-lede{font-size:25px}
+  /* With no catalog the opening sentence takes two lines and the count one: the room is kept, so the buttons under it stay put. */
+  #main .pad.im:has(.fh-name) .im-lede{min-height:2.56em}
   .im-parts{font-size:17px}
   .im-say{grid-template-columns:minmax(0,1fr)}
   .im-acts{grid-area:auto;justify-self:end}
@@ -3324,20 +3350,27 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
    control from a third of the width on the right, and the buttons under the card at its right edge. */
 .newcat{padding:24px 32px 32px;overflow:auto;height:100%;min-height:0;box-sizing:border-box}
 .newcat h1{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
-.newcat .lede{margin:0 0 16px;font-size:14px;color:var(--dim)}
+#main .newcat>.fh-dir{margin:12px 2px 0}
+.newcat [data-act=do-new]:disabled{opacity:.45}
+/* AN EMPTY CATALOG (regNoneHtml): said where the first reply will stand, with no column heads or count over nothing. */
+.fh-void{padding:26px 26px 34px}
+#main .pad:has(.fh-void) :is(thead,.rc-lede){display:none}
+#main .fh-void h2{margin:0;font:300 27px/1.3 var(--sans-display)}
+#main .fh-void p{margin:8px 0 0;max-width:none;font:16px/1.5 var(--sans);color:var(--ink)}
+.fh-void .fd-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:26px 0 0}
+.fh-void .fd-acts .btn{min-height:38px;padding:0 18px;border-radius:8px;font-size:14px}
+.fh-void .fd-acts .btn.solid{background:var(--mark-fill);border-color:var(--mark-fill);color:#fff}
+.fh-void .fd-acts .btn.solid:hover{filter:brightness(1.1)}
 .newcat .sx-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start;padding:14px 16px;min-height:0}
 .newcat .sx-row .t{padding-top:6px}
 .newcat .sx-row .c{justify-content:flex-start;align-items:center}
 .newcat #newName{max-width:520px}
-.newcat .nc-path{font:400 13px var(--mono);color:var(--ink);white-space:normal;overflow-wrap:anywhere;padding-top:6px;min-width:0}
 .newcat .nc-pills{gap:8px}
 .newcat .nc-pill{height:26px;padding:0 10px;font-size:12.5px;color:var(--ink)}
 .newcat .nc-pill .mono{font-size:12.5px;font-weight:600;color:var(--ink)}
 .newcat .nc-prim{font-weight:400;color:var(--dim);font-size:11.5px}
 .newcat .nc-add{margin-left:4px}
 .newcat .nc-add .field{width:120px;flex:0 0 auto}
-.newcat .sx-row .c.nc-start{flex-direction:column;align-items:flex-start;gap:10px}
-.newcat .nc-line{margin:0;color:var(--dim);font-size:13px;line-height:1.4}
 .newcat .nc-acts{display:flex;align-items:center;gap:8px;margin-top:14px}
 .newcat .nc-err{color:var(--ink);font-size:13px;min-width:0;overflow-wrap:anywhere}
 @media (max-width:720px){.newcat .sx-row{grid-template-columns:minmax(0,1fr)}.newcat .sx-row .t{padding-top:0}}

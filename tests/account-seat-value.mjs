@@ -42,7 +42,7 @@ const CASES = [
   { id: "neither", lic: { licence: ACTIVE, signinOwner: false },
     en: "Seat on a licence this account does not own", pl: "Miejsce w licencji, której to konto nie jest właścicielem" },
   { id: "unsaid", lic: { licence: ACTIVE, signinOwner: null },
-    en: "Seat on this licence", pl: "Miejsce na tej licencji" },
+    en: "Seat on this licence", pl: "Miejsce w tej licencji" },
   { id: "trial", lic: { licence: { status: "trial", trial: { until: "2027-01-10" } }, trials: { studio: "2027-01-10", day: 3 }, signinOwner: false },
     en: "Trial, day 3 of 14", pl: "Okres próbny, dzień 3 z 14" },
   { id: "ended", lic: { licence: { status: "trial-ended" }, works: false, signinOwner: false },

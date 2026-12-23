@@ -356,7 +356,7 @@ async function run() {
   check(fakeElec2._notifications.length === 1, "ws2a new request toasts once");
   const notif2 = fakeElec2._notifications[0];
   check(notif2.opts.title === "Tomasz requests to join Harbourlight Team", "ws2b request toast title matches row 186");
-  check(notif2.opts.body === "It waits on the Team screen.", "ws2c request toast body matches row 187");
+  check(notif2.opts.body === "It waits on the Team page.", "ws2c request toast body matches row 187");
   check(savedStore2.told.some((id) => id.includes("desk-req-1")), "ws2d request id is recorded in store");
 
   const fakeElec2b = makeFakeElectron();
@@ -491,7 +491,7 @@ async function run() {
     "ws8k ui/lang.js contains proposal notification body in Polish");
   check(langText.includes("Prośba o dołączenie do zespołu {TEAM}: {NAME}"),
     "ws8l ui/lang.js contains request notification title in Polish");
-  check(langText.includes("Czeka na ekranie Zespół."),
+  check(langText.includes("Czeka na stronie Zespół."),
     "ws8m ui/lang.js contains request notification body in Polish");
   check(langText.includes("Nowa propozycja od członka zespołu"),
     "ws8n ui/lang.js contains nameless proposal toast title in Polish");

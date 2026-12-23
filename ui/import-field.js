@@ -208,5 +208,5 @@
     mark(h.im, i);
   });
 
-  return { CUT_ACTS, askHtml, footHtml, html, marks, mark, mount, show, showHand, took, view };
+  return { CUT_ACTS, askHtml, footHtml, headingsIn, html, marks, mark, mount, show, showHand, took, view };
 };

@@ -187,7 +187,7 @@ async function main(argv) {
       use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 odpowiedzi.",
       path: "Po odpowiedzi Card A zespół przechodził dalej do odpowiedzi Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te odpowiedzi | 1 kolejna ścieżka na mapie",
       rot: "Nieużywane na żadnym z 3 policzonych komputerów: 5 odpowiedzi, każda opublikowana przed początkiem okresu. | Pokaż je w Odpowiedziach",
-      edition: "Najnowszą wersję, wer. 1 (" + edWords(pub.edition, true) + "), mają 2 z 3 komputerów, które przysłały dane.",
+      edition: "Komputery z najnowszą wersją, wer. 1 (" + edWords(pub.edition, true) + "): 2 z 3, które przysłały dane.",
     };
     const wrong = Object.keys(want).filter(k => plRow(k) !== want[k]);
     check(wrong.length === 0 && said(ph).indexOf("12 076 razy") >= 0 && ph.indexOf("12" + NB + "076") > 0,

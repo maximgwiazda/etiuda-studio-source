@@ -560,8 +560,7 @@ function checkOrigin(head, proposal, imported, desk) {
   if (desk && desk.grew && a && desk.grew.id === a) {
     const hr = Number(head.rev), gr = desk.grew.rev;
     if (Number.isFinite(hr) && gr < hr)
-      notes.push(noteOf("the proposal was made against rev {THEIRS} and the working copy is at"
-        + " rev {OURS}, so its author had not seen the later rev", { THEIRS: revSaid(head, gr), OURS: revSaid(head, hr, head.edition) })); /* plant:txrw-rw1-6 */
+      notes.push(noteOf("the proposal was made against rev {THEIRS} and the draft is at rev {OURS}, so its author had not seen the later rev", { THEIRS: revSaid(head, gr), OURS: revSaid(head, hr, head.edition) })); /* plant:txrw-rw1-6 */
     return { ok: true, foreign: false, foreignId: null, desk, notes };
   }
   if (a && b !== a) {
@@ -579,8 +578,7 @@ function checkOrigin(head, proposal, imported, desk) {
     + " this catalog all the same"));
   const hr = Number(head.rev), pr = Number(proposal.rev);
   if (Number.isFinite(hr) && Number.isFinite(pr) && pr < hr)
-    notes.push(noteOf("the proposal was made against rev {THEIRS} and the working copy is at"
-      + " rev {OURS}, so its author had not seen the later rev", { THEIRS: revSaid(head, pr), OURS: revSaid(head, hr, head.edition) }));
+    notes.push(noteOf("the proposal was made against rev {THEIRS} and the draft is at rev {OURS}, so its author had not seen the later rev", { THEIRS: revSaid(head, pr), OURS: revSaid(head, hr, head.edition) }));
   if (Number.isFinite(pr) && Number.isFinite(hr) && pr > hr)
     notes.push(noteOf("the proposal claims rev {THEIRS}, ahead of this catalog's {OURS};"
       + " only the origin bumps rev, so this file has been through another publisher",
@@ -1167,7 +1165,7 @@ async function reviewProposal(o) {
       + " change made here; look at each such row before accepting it", { ROWS: heldRows }));
   /* A teammate's file only: an import into a catalog never published says nothing. */
   const dropped = changes.dropped || 0, unshown = !!origin.desk && dropped > 0;
-  if (unshown) origin.notes.push(noteOf("Made from a revision that is not on this computer, so what is missing from it is not shown."));
+  if (unshown) origin.notes.push(noteOf("This file was made from a revision that is not on this computer, so anything it leaves out is not shown."));
   /* ATTACHED HERE AND NOT INSIDE proposalChanges, which is handed two documents and no
      path: the marks are a property of the FILE this proposal arrived as, not of the
      comparison between it and the working copy. */

@@ -117,17 +117,17 @@ async function get(request, url, headers) {
    never show the word; a sentence that does not name it is shown as it arrives, and one that does, for a code not here, is
    replaced by the answer's status. The wire, the codes and what is compared are untouched. */
 const SERVER_SAID = Object.freeze({
-  "no-hello": "The server serves a team only after a signed hello.",
+  "no-hello": "The connection to Etiuda's servers was not accepted. Studio will try again.",
   "blob-size": "That file is larger than the server accepts.",
   "recipient-full": "That desk already has as many items waiting as the server holds.",
   "team-size": "The team has reached the space the server keeps.",
   "team-count": "This signing key already holds as many teams as the server allows.",
   "rate": "That many uploads in a minute is more than the server accepts.",
   "missing": "The server has no such file.",
-  "bad-grant": "That team needs a valid grant, so the server did not make it.",
+  "bad-grant": "The licence could not be confirmed, so this was not done.",
   "team-lapsed": "This team's licence is waiting for its renewal, so that was not done.",
-  "revoked": "That grant was signed by a revoked key, so the server did not take it.",
-  "seat-lapsed": "This desk's seat needs a current certificate, so the server did not open a session.",
+  "revoked": "The licence could not be confirmed. Sign in again.",
+  "seat-lapsed": "This computer's seat could not be confirmed. Sign in again.",
   "fault": "The server could not answer that.",
   "unavailable": "The server could not answer that.",
 });
@@ -346,7 +346,7 @@ const TAKEN_SAID = "This team is no longer on Etiuda's service. If you ended it 
 /* A first create refused because another key holds the id: the copywriter's words (ui/lang.js). */
 const TAKEN_SAID_FIRST = "This team could not be set up. Start a new team and invite its team members.";
 /* The copywriter's words */
-const FIRST_UNREAD_SAID = "This team was made on another computer. Sign in again to work with it here, or select Start a new team here on the Team screen and invite its team members again.";
+const FIRST_UNREAD_SAID = "This team was made on another computer. Sign in again to work with it here, or select Start a new team here on the Team page and invite its team members again.";
 /* One lead key holds at most 25 live teams. The relay answers the create with this reason, and the press says so. */
 const TEAM_COUNT_SAID = "This team was not made: this Studio already leads 25 teams, the most allowed. A place opens when an ended team's copy is deleted, or write to us through etiuda.dev.";
 /* The relay refused a grant, or a hello or a session standing on one, because its service key is on the root's revoked list.
@@ -384,7 +384,7 @@ async function renewGrant(o) {
 }
 
 /* Copywriter's words for relay refusals at the handover step, 2026-10-29. */
-const HANDOVER_GONE_SAID = "The team's licence has ended and Etiuda's servers no longer keep the team, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
+const HANDOVER_GONE_SAID = "The team's licence has ended and Etiuda's servers no longer keep the team, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team page.";
 const HANDOVER_NOGRANT_SAID = "The handover did not complete, as no licence was issued for it. Sign in again under Account, then try again.";
 const HANDOVER_COUNT_SAID = "The new signing key already leads 25 teams, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when a team's copy is deleted from Etiuda's servers after its licence ends, or write to us through etiuda.dev.";
 const HANDOVER_CATCHALL_SAID = "The handover did not complete. Try again shortly.";

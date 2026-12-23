@@ -6,13 +6,12 @@
  *
  * Node only, no window: Studio's own verbs over scratch folders, the pinned sample's copy as it will be shipped (tests/practice-copy.mjs) and
  * the sample as the pin holds it today.
- *   1  placing it (first run, and "Add the practice catalog") records every reply the check raises as already answered "Not a commitment",
+ *   1  placing it ("Add the practice catalog") records every reply the check raises as already answered "Not a commitment",
  *      except the three the tour leaves for Review, and the first of those stands first; it sets no `edited`, so the copy still travels as
  *      untouched (catalog-travel `pristine`); the copy raises those three and no other finding; today's sample raises the same three
  *   2  "Add the practice catalog" lands the sample only where no catalog with its id is in the folder; a second ask lands nothing and names
  *      the one there; once that one is removed it lands again; a taken folder name is numbered, and no folder is ever written over
- *   3  a practice catalog already on a computer is left as it is: a later first-run seeding finds the folder not empty, and the page's
- *      list marks the row `practice` by the sample's id alone
+ *   3  the page's list marks the row `practice` by the sample's id alone
  *   4  a save and the undo of that one entry leave the practice catalog untouched again (no `edited`, `pristine` holds, the draft's
  *      content as it was), and a save, another act that stamps `edited` without a journal entry and then the undo do not
  *   5  the shell answers the ask through one channel and the page reaches it through the bridge, and the channel stands in the closed list
@@ -64,11 +63,11 @@ const sampleId = Studio.sampleId();
   /* the first of the three is the one a card in Review shows first: the order the check lists them in is the catalog's own */
   check(likely[0] === NO_ANSWER[0] || (rows[0] && rows[0].phrase !== undefined), "1f the first card raised is the one the tour takes: " + likely[0]);
   const seeded = path.join(SCRATCH, "seeded");
-  const s = await Studio.seedSample(seeded, "en");
+  const s = await Studio.addSample(seeded, "en");
   const sp = readProject(s.dir);
   const so = await Studio.openProject(s.dir);
-  check(s.seeded === true && Object.keys(so.likely || {}).length === 3 && NO_ANSWER.every((id) => so.likely[id]) && !("edited" in sp),
-    "1g the pinned sample as it is today, seeded on a first run, raises the same three and sets no `edited`: " + JSON.stringify(Object.keys(so.likely || {})));
+  check(s.added === true && Object.keys(so.likely || {}).length === 3 && NO_ANSWER.every((id) => so.likely[id]) && !("edited" in sp),
+    "1g the pinned sample as it is today, added to an empty folder, raises the same three and sets no `edited`: " + JSON.stringify(Object.keys(so.likely || {})));
   const mine = path.join(SCRATCH, "mine");
   const m = await Studio.addSample(mine, "en", { file: copy });
   const before = fs.readFileSync(path.join(m.dir, "project.json"), "utf8");
@@ -90,11 +89,11 @@ const sampleId = Studio.sampleId();
   check(c.added === true && Studio.listProjects(root).projects.length === 1, "2c once it is removed it lands again: " + JSON.stringify(c));
   /* a folder that stands under the name is never written over: the name is numbered */
   const other = path.join(SCRATCH, "two-other");
-  fs.mkdirSync(path.join(other, "Sample catalog"), { recursive: true });
-  fs.writeFileSync(path.join(other, "Sample catalog", "notes.txt"), "a person's file", "utf8");
+  fs.mkdirSync(path.join(other, "Practice catalog"), { recursive: true });
+  fs.writeFileSync(path.join(other, "Practice catalog", "notes.txt"), "a person's file", "utf8");
   const d = await Studio.addSample(other, "en", { file: copy });
-  check(d.added === true && path.basename(d.dir) === "Sample catalog 2" && fs.readFileSync(path.join(other, "Sample catalog", "notes.txt"), "utf8") === "a person's file"
-    && fs.readdirSync(path.join(other, "Sample catalog")).join() === "notes.txt", "2d a folder under the name is left as it is and the copy takes the next number: " + JSON.stringify(d));
+  check(d.added === true && path.basename(d.dir) === "Practice catalog 2" && fs.readFileSync(path.join(other, "Practice catalog", "notes.txt"), "utf8") === "a person's file"
+    && fs.readdirSync(path.join(other, "Practice catalog")).join() === "notes.txt", "2d a folder under the name is left as it is and the copy takes the next number: " + JSON.stringify(d));
   const e = await Studio.addSample(other, "en", { file: copy });
   check(e.added === false && e.why === "there" && fs.readdirSync(other).filter((n) => !n.startsWith(".")).length === 2, "2e and a third ask lands nothing: " + JSON.stringify(e));
   const f = await Studio.addSample(path.join(SCRATCH, "two-empty"), "en", { file: path.join(SCRATCH, "no-such.ec") });
@@ -107,10 +106,6 @@ const sampleId = Studio.sampleId();
 {
   const root = path.join(SCRATCH, "three");
   const a = await Studio.addSample(root, "en", { file: copy });
-  const was = fs.readFileSync(path.join(a.dir, "project.json"), "utf8") + fs.readFileSync(path.join(a.dir, "draft.json"), "utf8");
-  const s = await Studio.seedSample(root, "en");
-  check(s.seeded === false && s.why === "not-empty" && fs.readFileSync(path.join(a.dir, "project.json"), "utf8") + fs.readFileSync(path.join(a.dir, "draft.json"), "utf8") === was,
-    "3a a practice catalog already there is left exactly as it is by a first-run seeding: " + JSON.stringify(s));
   const row = Studio.listProjects(root).projects[0];
   check(row.practice === true, "3b the list marks it `practice` by the sample's id");
   const other = path.join(SCRATCH, "three-other");

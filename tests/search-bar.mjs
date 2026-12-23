@@ -220,7 +220,7 @@ async function main() {
   fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(sampleRoot, { recursive: true });
   const EN = [{ code: "en", name: "English" }], TWO = [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }];
   const made = [await Studio.newProject(root, "Harbour lamps", TWO), await Studio.newProject(root, "Quay ropes", EN)];
-  const seeded = await Studio.seedSample(sampleRoot, "en");
+  const seeded = await Studio.addSample(sampleRoot, "en");
   const opens = {};
   for (const m of made) opens[m.dir] = await wire(Studio.openProject(m.dir));
   opens[seeded.dir] = await wire(Studio.openProject(seeded.dir));
@@ -239,7 +239,7 @@ async function main() {
     lint.warnings = (lint.warnings | 0) + others.length + (had ? 0 : 1); }
   const entry = (dir, name, langs, i) => ({ id: (opens[dir].project && opens[dir].project.id) || "c" + i, name, dir, rev: 0, editions: 0, counts: { cards: 0 }, langs,
     opened: "2026-12-01T10:00:00.000Z", edited: "2026-12-01T10:00:00.000Z" });
-  const cats = [entry(made[0].dir, "Harbour lamps", ["en", "pl"], 0), entry(made[1].dir, "Quay ropes", ["en"], 1), entry(seeded.dir, "Sample catalog", ["en", "pl"], 2)];
+  const cats = [entry(made[0].dir, "Harbour lamps", ["en", "pl"], 0), entry(made[1].dir, "Quay ropes", ["en"], 1), entry(seeded.dir, "Practice catalog", ["en", "pl"], 2)];
   const [A, B, S] = cats;
   const O = { catalogs: cats, opens };
   const OA = Object.assign({ admin: true }, O);

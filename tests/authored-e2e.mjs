@@ -19,7 +19,8 @@
  *   two       a leader with two computers: accepted on one and stopped on the other, it stays stopped, and the service knows at the press
  *   ownkey    the leader replaces their own key on a computer that did not accept the catalog: the permission is signed again, and the author goes on
  *   invited   a leader who invites another leader: the invited one's Studio says so and the desk's way in stays shut, one press declines it, and the
- *             inviter reads declined; a new invitation is said again, and one withdrawn meanwhile cannot be declined
+ *             inviter reads declined; a new invitation is said again, and one withdrawn meanwhile cannot be declined. Their role taken away, their
+ *             own desk shows the invitation, its Join brings it to the new team and it stays there; the team they led keeps its people
  *   behind    the author's last revision is on the desks and not yet on the leader's computer when the leader presses: what the leader saw stands
  *   lost      the answer to the leader's yes is lost on the way: the catalog comes all the same, and a yes that never arrived signs nothing
  *   offline   Stop pressed with no network: the row stays and says so, and the stop is made once the leader's Studio is online
@@ -331,8 +332,11 @@ legs.offline = async () => {
   return c;
 };
 legs.invited = async () => {
-  const c = await company("invited"), { w, anna, boris, olga, A } = c, waits = async () => (await offers(boris)).waiting;
+  const c = await company("invited"), { w, anna, boris, olga, A, B, ada } = c, his = await w.desk("boris"), waits = async () => (await offers(boris)).waiting;
   const page = async () => good(await anna.ask("studio:people-list", A.dir), "the people").invites;
+  await his.press('[data-signin-act="own"]');
+  const own = await w.until(async () => (await his.answersFrom()) === B.catalog);
+  check(own.ok, "the invited leader's own desk is on the team they lead", await his.says());
   await anna.invites(A, "boris");
   const first = await waits(), x = first[0] || {};
   check(first.length === 1 && !!x.name && x.label === "Lodz Claims" && x.same === true && !x.closed && !x.owner && x.until > w.clock(), "the invited leader's Studio says who invites and to which team", first);
@@ -355,6 +359,15 @@ legs.invited = async () => {
   good(await olga.ask("studio:licence-lead-stop", admin.handles.boris, admin.licence), "the role taken away");
   const lost = await boris.ask("studio:offers", true);
   check(third.length === 1 && !(lost.waiting || []).length, "a team leader no more, the notice is gone at the next read", { third, lost });
+  await his.pressesJoin();
+  const there = await w.until(async () => (await his.answersFrom()) === A.catalog, { within: 3 * HOUR });
+  check(there.ok, "their desk shows the invitation now, and its Join brings it to the new team", await his.says());
+  await his.closes();
+  await w.pass(26 * HOUR);
+  await anna.publishes(A, "Words after the move");
+  const reach = await w.until(async () => (await his.replies()).includes("Words after the move")), after = await olga.adminPage();
+  check(reach.ok && (await his.answersFrom()) === A.catalog && (await anna.teamPage(A)).on.includes("boris"), "a day later it is there still, and what that team publishes reaches it", await his.says());
+  check((await ada.answersFrom()) === B.catalog && !!after.teams[B.name] && !after.teams[B.name].lead, "the team left has no leader and keeps its people", { from: await ada.answersFrom(), team: after.teams[B.name] });
   return c;
 };
 legs.alone = async () => {

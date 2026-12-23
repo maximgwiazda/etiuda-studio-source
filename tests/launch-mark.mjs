@@ -5,9 +5,8 @@
  *
  * Node only, no window: the page's code runs on tests/page-stand-in.mjs, and the mark itself is the pinned engine's
  * src/modules/launch-mark.js, whose timing, landing and quiet drawing the engine's test.js holds. Claims, one section each:
- *   1  the empty Projects screen names its folder under the mark's place, without New project and Import catalog, which the
- *      chrome above it keeps; the folder-missing twin keeps Change folder; and it offers no sample press, the sample being
- *      an ordinary catalog Studio lands once (tests/catalog-doors.mjs holds that road)
+ *   1  with no catalog of the person's own, Overview asks where the replies are, with the four ways in as its answers, the
+ *      folder and a trial's end under them; Library with no catalog shows the same
  *   2  that screen stands the mark over its block on Studio's quiet switch, and a screen with projects asks for none
  *   3  each start of Studio stands the launch before it asks its host anything: over the work area, on Studio's quiet switch,
  *      held by a cover, with the screen's search taking a first key; its work is ready only once the first screen is
@@ -20,18 +19,14 @@
  * The window legs that read the same things are named in the report that carries this file; none is run here.
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
-import * as Engine from "../src/engine.mjs";
-import * as Studio from "../src/studio.mjs";
-import { readCatalogDocument } from "../src/diff.mjs";
 import { uiCode } from "./ui-code.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 25;
+const EXPECTED = 26;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -63,7 +58,7 @@ function withMark(opts) {
   P.doc.body.classList = classes();
   return { P, asked, fake };
 }
-const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html); return m ? html.slice(m.index) : ""; };
+const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*">/.exec(html); return m ? html.slice(m.index) : ""; };
 
 /* ---- 1 and 2: the empty Projects screen ---- */
 {
@@ -73,34 +68,41 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
   S.screen = "projects"; S.projects = []; S.root = "C:\\Projects"; S.rootMissing = false; S.q = "";
   take(P.page, "paintProjects")();
   const html = P.node("#main").innerHTML, block = blockOf(html);
-  check(block.indexOf('<div class="e-fifth-spot"></div>') >= 0 && /Catalogs are kept in/.test(block),
-    "1a the empty screen names its folder under the mark's place");
-  /* The block holds the presses of the Library's empty block; Make a team, on its own line after the block, offers a team with no
-     catalog needed (it was the unconnected map's card until the canvas took the Overview). Was: a third press, Open the sample
-     catalog, until the sample became an ordinary catalog landed once. */
-  const acts = (block.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"');
-  /* Was: 1b the empty block shows New catalog (solid), Bring in your replies, and the plain sample press above the folder line. */
-  /* Moved: the start block is the handoff's list, Open a catalog file between New catalog and Bring in your replies. Was:
-     acts.join() === 'data-act="new",data-act="bring"' (and the same rows in 1c, with pick-root after them in 1d). */
-  /* Then: the practice catalog's press, last, since the sample was ruled an ordinary catalog a person may add again (tests/practice-catalog.mjs). */
-  check(acts.join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="practice-add"'
-        && block.indexOf('class="btn solid" data-act="new"') >= 0
-        && block.indexOf('class="btn" data-act="bring"') >= 0
-        && block.indexOf("sample") < 0,
-    "1b the empty block shows New catalog (solid), Open a catalog file, Bring in your replies and Add the practice catalog above the folder line, and no sample press: " + JSON.stringify(acts));
+  const rows = (s) => (s.match(/data-act="[^"]+"/g) || []).map((a) => a.slice(10, -1));
+  check(block.indexOf("Where are your team&#39;s replies now?") >= 0 && !/<h1>Overview/.test(html) && /Catalogs are kept in C:\\Projects\./.test(block),
+    "1a the empty Overview asks where the replies are now, with no heading of its own above it, and names the catalogs folder");
+  check(rows(block).join() === "bring,open-catalog,new,practice-add" && block.indexOf("sample") < 0 && html.indexOf('data-act="team-new"') < 0,
+    "1b its four answers are the ways in, in order, and it offers no New team: " + JSON.stringify(rows(block)));
+  S.lic = { licence: { status: "trial", trial: { until: "2031-03-09" } } };
+  take(P.page, "paintProjects")();
+  const trial = blockOf(P.node("#main").innerHTML);
+  S.lic = { licence: { status: "active" } };
+  take(P.page, "paintProjects")();
+  check(/The trial runs until\s9\sMar/.test(trial.replace(/\u00a0/g, " ")) && !/trial runs/.test(blockOf(P.node("#main").innerHTML)),
+    "1c a trial's end stands under the answers, and a licence that is no trial has no such line");
   S.home = "library";
   take(P.page, "paintProjects")();
   const libEmpty = blockOf(P.node("#main").innerHTML);
-  const libActs = (libEmpty.match(/data-act="[^"]+"/g) || []);
-  check(libActs.join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="practice-add"',
-    "1c and Library shows the same rows when no project exists: " + JSON.stringify(libActs));
+  check(rows(libEmpty).join() === "bring,open-catalog,new,practice-add", "1d and Library shows the same answers when no catalog exists: " + JSON.stringify(rows(libEmpty)));
   S.home = "overview";
-  take(P.page, "paintProjects")();
   S.rootMissing = true;
   take(P.page, "paintProjects")();
   const missing = blockOf(P.node("#main").innerHTML);
-  check(/is not there yet/.test(missing) && (missing.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"').join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="practice-add",data-act="pick-root"',
-    "1d the folder-missing twin keeps Change folder below the folder line: " + JSON.stringify(missing.match(/data-act="[^"]+"/g)));
+  check(/The catalogs folder is missing: C:\\Projects\. The first catalog makes it\./.test(missing)
+        && rows(missing).join() === "bring,open-catalog,new,practice-add,pick-root",
+    "1e a folder the person chose and that is gone is said, with Change folder after the answers: " + JSON.stringify(rows(missing)));
+  S.rootMissing = false;
+  take(P.page, "paintProjects")();
+  const practice = { dir: "C:\\Projects\\p", name: "Sample catalog", practice: true, counts: { cards: 3 }, rev: 0 };
+  S.projects = [practice];
+  take(P.page, "paintProjects")();
+  const tried = blockOf(P.node("#main").innerHTML);
+  S.projects = [practice, { dir: "C:\\Projects\\a", name: "a", counts: { cards: 3 }, rev: 0 }];
+  take(P.page, "paintProjects")();
+  check(/Back to the practice catalog/.test(tried) && blockOf(P.node("#main").innerHTML) === "",
+    "1f with the practice catalog alone the question stands and offers the way back to it; with a catalog of their own it is gone");
+  S.projects = [];
+  take(P.page, "paintProjects")();
   P.page.paintChrome();
   P.page.paintRail();
   const chrome = P.node("#chrome").innerHTML;
@@ -108,6 +110,11 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
   check(!/data-act="new"/.test(chrome) && !/data-act="bring"/.test(chrome) && !/data-act="pick-root"/.test(chrome)
         && /data-act="bring"/.test(rail) && !/data-act="pick-root"/.test(rail) && /id="q"/.test(chrome),
     "1E CONTROL: the chrome above it holds Search catalogs alone (the band's plus makes a catalog) and the rail holds Import replies and no Change catalogs folder (that stays in Settings)");
+  asked.length = 0;
+  take(P.page, "paintProjects")();
+  take(P.page, "paintProjects")();
+  take(P.page, "paintProjects")();
+  take(P.page, "paintProjects")();
 
   const syncs = asked.filter((a) => a[0] === "sync");
   check(syncs.length === 4 && syncs.every((a) => a[1] === P.node("#main .projects>.none")),
@@ -136,34 +143,6 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
     check(plP.sandbox.STUDIO_T.T(EN_LABEL) === EN_LABEL && lang.indexOf(PL_LABEL) < 0 && lang.indexOf("A made-up shop's catalog") < 0
           && enP.sandbox.STUDIO_T.T(EN_LABEL) === EN_LABEL,
       "1f the sample press's label and sentence are in neither language's table: the label is no longer translated");
-
-    const sampleAt = Engine.sampleCatalog();
-    const doc = readCatalogDocument(sampleAt);
-    const wantCards = (doc.cards || []).length, wantTags = (doc.tags || []).length;
-    const labRoot = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-launch-mark-sample-"));
-    try {
-      const api = {
-        projects: async () => Studio.listProjects(labRoot),
-        open: async (dir) => Studio.openProject(dir),
-        proposals: async () => ({ error: "stand-in" }),
-      };
-      const G = loadPage({ api, uiLang: "en" });
-      G.page.S.host = { tour: { offered: true }, langs: Studio.builtLangs() };
-      G.page.S.root = labRoot;
-      G.page.S.projects = [];
-      G.page.S.screen = "projects";
-      const seeded = await Studio.seedSample(labRoot);
-      const listed = Studio.listProjects(labRoot).projects;
-      const landed = listed.length === 1 ? await Studio.openProject(listed[0].dir) : null;
-      const gotTags = landed && landed.draft && Array.isArray(landed.draft.tags) ? landed.draft.tags.length : 0;
-      G.page.S.projects = listed;
-      G.page.paintProjects();
-      const shown = G.node("#main").innerHTML;
-      check(seeded.seeded === true && !!landed && landed.counts && landed.counts.cards === wantCards && gotTags === wantTags
-            && listed.length === 1 && shown.indexOf('data-act="sample-open"') < 0 && blockOf(shown) === "",
-        "1g the sample lands once as an ordinary catalog with the fetched file's cards and tags ("
-        + wantCards + " cards, " + wantTags + " tags) and the screen lists it like any other, with no block and no press");
-    } finally { fs.rmSync(labRoot, { recursive: true, force: true }); }
   }
 }
 

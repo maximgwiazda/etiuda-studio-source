@@ -27,7 +27,6 @@
  * ton8  Team with a team offers Make another team with no catalog in the Library, and with every catalog on a team
  * ton9  Make a team asks for the name in its bubble; with no catalog open its Confirm makes the team through teamNew, no name sent for the default, and lands on that
  *       team; a refusal opens the team bubble saying it, with Close and no field
- * ton10 the Overview with no catalog says no catalog comes first, and offers Make a team
  * ton11 Polish: the same screens say Nowy zespół and carry no English
  *
  * Publishing in the clear to a plain folder is retired (findings 26, 28 and 32):
@@ -381,15 +380,6 @@ await leg("ton9", async () => {
     && /data-act="tp-lib" data-dir=""/.test(h.main()) && actsIn(h.main()).indexOf("team-add-catalog") < 0;
   if (!(shown && landed && once && signs)) process.stderr.write("ton9 " + said({ shown, landed, boxes, offered, asked, refused: text.replace(/\s+/g, " ").slice(0, 200), acts, cover: h.P.S.cover, calls: h.calls, args: h.args, main: actsIn(h.main()) }) + NL);
   check(shown && landed && once && signs, "ton9 New team asks in its bubble, and its Confirm makes the team through teamNew, sending no name where the default stands, and lands on that team, which offers Assign a catalog in the Library; a refusal is said in the bubble, which stays, and the page behind does not say it again; one that a sign-in mends offers it");
-});
-
-await leg("ton10", async () => {
-  const h = await homeTeam([], []);
-  h.P.S.home = "overview"; h.P.paintProjects();
-  const text = textOf(h.main()), acts = actsIn(h.main());
-  const ok = !/a catalog comes first/i.test(text) && (acts.indexOf("to-teams") >= 0 || acts.indexOf("team-new") >= 0) && /New team…/.test(text);
-  if (!ok) process.stderr.write("ton10 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 400) }) + NL);
-  check(ok, "ton10 the Overview with no catalog does not say a catalog comes first and offers New team");
 });
 
 await leg("ton11", async () => {
@@ -791,9 +781,6 @@ const PLANTS = [
   { mark: "ton-refused", leg: "ton9", rel: "ui/app.js", line: "      if (!r || r.error) { S.err = errOf(r); return; }" },
   { mark: "ton-cover", leg: "ton9", rel: "ui/app.js", line: "        + \"</div>\";" },
   { mark: "ton-pick-stay", leg: "ton14", rel: "ui/app.js", line: "        if (false) await desksLoad(S.teamPickDir);" },
-  /* RE-AIMED 2026-11-29: the map's invitation card (noneHtml) is gone with the map; the canvas's empty state offers Make a team on a line of its own.
-     Was: ton10 red on the card's closing line, "      + \"</div>\");". */
-  { mark: "ton-overview", leg: "ton10", rel: "ui/app.js", line: "      const make = \"\";" },
   /* An invitation belongs to the team: the deciding line of each side, changed alone. */
   /* No three: a count of teams put back in studio:team-new is red. */
   { mark: "nc-shell-teams", leg: "ton16", rel: "shell/main.js", line: "    const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); if (K.relayTeams(at).length >= 3) throw R.refuse(\"three\");" },

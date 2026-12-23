@@ -468,7 +468,7 @@ function withHandover(team, step, newLead) {
   /* plant:handover-cycle-bound */
   if (true) {
     if (list.length >= 8) {
-      throw new Error("This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team screen, Start a new team here. Nothing was changed.");
+      throw new Error("This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team page, Start a new team here. Nothing was changed.");
     }
     /* A step is from the lead the team names now, key id and public both, so every link of the chain names its giver and the
        cycle check below sees every key the team has had. */
@@ -485,7 +485,7 @@ function withHandover(team, step, newLead) {
       if (s && s.to && s.to.public) seenPubs.add(s.to.public);
     }
     if (toPub && seenPubs.has(toPub)) {
-      throw new Error("This team has already been led by that signing key. A handover cannot return to a key already in the chain; nothing was changed.");
+      throw new Error("This signing key has led the team before, so the team cannot be handed to it again. Nothing was changed.");
     }
   }
 

@@ -162,6 +162,16 @@ function sourceFiles() {
    the on-disk field and export filename (survivors.tsv). */
 const OLD_WORD_ALLOWLIST = new Set([
   "That catalog is already open in another tab.",
+  "Open the Maintenance tab: readings about this computer, and its recovery tools",
+  "Next tab",
+  "Switch to the next tab, round to the first after the last",
+  "Previous tab",
+  "Switch to the previous tab, round to the last after the first",
+  "Close tab",
+  "Close the tab in front",
+  "Studio's settings, caches, open tabs and local history are removed. Catalog folders are kept and found again in Catalogs.",
+  "{TAB} still has the previous text",
+  "Restores every setting to its default and clears open catalog tabs, keyboard shortcuts and the tour.",
   /* the tour's words for a tab, which Polish calls a karta */
   "Every catalog this Studio holds, with the state of its draft and its findings. Click <b>Open</b> beside {NAME}, the practice catalog: it opens in a tab of its own.",
   "The language, the look, keyboard shortcuts, notifications, teams and licence. It opens in a tab of its own. Click <b>Settings</b>.",

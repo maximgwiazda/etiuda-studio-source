@@ -85,10 +85,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   importUnsend: (dir, file) => ipcRenderer.invoke("studio:import-unsend", dir, file),
   /* A file dropped on the window (board 862). Its path is read here off the File the drop carried,
      because webUtils answers a File only in this process, and the shell keeps that path as the import's choice. */
-  importDropped: (file) => {
+  importDropped: (file, sort) => {
     let at = "";
     try { at = webUtils.getPathForFile(file); } catch (e) { at = ""; }
-    return ipcRenderer.invoke("studio:import-dropped", String(at || ""));
+    return ipcRenderer.invoke("studio:import-dropped", String(at || ""), sort === true);
   },
 
   proposals: (dir) => ipcRenderer.invoke("studio:proposals", dir),

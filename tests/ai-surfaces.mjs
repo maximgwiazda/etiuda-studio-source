@@ -816,7 +816,7 @@ const JOB1 = [
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
   /* the Polish was "… są w kolejce do przeglądu." before Review became „Do przejrzenia” in Studio's Polish */
   ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia."],
-  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it pasted on the Import page, which splits it and sends nothing.", "Ten tekst ma\u00a0{CHARS}, a jeden import obejmuje najwyżej\u00a0{MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo wkleić całość na stronie importu, która podzieli ją, niczego nie wysyłając."],
+  ["This text is too long for one import: it has {CHARS}, and the limit is {MAX}. Nothing was sent. A shorter part can be imported, or the whole text pasted on the Import page, which splits it without sending it.", "Ten tekst jest za długi na jeden import: ma\u00a0{CHARS}, a limit to {MAX}. Nic nie zostało wysłane. Można wczytać krótszą część albo wkleić całość na stronie importu, która podzieli tekst bez wysyłania."],
 ];
 await block(async () => {
   const off = rowsOff(JOB1);
@@ -989,7 +989,7 @@ await block(async () => {
   await ACTS["ai-ask"](b);
   const ceilingText = textOf(door()).replace(/ ([,.)])/g, "$1");
   check(line.line === null && line.refused === "ceiling" && send.failed && send.failed.why === "ceiling" && send.failed.sent === false
-    && sh.sent.length === was && /one import carries at most 200,?000[\s\u00a0]characters, so nothing was sent/.test(ceilingText),
+    && sh.sent.length === was && /the limit is 200,?000[\s\u00a0]characters\. Nothing was sent/.test(ceilingText),
   "as44 a text over AI_IMPORT_MAX makes no ask at all (0 request(s)) and shows the ceiling line");
 });
 

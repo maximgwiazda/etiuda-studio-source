@@ -317,7 +317,7 @@
      nothing of one. */
   /* "off" is a service that emails nobody; "unsure" may still arrive, so neither is offered again. */
   const tmUnsent = (x) => !x.declined && !!x.mail && x.mail !== "sent" && x.mail !== "off" && x.mail !== "unsure";
-  const TM_MAIL_WHY = { held: () => T("Etiuda does not email this address yet."), listed: () => T("Etiuda does not email this address. Copy the message and send it.") };
+  const TM_MAIL_WHY = { held: () => T("Etiuda does not email this address yet."), listed: () => T("Etiuda does not email this address. The message can be copied and sent by hand.") };
   function tmInviteState(x, off) {
     const unsent = tmUnsent(x), why = TM_MAIL_WHY[x.mail] ? TM_MAIL_WHY[x.mail]() : "", at = ' data-v="' + esc(x.invite) + '"';
     const first = unsent ? '<span class="tm-unsent"' + (why ? ' title="' + esc(why) + '"' : "") + ">" + esc(T("Email not sent")) + "</span>"
@@ -1282,7 +1282,7 @@
       + (d.licenceHeld === true ? '<p class="lede" data-licence-held>' + esc(T("The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.")) + "</p>" : "") /* plant:trial-held-page */
       /* The members the standing list lacks (the ruling), the one line that names the people to admit again. */
       + (Array.isArray(d.addedElsewhere) && d.addedElsewhere.length ? '<p class="lede" data-added-elsewhere>'
-        + esc(T("The team member list that stands lacks people added on one of the computers this team is led from; they wait to be admitted again: {NAMES}.", { NAMES: d.addedElsewhere.map((id) => personLine((d.addedNames || {})[id], id)).join(", ") })) + "</p>" : "")
+        + esc(T("The current list of team members lacks people added on one of the computers this team is led from. They wait to be admitted again: {NAMES}.", { NAMES: d.addedElsewhere.map((id) => personLine((d.addedNames || {})[id], id)).join(", ") })) + "</p>" : "")
       /* A thing of the team changed differently on two of the leader's computers at once: one sentence under the other. */
       + twiceSaid(d).map((s) => '<p class="lede" data-changed-twice>' + esc(s) + "</p>").join("")
       + (d.handoverEnded ? '<p class="lede" data-handover-ended>' + esc(T(d.handoverEnded)) + "</p>" : "")
@@ -1493,8 +1493,8 @@
     /* A PROJECT THAT NAMES A TEAM THIS STUDIO HOLDS NO KEYS FOR (the facts' letGo: no row for it in teams.json) says so, and offers to let
        go of it. */
     const letGoNow = !!d.letGo; /* plant:letgo-shown */
-    if (letGoNow) return '<p class="lede">' + esc(T("This project belongs to a team whose keys are not in this Studio, so nothing can be published to it from here. Letting go of the team leaves the draft as it is and lets the project make or choose a team again."))
-      + ' <button class="btn sm" data-act="team-letgo-ask">' + esc(T("Let go of the team…")) + "</button></p>";
+    if (letGoNow) return '<p class="lede">' + esc(T("This catalog belongs to a team whose keys are not in this Studio, so it cannot be published from here. Disconnecting it leaves the draft as it is, and the catalog can then be given a team again."))
+      + ' <button class="btn sm" data-act="team-letgo-ask">' + esc(T("Disconnect from the team…")) + "</button></p>";
     /* A team file this Studio does not lead, or a key it does not hold, is a state of a team and says it; with no team file at all
        the catalog is on no team, and its page says so. */
     const noTeamFile = !d.lead && (!d.file || d.file === "none");

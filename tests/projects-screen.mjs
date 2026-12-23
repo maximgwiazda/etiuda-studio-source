@@ -321,10 +321,11 @@ async function none(root, lang, missing) {
           const r = b.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight; }) })`);
     }
     /* Was: the block also held sample-open, between bring and pick-root (the sample is an ordinary catalog landed once). */
-    const s = seen[1280], want = missing ? ["new", "bring", "pick-root"] : ["new", "bring"];
+    const four = ["bring", "open-catalog", "new", "practice-add"];
+    const s = seen[1280], want = missing ? four.concat("pick-root") : four;
     const words = missing
-      ? (lang === "pl" ? /Folderu .* jeszcze nie ma/ : /The folder .* is not there yet/)
-      : (lang === "pl" ? /(?:Projekty|Katalogi) są przechowywane w folderze/ : /(?:Projects|Catalogs) are kept in/);
+      ? (lang === "pl" ? /Brakuje folderu katalogów/ : /The catalogs folder is missing/)
+      : (lang === "pl" ? /Katalogi są w\s+folderze/ : /Catalogs are kept in/);
     const acts3 = projectActsHeld(s.acts, want);
     check(!s.table && s.said.indexOf(root) >= 0 && words.test(s.said) && s.legend === 0
           && acts3.ok && seen[900].reach && seen[1280].reach,

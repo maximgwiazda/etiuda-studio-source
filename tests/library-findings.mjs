@@ -4,8 +4,8 @@
  *     node tests/library-findings.mjs
  *
  * Headless Chrome on ui/index.html with a stub window.STUDIO and two real drafts, so that a press opens a catalog the program reads.
- *   lf1  the head says "Findings", in Polish "Usterki", and nowhere "Checks" or "Kontrola"
- *   lf2  a cell with none says "none" ("brak") in the dim ink and is no link; a count says "{N} findings" ("Usterki: {N}"), "1 finding"
+ *   lf1  the head says "Findings", in Polish "Uwagi", and nowhere "Checks" or "Kontrola"
+ *   lf2  a cell with none says "none" ("brak") in the dim ink and is no link; a count says "{N} findings" ("Uwagi: {N}"), "1 finding"
  *        at one, in the warning colour; a damaged file says "file damaged" ("plik uszkodzony")
  *   lf3  a count is a button, reached by Tab, and a cell with none holds nothing to press
  *   lf4  a click on a count opens that catalog's Review with what Studio finds chosen, and the row's own Open is not what ran
@@ -13,13 +13,13 @@
  *   lf6  Review's part of the sentence for them says found by Studio
  *   lf8  on a catalog with real findings (the engine's own rows), Review's finding cards say them whole in the desk's language: no
  *        card id in the words, and no second line that restates the sentence
- *   lf9  the publish window's first row counts in the same word: "{N} findings" ("Usterki: {N}") as many as Review holds, or "No
- *        findings" ("Brak usterek"), and "None stops publishing." ("Żadna nie wstrzymuje publikacji.") only where no finding is an error
+ *   lf9  the publish window's first row counts in the same word: "{N} findings" ("Uwagi: {N}") as many as Review holds, or "No
+ *        findings" ("Brak uwag"), and "None stops publishing." ("Żadna nie wstrzymuje publikacji.") only where no finding is an error
  *   lf11 every finding is a sentence with a capital and a full stop, the reply named by its title and the language by its name: on the
  *        card, and in the publish window's list of errors ("Same title, English: ...", "Same title, angielski: ...")
  *   lf10 the Library's count is the findings Review holds: the row facts do not add a language still awaiting
- *   lf7  the table's Polish: Findings is Usterki in the column, the publish window's heading
- *        (what must hold before a publish) "Przed publikacją", and the counted noun in the replies' line usterka, usterki, usterek;
+ *   lf7  the table's Polish: Findings is Uwagi in the column, the publish window's heading
+ *        (what must hold before a publish) "Przed publikacją", and the counted noun in the replies' line uwaga, uwagi, uwag;
  *        the old pairs (Checks, Checks ##door, all clear, to look at) are gone, and ui/app.js heads the publish window's gates
  *        "Before publishing"
  */
@@ -86,7 +86,7 @@ async function boot(browser, lang, o) {
 /** What each row's Findings cell holds: its words, whether it has anything to press, and its words' colour. */
 const cellsOf = (page) => page.evaluate(() => {
   const heads = Array.from(document.querySelectorAll("#main .lib-pane th")).map((th) => th.textContent.trim());
-  const at = heads.findIndex((h) => /^(Findings|Usterki|Checks|Kontrola)$/.test(h));
+  const at = heads.findIndex((h) => /^(Findings|Uwagi|Checks|Kontrola)$/.test(h));
   const rows = {};
   Array.from(document.querySelectorAll("#main .lib-pane tr[data-dir]")).forEach((tr) => {
     const td = tr.children[at], w = td.querySelector(".w"), b = td.querySelector("button, a, [tabindex], [data-act]");
@@ -146,12 +146,12 @@ async function main() {
       await page.close();
     }
     const en = seen.en, pl = seen.pl;
-    check(en.head === "Findings" && pl.head === "Usterki" && !en.heads.includes("Checks") && !pl.heads.includes("Kontrola"),
-      "lf1 the column's head says Findings in English and Usterki in Polish, and Checks and Kontrola are gone", { en: en.heads, pl: pl.heads });
+    check(en.head === "Findings" && pl.head === "Uwagi" && !en.heads.includes("Checks") && !pl.heads.includes("Kontrola"),
+      "lf1 the column's head says Findings in English and Uwagi in Polish, and Checks and Kontrola are gone", { en: en.heads, pl: pl.heads });
     const state = (s, none, one, many, damaged) => s.rows["Quay ropes"].words === none && s.rows["Pier signs"].words === one
       && s.rows["Harbour lamps"].words === many && s.rows["Fenders"].words === damaged;
-    check(state(en, "none", "1 finding", "2 findings", "file damaged") && state(pl, "brak", "Usterki: 1", "Usterki: 2", "plik uszkodzony"),
-      "lf2 a cell says none, 1 finding, 2 findings or file damaged in English, and brak, Usterki: 1, Usterki: 2 or plik uszkodzony in Polish",
+    check(state(en, "none", "1 finding", "2 findings", "file damaged") && state(pl, "brak", "Uwagi: 1", "Uwagi: 2", "plik uszkodzony"),
+      "lf2 a cell says none, 1 finding, 2 findings or file damaged in English, and brak, Uwagi: 1, Uwagi: 2 or plik uszkodzony in Polish",
       { en: en.rows, pl: pl.rows });
     const colours = (s) => s.rows["Quay ropes"].colour === s.dim && s.rows["Harbour lamps"].colour !== s.dim && s.rows["Harbour lamps"].colour !== s.ink
       && s.rows["Pier signs"].colour === s.rows["Harbour lamps"].colour;
@@ -240,8 +240,8 @@ async function main() {
       return r;
     };
     const W = { en: { none: "No findings", stops: "None stops publishing.", head: "Before publishing" },
-      pl: { none: "Brak usterek", stops: "Żadna nie wstrzymuje publikacji.", head: "Przed publikacją" } };
-    const many = (lang, n) => (lang === "en" ? n + (n === 1 ? " finding" : " findings") : "Usterki: " + n);
+      pl: { none: "Brak uwag", stops: "Żadna nie wstrzymuje publikacji.", head: "Przed publikacją" } };
+    const many = (lang, n) => (lang === "en" ? n + (n === 1 ? " finding" : " findings") : "Uwagi: " + n);
     for (const lang of ["en", "pl"]) {
       const a = await paneOf(lang === "en" ? "" : "pl", F), d = await paneOf(lang === "en" ? "" : "pl", D), e = await paneOf(lang === "en" ? "" : "pl", E);
       const nD = heldBy(D), nE = heldBy(E), w = W[lang];
@@ -274,8 +274,8 @@ async function main() {
     const home = fs.readFileSync(path.join(ROOT, "ui", "repertoire-home.js"), "utf8");
     const got = ["Findings", "Before publishing", "{N} finding", "{N} findings", "{COUNT} findings ##cell", "{COUNT} finding ##cell", "none"]
       .map((k) => pairs.get(k));
-    check(got.join("|") === "Usterki|Przed publikacją|{N} usterka|{N} usterek|Usterki: {COUNT}|Usterki: {COUNT}|brak"
-      && /"\{N\} findings": "\{N\} usterki"/.test(few)
+    check(got.join("|") === "Uwagi|Przed publikacją|{N} uwaga|{N} uwag|Uwagi: {COUNT}|Uwagi: {COUNT}|brak"
+      && /"\{N\} findings": "\{N\} uwagi"/.test(few)
       && ["Checks", "Checks ##door", "all clear", "to look at: {N}"].every((k) => !pairs.has(k))
       && /esc\(T\("Before publishing"\)\)/.test(app) && !/T\("Checks/.test(app.replace(/T\("Checks: /g, ""))
       && /T\("Findings"\)/.test(home),

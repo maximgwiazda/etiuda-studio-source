@@ -674,7 +674,7 @@ async function main() {
         bollards: "wersja 2 · trafia do: Orders, Returns, Warranty", lanterns: "wersja 3 · trafia do: Orders, Returns +2", fenders: "wersja 7 · trafia do: Orders, Returns +10" },
     };
     const WORDS = { en: { d17: "Changes to publish: 17", f3: "3 findings", f1: "1 finding", f0: "none" },
-      pl: { d17: "Zmiany do publikacji: 17", f3: "Usterki: 3", f1: "Usterki: 1", f0: "brak" } };
+      pl: { d17: "Zmiany do publikacji: 17", f3: "Uwagi: 3", f1: "Uwagi: 1", f0: "brak" } };
     const l17 = [];
     for (const lang of ["en", "pl"]) {
       const lp = await libAt(900, lang);

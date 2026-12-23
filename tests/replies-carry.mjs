@@ -56,7 +56,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14", "rc15", "rc16"];
+const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14", "rc15", "rc16", "rc17"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -434,6 +434,34 @@ try {
     f.clean = page.__errs.length === 0; seen.errs = page.__errs;
     await page.close();
     check("rc14", held(f), "a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it", { f, seen });
+  });
+  await leg("rc17", async () => {
+    const f = {}, seen = {};
+    await S.addTag(dir, "request", { en: "Where is my berth", pl: "Gdzie jest moje miejsce" });
+    const page = await boot(browser);
+    const read = () => page.evaluate(() => {
+      const n = (q) => document.querySelectorAll(q).length, t = (q) => Array.from(document.querySelectorAll(q)).map((e) => e.textContent.replace(/\u00a0/g, " ").trim());
+      return { chips: t("#main .fchip .fl"), dots: n("#main tr .pd"), marks: n("#main tr .st.new"), facts: t("#main .cfx").filter((x) => /to publish/i.test(x)), rows: n("#main tr.pick") };
+    });
+    const waiting = async (chip) => { await page.evaluate((q) => document.querySelector(q).click(), chip); await settle(page); return read(); };
+    const bare = (r) => r.dots === 0 && r.marks === 0 && r.facts.length === 0;
+    const counted = (r) => r.chips.some((c) => /^Changes to publish: \d+$/.test(c));
+    seen.replies = await read();
+    seen.filtered = await waiting('#main [data-act="reg-waiting"]');
+    await page.evaluate((q) => document.querySelector(q).focus(), rowOf(R.t1));
+    await page.keyboard.press("Enter"); await settle(page);
+    seen.head = await page.evaluate(() => { const w = document.querySelector(".edw"); return w.classList.contains("ed-changed") || w.querySelector(".edw-ch").offsetParent !== null; });
+    await page.evaluate(() => { const x = document.querySelector('.edw [data-act="ed-x"]'); if (x) x.click(); });
+    await act(page, "section", "intents");
+    seen.scenarios = await read();
+    seen.scFiltered = await waiting('#main [data-act="sc-only"][data-v="wait"]');
+    f.replies = bare(seen.replies) && counted(seen.replies) && bare(seen.filtered) && seen.filtered.rows >= 7;
+    f.head = seen.head === false;
+    f.scenarios = bare(seen.scenarios) && counted(seen.scenarios) && bare(seen.scFiltered) && seen.scFiltered.rows === 1;
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await page.close();
+    check("rc17", held(f), "a catalog never published marks nothing as new: no dot, no \"new\", no count on a category or in a reply's window, while the counts by the"
+      + " Replies and Scenarios titles stand and still show what waits", { f, seen });
   });
   /* this and the legs after it publish, so they are last */
   await leg("rc7", async () => {

@@ -148,7 +148,7 @@ const DISPLAY_FRAME = new Map([
   ["card {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it as written",
     "reply {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it as written"],
   ["tag {ID} ({LANG}): Write the nominative or the instrumental",
-    "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language"],
+    "scenario {ID}: no name and no wording for a sentence in {LANG}, the primary language"],
   ["intent {N} (\"{CLAUSE}\") has no {CODE} clause - invisible in {MODE} mode",
     "scenario {N} (\"{CLAUSE}\") has neither form in {CODE}, so {MODE} mode does not show it"],
   ["intent {N} points at unknown category \"{KEY}\"",
@@ -245,7 +245,17 @@ function catMapLabel(name) {
   return code ? { frame: "the {LANG} category names", vars: { LANG: lintLang(code) } } : s;
 }
 
+/* The engine's coverage line names a field and a code; a person is told both languages by name. */
+const COVERS = "{MAP} covers {HAVE} of {ALL} categories; the rest fall back to {CODE}: {KEYS}";
+function noNameSaid(v) {
+  const map = String(v.MAP || ""), code = map === "categoriesPl" ? "pl" : map.slice("categories:".length);
+  const named = (c) => langNamed(c, { en: "English", pl: "Polish" }[c]);
+  return { frame: "No {LANGUAGE} name, so the {BASE} one shows: {KEYS}.",
+    vars: { LANGUAGE: named(code), BASE: named(String(v.CODE || "").toLowerCase()), KEYS: v.KEYS } };
+}
+
 const IMPORT_REWRITE = {
+  [COVERS]: noNameSaid,
   "\"fav\" is a reserved category key (virtual Favourites)": () => ({
     frame: '"fav" is a key kept for Favourites, so it cannot name a category', vars: {},
   }),
@@ -345,6 +355,7 @@ function importLintSaid(line, file) {
 const VARIABLE_RULE = /^variables \{NAME\} rule \{N\} \(\{LANG\}\): /;
 function displayLintSaid(said) {
   if (!said) return said;
+  if (said.frame === COVERS) return noNameSaid(said.vars || {});
   const frame = DISPLAY_FRAME.get(said.frame) || said.frame;
   let vars = said.vars && said.vars.WHAT ? { ...said.vars, WHAT: displayLintSaid(said.vars.WHAT) } : said.vars;
   if (VARIABLE_RULE.test(said.frame) && vars) /* plant:lint-variable-said */

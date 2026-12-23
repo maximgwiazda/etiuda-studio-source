@@ -249,27 +249,6 @@ LEGS.ps5 = async () => {
   /* Where its target is found on the live page, and what the step does, is tests/tour-walk.mjs's. */
 };
 
-/* nf1 is Overview's empty state: it offers Make a team, which makes a team on the relay, and no other way. Moved 2026-11-29
-   with the canvas; was: "the map draws the relay as its one channel" (its fold, its three curves and its two desks). */
-LEGS.nf1 = async () => {
-  const seen = {};
-  for (const lang of ["en", "pl"]) {
-    const { page: P, node } = pageOf(makeApi([]), lang);
-    P.S.screen = "projects"; P.S.projects = []; P.S.teams = [];
-    P.paintProjects();
-    const html = node("#main").innerHTML;
-    seen[lang] = {
-      make: html.indexOf('data-act="team-new"') >= 0 && html.indexOf(P.T("New team…")) >= 0,
-      noFolderWords: html.indexOf(P.T("A shared folder")) < 0 && html.indexOf(P.T("teammates share one folder")) < 0,
-    };
-  }
-  const bad = [];
-  for (const l of Object.keys(seen)) for (const k of Object.keys(seen[l])) if (seen[l][k] !== true) bad.push(l + " " + k);
-  check(bad.length === 0,
-    "nf1 Overview's empty state offers New team and no other way, in both languages: "
-    + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds"));
-};
-
 const PLANTS = [
   {
     mark: "u1-publish-btn", leg: "ps1",
@@ -284,8 +263,6 @@ const PLANTS = [
   { mark: "pr-pick-back", leg: "ps8", line: "      S.cover = null; paint();" },
   { mark: "pr-make-back", leg: "ps9", line: "        if (c && !c.error) { await openHomeTeam(); return; }" },
   { mark: "pr-noteam-make", leg: "ps2", line: "      + '<button class=\"btn\" data-act=\"team-new\">' + esc(T(\"New team…\")) + \"</button></div>\";" },
-  /* RE-AIMED 2026-11-29 with the map: the empty state's Make a team taken away (was: the folder channel put back into the map's chans). */
-  { mark: "nf-chans", leg: "nf1", line: '      const make = "";' },
 ];
 
 /* fd4's plants retired with teamTrialWanted in S-3. */

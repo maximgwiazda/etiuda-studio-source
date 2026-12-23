@@ -165,11 +165,10 @@ function check(cond, line) {
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 
-/* Every Polish string of the table, comments aside, and the text of the page, the shell and the packaged files: "wydanie" in any case but
-   the one sentence about the program. */
+/* Every Polish string of the table, comments aside, and the text of the page, the shell and the packaged files: "wydanie" in any case. */
 {
   const table = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui", "lang.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const said = (table.match(/"(?:[^"\\\n]|\\.)*"/g) || []).filter((x) => /wydani|wydań/i.test(x) && x !== '"Otwiera stronę tego wydania"');
+  const said = (table.match(/"(?:[^"\\\n]|\\.)*"/g) || []).filter((x) => /wydani|wydań/i.test(x));
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), mostly = (dir, ends) => fs.readdirSync(path.join(root, dir)).filter((n) => ends.test(n) && n !== "lang.js").map((n) => dir + "/" + n);
   const files = mostly("ui", /\.(js|html)$/).concat(mostly("shell", /\.(js|cjs|mjs|html)$/), mostly("packaging", /\.(txt|nsh)$/));
   for (const f of files) for (const m of fs.readFileSync(path.join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/[^\n]{0,60}(?:wydani|wydań)[^\n]{0,40}/gi)) said.push(f + ": " + m[0].trim());

@@ -99,7 +99,7 @@ const WORDS_LIST1 = {
   },
   "3": {
     en: "Sheets not read: {NAMES}.",
-    pl: "Nieodczytane arkusze: {NAMES}.",
+    pl: "Pominięte arkusze: {NAMES}.",
   },
   "4": {
     en: "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies",
@@ -126,12 +126,12 @@ const WORDS_LIST1 = {
     pl: "w arkuszu nie ma żadnej komórki z zawartością",
   },
   "12-count": {
-    en: "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
-    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a odpowiedzi bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wersji.",
+    en: "replies with no {LANG} text: {N} of {TOTAL}. Only the primary language is required, so the catalog can be published as it is.",
+    pl: "odpowiedzi bez treści ({LANG}): {N} z {TOTAL}. Wymagany jest tylko język główny, więc katalog można opublikować w tej postaci.",
   },
   "12-says": {
-    en: 'this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says "{SAYS}". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.',
-    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: „{SAYS}”. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wersji.",
+    en: "some {LANG} text is missing: “{SAYS}”. Only the primary language is required, so the catalog can be published as it is.",
+    pl: "brakuje części treści ({LANG}): „{SAYS}”. Wymagany jest tylko język główny, więc katalog można opublikować w tej postaci.",
   },
   "14": tableSentence("no category was made for them: {N} ({LIST})"),
   "15": {
@@ -155,8 +155,8 @@ const WORDS_LIST1 = {
   "31": { en: "a pivot table", pl: "tabela przestawna" },
   "32": { en: "an embedded object", pl: "osadzony obiekt" },
   "34": {
-    en: "Read as {ENC}. Check that the Polish letters are right.",
-    pl: "Odczytano jako {ENC}. Sprawdź, czy polskie litery są poprawne.",
+    en: "Read as {ENC}. Check that the accented letters are right.",
+    pl: "Odczytano jako {ENC}. Należy sprawdzić, czy litery ze znakami diakrytycznymi są poprawne.",
   },
   "35": {
     en: "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them",
@@ -195,8 +195,8 @@ const WORDS_LIST1 = {
     pl: "etykiety zmienione przez plik categories.csv obok pliku: {N}. {LIST}{MORE}",
   },
   "48": {
-    en: "the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any reply that looked wrong before this catalog goes out",
-    pl: "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; pozycje bajtów, które czytnik UTF-8 by zastąpił: {LIST}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
+    en: "Read as {ENC}. Check that the accented letters are right.",
+    pl: "Odczytano jako {ENC}. Należy sprawdzić, czy litery ze znakami diakrytycznymi są poprawne.",
   },
 };
 
@@ -259,7 +259,7 @@ const WORDS_LIST2 = {
   },
   "98": {
     en: "the {LANG} text ({KEY}) is required",
-    pl: "treść w języku {LANG} ({KEY}) jest wymagana",
+    pl: "wymagana jest treść ({LANG}, {KEY})",
   },
   "99": {
     en: 'unknown category: "{C}"',
@@ -674,9 +674,9 @@ async function rule1(enPage, plPage) {
     put(WORDS_LIST1["17-repeats"].en, { K: 2, C: 2, W: 2, O: 1, R: 1 }),
     put(WORDS_LIST1["17-repeats"].pl, { K: 2, C: 2, W: 2, O: 1, R: 1 }));
 
-  assertPair("12-count", byEn(repCsv.report.findings, /^this draft is waiting/),
-    put(WORDS_LIST1["12-count"].en, { LANG: "Polish", LANGS: "en", N: 2, TOTAL: 2 }),
-    put(WORDS_LIST1["12-count"].pl, { LANG: "Polski", LANGS: "en", N: 2, TOTAL: 2 }));
+  assertPair("12-count", byEn(repCsv.report.findings, /^replies with no .* text:/),
+    put(WORDS_LIST1["12-count"].en, { LANG: "Polish", N: 2, TOTAL: 2 }),
+    put(WORDS_LIST1["12-count"].pl, { LANG: "Polski", N: 2, TOTAL: 2 }));
 
   /* Two pages in one file, which no reading takes clean: "Z\u00e1" in 852 and in 1250. */
   const encFile = path.join(SCRATCH, "mixed.csv");
@@ -695,8 +695,8 @@ async function rule1(enPage, plPage) {
 
   const stubSays = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["pl: unparsed awaiting shape"] }, () => ({ errors: [], warnings: [] }), ["en", "pl"], () => "h");
   assertPair("12-says", stubSays.rows[0],
-    put(WORDS_LIST1["12-says"].en, { LANG: "Polish", LANGS: "en, pl", SAYS: "pl: unparsed awaiting shape" }),
-    put(WORDS_LIST1["12-says"].pl, { LANG: "Polski", LANGS: "en, pl", SAYS: "pl: unparsed awaiting shape" }));
+    put(WORDS_LIST1["12-says"].en, { LANG: "Polish", SAYS: "pl: unparsed awaiting shape" }),
+    put(WORDS_LIST1["12-says"].pl, { LANG: "Polski", SAYS: "pl: unparsed awaiting shape" }));
 
   const stubFail = awaitingOver({ langs: [{ code: "en" }], cards: [{ id: "c-1", title: { en: "Hi" }, body: { en: "Body" } }] },
     { errors: ["card 1 (\"Hi\"): Polish (pl) is required"], warnings: [] },
@@ -735,7 +735,7 @@ async function rule1(enPage, plPage) {
       }),
     }),
   });
-  assertPair("48", byEn(refOut.report.findings, /^the file is not valid UTF-8/),
+  assertPair("48", byEn(refOut.report.findings, /^Read as /),
     put(WORDS_LIST1["48"].en, { ENC: "windows-1252", LIST: txtHead.length }),
     put(WORDS_LIST1["48"].pl, { ENC: "windows-1252", LIST: txtHead.length }));
   assertPair("36", byEn(refOut.report.findings, /^a proposed reply had no title/),
@@ -832,28 +832,28 @@ async function rule1(enPage, plPage) {
     put(WORDS_LIST2["92"].pl, { K: "cat", PRIMARY: "clause", A: 2, N: 3 }));
 
   const l97 = 'card 1 ("T1"): title (t) is required';
-  engCheck("E97", l97, 'reply 1 ("T1"): ' + put(WORDS_LIST2["97"].en, { KEY: "t" }), 'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["97"].pl, { KEY: "t" }));
+  engCheck("E97", l97, 'reply 1 ("T1"): ' + put(WORDS_LIST2["97"].en, { KEY: "t" }), 'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["97"].pl, { KEY: "t" }));
   const d98 = baseCat(); d98.cards[0].en = "";
   const l98 = lintCatalog(d98).errors.find(e => /is required/.test(e));
-  engCheck("E98", l98, 'reply 1 ("T1"): ' + put(WORDS_LIST2["98"].en, { LANG: "English", KEY: "en" }), 'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["98"].pl, { LANG: "Angielski", KEY: "en" }));
+  engCheck("E98", l98, 'reply 1 ("T1"): ' + put(WORDS_LIST2["98"].en, { LANG: "English", KEY: "en" }), 'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["98"].pl, { LANG: "Angielski", KEY: "en" }));
   engCheck("E99", 'card 1 ("T1"): unknown category "cat-x"',
     'reply 1 ("T1"): ' + put(WORDS_LIST2["99"].en, { C: "cat-x" }),
-    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["99"].pl, { C: "cat-x" }));
+    'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["99"].pl, { C: "cat-x" }));
   engCheck("E101", 'card 1 ("T1"): intent link 9 is out of range (0..2)',
     'reply 1 ("T1"): ' + put(WORDS_LIST2["101"].en, { X: 9, MAX: 2 }),
-    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["101"].pl, { X: 9, MAX: 2 }));
+    'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["101"].pl, { X: 9, MAX: 2 }));
   engCheck("E102", 'card 1 ("T1"): intent link "i:x" is not numeric - fine locally, fragile in a distributed file',
     'reply 1 ("T1"): ' + put(WORDS_LIST2["102"].en, { X: "i:x" }),
-    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["102"].pl, { X: "i:x" }));
+    'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["102"].pl, { X: "i:x" }));
   engCheck("E103", 'card 1 ("T1"): intent link i:7 is out of range',
     'reply 1 ("T1"): ' + put(WORDS_LIST2["103"].en, { X: "i:7" }),
-    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["103"].pl, { X: "i:7" }));
+    'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["103"].pl, { X: "i:7" }));
   engCheck("E108", 'card 1 ("T1"): seq without alt does nothing (blocks only split when alt is set)',
     'reply 1 ("T1"): ' + WORDS_LIST2["108"].en,
-    'odpowiedź 1 ("T1"): ' + WORDS_LIST2["108"].pl);
+    'odpowiedź 1 („T1”): ' + WORDS_LIST2["108"].pl);
   engCheck("E110", 'card 1 ("T1"): 2 EN blocks vs 1 PL blocks - copies at the same index will diverge',
     'reply 1 ("T1"): ' + put(WORDS_LIST2["110"].en, { PRIMARY: "English", BASE: 2, LANG: "Polish", N: 1 }),
-    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["110"].pl, { PRIMARY: "Angielski", BASE: 2, LANG: "Polski", N: 1 }));
+    'odpowiedź 1 („T1”): ' + put(WORDS_LIST2["110"].pl, { PRIMARY: "Angielski", BASE: 2, LANG: "Polski", N: 1 }));
   const d112 = baseCat(); d112.who = ["Alex", "alex"];
   const l112 = lintCatalog(d112).warnings.find(w => /duplicate entry/.test(w));
   engCheck("E112", l112, put(WORDS_LIST2["112"].en, { W: "alex" }), put(WORDS_LIST2["112"].pl, { W: "alex" }));
@@ -865,7 +865,7 @@ function rule2(enPage, plPage) {
   const skeleton = (s, n) => norm(s).replace(new RegExp("\\b" + n + "\\b", "g"), "{COUNT}");
   const cases = [
     ["4", (n) => noteOf(WORDS_LIST1["4"].en, { WHAT: { frame: "a chart" }, N: n })],
-    ["12", (n) => noteOf(WORDS_LIST1["12-count"].en, { LANG: { frame: "Polish" }, LANGS: "en", N: n, TOTAL: 9 })],
+    ["12", (n) => noteOf(WORDS_LIST1["12-count"].en, { LANG: { frame: "Polish" }, N: n, TOTAL: 9 })],
     ["14", (n) => noteOf(WORDS_LIST1["14"].en, { N: n, LIST: "a" })],
     ["15", (n) => noteOf(WORDS_LIST1["15"].en, { N: n, LIST: "a", MORE: "" })],
     ["15-more", (n) => noteOf(WORDS_LIST1["15"].en, { N: 10, LIST: "a", MORE: { frame: ", and the rest: {M}", vars: { M: n } } })],

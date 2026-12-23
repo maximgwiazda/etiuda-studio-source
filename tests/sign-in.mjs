@@ -3034,7 +3034,7 @@ await leg("si66", async () => {
 const LINK_LINE = "Browser did not open? Paste this link into a browser on this computer.";
 /* The copywriter's one Polish word changed for the sign-in screens, so the desk says "link" everywhere (was: "Łącze można wkleić ..."). */
 // MOVED (wording): const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
-const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Odnośnik można wkleić w przeglądarkę na tym komputerze.";
+const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
 const LINK_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c1&state=s1&nonce=n1";
 const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.";
 const UNKEPT_LINE_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.";

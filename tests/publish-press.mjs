@@ -359,14 +359,14 @@ async function main(argv) {
       + " carry one title." }, { severity: "error", why: "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
     const hh = P.coverHtml();
     const footSay = (h) => said((/<div class="foot pwc-foot"><span class="say">([^]*?)<\/span>/.exec(h) || [])[1] || "").trim();
-    const OLD_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.";
+    const OLD_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in its reply first.";
     const OLD_PL = "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.";
     const plHome = loadPage({ api, uiLang: "pl" });
     Object.assign(plHome.page.S, { open: opened, screen: "project", section: "cards", lang: "pl", sel: null, plan: P.S.plan,
       tabs: [{ dir, name: "Press", rev: 1 }], host: { tour: { offered: true }, langs: S.builtLangs() } });
     let hp = "";
     try { hp = plHome.page.coverHtml(); } catch (e) { hp = String(e && e.message); }
-    check(/<span class="g stop"/.test(hh) && !/id="override"/.test(hh) && !/needs a note/.test(hh) && !/data-act="do-publish"/.test(hh)
+    check(/<span class="g stop"/.test(hh) && !/id="override"/.test(hh) && !/explained in a note/.test(hh) && !/data-act="do-publish"/.test(hh)
           && /data-act="cover-close"/.test(hh) && said(hh).indexOf(OLD_EN) >= 0 && said(hp).indexOf(OLD_PL) >= 0 && !/data-act="do-publish"/.test(hp)
           && /\{INTENT\} is no longer a token\./.test(hh) && /Two cards carry one title\./.test(hh)
           && footSay(hh) === "Esc goes back to the replies." && footSay(hp) === "Esc wraca do odpowiedzi.",
@@ -376,8 +376,8 @@ async function main(argv) {
     P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 1, rows: [{ severity: "error",
       why: "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
     const ht = P.coverHtml();
-    const SC_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the scenario's nominative or instrumental first.";
-    const SC_PL = "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w mianowniku lub narzędniku sytuacji.";
+    const SC_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in the scenario first.";
+    const SC_PL = "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w sytuacji.";
     plHome.page.S.plan = P.S.plan;
     let htp = "";
     try { htp = plHome.page.coverHtml(); } catch (e) { htp = String(e && e.message); }
@@ -432,7 +432,7 @@ async function main(argv) {
           && !/Opis (wydania|wersji)/.test(ph) && /5 z 5/.test(ph)
           && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /2 osoby, komputery: 2/.test(ph)
           && ph.indexOf("Notatka do tej wersji") >= 0
-          && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tej wersji, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
+          && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję wczytania tej wersji, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
           && !/epok/i.test(ph),
       "pr2f the press turns Polish whole, its counted words in their few forms: " + JSON.stringify(english));
 
@@ -470,7 +470,7 @@ async function main(argv) {
       folder: "Revision 2 is in the folder. Each computer offers it, and its user decides.",
       folderLater: "Revision 2 is in the folder. Each computer loads it from there by itself, between conversations." };
     const wantPl = { sending: "Wysyłanie na serwery Etiudy…", way: "Wysyłanie na serwery Etiudy…",
-      offline: "Zapisano na tym komputerze. Studio wyśle wersję przy najbliższym połączeniu, chyba że wcześniej nową wersję opublikuje inny komputer.",
+      offline: "Zapisano na tym komputerze. Studio wyśle wersję przy najbliższym połączeniu, chyba że wcześniej nową opublikuje inny komputer.",
       folder: "Wersja 2 jest już w folderze. Każdy komputer zaproponuje jej wczytanie, a decyzja należy do użytkownika.",
       folderLater: "Wersja 2 jest już w folderze. Każdy komputer sam wczytuje ją stamtąd, między rozmowami." };
     const cases = { sending: { state: "sending" }, way: { state: "way" }, offline: { state: "offline" }, folder: { dots: false, state: "written" },
@@ -578,8 +578,8 @@ async function main(argv) {
 
     /* (d) review 29, finding 2: a publish that went above a newer edition the folder already held says so, with that rev, in
        English and Polish (the copywriter's words), and an ordinary publish does not. */
-    const r2En = "The folder already held revision 5 of this catalog, newer than this project's, so this one went out above it.";
-    const r2Pl = "W folderze była już wersja 5 tego katalogu, nowsza niż w tym projekcie, więc ta wersja wyszła z wyższym numerem.";
+    const r2En = "The folder already held revision 5 of this catalog, newer than the one here, so this one was given a higher number.";
+    const r2Pl = "W folderze była już wersja 5 tego katalogu, nowsza niż tutaj, więc ta otrzymała wyższy numer.";
     P.__get("prLanded")({ rev: 6, edition: "2026-10-22", ec: "press.ec", folder: share, folderNewer: 5 }, {}, P.__get("prDeskLine")());
     const bodyAboveEn = said(home.node("#pressedBody").textContent);
     pl.page.__get("prLanded")({ rev: 6, edition: "2026-10-22", ec: "press.ec", folder: share, folderNewer: 5 }, {}, pl.page.__get("prDeskLine")());
@@ -629,7 +629,7 @@ async function main(argv) {
       skip("pr3r the sentence for a newer edition in the folder planted out turns pr3q red, and the file is unchanged (ETIUDA_PLANTS=off)");
     } else {
       const above = plantOne(
-        'const above = r && r.folderNewer ? " " + T("The folder already held revision {N} of this catalog, newer than this project\'s, so this one went out above it.", { N: r.folderNewer }) : ""; /* plant:r2-press */',
+        'const above = r && r.folderNewer ? " " + T("The folder already held revision {N} of this catalog, newer than the one here, so this one was given a higher number.", { N: r.folderNewer }) : ""; /* plant:r2-press */',
         'const above = ""; /* plant:r2-press */',
         (page, box) => {
           page.__get("prLanded")({ rev: 6, edition: "2026-10-22", ec: "press.ec", folder: share, folderNewer: 5 }, {}, "2 teammates admitted read this folder.");

@@ -134,7 +134,7 @@
       id: "pathsBack",
       glyph: "back",
       label: "Back along the path",
-      hint: "Step back along the path on the Paths map",
+      hint: "Step back on the map of next replies",
       def: { code: "Backspace", key: "Backspace", ctrl: 0, alt: 0, shift: 0, meta: 0 },
       display: "Backspace"
     },

@@ -17,7 +17,7 @@ export const WAITING_WORDS = Object.freeze({
     requestTitle: "{NAME} requests to join {TEAM}",
     requestTitleUnnamed: "{NAME} requests to join this team",
     requestNameless: "A person whose name is not known",
-    requestBody: "It waits on the Team screen.",
+    requestBody: "It waits on the Team page.",
     trayProposalsWaiting: "Proposals waiting: {N}",
     trayRequestsWaiting: "Requests to join waiting: {N}",
     trayTipWaiting: "Etiuda Studio: waiting: {N}",

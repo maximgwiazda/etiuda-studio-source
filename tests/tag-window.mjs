@@ -11,7 +11,7 @@
  *   twb1   winLangTabs: no strip at one language, one tab per language from two, and never a Both (a Both asked for opens the first)
  *          (was: a tab each and Both at two, a tab each and no Both from three)
  *   twb2   the examples under a scenario's two forms and its comment action are the pinned editor's own
- *   twb3   the intent body at ONE language: no strip, no Both, Nominative, Instrumental and Comment action with their examples
+ *   twb3   the intent body at ONE language: no strip, no Both, Nominative, Instrumental and In the internal comment with their examples
  *   twb4   at TWO: English and Polish and no Both; the other language's pane hidden, no pane captioned, a Both asked for opens the first,
  *          the Polish case hint shown; Both, its side-by-side panes and its captions are gone from the page and the words
  *          (was: English, Polski and Both; Both laid the two side by side, each captioned)
@@ -201,10 +201,10 @@ async function main(argv) {
   const p1 = w1.win(w1.r2);
   const f1 = fieldsOf(p1.body, "en");
   check(p1.title === "Edit scenario" && p1.tabs === "" && J(panesOf(p1.body)) === J(["en+"]) && !/Both/.test(p1.tabs + p1.body)
-        && J(labelsOf(p1.body)) === J(["topic=Nominative", "text=Instrumental", "action=Comment action"])
+        && J(labelsOf(p1.body)) === J(["topic=Name", "text=In a sentence", "action=In the internal comment"])
         && f1.text[0] === "asking about the tide" && f1.topic[1] === "e.g. seat booking" && f1.text[1] === "e.g. (help with) booking a seat" && f1.action[1] === "e.g. seat booked"
         && !/tw-cap/.test(p1.body),
-    "twb3 an intent window at one language has no strip and no Both, one pane with Nominative, Instrumental and Comment action and the examples: "
+    "twb3 an intent window at one language has no strip and no Both, one pane with Name, In a sentence and In the internal comment and the examples: "
     + J([p1.title, p1.tabs, panesOf(p1.body), labelsOf(p1.body), f1]));
 
   /* ---- twb4: two languages ---------------------------------------------------------------------- */
@@ -281,13 +281,13 @@ async function main(argv) {
   const cmZ = await world(2, "No cards", "none");
   const cmNone = cmZ.win(cmZ.r2);
   const cmHas = (html) => /data-tw="action"/.test(html);
-  check(!cmHas(cmPp.body) && !/Comment action/.test(cmPp.body) && !cmHas(cmNew.body) && cmHas(cmNone.body) && cmHas(p6.body) && cmHas(w2.win(w2.r2).body),
-    "twb29a no card in the catalog uses {ACTION} or {SCENARIO_NOMINATIVE}: an intent's window, edit and new, has no Comment action; a catalog with no card offers it, and so does one card using the token: "
+  check(!cmHas(cmPp.body) && !/In the internal comment/.test(cmPp.body) && !cmHas(cmNew.body) && cmHas(cmNone.body) && cmHas(p6.body) && cmHas(w2.win(w2.r2).body),
+    "twb29a no card in the catalog uses {ACTION} or {SCENARIO_NOMINATIVE}: an intent's window, edit and new, has no In the internal comment; a catalog with no card offers it, and so does one card using the token: "
     + J([cmHas(cmPp.body), cmHas(cmNew.body), cmHas(cmNone.body), cmHas(p6.body)]));
   await S.saveTag(cmP.dir, cmP.r2, { action: { pl: "zmieniono pływ" } });
   await cmP.open();
   const cmHeld = cmP.win(cmP.r2);
-  check(cmHas(cmHeld.body) && /Comment action/.test(cmHeld.body) && !cmHas(cmP.win(cmP.r3).body),
+  check(cmHas(cmHeld.body) && /In the internal comment/.test(cmHeld.body) && !cmHas(cmP.win(cmP.r3).body),
     "twb29b an intent that already holds a comment action in one language shows the field in both, though no card uses the token, and its neighbour that holds none does not");
   cmP.win(cmP.r2);
   await S.saveTag(cmP.dir, cmP.r2, { action: { pl: "" } });
@@ -503,7 +503,7 @@ async function main(argv) {
   await wr.press("tw-create");
   /* the refusal for an empty required field is the red line under it, in the designer's sentence */
   const said2 = unesc((/<div class="edp-missing" role="alert" id="twMiss">([^<]*)<\/div>/.exec(wr.h.node("#edw-intent").innerHTML) || [])[1] || "");
-  check(said2 === "Fill in the nominative or the instrumental." && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
+  check(said2 === "Fill in the name or the wording for a sentence." && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
     "twb12c neither form in the primary language, whatever the other language holds, is refused and kept: " + J(said2));
 
   /* ---- twb13: Delete refuses where cards use the tag ------------------------------------------------- */
@@ -523,7 +523,7 @@ async function main(argv) {
   wd.win(wd.r1);
   await wd.press("tw-del");
   const off13 = [wd.ca, wd.cb].map((id) => (readJson(wd.file).cards.find((c) => c.id === id).requests || []).join());
-  check(!wd.tag(wd.r1) && J(off13) === J(["", wd.r2]) && wd.P.S.tagWin === null && !!wd.P.S.undo && /^Deleted “[^”]+” and took it off[\s\u00a0]2[\s\u00a0]replies\.$/.test(wd.P.S.undo.said),
+  check(!wd.tag(wd.r1) && J(off13) === J(["", wd.r2]) && wd.P.S.tagWin === null && !!wd.P.S.undo && /^Deleted “[^”]+”\. Replies no longer linked to it:[\s\u00a0]2\.$/.test(wd.P.S.undo.said),
     "twb13d a scenario on two replies is deleted and taken off both, and the line beside the Undo counts them: " + J([off13, wd.P.S.undo && wd.P.S.undo.said]));
   await wire(S.undoBulk(wd.dir)); await wd.open(); wd.P.S.undo = null;
   wd.win(wd.shelf);
@@ -619,7 +619,7 @@ async function main(argv) {
   const html18 = wq.h.node("#edw-intent").innerHTML, marked18 = html18.match(/aria-invalid="true"/g) || [];
   check(lang18a === "pl" && wq.P.S.tagWin.lang === "en" && J(tabsOf(html18)) === J(["en:English*", "pl:Polish"])
         && /<input class="field" id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(html18) && marked18.length === 1
-        && /^Fill in the nominative or the instrumental\.$/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
+        && /^Fill in the name or the wording for a sentence\.$/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
     "twb18a Create with the primary clause empty and the other language's typed opens the primary tab, marks that field and no other, holds"
     + " the caret there, and leaves the file as it was: " + J({ from: lang18a, now: wq.P.S.tagWin.lang, marked: marked18.length, focus: asked18 }));
   wq.type(null, "#tw-text-en", "en", "text", "changing your route");
@@ -634,7 +634,7 @@ async function main(argv) {
   await wrq.press("tw-save");
   const html18c = wrq.h.node("#edw-intent").innerHTML;
   check(!!wrq.P.S.tagWin && wrq.P.S.tagWin.lang === "en" && /<input class="field" id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(html18c)
-        && /^Fill in the nominative or the instrumental\.$/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
+        && /^Fill in the name or the wording for a sentence\.$/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
     "twb18c Save on a saved intent whose primary clause was emptied keeps the window, marks the field and says what is wanted, the file unchanged: "
     + J({ win: !!wrq.P.S.tagWin, lang: wrq.P.S.tagWin && wrq.P.S.tagWin.lang, marked: /aria-invalid="true"/.test(html18c), said: wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin), same: sha(wrq.bytes()) === was18c }));
   const wkq = await world(2, "Required shelf");
@@ -706,7 +706,7 @@ async function main(argv) {
   const html24 = wbb.h.node("#edw-intent").innerHTML, said24 = unesc(wbb.P.__get("tagWinSaid")(wbb.P.S.tagWin));
   const lineOf = (h) => (/<div class="edp-missing" role="alert" id="twMiss">([^<]*)<\/div>/.exec(h) || [])[1];
   const line24 = lineOf(html24), field24 = (/<input class="field" id="tw-topic-en"[^>]*>/.exec(html24) || [""])[0];
-  check(!!line24 && unesc(line24) === said24 && said24 === "Fill in the nominative or the instrumental." && /aria-describedby="twMiss"/.test(field24)
+  check(!!line24 && unesc(line24) === said24 && said24 === "Fill in the name or the wording for a sentence." && /aria-describedby="twMiss"/.test(field24)
         && html24.indexOf(field24) < html24.indexOf('id="twMiss"') && html24.indexOf('id="twMiss"') < html24.indexOf('for="tw-text-en"'),
     "twb24a an empty scenario carries, under its nominative and before the next field, a line saying what to fill in, and the field is described by it: "
     + J({ line24, said24, field24 }));
@@ -806,7 +806,7 @@ async function main(argv) {
   const en27 = said27();
   wp.h.sandbox.STUDIO_T.set("pl"); const pl27 = said27(); wp.h.sandbox.STUDIO_T.set("en");
   check(errP === null && [intentP, plP, enP].every((h) => /id="twMiss"/.test(h) && !/data-err/.test(h)) && !/data-err|twMiss|Fill in/.test(catP)
-        && en27 === "Fill in the nominative or the instrumental." && pl27 === "Należy wypełnić mianownik albo narzędnik.",
+        && en27 === "Fill in the name or the wording for a sentence." && pl27 === "Należy wpisać nazwę albo formę używaną w\u00a0zdaniu.",
     "twb27 an empty scenario's refusal belongs to its window: the page holds none, the category window beside it shows none, and the line stands"
     + " under its field on either tab, in the screen's language: " + J({ errP, cat: /data-err|twMiss/.test(catP), en27, pl27 }));
 
@@ -814,7 +814,7 @@ async function main(argv) {
   /* The window not in hand has nobody at its field, so its refusal is said; the window in hand reads it with the field's description, so the
      page's live line does not say it too. */
   const said28 = () => unesc(String(wtw.h.node("#said").textContent || ""));
-  check(said28() === "Fill in the nominative or the instrumental." && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
+  check(said28() === "Fill in the name or the wording for a sentence." && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
     "twb28a the refusal of a window that is not in hand is said once and is not the page's: it is not left in the other window: " + J({ said: said28(), err: wtw.P.S.err }));
   wrq.h.node("#said").textContent = "";
   wrq.type(null, "#tw-text-en", "en", "text", "");
@@ -824,9 +824,8 @@ async function main(argv) {
     "twb28b a saved window's refusal, read with its field's description as the caret lands, is not said again by the page's live line: " + J({ err: wrq.P.S.err, said: wrq.h.node("#said").textContent }));
 
   /* ---- twb30: the note under a scenario's two forms while one of them is empty --------------------------------- */
-  const NOM_ONLY = "Only the nominative is filled, so it also stands where the instrumental belongs, and after \"z\" it reads in the wrong case."
-    + " Adding the instrumental fixes that.";
-  const INS_ONLY = "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.";
+  const NOM_ONLY = "Only the name is filled, so it also stands inside sentences, where it may read wrongly. Adding the wording for a sentence fixes that.";
+  const INS_ONLY = "Only the wording for a sentence is filled, so it also stands where the name belongs. Adding the name fixes that.";
   const paneNote = (html, l) => {
     const m = new RegExp('<div class="hint" id="twNote-' + l + '"( hidden)?>[\\s\\S]*?<span>([^<]*)</span>').exec(html);
     return !m ? "none" : m[1] ? "" : unesc(m[2]);

@@ -188,13 +188,17 @@
       /* A letter or a mark made just before the file was dropped was still waiting for its reading. */
       if (im.text.trim() && imBehind(im)) { im.R = imCut(im); imAgain(im); }
     } else {
-      if (im.to === "new" && !im.named) im.name = imName(base.replace(/\.[^.]+$/, ""));
+      if (im.to === "new" && !im.named) {
+        const name = await imFree(imTidy(base) || T("Team replies"));
+        if (im.turn !== turn) return;
+        if (!im.named) im.name = name;
+      }
       imText(im, running ? file : "", running);
       if (running) { im.file = ""; await imRead(im); if (im.turn !== turn) return; } else Object.assign(im, { R, real: R });
       im.going = "";
     }
     imRepaint(im);
-    if (im.anew && !im.file && im.src === file && imHere() === im && imOn()) sayOnly(T("This file has changed, so its marks begin anew."));
+    if (im.anew && !im.file && im.src === file && imHere() === im && imOn()) sayOnly(T("The file has changed and was read again. Anything typed or marked here was removed."));
     typingSoon();
   }
   /** The text shown changes to that of the file `src`, or to the pasted one: each keeps its marks while the import stands, and the steps
@@ -211,11 +215,17 @@
       wrote: null, open: null, pin: null, top: 0, listTop: 0 });
   }
   const imRepaint = (im) => { if (imHere() === im && imOn()) paint(); else paintDiscs(); };
-  /** A name no catalog holds yet. */
-  const imName = (n) => {
-    const has = (x) => (S.projects || []).some((p) => String(p.name).toLowerCase() === x.toLowerCase());
-    let k = 2, x = n;
-    while (has(x)) x = n + " " + k++;
+  /** A file's name as a catalog's: no extension, its joins read as spaces, the first letter a capital. */
+  const imTidy = (file) => {
+    const w = String(file || "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+    return w ? w[0].toLocaleUpperCase() + w.slice(1) : "";
+  };
+  /** A name no catalog is listed under and no folder holds: `n`, or `n 2` and on. A name typed is never numbered. */
+  const imFree = async (n) => {
+    const listed = (x) => (S.projects || []).some((p) => String(p.name).toLowerCase() === x.toLowerCase());
+    const held = async (x) => { if (!API.newFolder) return false; const r = await API.newFolder(x); return !!(r && r.exists); };
+    let x = n;
+    for (let k = 2; k < 100 && (listed(x) || await held(x)); k++) x = n + " " + k;
     return x;
   };
 
@@ -226,7 +236,8 @@
   function imLede(im) {
     const R = im.R;
     if (im.going) return '<span class="im-spin" aria-hidden="true"></span>' + mix("Reading {FILE}…", { FILE: fileSpan(im.going) });
-    if (!R) return esc(T("Paste the replies, or choose their file. They are shown here before the catalog changes."));
+    if (!R) return esc(im.key ? T("Paste the replies, or choose their file. They are shown here before the catalog changes.")
+      : T("Paste the replies, or choose their file. They are shown here before anything is saved."));
     if (im.file && R.refused && !R.columns.some((c) => c.field === "body")) return esc(T("No column is chosen as the text of the replies."));
     const n = R.replies.length, fresh = R.replies.filter((r) => r.op === "new").length, chg = n - fresh, straight = imBare(im), s = [];
     const from = im.base ? mix("from {FILE}", { FILE: fileSpan(im.base) }) : esc(T("from the pasted text")), text = !im.file;
@@ -270,8 +281,10 @@
     return head.replace(/: (?=<b>)/g, ":\u00a0") + (s.length || im.show ? '<span class="im-parts">' + s.join(" ")
       + (im.show ? ' <button type="button" class="rvw-link" data-act="im-show" data-v="">' + esc(T("Show all")) + "</button>" : "") + "</span>" : "");
   }
+  /* A refusal's reason is written as the tail of a sentence; standing alone here it opens with a capital. */
+  const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const imBadHtml = (im) => (im.bad ? '<p class="im-bad" role="alert"><b>' + mix("{FILE} could not be read.", { FILE: esc(im.bad) }) + "</b> "
-    + esc(im.badWhy || T("Studio reads Word, Excel, CSV, text and JSON files. The replies can be copied from it and pasted.")) + "</p>" : "")
+    + esc(capital(im.badWhy || "") || T("Studio reads Word, Excel, CSV, text and JSON files. The replies can be copied from it and pasted.")) + "</p>" : "")
     + (im.badFile && imModel(im) ? '<div class="im-ai-file">' + aiJobHtml("import", { card: im.badFile, lang: "" }) + "</div>" : "")
     + (im.err ? '<p class="im-bad" role="alert">' + esc(im.err) + "</p>" : "");
   const imSendWord = (im) => (im.to === "new" ? T("Create the catalog") : imBare(im) ? T("Add to the draft") : T("Send to Review"));
@@ -331,7 +344,7 @@
     (m.two || []).forEach((d, i) => {
       const heads = [d.chosen].concat(d.others);
       const now = (R.columns.find((c) => c.field === d.field && (c.lang || "") === d.lang) || {}).header;
-      ask(mix("More than one column holds {WHAT}. Which one should be used?", { WHAT: esc(imWhat(d.field, d.lang)) }),
+      ask(mix("{WHAT} is in more than one column. Which one should be used?", { WHAT: esc(imWhat(d.field, d.lang)) }),
         seg("im-two-" + i, heads.map((h) => [h, h]), now));
     });
     const nocat = R.replies.filter((r) => r.noCategory).length;
@@ -342,7 +355,10 @@
 
   /* ---- THE REPLIES ------------------------------------------------------------------------------------------------ */
 
-  const imShelf = (r) => (r.shelf ? label(shelves().find((t) => t.id === r.shelf) || {}) : r.shelfNew || imNone());
+  /* A row with no category of its own is read under Studio's default name in the catalog's main language (src/reading.mjs):
+     the page says that name in the interface's own. A name the person chose is shown as typed. */
+  const imShelf = (r) => (r.shelf ? label(shelves().find((t) => t.id === r.shelf) || {})
+    : !r.shelfNew || (r.noCategory && /^(No category|Bez kategorii)$/.test(r.shelfNew)) ? imNone() : r.shelfNew);
   const imShown = (map, R) => (map[S.lang] ? S.lang : map[R.primary] ? R.primary : Object.keys(map)[0]);
   const imTitle = (R, r) => r.title[imShown(r.title, R)] || "";
   function imWhy(c) {
@@ -388,8 +404,8 @@
           + esc(T("Join to the one above")) + "</button></p>" : "") }) + "</article>";
   }
   const imWhyOut = (im, o) => (o.why === "text" ? (im.R.word ? T("No text") : T("No text in this row")) : o.why === "twice"
-    ? (!im.file ? T("The same reply as one earlier in the text") : im.R.word ? T("The same reply as one earlier in the document")
-      : T("The same reply as in row {ROW}", { ROW: o.of.row }))
+    ? (!im.file ? T("The same as an earlier reply in the text") : im.R.word ? T("The same as an earlier reply in the document")
+      : T("The same as the reply in row {ROW}", { ROW: o.of.row }))
     : T("The text is only in a language left out."));
   /* A text's own row is a button that shows its lines in the field. A row with no number to show keeps no room for one. */
   const imOutRow = (im, o) => '<div class="im-out' + (im.file && !im.R.word ? "" : " of") + '"><span class="im-n">' + esc(im.R.word || !im.file ? "" : T("Row {ROW}", { ROW: o.row }) + (o.sheet ? ", " + o.sheet : ""))
@@ -533,16 +549,17 @@
     if (!im.text.trim()) return '<span class="im-m" id="tfSay">' + esc(T("A heading or a blank line starts a new reply. The first line of each is its title.")) + "</span>";
     return Field.footHtml(im) + (im.R ? imChoices(im) : "") + (imModel(im) ? aiJobHtml("import", { card: "", lang: "" }) : "")
       + (im.src ? "" : '<button class="btn sm" data-act="im-pick">' + esc(T("Choose a file instead…")) + "</button>") 
-      + (im.anew ? '<p class="im-m">' + esc(T("This file has changed, so its marks begin anew.")) + "</p>" : "") + imLost(im.notes);
+      + (im.anew ? '<p class="im-m">' + esc(T("The file has changed and was read again. Anything typed or marked here was removed.")) + "</p>" : "") + imLost(im.notes);
   }
   const imDoor = () => '<section class="im-door"><div class="im-ic">' + I("import") + "</div><h3>" + esc(T("A file")) + "</h3><p>"
     + esc(T("Word, Excel, CSV, text or JSON. It can also be dropped anywhere on this window.")) + '</p><button class="btn" data-act="im-pick">'
     + esc(T("Choose a file…")) + "</button></section>";
   const imWait = () => '<section class="im-list im-ghost" aria-hidden="true">' + imHead(esc(T("Replies"))) + "<div><i></i><i></i></div>".repeat(6) + "</section>";
   function imTo(im) {
+    if (!im.key) return '<label class="fh-name"><span>' + esc(T("Catalog name")) + '</span><input class="field" id="imName" value="'
+      + esc(im.name) + '" autocomplete="off"></label>';
     const name = im.to === "new" ? '<input class="field" id="imName" aria-label="' + esc(T("Name of the new catalog")) + '" placeholder="'
       + esc(T("Name of the new catalog")) + '" value="' + esc(im.name) + '" autocomplete="off">' : "";
-    if (!im.key) return name;
     return seg("im-to", [["into", T("Into {CATALOG}", { CATALOG: S.open.name })], ["new", T("As a new catalog")]], im.to, "",
       T("Where the replies are added")) + name;
   }
@@ -647,13 +664,36 @@
     const t = $("#imText");
     if (t) t.focus({ preventScroll: true });
   }
+  /** The import of `key`, made where none waits; with no catalog behind it, under a name the new one can take. */
+  async function imHeldFor(key) {
+    if (S.imps[key]) return S.imps[key];
+    const im = imNew(key, key ? S.section : "overview");
+    if (!key) { const name = await imFree(T("Team replies")); if (S.imps[key]) return S.imps[key]; im.name = name; }
+    return (S.imps[key] = im);
+  }
   /** A file picked or dropped, on the catalog in front, or from the list of catalogs as a new one. */
   async function imFrom(file) {
     const key = imKey();
-    const im = S.imps[key] || (S.imps[key] = imNew(key, key ? S.section : "overview"));
+    const im = await imHeldFor(key);
     if (!key) S.home = IM_SEC;
     imShow();
     await imTake(im, file);
+  }
+  /** The page with no catalog behind it, its replies becoming a new one at the send; `words` are a paste made on the question. An
+   *  import already waiting is shown as it was left, and nothing is put over it. */
+  async function imStart(words, data) {
+    if (imBack()) return;
+    const im = await imHeldFor("");
+    S.home = IM_SEC; S.q = ""; S.err = null;
+    paint();
+    const t = $("#imText");
+    if (!t) return;
+    t.focus({ preventScroll: true });
+    if (!words) return;
+    t.value = words;
+    t.selectionStart = t.selectionEnd = words.length;
+    im.pasted = Field.headingsIn(data);
+    imTyped(im, t, { inputType: "insertFromPaste" });
   }
   /** The import kept from the list of catalogs, brought back; false where there is none. */
   function imBack() {
@@ -729,8 +769,8 @@
       return;
     }
     const saySent = () => (r.straight ? T("Replies saved to the draft: {N}", { N: n }) + (check ? T(". To check first: {N}", { N: check }) : "")
-      : T("Sent to Review: {N}", { N: n }) + (r.rejected ? T(". Rejected before: {N}", { N: r.rejected }) : "")
-        + (r.accepted ? T(". Accepted before: {N}", { N: r.accepted }) : ""));
+      : T("Sent to Review: {N}", { N: n }) + (r.rejected ? T(". Already rejected: {N}", { N: r.rejected }) : "")
+        + (r.accepted ? T(". Already accepted: {N}", { N: r.accepted }) : ""));
     const said = saySent();
     if (!onDir(key)) { paintDiscs(); return; }
     if (r.straight) {
@@ -798,10 +838,12 @@
     const one = (x) => ({ text: x.doc.text, cut: Cut.kept(x.doc), from: x.from, notes: x.notes });
     return Object.keys(S.imps).map((k) => S.imps[k]).map((im) => {
       const texts = {}, on = !!im.text.trim(), text = on && !im.file;
+      /* With no catalog behind it, a file read as rows is the whole import: kept by its path, its name and its choices. */
+      const rows = !im.key && !!im.file;
       Object.keys(im.texts).forEach((k) => { const x = im.texts[k]; if (!k || Cut.touched(x.doc, x.from)) texts[k] = one(x); });
-      if (!on && !Object.keys(texts).length) return null;
-      return { dir: im.key, im: Object.assign(one({ doc: im.doc, from: im.from0, notes: im.notes }), { src: im.src, base: text ? im.base : "",
-        ch: text ? im.ch : im.past[""] || {}, past: im.past, to: im.to, name: im.name, texts }) };
+      if (!on && !rows && !Object.keys(texts).length) return null;
+      return { dir: im.key, im: Object.assign(one({ doc: im.doc, from: im.from0, notes: im.notes }), { src: im.src, base: text || rows ? im.base : "",
+        file: rows ? im.file : "", ch: text || rows ? im.ch : im.past[""] || {}, past: im.past, to: im.to, name: im.name, named: im.named, texts }) };
     }).filter(Boolean);
   }
   function imGiveBack(x) {
@@ -809,7 +851,7 @@
     const k = x.im, im = imNew(x.dir, "cards"), one = (y) => ({ doc: Cut.doc(y.text, y.cut), from: y.from || "", notes: y.notes || [] });
     const now = one(k);
     Object.assign(im, { doc: now.doc, from0: now.from, notes: now.notes, src: k.src || "", base: k.base || "", ch: k.ch || {}, past: k.past || {},
-      to: k.to || im.to, name: k.name || "", named: !!k.name });
+      file: k.file || "", to: k.to || im.to, name: k.name || "", named: !!k.named });
     Object.keys(k.texts || {}).forEach((src) => { im.texts[src] = one(k.texts[src]); });
     S.imps[x.dir] = im;
     return true;
@@ -835,6 +877,7 @@
     im.err = ""; im.bad = ""; im.badFile = "";
     imAgain(im);
     imPaint(true);
+    typingSoon();
   }
   /* The caret waits at the line, without taking the keyboard. */
   function handTo(im, line) {
@@ -889,15 +932,19 @@
       const t = $("#imText");
       if (t) t.focus({ preventScroll: true });
     },
-    "im-to": (el) => imChoose((ch, im) => {
-      im.to = el.getAttribute("data-v");
+    "im-to": async (el) => {
+      const to = el.getAttribute("data-v"), now = imHere();
+      const name = to === "new" && now && !now.name ? await imFree(imTidy(now.base) || T("Pasted replies")) : "";
+      imChoose((ch, im) => {
+      im.to = to;
       /* A category of this catalog, and a match against it, mean nothing in a new one. */
       if (ch.shelf && ch.shelf.charAt(0) !== "=") delete ch.shelf;
       delete ch.match;
-      if (im.to === "new" && !im.name) im.name = imName(im.base ? im.base.replace(/\.[^.]+$/, "") : T("Pasted replies"));
+      if (name && !im.name) im.name = name;
       im.show = ""; im.open = null;
       paint();
-    }),
+      });
+    },
     "im-enc": async (el) => {
       const im = imHere(), to = el.getAttribute("data-v");
       if (im.file) return imChoose((ch) => { ch.encoding = to; });
@@ -947,7 +994,10 @@
     if (t.id === "imText" || t.id === "imName") imOverUndo(im);
     if (t.id === "imName") { im.name = t.value; im.named = true; $("#imSay .im-acts").innerHTML = imActs(im); typingSoon(); return; }
     if (t.id !== "imText" || im.file || im.going) return;
-    /* The field answers each letter at once; the replies follow where the typing pauses. */
+    imTyped(im, t, e);
+  });
+  /* The field answers each letter at once; the replies follow where the typing pauses. */
+  function imTyped(im, t, e) {
     Field.took(im, t, e);
     Object.assign(im, { show: "", memo: {}, pending: true });
     typingSoon();
@@ -958,9 +1008,10 @@
       if (imHere() === im && imOn()) { imPaint(true); follow(); }
       imAgain(im).then(() => { if (imHere() === im && imOn()) { follow(); if (had !== imHas(im)) paint(); } });
     }, TYPE_PAUSE);
-  });
+  }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || !imOn() || S.cover || S.tour != null || S.menu) return;
+    if (e.target && e.target.id === "imName") { if (!e.isComposing) { e.preventDefault(); imSend(); } return; }
     if (e.target.closest && e.target.closest("input, textarea, select, button, a, [data-act], [role=radio], summary")) return;
     e.preventDefault();
     imSend();
@@ -976,5 +1027,5 @@
   addEventListener("resize", () => { const im = imOn() ? imHere() : null; if (im) { vl.h = 0; vl.to = -1; imFit(im); vlDraw(true); } });
 
   return { IM_ACTS, imBack, imCancel, imClear, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imLive, imMoved, imOn, imPaint,
-    imUndo, imWhy };
+    imStart, imUndo, imWhy };
 };

@@ -4,7 +4,7 @@
  *
  * The designer's notes and sheets (sections 1 and 2) with the owner's corrections: a likely commitment and a number changed in
  * another reply are ordinary Review cards in the Findings category, one finding a card; the commitment's answers are Mark as a
- * commitment (A), Not a commitment (R), Mend the reply (E) and Later (S), with no press that answers the rest; each change opens in
+ * commitment (A), Not a commitment (R), Correct the reply (E) and Later (S), with no press that answers the rest; each change opens in
  * place inside the publish window from its counts, with its own Undo, and the window asks for nothing more; a path's end is no
  * longer a finding anywhere.
  *
@@ -13,9 +13,9 @@
  * window.STUDIO answering from the same catalog (no Electron window).
  *   rv1  a likely commitment is a card of its own, found by Studio: the reply's words in the finding's language with the promise
  *        marked to its sentence's end, why it is here beside them; A Mark as a commitment, R Not a
- *        commitment, E Mend the reply, S Later, and no press that answers the other commitments
+ *        commitment, E Correct the reply, S Later, and no press that answers the other commitments
  *   rv2  a number changed in another reply is a card of its own: the number marked, the reply it was changed in named, and that
- *        change read as one from the list of changes; A Mend the reply, R Leave as it is, S Later, no E
+ *        change read as one from the list of changes; A Correct the reply, R Leave as it is, S Later, no E
  *   rv3  one reply holding a commitment and a changed number is two cards, keyed apart
  *   rv4  A and R are written at once, each said in the Undo line in its own words
  *   rv5  what they wrote: the reply marked commits the firm, as one listed change; the promise turned down and the number left as
@@ -40,6 +40,7 @@
  *        buttons are its menu), not by R, nor by A where nothing can be opened; the findings beside it are left all the same, and one sent
  *        through anyway is refused as before
  *   rv18 a finding that belongs to no reply, a scenario's, cannot be left: sent through it is refused at the write, so it is not offered either
+ *   rv19 the rail's count of replies follows Accept all and its Undo, with no other page opened
  *   pw1  the publish window's counts are buttons that say whether their list is open; a count of nought and "as in rev" are plain;
  *        "1 other change" counts a category renamed
  *   pw2  a count pressed opens its changes in place under the counts, one row a change: the reply, the language, before and after,
@@ -75,7 +76,7 @@ const SCRATCH = path.join(ROOT, "scratch", "review-publish");
 const SOURCE = process.env.REVIEW_PUBLISH_APP ? fs.readFileSync(process.env.REVIEW_PUBLISH_APP, "utf8") : undefined;
 const KEEP = process.argv.includes("--keep");
 /* rv1 to rv13, rv5b, rv5u, rv10 read at two more steps, rv14, rv15, rv16, rv17, rv18, pw1 to pw7, and eight plants */
-const EXPECTED = 14 + 1 + 2 + 1 + 1 + 2 + 7 + 7 + 1;
+const EXPECTED = 14 + 1 + 2 + 1 + 1 + 2 + 7 + 7 + 1 + 1;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -187,7 +188,7 @@ async function review(root) {
       && !!parcel && /^Studio found \d+ /.test(said(get(P, "stkHeadHtml")([...get(P, "stkView")().groups.values()].find((g) => g.rows.some((x) => x.key === parcel.key)))))
       && mark1 === "We will refund the delivery cost if it does not arrive by Friday." && /^The parcel is still with the courier\./.test(said((/<div class="ba-words">([\s\S]*)/.exec(h1) || [])[1]))
       && /Why it is here/.test(side1) && /carries a stamp on every desk\.$/.test(side1.trim())
-      && keysOf(h1).join("|") === "A Mark as a commitment|R Not a commitment|E Mend the reply|S Later"
+      && keysOf(h1).join("|") === "A Mark as a commitment|R Not a commitment|E Correct the reply|S Later"
       && !/Shift R|rest are not/i.test(h1),
     "rv1 a likely commitment is a Review card of its own found by Studio, the promise marked to its sentence's end, why it is here beside it,"
     + " and A, R, E and S its four answers; every commitment the catalog holds is a card",
@@ -200,7 +201,7 @@ async function review(root) {
   check(!!label && label.tag === "Number changed elsewhere" && /<mark class="stk-mk">30<\/mark>/.test(h2)
       && said(h2).indexOf("30 was changed in “Returns window”. This reply still has it.") >= 0
       && /^<b>Returns window<\/b><br>/.test(note2) && /<del>30<\/del>/.test(note2) && /<ins>14<\/ins>/.test(note2)
-      && keysOf(h2).join("|") === "A Mend the reply|R Leave as it is|S Later",
+      && keysOf(h2).join("|") === "A Correct the reply|R Leave as it is|S Later",
     "rv2 a number changed elsewhere is a Review card of its own: the number marked, the reply it changed in and that change,"
     + " and A, R and S its answers", { tag: label && label.tag, text: said(h2), note2, keys: keysOf(h2) });
 
@@ -480,9 +481,9 @@ async function polish(root) {
   const page = h.replace(/<div class="ba-words"><p>[\s\S]*?<\/p>/g, "").replace(/<mark[^>]*>[\s\S]*?<\/mark>/g, "");
   const ui = said(page);
   const EN = ["Why it is here", "Number changed elsewhere", "found by Studio", "Mark as a commitment", "Not a commitment",
-    "Mend the reply", "Leave as it is", "Later", "carries a stamp", "was changed in", "still has it", "English"];
+    "Correct the reply", "Leave as it is", "Later", "carries a stamp", "was changed in", "still has it", "English"];
   const english = EN.filter((w) => ui.indexOf(w) >= 0);
-  const T = P.T, PL = ["Why it is here", "Number changed elsewhere", "Mark as a commitment", "Not a commitment", "Mend the reply",
+  const T = P.T, PL = ["Why it is here", "Number changed elsewhere", "Mark as a commitment", "Not a commitment", "Correct the reply",
     "Leave as it is", "Later"].map((w) => T(w));
   const polishMissing = PL.filter((w) => ui.indexOf(w) < 0);
   check(!!cm && !!nm && !english.length && !polishMissing.length && PL[0] !== "Why it is here",
@@ -524,7 +525,7 @@ async function noteless(root, src) {
   const left = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).findingsLeft || {}).sort();
   const ref = P.S.stack.refused[marker.key], line = ref ? get(P, "stkRefusedLine")(ref) : "";
   const only = Object.keys(P.S.stack.refused).join() === marker.key;
-  const ok = shown[0] === "A Mend the reply|S Later" && shown[1] === shown[0] && shown[2] === "A Mend the reply|R Leave as it is|S Later" && byKey === 0
+  const ok = shown[0] === "A Correct the reply|S Later" && shown[1] === shown[0] && shown[2] === "A Correct the reply|R Leave as it is|S Later" && byKey === 0
     && alone === "S Later" && byShut === 0 && JSON.stringify(left) === JSON.stringify(free.map((x) => x.finding.card).sort())
     && only && said(line) === "Not saved. It changed after it was opened. The decision can be made again.";
   return { ok, shown, byKey, alone, byShut, left, line, only };
@@ -549,15 +550,15 @@ async function unplaced(root) {
   const kept = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).findingsLeft || {};
   const waits = (await S.openProject(dir)).lint.rows.some((r) => r.why === x.finding.why);
   const refused = /^Not saved\. /.test(line) && !Object.keys(kept).length && waits;
-  return { ok: refused && keys === "A Mend the scenario|S Later" && byKey === 0, refused, why: x.finding.why, card: x.finding.card, line, kept, waits, keys, byKey };
+  return { ok: refused && keys === "A Correct the scenario|S Later" && byKey === 0, refused, why: x.finding.why, card: x.finding.card, line, kept, waits, keys, byKey };
 }
 
 /* ---- rv14: a finding's first act names and opens what it mends ----
  * Every line the lint's frames know (src/lint-said.mjs), filled against one catalog, plus the engine's lines outside them that
  * Studio places, read through Studio's own placing (whereTo): the card's first button names the thing, and its press opens it;
  * where nothing can be opened, and so no reply is named, the card keeps Later only, and A answers nothing. */
-const MEND = { reply: "Mend the reply", scenario: "Mend the scenario", category: "Mend the category", variable: "Mend the variable",
-  details: "Mend in Catalog details", replies: "Add a reply", categories: "Add a category", facts: "Mend in Quick facts" };
+const MEND = { reply: "Correct the reply", scenario: "Correct the scenario", category: "Correct the category", variable: "Correct the variable",
+  details: "Correct in Catalog details", replies: "Add a reply", categories: "Add a category", facts: "Correct in Quick facts" };
 /* Lines said after "card N (title): ", the reply's own. */
 const TAILS = new Set(["title ({KEY}) is required", "{LANG} ({KEY}) is required", "unknown category \"{C}\"", "intent link {X} is out of range (0..{MAX})",
   "intent link \"{X}\" is not numeric - fine locally, fragile in a distributed file", "intent link {X} is out of range",
@@ -650,7 +651,7 @@ async function mends(root, src) {
     } catch (err) { opened = "threw " + err.message; }
     const first = keys[0] || "", ok = l.kind === "none"
       ? keys.length === 1 && first === "S Later" && opened === true
-      : first === "A " + MEND[l.kind] && opened === true && !(l.kind !== "reply" && keys.some((k) => /Mend the reply/.test(k)));
+      : first === "A " + MEND[l.kind] && opened === true && !(l.kind !== "reply" && keys.some((k) => /Correct the reply/.test(k)));
     if (!ok) bad.push({ line: l.line.slice(0, 70), kind: l.kind, keys, go, opened });
     if (P.S.cover) P.S.cover = null;
   }
@@ -802,6 +803,29 @@ async function away(root) {
     { there, moved: now !== a.dir, before, first, err: P.errText && P.errText() });
 }
 
+/* ---- rv19: the rail's counts after an answer ---- */
+async function railFollows(root) {
+  const { dir } = await catalog(root, { publish: false, change: false });
+  const csv = path.join(root, "rows-" + made + ".csv");
+  fs.writeFileSync(csv, ["Title,Body EN,Body PL,Category", "Row one,Text one,Tekst jeden,Delivery", "Row two,Text two,Tekst dwa,Delivery",
+    "Row three,Text three,Tekst trzy,Delivery"].join("\n") + "\n");
+  await S.importLand(root, csv, {}, dir);
+  const R = pageOn(root, "en", { proposalDecide: (d, f, dec, from, note, seen) => wire(S.decideProposal(d, f, dec, from, note, { seen })) });
+  const P = await onReview(R, dir);
+  const rail = () => +((/data-v="cards"[^>]*>[\s\S]*?<span class="num">(\d+)<\/span>/.exec(R.node("#rail").innerHTML) || [])[1] || -1);
+  const held = async () => (await S.openProject(dir)).counts.cards;
+  const landed = async () => { await get(P, "stkWritten")(); await sleep(150); return { rail: rail(), catalog: await held() }; };
+  P.paintRail();
+  const before = { rail: rail(), catalog: await held() };
+  const row = items(P).find((x) => x.kind === "import");
+  await P.ACTS["stk-a"]({ getAttribute: (k) => (k === "data-g" && row ? get(P, "stkGroup")(row) : null) });
+  const accepted = await landed();
+  get(P, "stkUndo")();
+  const undone = await landed();
+  return { ok: before.rail === before.catalog && accepted.catalog === before.catalog + 3 && accepted.rail === accepted.catalog
+      && undone.catalog === before.catalog && undone.rail === undone.catalog, before, accepted, undone };
+}
+
 async function main() {
   clearScratch(SCRATCH);
   const root = path.join(SCRATCH, "projects");
@@ -831,10 +855,12 @@ async function main() {
       + " or no categories offers Add a reply or Add a category, its press opening the new one's editor at once;"
       + " where nothing can be opened the card offers only Later, and A answers nothing", r14.bad);
     const r17 = await noteless(root);
-    check(r17.ok, "rv17 a marker line and a former scenario token are offered Mend the reply and Later, never Leave as it is, and R answers neither;"
+    check(r17.ok, "rv17 a marker line and a former scenario token are offered Correct the reply and Later, never Leave as it is, and R answers neither;"
       + " the findings beside them are left all the same, and one sent through anyway is refused as before", r17);
     const r18 = await unplaced(root);
-    check(r18.ok, "rv18 a scenario's finding, which belongs to no reply, is refused at the write when it is sent through, and is offered Mend the scenario and Later, never Leave as it is", r18);
+    check(r18.ok, "rv18 a scenario's finding, which belongs to no reply, is refused at the write when it is sent through, and is offered Correct the scenario and Later, never Leave as it is", r18);
+    const r19 = await railFollows(root);
+    check(r19.ok, "rv19 Accept all and its Undo are both read on the rail's count of replies at once, with no other page opened", r19);
     /* THE PLANTS: each marked line of ui/app.js replaced, its leg run on that copy, which must turn red. */
     const PLANTS = [
       { mark: "cmr-walk", leg: "rv10", line: "    void rows;", run: async (src) => (await routes(root, src)).ok },
@@ -855,7 +881,7 @@ async function main() {
           inHand(P, x.key); get(P, "stkAnswer")("edit");
           return seen[0] === get(P, "mgPhrase")(x.finding.phrase); } },
       { mark: "stk-noteless", leg: "rv17", line: "  const stkLeaves = () => true;", run: async (src) => (await noteless(root, src)).ok },
-      { mark: "stk-mend-none", leg: "rv14", line: "    if (!go) return { said: T(\"Mend the reply\"), at: {} };", run: async (src) => (await mends(root, src)).ok },
+      { mark: "stk-mend-none", leg: "rv14", line: "    if (!go) return { said: T(\"Correct the reply\"), at: {} };", run: async (src) => (await mends(root, src)).ok },
     ];
     for (const pl of PLANTS) {
       if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  SKIP  plant:" + pl.mark + " turns " + pl.leg + " red (ETIUDA_PLANTS=off)\n"); continue; }

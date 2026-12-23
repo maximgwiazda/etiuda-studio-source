@@ -72,7 +72,8 @@ const PL_WORD = {
   id: "Identyfikator", shelf: "Kategorie", requests: "Sytuacje", role: "Kto",
   keys: "Słowa kluczowe", title: "Tytuł", body: "Treść", note: "Notatka",
 };
-const PL_LANG = (l) => l === "en" ? "angielski" : l === "pl" ? "polski" : l.toUpperCase();
+/* A third language is named as the select names it, capital first. */
+const PL_LANG = (l) => l === "en" ? "angielski" : l === "pl" ? "polski" : l === "de" ? "Niemiecki" : l.toUpperCase();
 const plField = (f, l) => PL_WORD[f] + (l ? " (" + PL_LANG(l) + ")" : "");
 /* The frame a note nests for each engine line LINT_FRAMES parses: the parse frame keeps the engine's
    raw wording, and importLintSaid() says it in Studio's own, so the shown frame is the one held to a pair. */
@@ -118,12 +119,12 @@ function liftFrom(src, start) {
 
 function liftPage(L) {
   const app = uiCode(ROOT);
-  const heads = ["const FIELD_WORD = ", "function langName(", "function fieldWord(", "function saidText("];
+  const heads = ["const FIELD_WORD = ", "function langName(", "function fieldWord(", "function langSaid(", "function saidText("];
   const found = heads.map(h => app.split(h).length - 1);
   if (found.some(n => n !== 1)) return { found, heads };
   const body = heads.map(h => liftFrom(app, app.indexOf(h))).join(";\n");
-  const make = new Function("T", "C", body + ";\nreturn { FIELD_WORD, langName, fieldWord, saidText };");
-  return { found, heads, page: make((en, vars) => L.T(en, vars), (n, one, many) => L.C(n, one, many)) };
+  const make = new Function("T", "C", "window", body + ";\nreturn { FIELD_WORD, langName, fieldWord, saidText };");
+  return { found, heads, page: make((en, vars) => L.T(en, vars), (n, one, many) => L.C(n, one, many), { STUDIO_T: L }) };
 }
 
 /* ---- the sheets --------------------------------------------------------------------------------
@@ -187,10 +188,10 @@ function document() {
     + "<w:tbl>" + row(["Title", "English"]) + row(["Refund", SENTENCES[1]]) + "</w:tbl></w:body></w:document>" }]));
   return file;
 }
-const ONE = /^Read as one column, as no row fills more than one of them/;
+const ONE = /^Read as one column, because no row fills more than one of them/;
 
-const TWOCLAIM = /^The columns \{COLUMNS\} went under the same field/;
-const GUESS = /^Column \{COLUMN\} .*"\{FIELD\}".*headings beside it/;
+const TWOCLAIM = /^Columns \{COLUMNS\} have the same field/;
+const GUESS = /^Column \{COLUMN\} .*“\{FIELD\}”.*headings beside it/;
 
 /* Every frame nested in a said, with the path of variable names that led to it. */
 function nested(said, trail, out) {
@@ -210,8 +211,8 @@ function nested(said, trail, out) {
    written as an object key in each, comments out. A change in any count is a phrase added or
    taken away, and the line says what to do about it. */
 /* lint-said's seven in UNREADABLE_WHY are said only with a file named (importLintSaid's second argument, the upgrade cover), which no import
-   note passes, so no sheet here raises them; tests/format-said.mjs fs4l is their oracle. */
-const SITES = { "src/import.mjs": 16, "src/refusal.mjs": 2, "src/source.mjs": 1, "src/mapping.mjs": 2, "src/lint-said.mjs": 27 };
+   note passes, so no sheet here raises them; tests/format-said.mjs fs4l is their oracle. The coverage line's own frame is held by 3a. */
+const SITES = { "src/import.mjs": 14, "src/refusal.mjs": 3, "src/source.mjs": 1, "src/mapping.mjs": 2, "src/lint-said.mjs": 28 };
 
 function sitesNow() {
   const seen = new Set(), counts = {};
@@ -252,7 +253,7 @@ async function main() {
     const r = await importCsv({ dir: SCRATCH, text: s.text, override: s.override });
     runs.push(r);
     const mine = r.report.findings.filter(f => f.said && TWOCLAIM.test(f.said.frame)
-      && f.said.vars.FIRST === JSON.stringify(s.claim[0]));
+      && (f.said.vars.FIRST.vars || {}).TEXT === s.claim[0]);
     mine.forEach(f => met.push({ note: "twoclaim", field: t.field, lang: t.lang, claim: s.claim, said: f.said }));
     if (mine.length !== 1) met.push({ note: "twoclaim", field: t.field, lang: t.lang, claim: s.claim, said: null });
   }
@@ -260,7 +261,7 @@ async function main() {
     const r = await importCsv({ dir: SCRATCH, text: g.text });
     runs.push(r);
     r.report.findings.filter(f => f.said && GUESS.test(f.said.frame)).forEach(f => {
-      const col = r.report.columns.find(c => JSON.stringify(c.header) === f.said.vars.COLUMN) || {};
+      const col = r.report.columns.find(c => c.header === (f.said.vars.COLUMN.vars || {}).TEXT) || {};
       met.push({ note: "guessed", sheet: g.name, field: col.field, lang: col.lang || null, said: f.said });
     });
   }
@@ -288,7 +289,7 @@ async function main() {
     + (missing.length ? "; no note for " + missing.map(m => m.field + "." + m.lang + "/" + m.claim.length).join(", ") : ""));
 
   /* Every nested frame met is of a kind this file holds to an oracle, and is a pair. */
-  const KIND = (n) => n.trail[0] === "FIELD" ? "field" : n.trail[0] === "COLUMNS" ? "join"
+  const KIND = (n) => n.frame === "“{TEXT}”" ? "name" : n.trail[0] === "FIELD" ? "field" : n.trail[0] === "COLUMNS" ? "join"
     : n.trail[0] === "LANG" && (n.frame === "Polish" || n.frame === "English") ? "lang"
     : (n.trail[0] === "LINE" && LINT_SHOWN.some(([, f]) => f === n.frame)) ? "lint" : null;
   const unkinded = allNested.filter(n => !KIND(n));
@@ -300,7 +301,7 @@ async function main() {
   allNested.forEach(n => { const k = KIND(n) || "none"; kinds[k] = (kinds[k] || 0) + 1; });
   check(allNested.length > 0 && unkinded.length === 0 && unpaired.length === 0 && badLang.length === 0,
     "0b every one of the " + allNested.length + " nested frames in the " + runs.length + " imports' "
-    + "findings is a field, a join, a language or a lint line " + JSON.stringify(kinds) + ", and each of the "
+    + "findings is a field, a join, a quoted name, a language or a lint line " + JSON.stringify(kinds) + ", and each of the "
     + new Set(allNested.map(n => n.frame)).size + " distinct frames is a pair in ui/lang.js"
     + (unkinded.length ? "; no oracle for " + JSON.stringify(unkinded.slice(0, 3).map(n => n.trail.join(".") + " " + n.frame)) : "")
     + (unpaired.length ? "; no Polish for " + JSON.stringify(unpaired.slice(0, 4)) : "")
@@ -338,7 +339,7 @@ async function main() {
   const lacking = Object.keys(FIELDS).filter(f => !PL_WORD[f]);
   check(wrongWord.length === 0 && extra.length === 0 && lacking.length === 0,
     "1b and its Polish is this file's word for each of the " + Object.keys(PL_WORD).length
-    + " fields, with Angielski, Polski or the code in capitals: "
+    + " fields, with Angielski, Polski or a third language's name: "
     + JSON.stringify(Array.from(new Set(fieldRows.map(r => r.pl))).slice(0, 6))
     + (wrongWord.length ? "; wrong at " + JSON.stringify(wrongWord.slice(0, 3).map(r => [r.at, r.pl, r.want])) : "")
     + (lacking.length ? "; FIELDS has " + lacking.join(", ") + " and this file no word for it" : "")
@@ -346,8 +347,9 @@ async function main() {
 
   /* ---- 2. THE COLUMNS, JOINED ----------------------------------------------------------------- */
 
+  /* A column's name stands in the quotation marks of the language it is read in. */
   const joinOf = (names, and) => {
-    const q = names.map(n => JSON.stringify(n));
+    const q = names.map(n => (and === "i" ? "„" : "“") + n + "”");
     return q.length < 3 ? q.join(" " + and + " ") : q.slice(0, -1).join(", ") + " " + and + " " + q[q.length - 1];
   };
   const joinRows = met.filter(m => m.said && m.claim).map(m => ({
@@ -363,20 +365,25 @@ async function main() {
     + (wrongJoin.length ? "; wrong at " + JSON.stringify(wrongJoin.slice(0, 3).map(r => [r.at, r.pl, r.wantPl, r.en])) : ""));
 
   const onePl = together.map(v => inPl(() => P.saidText(v))), oneEn = together.map(v => inEn(() => P.saidText(v)));
-  check(JSON.stringify(onePl) === JSON.stringify(APART.map(a => joinOf(a.heads, "i")).concat('Tekst pod nagłówkami i "English"'))
-    && JSON.stringify(oneEn) === JSON.stringify(APART.map(a => joinOf(a.heads, "and")).concat('Text under headings and "English"')),
+  check(JSON.stringify(onePl) === JSON.stringify(APART.map(a => joinOf(a.heads, "i")).concat("Tekst pod nagłówkami i „English”"))
+    && JSON.stringify(oneEn) === JSON.stringify(APART.map(a => joinOf(a.heads, "and")).concat("Text under headings and “English”")),
     "2b the columns read as one are joined the same way, a document's own column by its name: " + JSON.stringify([onePl, oneEn]));
 
   /* ---- 3. THE LINT LINE INSIDE "Etiuda's checks: {LINE}" ------------------------------------------ */
 
   const braces = (s) => (String(s).match(/\{\w+\}/g) || []).slice().sort().join(" ");
+  const NO_NAME = "No {LANGUAGE} name, so the {BASE} one shows: {KEYS}.";
   const badLint = LINT_SHOWN.filter(([, f]) => !f || !Object.prototype.hasOwnProperty.call(PL, f)
-    || PL[f] === f || braces(PL[f]) !== braces(f));
+    || PL[f] === f || braces(PL[f]) !== braces(f === NO_NAME ? "{KEYS} {LANGUAGE}" : f));
+  const noName = importLintSaid(say("{MAP} covers {HAVE} of {ALL} categories; the rest fall back to {CODE}: {KEYS}",
+    { MAP: "categoriesPl", HAVE: "1", ALL: "2", CODE: "EN", KEYS: "kit" }));
+  const noNameRead = [noName.frame, noName.vars.LANGUAGE.lang, noName.vars.BASE.lang, noName.vars.KEYS];
   const outer = PL["Etiuda's checks: {LINE}"];
-  check(LINT_FRAMES.length >= 30 && badLint.length === 0 && outer && outer.indexOf("{LINE}") >= 0,
+  check(LINT_FRAMES.length >= 30 && badLint.length === 0 && outer && outer.indexOf("{LINE}") >= 0
+    && JSON.stringify(noNameRead) === JSON.stringify([NO_NAME, "pl", "en", "kit"]),
     "3a each of the " + LINT_FRAMES.length + " lint lines src/lint-said.mjs can nest in a note, as"
     + " importLintSaid says it, has a Polish value that is not its English and carries exactly its"
-    + " braces, and the note around it keeps {LINE}" + (badLint.length ? "; not so for "
+    + " braces, and the note around it keeps {LINE}; the line for a missing category name carries its two languages " + JSON.stringify(noNameRead) + (badLint.length ? "; not so for "
       + JSON.stringify(badLint.slice(0, 3).map(([raw, f]) => [raw, f, f && PL[f]])) : ""));
 
   process.stdout.write("#counts checks=" + asserted + " failed=" + failed + " sheets=" + runs.length

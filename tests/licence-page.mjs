@@ -93,7 +93,7 @@ async function legs(source, ck) {
     ck(h.indexOf("Kappa Tools, seats: 2, devices per seat: 3, updates until " + dayWords("2027-11-02", false)) >= 0,
       "lp2a the licence row is the publish cover's own line: " + JSON.stringify(h.slice(0, 160)));
     ck(h.indexOf("Until " + dayWords("2026-12-09", false)) >= 0 && h.indexOf("for the trial") < 0
-      && h.indexOf("The quiet check renews it while the licence is paid.") >= 0,
+      && h.indexOf("Renewed automatically while the licence is paid.") >= 0,
       "lp2b the relay row names the grant's end, the day the lead would otherwise not see");
     ck(h.indexOf(dayWords("2026-10-25", false)) >= 0 && /data-act="lic-check"/.test(w.dlg()),
       "lp2c the last check is named, with Check now beside it");

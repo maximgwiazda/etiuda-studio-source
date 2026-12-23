@@ -314,7 +314,7 @@ try {
   const sb11 = [];
   const STATES = [
     ["reset-unfinished", { resetUnfinished: { blocked: ["a folder"] } }, { en: "The reset of Etiuda Studio did not finish.", pl: "Reset Etiudy Studio nie został dokończony." }],
-    ["saved-newer", { savedNewer: { version: "9.9.9" } }, { en: "This Studio's saved data were written by", pl: "Dane tego Studia zapisało" }],
+    ["saved-newer", { savedNewer: { version: "9.9.9" } }, { en: "This Studio's saved data were written by", pl: "Dane tego Studia zapisała" }],
   ];
   for (const lang of ["en", "pl"]) for (const [name, host, lead] of STATES) {
     p = await open(browser, Object.assign({ uiLang: lang, lang }, host));

@@ -1963,7 +1963,7 @@ async function main(argv) {
     return en.indexOf("This Studio's saved data were written by Etiuda Studio 2.3.0 or newer, so this version leaves them untouched."
         + " Installing Etiuda Studio 2.3.0 or newer opens them as they were.") >= 0
       && bare.indexOf("written by a newer Etiuda Studio") >= 0 && bare.indexOf("2.3.0") < 0
-      && pl.indexOf("Dane tego Studia zapisało Etiuda Studio w wersji 2.3.0 lub nowszej") >= 0 && none.S.cover === null;
+      && pl.indexOf("Dane tego Studia zapisała Etiuda Studio w wersji 2.3.0 lub nowszej") >= 0 && none.S.cover === null;
   };
   await leg("u2d at boot the page says it in the copywriter's words, naming 2.3.0, without a number where the file names none, and"
     + " in Polish; with nothing newer no cover opens (red where the page says nothing)", async () => u2d(source));

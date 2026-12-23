@@ -95,7 +95,7 @@ const DRAFT = [
   ["A5", "Publishes for", "Zgodność"],
   ["A6", "Etiuda Desk {ENGINE} and later", "Etiuda Desk od wersji {ENGINE}"],
   ["A7", "Every revision this Studio publishes opens on a desk running that version or a newer one.",
-    "Każda wersja katalogu z tego Studia otworzy się na stanowisku z tą wersją Etiudy Desk lub nowszą."],
+    "Każda wersja z tego Studia otworzy się na stanowisku z tą Etiudą Desk lub nowszą."],
   ["A8", "Licence terms", "Warunki licencji"],
   ["A9", "Etiuda End-User Licence Agreement", "Umowa licencyjna Etiudy"],
   ["A10", "An organisation holds a subscription to Etiuda with Studio for each author it names. Publishing is open while the subscription is current, and the catalogs stay the organisation's own, to open, edit and export at any time.",

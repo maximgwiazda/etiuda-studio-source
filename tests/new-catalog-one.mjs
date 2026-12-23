@@ -11,8 +11,8 @@
  *   nco1  the Library's row carries no New catalog press (the band's "+" is the one; previously it sat beside Search catalogs), and its own bar none
  *   nco2  New catalog opens a tab named New catalog, in front, with no cover and nothing on disk
  *   nco3  "+" opens the same tab, and the two never make two: pressed one after the other there is one such tab
- *   nco4  the page offers what the window offered: the heading, the lede, the name, the declared languages with the pin's
- *         set, adding and removing one, and its press; a language added keeps the name typed
+ *   nco4  the page offers what the window offered: the heading, the name, the declared languages with the pin's
+ *         set, adding and removing one, and its press, with no lede; a language added keeps the name typed
  *   nco5  an empty name writes nothing and the page stays
  *   nco6  the tab closed before a name leaves nothing on disk, no tab and no project, and the tab before it in front
  *   nco7  a name given makes the project the window made, and the tab becomes that catalog's tab where it stood
@@ -25,16 +25,16 @@
  * window.STUDIO the real shell/preload.js, every call answered by the real handler of shell/main.js under a stand-in of Electron,
  * whose thread runs the verbs of src/studio.mjs on a scratch catalogs folder. NEW_CATALOG_SHOTS=<folder> also writes the shots.
  *
- *   nc10  the page is one Settings card of four rows (Name, Folder, Languages, Starts), the columns starting alike in every row, the
- *         name at most 520 px, the cursor in it, the folder a text, the languages pills, the two starts, the buttons under the
- *         card at its right edge, the main one disabled while the name is blank
+ *   nc10  the page is one Settings card of two rows (Name, Languages), the columns starting alike, the name at most 520 px, the
+ *         cursor in it, the languages pills, the folder it is kept in said under the card, the buttons under that at its right edge,
+ *         the main one disabled while the name is blank
  *   nc11  the folder shown is the folder Create makes, for awkward names; no name shows the catalogs folder; a folder that exists
- *         refuses an empty catalog and one from a file as before, the refusal under the card left of the buttons
+ *         is refused as before, the refusal under the card left of the buttons
  *   nc13  an answer that arrives late for an earlier name never replaces a newer one
- *   nc14  each start's button, what it calls and leaves behind: Empty, From a file (cancelled; the import failing)
- *   nc17  changing the start keeps the name and the languages set by hand
+ *   nc14  Create calls the making once, and the new catalog's first reply opens at once, its category named General
+ *   nc17  an empty catalog says so and offers its two ways on
  *   nc18  a double press makes one catalog
- *   nc19  the keyboard order, the switch by Enter and Space, Enter in the name
+ *   nc19  the keyboard order, Enter in the name
  *   nc20  the Polish word for word, and every string the page asks for has its twin
  *   nc21  a narrow window, and a long path wraps
  *   nc24  a repaint of the page keeps the hand on the control in use, the name's caret included
@@ -63,7 +63,7 @@ import { dropEntry } from "./cache-drop.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "new-catalog-one");
-const EXPECTED = 35;
+const EXPECTED = 31;
 const SOURCE_AT = process.env.NEW_CATALOG_ONE_APP ? path.resolve(process.env.NEW_CATALOG_ONE_APP) : path.join(ROOT, "ui", "app.js");
 const source = fs.readFileSync(SOURCE_AT, "utf8");
 
@@ -257,7 +257,6 @@ async function openWorld(browser, o) {
   /* Typing as a person does: the value set and one input event. */
   w.type = async (v) => { await page.evaluate((v) => { const e = document.querySelector("#newName"); e.focus(); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, v); await sleep(60); };
   w.click = async (sel) => { const ok = await page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel); await sleep(250); return ok; };
-  w.start = (v) => w.click('#main .newcat [data-act="new-start"][data-v="' + v + '"]');
   w.folder = () => page.evaluate(() => (document.querySelector("#newFolder") || {}).textContent || null);
   w.pills = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .newcat .nc-pill")).map((p) => p.querySelector(".mono").textContent));
   w.errText = () => page.evaluate(() => (document.querySelector("#main .newcat .nc-err") || {}).textContent || "");
@@ -295,38 +294,36 @@ async function pageLegsIn(browser) {
       const card = document.querySelector("#main .newcat > .sx-card"), rows = Array.from(card.children);
       const cr = card.getBoundingClientRect(), left = (e) => Math.round(e.getBoundingClientRect().left);
       const acts = document.querySelector("#main .newcat .nc-acts"), btns = Array.from(acts.querySelectorAll("button"));
-      const folderRow = rows[1], name = document.querySelector("#newName");
+      const name = document.querySelector("#newName"), kept = document.querySelector("#main .newcat > .fh-dir");
       return {
         rows: rows.map((r) => r.getAttribute("data-row")), card: card.classList.contains("sx-card") && rows.every((r) => r.classList.contains("sx-row")),
         labels: rows.map((r) => t(r.querySelector(".t b"))), lines: rows.map((r) => t(r.querySelector(".t small"))),
         title: t(document.querySelector("#main .newcat h1")), lede: t(document.querySelector("#main .newcat .lede")),
+        kept: t(kept), keptAfter: !!kept && kept.getBoundingClientRect().top >= cr.bottom,
         controlLefts: rows.map((r) => left(r.querySelector(".c"))), labelLefts: rows.map((r) => left(r.querySelector(".t"))),
         cardLeft: Math.round(cr.left), cardWidth: Math.round(cr.width), nameWidth: Math.round(name.getBoundingClientRect().width),
         focused: document.activeElement && document.activeElement.id, nameTag: name.tagName,
-        folderTabbable: folderRow.querySelectorAll("input,button,select,textarea,[tabindex]").length, folderIsText: !folderRow.querySelector("input,select,textarea"),
         pills: Array.from(document.querySelectorAll("#main .newcat .nc-pill")).map((p) => t(p)),
         pillRemovals: document.querySelectorAll("#main .newcat .nc-pill button.x").length,
         addField: !!document.querySelector("#newProjLang"), addBtn: t(document.querySelector('[data-act="new-lang-add"]')),
-        seg: Array.from(document.querySelectorAll("#main .newcat .seg span")).map((s) => t(s)), segOn: t(document.querySelector("#main .newcat .seg span.on")),
-        under: t(document.querySelector("#main .newcat .nc-line")),
+        starts: document.querySelectorAll("#main .newcat .seg, #main .newcat [data-act=new-start]").length,
         btns: btns.map((b) => t(b)), createOff: btns[1].disabled, below: Math.round(acts.getBoundingClientRect().top) >= Math.round(cr.bottom),
         rightEdge: Math.round(btns[1].getBoundingClientRect().right) === Math.round(cr.right),
         solid: btns[1].classList.contains("solid"), cancelAct: btns[0].getAttribute("data-act"),
       };
     });
     const third = f.cardWidth / 3;
-    check(f.rows.join() === "name,folder,langs,start" && f.card && f.title === "New catalog" && /^A catalog is one folder on disk/.test(f.lede)
-          && f.labels.join("|") === "Name|Folder|Languages|Starts" && f.lines.join("|") === "|Made on Create, in the catalogs folder.|The first is the primary one. They can be changed later.|",
-      "nc10 the page is one Settings card of four rows, Name, Folder, Languages and Starts, each with its label and small line on the left: " + JSON.stringify([f.rows, f.labels, f.lines]));
+    check(f.rows.join() === "name,langs" && f.card && f.title === "New catalog" && f.lede === "" && f.starts === 0
+          && f.labels.join("|") === "Name|Languages" && f.lines.join("|") === "|The first is the primary one. They can be changed later.",
+      "nc10 the page is one Settings card of two rows, Name and Languages, with no start to choose: " + JSON.stringify([f.rows, f.labels, f.lines, f.starts]));
     check(new Set(f.controlLefts).size === 1 && new Set(f.labelLefts).size === 1 && f.controlLefts[0] - f.cardLeft > third * 0.85 && f.controlLefts[0] - f.cardLeft < third * 1.25
           && f.nameWidth <= 520 && f.nameWidth > 300,
       "nc10a both columns start at the same place in every row, the control column about a third in, and the name field at most 520 px wide: " + JSON.stringify({ l: f.labelLefts, c: f.controlLefts, card: [f.cardLeft, f.cardWidth], name: f.nameWidth }));
-    check(f.focused === "newName" && f.nameTag === "INPUT" && f.folderTabbable === 0 && f.folderIsText,
-      "nc10b the cursor is in the name field on opening, and the folder is text, not a control: " + JSON.stringify([f.focused, f.folderTabbable]));
-    check(f.pills.join("|") === "EN Primary|PL" && f.pillRemovals === 2 && f.addField && /Add a language/.test(f.addBtn)
-          && f.seg.join("|") === "Empty|From a file" && f.segOn === "Empty" && f.under === "No replies yet.",
-      "nc10c the languages are pills, the first marked Primary, each removable while more than one is left, with Add a language and its code field; the two starts, Empty on, its line under them: " + JSON.stringify([f.pills, f.pillRemovals, f.seg, f.segOn, f.under]));
-    check(f.btns.join("|") === "Cancel|Create" && f.createOff === true && f.below && f.rightEdge && f.solid && f.cancelAct === "close-screen",
+    check(f.focused === "newName" && f.nameTag === "INPUT" && /^Kept in .*projects$/.test(f.kept) && f.keptAfter,
+      "nc10b the cursor is in the name field on opening, and the folder it is kept in is said under the card: " + JSON.stringify([f.focused, f.kept]));
+    check(f.pills.join("|") === "EN Primary|PL" && f.pillRemovals === 2 && f.addField && /Add a language/.test(f.addBtn),
+      "nc10c the languages are pills, the first marked Primary, each removable while more than one is left, with Add a language and its code field: " + JSON.stringify([f.pills, f.pillRemovals]));
+    check(f.btns.join("|") === "Cancel|CreateEnter" && f.createOff === true && f.below && f.rightEdge && f.solid && f.cancelAct === "close-screen",
       "nc10d Cancel and Create stand under the card at its right edge, Create disabled while the name is blank: " + JSON.stringify([f.btns, f.createOff, f.below, f.rightEdge]));
     await w.type("x");
     const on = await w.page.evaluate(() => !document.querySelector("#main .newcat .nc-acts .btn.solid").disabled);
@@ -365,7 +362,7 @@ async function pageLegsIn(browser) {
     await sleep(150);
     check(same(await w.folder(), w.root), "nc11a with no name, or blanks, it shows the catalogs folder alone");
 
-    /* a folder that exists: refused as today for an empty catalog and one from a file */
+    /* a folder that exists: refused */
     fs.mkdirSync(path.join(w.root, "Taken"));
     await w.type("Taken");
     await w.settle((r) => (document.querySelector("#newFolder") || {}).textContent.endsWith("Taken"), w.root);
@@ -381,12 +378,6 @@ async function pageLegsIn(browser) {
     });
     check(same(shownEmpty, path.join(w.root, "Taken")) && /already a folder/.test(e1) && w.names().join() === was.join() && geo && geo.under && geo.left,
       "nc11b a name whose folder exists is refused for an empty catalog as today, nothing made, the refusal under the card and left of the buttons: " + JSON.stringify([e1.slice(0, 60), geo]));
-    await w.start("file");
-    await w.click('#main .newcat [data-act="do-new"]');
-    const e2 = await w.errText();
-    const door = await w.page.evaluate(() => !!document.querySelector("#imText"));
-    check(/already a folder/.test(e2) && w.names().join() === was.join() && !door && w.calls.filter((c) => c[0] === "newProject").length === seen.length + 2,
-      "nc11c and for one from a file: refused, nothing made, no import opened: " + JSON.stringify([e2.slice(0, 60), door]));
     await w.close();
   });
 }
@@ -411,56 +402,31 @@ async function pageLegsMore(browser) {
     await w.close();
   });
 
-  /* ---- nc14 EACH START: ITS BUTTON, WHAT IT CALLS, WHAT IT LEAVES ----------------------------------------------------------- */
+  /* ---- nc14 A NEW CATALOG'S FIRST REPLY OPENS AT ONCE ------------------------------------------------------------------------ */
   await leg("nc14", async () => {
     const w = await openWorld(browser, { catalogs: [{ name: "Harbour lamps", opened: ago(1) }, { name: "Quay ropes", opened: ago(2) }] });
     await w.open();
-    /* Empty */
     await w.type("Alpha");
-    const say0 = await w.page.evaluate(() => document.querySelector("#main .newcat .nc-acts .btn.solid").textContent.trim());
     w.calls.length = 0;
     await w.click('#main .newcat [data-act="do-new"]');
-    await w.settle(() => /^Alpha/.test((document.querySelector("#tabs .tab.on") || {}).textContent || ""));
-    const a = { calls: w.calls.filter((c) => c[0] === "newProject"), dir: path.join(w.root, "Alpha"),
-      tabs: await tabsOf(w.page), door: await w.page.evaluate(() => !!document.querySelector("#imText")) };
+    await w.settle(() => /^Alpha/.test((document.querySelector("#tabs .tab.on") || {}).textContent || "") && !!document.querySelector("#newCardCatName"));
+    const a = { calls: w.calls.filter((c) => c[0] === "newProject"), dir: path.join(w.root, "Alpha"), tabs: await tabsOf(w.page),
+      cat: await w.page.evaluate(() => document.querySelector("#newCardCatName").value), windows: await w.page.evaluate(() => document.querySelectorAll(".edw[data-wk]:not([hidden])").length) };
     const ad = jread(a.dir, "draft.json") || {};
-    check(say0 === "Create" && a.calls.length === 1 && a.calls[0][0] === "newProject" && a.calls[0][1] === "Alpha"
-          && (ad.langs || []).map((l) => l.code).join() === "en,pl" && (ad.cards || []).length === 0
-          && a.tabs.some((t) => /^Alpha/.test(t)) && !a.tabs.some((t) => t === "New catalog") && !a.door,
-      "nc14 Empty: Create calls the making once with the name, leaves one empty catalog in the folder, and the tab is that catalog's, no import: " + JSON.stringify([say0, a.calls.map((c) => c[0]), a.tabs, a.door]));
+    check(a.calls.length === 1 && a.calls[0][1] === "Alpha" && (ad.langs || []).map((l) => l.code).join() === "en,pl" && (ad.cards || []).length === 0
+          && a.tabs.some((t) => /^Alpha/.test(t)) && !a.tabs.some((t) => t === "New catalog") && a.cat === "General" && a.windows === 1,
+      "nc14 Create makes the catalog once, its tab is its own, and its first reply's window opens at once with the category General: "
+      + JSON.stringify([a.calls.map((c) => c[0]), a.tabs, a.cat, a.windows]));
+    /* the window untouched holds nothing to lose, so closing it asks nothing */
+    await w.click('.edw[data-wk]:not([hidden]) [data-act="ed-x"]');
+    const gone = await w.page.evaluate(() => ({ windows: document.querySelectorAll(".edw[data-wk]:not([hidden])").length, asked: !document.querySelector("#scrim").hidden }));
+    check(gone.windows === 0 && !gone.asked, "nc14a the window as it opened closes without a question: " + JSON.stringify(gone));
 
-    /* From a file, the import cancelled */
-    await w.open();
-    await w.type("Beta");
-    await w.start("file");
-    const say1 = await w.page.evaluate(() => document.querySelector("#main .newcat .nc-acts .btn.solid").textContent.trim());
-    const line1 = await w.page.evaluate(() => (document.querySelector("#main .newcat .nc-line") || {}).textContent);
-    w.calls.length = 0;
-    await w.click('#main .newcat [data-act="do-new"]');
-    await w.settle(() => !!document.querySelector("#imText"));
-    const b1 = { calls: w.calls.filter((c) => c[0] === "newProject").length, on: await tabOn(w.page), cards: (jread(path.join(w.root, "Beta"), "draft.json") || { cards: [1] }).cards.length };
-    await w.click('[data-act="im-cancel"]');
-    const b2 = { door: await w.page.evaluate(() => !!document.querySelector("#imText")), on: await tabOn(w.page), tabs: await tabsOf(w.page),
-      cards: (jread(path.join(w.root, "Beta"), "draft.json") || { cards: [1] }).cards.length, made: w.calls.filter((c) => c[0] === "newProject").length };
-    check(say1 === "Create and import…" && line1 === "Create opens the import next." && b1.calls === 1 && /^Beta/.test(b1.on) && b1.cards === 0
-          && !b2.door && /^Beta/.test(b2.on) && b2.cards === 0 && b2.made === 1 && !b2.tabs.some((t) => t === "New catalog"),
-      "nc14a From a file: Create and import… makes the catalog and then opens the import in it; cancelled, the catalog stays, empty, and the tab is its own: " + JSON.stringify([say1, b1, b2]));
-
-    /* From a file, the import failing */
-    await w.open();
-    await w.type("Gamma");
-    await w.start("file");
-    w.override.importPaste = () => ({ error: "the import could not be read" });
-    await w.click('#main .newcat [data-act="do-new"]');
-    await w.settle(() => !!document.querySelector("#imText"));
-    await w.page.evaluate(() => { const t = document.querySelector("#imText"); t.focus(); t.value = "some replies"; t.dispatchEvent(new Event("input", { bubbles: true })); });
-    await w.settle(() => document.body.innerText.toLowerCase().indexOf("the import could not be read") >= 0);
-    const said = await w.page.evaluate(() => document.body.innerText.toLowerCase().indexOf("the import could not be read") >= 0);
-    const c = { on: await tabOn(w.page), cards: (jread(path.join(w.root, "Gamma"), "draft.json") || { cards: [1] }).cards.length, there: fs.existsSync(path.join(w.root, "Gamma")) };
-    delete w.override.importPaste;
-    check(said && /^Gamma/.test(c.on) && c.cards === 0 && c.there,
-      "nc14b From a file, the import failing: the catalog stays, empty, and the tab is its own: " + JSON.stringify([said, c]));
-
+    /* ---- nc17 the empty catalog behind it ---- */
+    const e = await w.page.evaluate(() => { const v = document.querySelector("#main .fh-void"); return v && { words: v.textContent.replace(/\s+/g, " ").trim(),
+      acts: Array.from(v.querySelectorAll("[data-act]")).map((b) => b.getAttribute("data-act")) }; });
+    check(!!e && /^This catalog is empty\.Write the first reply, or bring in replies written elsewhere\./.test(e.words) && e.acts.join() === "card-new,bring",
+      "nc17 the empty catalog says so and offers New reply and Import: " + JSON.stringify(e));
     check(w.errors.length === 0, "nc14d the page threw nothing in these legs: " + JSON.stringify(w.errors));
     await w.close();
   });
@@ -469,24 +435,6 @@ async function pageLegsMore(browser) {
 
 async function pageLegsLast(browser) {
   const CAT = [{ name: "Harbour lamps", opened: ago(2) }, { name: "Quay ropes", opened: ago(1) }];
-
-  /* ---- nc17 CHANGING THE START KEEPS THE NAME AND THE LANGUAGES SET BY HAND ------------------------------------------------- */
-  await leg("nc17", async () => {
-    const w = await openWorld(browser, { catalogs: CAT });
-    await w.open();
-    await w.type("Keep me");
-    await w.page.evaluate(() => { const c = document.querySelector("#newProjLang"); c.value = "uk"; });
-    await w.click('[data-act="new-lang-add"]');
-    await w.click('.newcat .nc-pill button.x[data-v="pl"]');
-    const hand = await w.pills();
-    await w.start("file");
-    const file = { pills: await w.pills(), name: await w.page.evaluate(() => document.querySelector("#newName").value) };
-    await w.start("empty");
-    const back = { pills: await w.pills(), name: await w.page.evaluate(() => document.querySelector("#newName").value) };
-    check(hand.join() === "EN,UK" && file.pills.join() === "EN,UK" && file.name === "Keep me" && back.pills.join() === "EN,UK" && back.name === "Keep me",
-      "nc17 changing the start keeps the name typed and the languages set by hand, and going back to Empty brings them back: " + JSON.stringify({ hand, file, back }));
-    await w.close();
-  });
 
   /* ---- nc18 A DOUBLE PRESS MAKES ONE CATALOG -------------------------------------------------------------------------------- */
   await leg("nc18", async () => {
@@ -511,21 +459,12 @@ async function pageLegsLast(browser) {
     await w.type("Kbd");
     const at = () => w.page.evaluate(() => { const e = document.activeElement; return e ? (e.id || [e.getAttribute("data-act"), e.getAttribute("data-v")].filter(Boolean).join(":") || e.tagName) : ""; });
     const order = [await at()];
-    for (let i = 0; i < 8; i++) { await w.page.keyboard.press("Tab"); order.push(await at()); }
+    for (let i = 0; i < 6; i++) { await w.page.keyboard.press("Tab"); order.push(await at()); }
     await w.page.keyboard.down("Shift"); await w.page.keyboard.press("Tab"); await w.page.keyboard.up("Shift");
     const back = await at();
-    /* the switch by the keyboard: Enter on From a file, the focus staying on that part */
-    await w.page.focus('#main .newcat .seg [data-v="file"]');
-    await w.page.keyboard.press("Enter");
-    await sleep(250);
-    const sw = await w.page.evaluate(() => ({ on: document.querySelector("#main .newcat .seg span.on").textContent.trim(), at: document.activeElement.getAttribute("data-v"), act: document.activeElement.getAttribute("data-act") }));
-    await w.page.focus('#main .newcat .seg [data-v="empty"]');
-    await w.page.keyboard.press("Space");
-    await sleep(250);
-    const sp = await w.page.evaluate(() => document.querySelector("#main .newcat .seg span.on").textContent.trim());
-    const WANT = ["newName", "new-lang-rm:en", "new-lang-rm:pl", "newProjLang", "new-lang-add", "new-start:empty", "new-start:file", "close-screen:new", "do-new"];
-    check(order.join(" > ") === WANT.join(" > ") && back === "close-screen:new" && sw.on === "From a file" && sw.at === "file" && sw.act === "new-start" && sp === "Empty",
-      "nc19 the keyboard walks Name, the pills' removals, the code field and its button, the two starts, Cancel and Create in that order, back by Shift+Tab; Enter and Space on a start choose it and the focus stays on it: " + JSON.stringify({ order, back, sw, sp }));
+    const WANT = ["newName", "new-lang-rm:en", "new-lang-rm:pl", "newProjLang", "new-lang-add", "close-screen:new", "do-new"];
+    check(order.slice(0, WANT.length).join(" > ") === WANT.join(" > ") && back === "close-screen:new",
+      "nc19 the keyboard walks Name, the pills' removals, the code field and its button, Cancel and Create in that order, back by Shift+Tab: " + JSON.stringify({ order, back }));
     /* Enter in the name, with and without one */
     await w.close();
     const e = await openWorld(browser, { catalogs: CAT });
@@ -552,28 +491,25 @@ async function pageLegsLast(browser) {
       return { h1: t(document.querySelector("#main .newcat h1")), labels: Array.from(document.querySelectorAll("#main .newcat .sx-row .t b")).map(t),
         small: Array.from(document.querySelectorAll("#main .newcat .sx-row .t small")).map(t), pills: Array.from(document.querySelectorAll("#main .newcat .nc-pill")).map(t),
         code: (document.querySelector("#newProjLang") || {}).placeholder, add: t(document.querySelector('[data-act="new-lang-add"]')),
-        seg: Array.from(document.querySelectorAll("#main .newcat .seg span")).map(t), lines: Array.from(document.querySelectorAll("#main .newcat .nc-line")).map(t),
         orig: t(document.querySelector(".newcat .nc-orig label")), as: t(document.querySelector(".newcat .nc-as")),
         opts: Array.from(document.querySelectorAll("#newFrom option")).map(t), btns: Array.from(document.querySelectorAll("#main .newcat .nc-acts button")).map(t),
         remove: (document.querySelector(".newcat .nc-pill button.x") || {}).title };
     });
     const empty = await txt();
-    await w.start("file"); const file = await txt();
-    check(empty.h1 === "Nowy katalog" && empty.labels.join("|") === "Nazwa|Folder|Języki katalogu|Na początek"
-          && empty.small.join("|") === "Powstanie przy tworzeniu, w folderze katalogów.|Pierwszy jest główny. Można je później zmienić."
-          && empty.pills.join("|") === "PL Główny|EN" && empty.code === "Kod" && empty.add === "Dodaj język" && empty.seg.join("|") === "Pusty|Z pliku"
-          && empty.lines.join("|") === "Bez odpowiedzi." && empty.btns.join("|") === "Anuluj|Utwórz" && empty.remove === "Usuń",
-      "nc20 the page's Polish, Empty: " + JSON.stringify(empty));
-    check(file.lines.join("|") === "Po utworzeniu otworzy się import." && file.btns.join("|") === "Anuluj|Utwórz i importuj…",
-      "nc20a the Polish for From a file: " + JSON.stringify([file.lines, file.btns]));
+    const keptPl = await w.page.evaluate(() => document.querySelector("#main .newcat > .fh-dir").textContent);
+    check(empty.h1 === "Nowy katalog" && empty.labels.join("|") === "Nazwa|Języki katalogu"
+          && empty.small.join("|") === "Pierwszy jest główny. Można je później zmienić." && /^Folder:\s/.test(keptPl)
+          && empty.pills.join("|") === "PL Główny|EN" && empty.code === "Kod" && empty.add === "Dodaj język"
+          && empty.btns.join("|") === "Anuluj|UtwórzEnter" && empty.remove === "Usuń",
+      "nc20 the page's Polish: " + JSON.stringify([empty, keptPl]));
     await w.close();
     const table = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-    const keys = ["Folder", "Made on Create, in the catalogs folder.", "Languages ##catalog", "The first is the primary one. They can be changed later.", "Starts ##catalog", "Empty", "From a file", "No replies yet.", "Create opens the import next.", "Create and import…"];
+    const keys = ["Kept in {DIR}", "Languages ##catalog", "The first is the primary one. They can be changed later."];
     const missing = keys.filter((k) => !new RegExp("\"" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\":\\s*\"[^\"]+\"").test(table));
     const src = uiCode(ROOT);
     const asked = Array.from(src.slice(src.indexOf("function newPageHtml()"), src.indexOf("function paintNewPage(")).matchAll(/\bT\("((?:[^"\\]|\\.)*)"\)/g)).map((m) => m[1]);
     const lacking = asked.filter((k) => !new RegExp("\"" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\":\\s*\"[^\"]+\"").test(table));
-    check(missing.length === 0 && lacking.length === 0 && asked.length >= 15,
+    check(missing.length === 0 && lacking.length === 0 && asked.length >= 8,
       "nc20d every string the page asks for has its Polish in the table: " + JSON.stringify({ missing, lacking, asked: asked.length }));
   });
 
@@ -584,17 +520,15 @@ async function pageLegsLast(browser) {
     await w.type("An exceedingly long catalog name that goes on and on to make the folder path run past the width of the page " + "and on ".repeat(8));
     await w.settle(() => (document.querySelector("#newFolder") || {}).textContent.length > 120);
     const probe = () => w.page.evaluate(() => {
-      const page = document.querySelector("#main .newcat"), card = document.querySelector("#main .newcat > .sx-card").getBoundingClientRect(), p = document.querySelector("#newFolder");
+      const page = document.querySelector("#main .newcat"), card = document.querySelector("#main .newcat > .sx-card").getBoundingClientRect(), p = document.querySelector("#main .newcat > .fh-dir");
       const inside = Array.from(document.querySelectorAll("#main .newcat .sx-card .c > *")).every((e) => e.getBoundingClientRect().right <= card.right + 1);
       const lh = parseFloat(getComputedStyle(p).lineHeight) || 16;
       return { overflowX: page.scrollWidth > page.clientWidth, inside, pathFits: p.scrollWidth <= p.clientWidth, lines: Math.round(p.getBoundingClientRect().height / lh),
         acts: document.querySelector("#main .newcat .nc-acts").getBoundingClientRect().right <= card.right + 1, width: Math.round(card.width) };
     });
     const a = await probe();
-    await w.start("file");
-    const b = await probe();
-    check(!a.overflowX && a.inside && a.pathFits && a.lines >= 2 && a.acts && !b.overflowX && b.inside && b.acts,
-      "nc21 at 900 px nothing runs past the card and a long path wraps, never cut: " + JSON.stringify({ a, b }));
+    check(!a.overflowX && a.inside && a.pathFits && a.lines >= 2 && a.acts,
+      "nc21 at 900 px nothing runs past the card and a long path wraps, never cut: " + JSON.stringify(a));
     await w.close();
   });
 
@@ -635,19 +569,10 @@ async function pageLegsLast(browser) {
           && refused.at === "new-lang-add" && refused.err !== "" && last.at === "newProjLang" && last.pills.join() === "EN",
       "nc24a a language removed, added or refused by the keyboard leaves the hand on the control used, and on the code field where the one pressed is gone: " + JSON.stringify({ removed, added, refused, last }));
     await w.close();
-    /* the starts */
-    const y = await openWorld(browser, { catalogs: CAT });
-    await y.open();
-    await y.page.focus('#main .newcat .seg [data-v="file"]');
-    await y.page.keyboard.press("Enter"); await sleep(250);
-    const file = await y.page.evaluate(() => document.activeElement.getAttribute("data-act") + ":" + document.activeElement.getAttribute("data-v"));
-    check(file === "new-start:file",
-      "nc24b choosing a start by the keyboard leaves the hand on that choice: " + JSON.stringify({ file }));
-    await y.close();
   });
 }
 
-/* The two starts in both themes and both languages, and one at 900 px, as the shots of the look. */
+/* The page in both themes and both languages, and at 900 px, as the shots of the look. */
 async function takeShots(browser) {
   fs.mkdirSync(SHOTS, { recursive: true });
   const say = { en: { name: "Summer lamps" }, pl: { name: "Lampy letnie" } };
@@ -655,25 +580,12 @@ async function takeShots(browser) {
     const w = await openWorld(browser, { catalogs: [{ name: "Harbour lamps", opened: ago(2) }, { name: "Quay ropes", opened: ago(1) }, { name: "Mooring posts", opened: ago(3) }],
       pl: lang === "pl", dark: theme === "dark" });
     await w.open();
-    for (const start of ["empty", "file"]) {
-      await w.start(start);
-      await w.type(say[lang].name);
-      await sleep(200);
-      await w.page.screenshot({ path: path.join(SHOTS, start + "-" + theme + "-" + lang + ".png") });
-    }
-    if (lang === "pl" && theme === "dark") {
-      await w.page.setViewport({ width: 900, height: 700 });
-      await sleep(300);
-      await w.page.screenshot({ path: path.join(SHOTS, "file-dark-pl-900.png") });
-      await w.start("empty");
-      await w.page.screenshot({ path: path.join(SHOTS, "empty-dark-pl-900.png") });
-    }
-    if (lang === "en" && theme === "light") {
-      await w.page.setViewport({ width: 900, height: 700 });
-      await sleep(300);
-      await w.start("file");
-      await w.page.screenshot({ path: path.join(SHOTS, "file-light-en-900.png") });
-    }
+    await w.type(say[lang].name);
+    await sleep(200);
+    await w.page.screenshot({ path: path.join(SHOTS, "new-" + theme + "-" + lang + ".png") });
+    await w.page.setViewport({ width: 900, height: 700 });
+    await sleep(300);
+    await w.page.screenshot({ path: path.join(SHOTS, "new-" + theme + "-" + lang + "-900.png") });
     await w.close();
   }
 }
@@ -737,7 +649,7 @@ async function main(argv) {
   const keptName = /id="newName"[^>]*value="Typed and kept"/.test(home.node("#main").innerHTML);
   P.ACTS["new-lang-rm"](el({ "data-v": "de" }));
   const removed = pills(home.node("#main").innerHTML);
-  check(/<h1>New catalog<\/h1>/.test(page) && /A catalog is one folder on disk: its draft, its published revisions and its details\./.test(page)
+  check(/<h1>New catalog<\/h1>/.test(page) && !/class="lede"/.test(page)
         && /id="newName"/.test(page) && /Languages/.test(page) && rows.join() === pinSet.join()
         && /data-act="new-lang-add"/.test(page) && /data-act="do-new"/.test(page)
         && added.join() === pinSet.concat(["DE"]).join() && keptName && removed.join() === pinSet.join(),

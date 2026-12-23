@@ -427,7 +427,7 @@ async function legHtml() {
   const got = await read(put("i4", "html.csv", csvOfRows([["Title", "Text"], ["A", html], ["B", tag], ["C", "Five &amp; six."]])));
   const bodies = got.catalog.cards.map(c => c.body.en);
   check(bodies[0] === "Hello,\n\nWe have your bag.\n\n• one\n• two" && bodies[1] === "Type <b> for bold. Guide (https://help.example/x)"
-    && bodies[2] === "Five & six." && saidOf(got).some(x => x === "Replies turned from HTML into plain text: 3."),
+    && bodies[2] === "Five & six." && saidOf(got).some(x => x === "Replies cleaned of HTML tags: 3."),
     "i4 HTML becomes plain text, a tag spoken of stays, and the page says so: " + JSON.stringify(bodies));
   const plain = await read(put("i4", "plain.csv", csvOfRows([["Title", "Text"], ["A", "Keep 3 < 4 and <name> &copy;"]])));
   check(plain.catalog.cards[0].body.en === "Keep 3 < 4 and <name> &copy;",
@@ -456,7 +456,7 @@ async function legEncoding() {
   const unsure = examine({ file: mixed });
   const got = await read(mixed);
   check(unsure.sure === false && unsure.samples.length >= 2 && unsure.samples.every(x => x.sample)
-    && saidOf(got).some(x => /^Read as .+\. Check that the Polish letters are right\.$/.test(x)),
+    && saidOf(got).some(x => /^Read as .+\. Check that the accented letters are right\.$/.test(x)),
     "i5 where no page reads clean the page is told, with a line as each reads it: "
     + JSON.stringify((unsure.samples || []).map(x => x.encoding + " " + x.sample)));
   const chosen = await read(mixed, undefined, { encoding: "windows-1250" });

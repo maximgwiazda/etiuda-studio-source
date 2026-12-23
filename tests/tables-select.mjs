@@ -306,7 +306,7 @@ try {
     seen.menu = await state(page);
     const m = seen.menu.menu, edit = m.indexOf("Edit"), del = m.indexOf("Delete");
     f.menu = m.length >= 4 && m[0] === "2 replies" && edit === 1 && m.indexOf("Duplicate") >= 0 && del === m.length - 1 && m[del - 1] === "-" && seen.menu.chosen.length === 2
-      && !m.some((x) => /^(Open|Rename|Copy|Show on the Paths map|Retire|Restore)/.test(x));
+      && !m.some((x) => /^(Open|Rename|Copy|Show on the map|Retire|Restore)/.test(x));
     await pressMenu(page, "Edit");
     seen.edit = await state(page);
     f.edit = seen.edit.cards.indexOf(R[0]) >= 0 && seen.edit.cards.indexOf(R[2]) >= 0;

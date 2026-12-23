@@ -475,7 +475,7 @@ async function main(argv) {
       Object.assign(P.S, { open: await wire(S.openProject(dir2)), section: "paths", paths: null, q: "", nextPick: null });
       P.paint();
       const noPaths = fold(home.node("#main").innerHTML);
-      check(P.pathsStarts().length === 0 && /<h1>Paths<\/h1><button class="btn sm" data-act="paths-new">[^]*?New path<\/button>/.test(noPaths)
+      check(P.pathsStarts().length === 0 && /<h1>Next replies<\/h1><button class="btn sm" data-act="paths-new">[^]*?New path<\/button>/.test(noPaths)
             && /Paths appear here once a reply leads to another\./.test(noPaths),
         "pm7a a project with no path shows New path beside the screen's title, above the line saying where paths appear");
       await P.ACTS["paths-new"]();
@@ -555,10 +555,10 @@ async function main(argv) {
     check(typeof S.dismissPair === "function" && handler && offered && app.indexOf("API.dismissPair(") >= 0
           && main.split('answer("studio:pair-not-path"').length === 2,
       "pm5a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Paths", "Paths from the reply: {TITLE}", "the team's copies, not yet a link",
+    const WORDS = ["Next replies", "Paths from the reply: {TITLE}", "the team's copies, not yet a link",
       "Drag from a reply's dot onto another reply to link them.", "onto a reply to link", "Arrow", "The team also copied",
       "link in the catalog", "Link them", "The team: {TIMES}, {P}% of the copies after this reply.",
-      "Walked so far", "Press a reply, or Enter, to walk on; Backspace steps back.", "The first reply opens its panel.",
+      "Path so far", "Press a reply or Enter to continue, or Backspace to go back.", "The first reply opens its panel.",
       "Linked in the draft; the desks have it from the next revision.",
       "Thickness shows how often the team went this way.",
       "Thickness shows how often the team went this way, {FROM} to {TO}.", "Click the reply it should lead to. Esc cancels.",
@@ -580,7 +580,7 @@ async function main(argv) {
     const plMain = fold(pl.node("#main").innerHTML);
     check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Kolejne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
           && /Przebyta droga/.test(plMain) && /<kbd>Backspace<\/kbd> cofa o krok/.test(plMain)
-          && !/Paths from|Next cards|The team also|Drag from|Walked so far|walk on/.test(plMain),
+          && !/Paths from|Next cards|The team also|Drag from|Path so far|walk on/.test(plMain),
       "pm5c the map and its panel turn Polish whole with the screen");
 
     /* THE MAP WRITES AT ONCE, AS THE PAGE'S OTHER WRITERS DO, while a window holds the card: its panel's Next list writes the saved

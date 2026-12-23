@@ -39,6 +39,8 @@
  *   sv23 a scenario, category, variable or reply just made is brought into view in its list and selected there
  *   sv24 at 1440 by 900 a reply's window is tall enough for its note, and a variable in its text, or in a new reply's, stands marked
  *   sv25 a catalog with no scenario says so in the middle of the page, with its mark and New scenario
+ *   sv26 a category or a variable just made at its list's foot stands clear of the round buttons
+ *   sv27 with motion on, a scenario just made stands clear of the bar that rose for it
  *
  * SV_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
  */
@@ -59,7 +61,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["sv1", "sv2", "sv3", "sv4", "sv5", "sv6", "sv7", "sv8", "sv9", "sv10", "sv11", "sv12", "sv13", "sv14", "sv15", "sv16", "sv17", "sv18", "sv19", "sv20", "sv21", "sv22", "sv23", "sv24", "sv25"];
+const LEGS = ["sv1", "sv2", "sv3", "sv4", "sv5", "sv6", "sv7", "sv8", "sv9", "sv10", "sv11", "sv12", "sv13", "sv14", "sv15", "sv16", "sv17", "sv18", "sv19", "sv20", "sv21", "sv22", "sv23", "sv24", "sv25", "sv26", "sv27"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -249,7 +251,7 @@ try {
     const was = C.bytes();
     await page.menu(C.T.tide, "Delete");
     f.off = C.on("one") === "" && C.on("two") === "berth" && C.order() === "berth,fee,storm";
-    seen.undo = await page.text("#undo"); f.said = /Deleted “Tide times” and took it off 2 replies\./.test(seen.undo);
+    seen.undo = await page.text("#undo"); f.said = /Deleted “Tide times”\. Replies no longer linked to it:[\s ]2\./.test(seen.undo);
     await pressUndo(page); f.back = same(was, C.bytes()) && (await page.ids()).length === 4;
     await page.menu(C.T.storm, "Delete");
     seen.kept = await page.text("#main .rw-refused .dashed");
@@ -530,7 +532,7 @@ try {
         invalid: i.getAttribute("aria-invalid"), section: (w.querySelector(".edp-s.on, .edp-s[aria-selected=true], .edp-s") || {}).textContent, bubble: !!w.querySelector(".bub") }; }, T, field);
     await act(page, "tag-new"); await page.tap(T + ' [data-act="tw-create"]');
     seen.scenario = await told('input[data-tw="topic"][data-l="en"]'); const s = seen.scenario;
-    f.scenario = s.line === "Fill in the nominative or the instrumental." && s.under && s.hand && s.invalid === "true" && /Something is missing/.test(s.section) && !s.bubble;
+    f.scenario = s.line === "Fill in the name or the wording for a sentence." && s.under && s.hand && s.invalid === "true" && /Something is missing/.test(s.section) && !s.bubble;
     await put(page, T + ' input[data-tw="topic"][data-l="en"]', "a late ferry");
     seen.typed = await page.evaluate((q) => ({ lines: document.querySelectorAll(q + " .edp-missing").length, miss: document.querySelectorAll(q + " .edp-miss").length }), T);
     f.gone = seen.typed.lines === 0 && seen.typed.miss === 0;
@@ -582,6 +584,40 @@ try {
     f.form = !!e && e.mark && e.middle && e.title === "No scenarios yet" && e.act === "New scenario";
     await page.tap('#main .reg .rc-empty [data-act="tag-new"]');
     f.opens = await page.evaluate(() => !!document.querySelector('.edw[data-wk]:not([hidden]) input[data-tw="topic"]'));
+  });
+  /* where a row stands: inside its pane, above the bar and above the round buttons, once every motion has ended */
+  const stands = (page, sel) => page.evaluate(async (q) => {
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+    const r = document.querySelector(q).getBoundingClientRect(), pane = document.querySelector("#main .rc-pane").getBoundingClientRect(), bar = document.querySelector("#bulk");
+    const discs = Array.from(document.querySelectorAll(".discs .disc")).filter((d) => getComputedStyle(d).visibility !== "hidden" && d.getBoundingClientRect().height > 0);
+    return { top: Math.round(r.top), foot: Math.round(r.bottom), pane: [Math.round(pane.top), Math.round(pane.bottom)], bar: bar.hidden ? null : Math.round(bar.getBoundingClientRect().top),
+      discs: discs.length ? Math.round(Math.min(...discs.map((d) => d.getBoundingClientRect().top))) : null };
+  }, sel);
+  const inPane = (v) => v.top >= v.pane[0] - 1 && v.foot <= v.pane[1] + 1;
+  const madeTag = (kind, said) => C.draft().tags.find((t) => t.kind === kind && ((t.topic || t.label || {}).en) === said).id;
+  await leg("sv26", "a category or a variable just made at its list's foot stands clear of the round buttons", "cards", async (page, f, seen) => {
+    const T = ".edw[data-wk]:not([hidden])";
+    for (let i = 0; i < 40; i++) await S.addCard(C.dir, C.shelf, "Filler " + i, "Words.");
+    await S.saveVariables(C.dir, { list: Array.from({ length: 40 }, (_, i) => ({ name: "FILLER_" + i, about: "Filler " + i, rules: [{ when: [], write: { en: "x" } }] })) });
+    await readAgain(page);
+    await act(page, "tag-new"); await put(page, T + ' input[data-tw="text"][data-l="en"]', "Zulu"); await page.tap(T + ' [data-act="tw-create"]');
+    seen.category = await stands(page, '#main .reg tr.cat[data-id="' + madeTag("shelf", "Zulu") + '"]');
+    await page.go("variables"); await page.tap('#main [data-act="vr-new"]');
+    await put(page, W() + ' [data-vr="about"]', "zebra crossing words"); await put(page, W() + ' [data-vr="write"]', "stripes"); await page.tap(W() + ' [data-act="ve-save"]');
+    seen.variable = await stands(page, rowOf("ZEBRA_CROSSING_WORDS"));
+    for (const k of ["category", "variable"]) f[k] = seen[k].discs !== null && inPane(seen[k]) && seen[k].foot <= seen[k].discs + 1;
+  });
+  await leg("sv27", "with motion on, a scenario just made stands clear of the bar that rose for it", "intents", async (page, f, seen) => {
+    const T = ".edw[data-wk]:not([hidden])";
+    for (let i = 0; i < 40; i++) await S.addTag(C.dir, "request", { en: "crossing " + i });
+    await readAgain(page);
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    await act(page, "tag-new"); await put(page, T + ' input[data-tw="topic"][data-l="en"]', "the last ferry"); await page.tap(T + ' [data-act="tw-create"]');
+    seen.row = await stands(page, rowOf(madeTag("request", "the last ferry")));
+    f.bar = seen.row.bar !== null;
+    f.clear = inPane(seen.row) && seen.row.foot <= seen.row.bar + 1;
+    /* brought into view under the bar as it stands, not as it was while it rose: the list's whole foot room is left below */
+    f.after = seen.row.pane[1] - seen.row.foot >= 71;
   });
 } finally {
   await browser.close(); server.close();

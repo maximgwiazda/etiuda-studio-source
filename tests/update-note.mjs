@@ -444,7 +444,7 @@ async function pageLegs(ck) {
   const newest = pageWith({ running: "0.1.0", about: "newest", offer: null }), unchecked = pageWith({ running: "0.1.0", about: "unchecked", offer: null });
   ck(newest.home.node("#main").innerHTML.indexOf("up-strip") < 0 && text(newest.P.menuHtml()).indexOf("available") < 0
     && /This is the newest version\./.test(aboutOf(newest))
-    && /Whether a newer version exists could not be checked just now\. This one works as it is\./.test(aboutOf(unchecked)),
+    && /Whether a newer version exists could not be checked just now\./.test(aboutOf(unchecked)),
     "un13f no offer: no strip, no row, and About says the newest, or that it could not check");
   const none = pageWith(null, "en", true);
   const dlg = aboutOf(none);

@@ -2302,6 +2302,7 @@ function resetStudioUserData(userDataDir) {
       /* Where the signing key's backup copy is, a date and a folder and no key, so the row and the disc still find it. */
       const kb = storeToRewrite.keyBackup;
       if (kb && typeof kb === "object" && !Array.isArray(kb) && typeof kb.keyId === "string") kept.keyBackup = kb;
+      if (storeToRewrite.folderFound === true) kept.folderFound = true; /* so a catalogs folder gone since is still said to be missing */
       const storeFile = path.join(ud, "studio.json");
       Saved.writeSaved(storeFile, kept, (f, t) => fs.writeFileSync(f, t, "utf8"), app.getVersion() || Saved.studioVersion());
     } catch {
@@ -2637,43 +2638,44 @@ answer("studio:shortcuts", async (e, raw) => guard(async () => {
    The page sends what its editors hold after each pause in the typing and as each one closes (studio:editors-kept), so Windows ending, or
    Studio ended, loses none of it. A write asks the rename few times: it runs while a person types, and the next pause tries again. */
 const typingKept = Typing.typingKept({ dir: () => app.getPath("userData"), write: (at, text) => writeWhole(at, text, { mode: OWNER_ONLY, tries: 3 }) });
-answer("studio:editors-kept", async (e, open) => ok({ kept: Array.isArray(open) && typingKept.put(open) }));
+/* A WAITING IMPORT OF A TABLE NAMES ITS FILE: written only where a pick of this run answered it, and picked again when it is
+   handed back, so the page can never name a file of its own to be read. */
+const keptPicks = (list) => list.map((x) => (x && x.im && x.im.file && !chosen.every("import", x.im.file)
+  ? Object.assign({}, x, { im: Object.assign({}, x.im, { file: "" }) }) : x)); /* plant:kept-pick */
+const pickedAgain = (list) => {
+  (list || []).forEach((x) => { if (x.im && typeof x.im.file === "string" && x.im.file) chosen.keep("import", x.im.file); });
+  return list;
+};
+answer("studio:editors-kept", async (e, open) => ok({ kept: Array.isArray(open) && typingKept.put(keptPicks(open)) }));
 /* What is kept for the person whose work this is, handed to their page at each start and kept until the page says what it gave back
    (studio:editors-aside), so a reload or a quit before then loses none of it. While the work here is nobody's to use, it is not handed. */
 async function editorsAsideTaken() {
   typingKept.pageStarts();
-  return (await worksNow()) ? typingKept.handed() : null;
+  return (await worksNow()) ? pickedAgain(typingKept.handed()) : null;
 }
 /* What the page could not give back of the typing it was handed (ui/app.js editorsBack), by its places in the list handed, kept for a later
    start; and what its editors hold now, those given back among it, in the same write. */
-answer("studio:editors-aside", async (e, due, open) => ok({ kept: Array.isArray(due) ? typingKept.given(due, Array.isArray(open) ? open : []) : null }));
+answer("studio:editors-aside", async (e, due, open) => ok({ kept: Array.isArray(due) ? typingKept.given(due, Array.isArray(open) ? keptPicks(open) : []) : null }));
 async function tabsNow() {
   if (!(await worksNow())) return { open: [], away: [], on: "" }; /* plant:s1b-host */
   try { return await thread.call("openTabs", confinedTabs(readStore().tabs || null)); }
   catch { return { open: [], away: [], on: "" }; }
 }
 
-/* THE SAMPLE CATALOG, ONCE. The first list a Studio answers lands the pinned engine's sample catalog into an empty catalogs
-   folder as an ordinary catalog (src/studio.mjs seedSample), and `sampleSeeded` in the store is kept once it has landed, or once the
-   folder is found to hold something already (a Studio past its first start), or the person chose their own folder, so a copy the
-   person removed is never made again; a landing that failed is not kept, and the next look tries again. A harness's own folder
-   (STUDIO_PROJECTS) is left alone unless STUDIO_TEST_SEED says to try, so the legs that count a fresh folder's catalogs still see none. */
-async function seedSampleOnce() {
-  const was = readStore();
-  if (was.sampleSeeded) return; /* plant:seed-flag */
-  const keep = () => { const s = readStore(); s.sampleSeeded = true; writeStore(s); };
-  /* A FOLDER THE PERSON CHOSE IS NEVER SEEDED: only Studio's own, the default under Documents, which the store names no other for. */
-  if (typeof was.root === "string" && was.root) { keep(); return; } /* plant:seed-chosen */
-  if (testOnly("STUDIO_PROJECTS") && !testOnly("STUDIO_TEST_SEED")) return;
-  let r = null;
-  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang(), { account: catalogMark() }); } catch { return; } /* not landed, so not kept: the next look tries again */
-  if (r && (r.seeded || r.why === "not-empty")) keep(); /* landed, or already past its first start: either way never again */
+/* THE CATALOGS FOLDER, ONCE FOUND, IS MISSED WHEN IT GOES: before that, Studio's own is only not made yet. Noted by a list that finds
+   it and by each act that makes it. */
+function noteFolder() {
+  if (readStore().folderFound || !fs.existsSync(projectsRoot())) return;
+  const s = readStore(); s.folderFound = true; writeStore(s); /* plant:folder-found */
 }
-
 answer("studio:projects", async () => guard(async () => {
   holdCheck(projectsRoot(), true);
-  await seedSampleOnce();
-  return thread.call("listProjects", projectsRoot(), listOpts());
+  const listed = await thread.call("listProjects", projectsRoot(), listOpts());
+  noteFolder();
+  /* Studio's own folder, never yet found, has not gone missing: the first catalog makes it. */
+  const s = readStore();
+  if (listed && listed.made === false && !s.root && !s.folderFound && !testOnly("STUDIO_PROJECTS")) delete listed.made;
+  return listed;
 }));
 
 answer("studio:teams", async () => guard(async () => {
@@ -2815,8 +2817,10 @@ answer("studio:new", async (e, name, langs, opts) => guard(async () => {
     ? langs.map(l => ({ code: String((l && l.code) || ""), label: String((l && l.label) || "") }))
     : null;
   holdCheck(projectsRoot());
-  return thread.call("newProject", projectsRoot(), String(name || ""), want,
+  const made = await thread.call("newProject", projectsRoot(), String(name || ""), want,
     { numbered: !!(opts && opts.numbered === true) });
+  noteFolder();
+  return made;
 }));
 
 /* THE FOLDER A NEW CATALOG WOULD BE MADE IN, asked of the verb the making itself uses and nothing written: the New catalog page
@@ -2829,7 +2833,9 @@ answer("studio:new-folder", async (e, name) => guard(async () => {
    catalog with its id stands in it, and never over a folder that does. */
 answer("studio:practice-add", async () => guard(async () => {
   holdCheck(projectsRoot());
-  return thread.call("addSample", projectsRoot(), recoveryLang(), { list: listOpts() });
+  const added = await thread.call("addSample", projectsRoot(), recoveryLang(), { list: listOpts() });
+  noteFolder();
+  return added;
 }));
 
 /* A FOLDER IS REMOVED ONLY DIRECTLY UNDER THE PROJECTS ROOT, where "+" makes one, and only by the verb's exact test.
@@ -2900,12 +2906,14 @@ answer("studio:bring-pick", async (e, title, all) => guard(async () => {
 }));
 
 /* A FILE DROPPED ON THE WINDOW COUNTS AS THE IMPORT'S PICK (board 862): the preload read its path off
-   the File the drop carried, so it is a file the person chose; anything but an existing file is none. */
-answer("studio:import-dropped", async (e, file) => guard(async () => {
+   the File the drop carried, so it is a file the person chose; anything but an existing file is none. With `sort`, a catalog file is
+   kept for the upgrade's door instead, and the answer says which, as studio:bring-pick's does. */
+answer("studio:import-dropped", async (e, file, sort) => guard(async () => {
   const at = String(file || "");
   let isFile = false;
   try { isFile = path.isAbsolute(at) && fs.statSync(at).isFile(); } catch { isFile = false; }
-  return { file: isFile ? chosen.keep("import", at) : null };
+  const kind = isFile && sort === true ? (await thread.call("bringKind", at)).kind : "";
+  return Object.assign({ file: isFile ? chosen.keep(kind === "catalog" ? "v1" : "import", at) : null }, kind ? { kind } : {});
 }));
 
 /* A PASTE IS THE IMPORT'S PICK (board 956). The page hands its text and where the replies begin in it, with the name of the text file
@@ -2927,8 +2935,10 @@ answer("studio:import-read", async (e, file, choices, into) => !chosen.every("im
 answer("studio:import-send", async (e, file, choices, into, fingerprint, ids, name) => !chosen.every("import", file)
   ? unchosen("studio:import-send", file) : guard(async () => {
   holdCheck(projectsRoot());
-  return thread.call("importSend", projectsRoot(), String(file || ""), choices && typeof choices === "object" ? choices : {},
+  const sent = await thread.call("importSend", projectsRoot(), String(file || ""), choices && typeof choices === "object" ? choices : {},
     importInto(into), String(fingerprint || ""), Array.isArray(ids) ? ids.map(String) : null, String(name || ""));
+  noteFolder();
+  return sent;
 }));
 answer("studio:import-unsend", async (e, dir, file) => guard(async () => {
   const home = projectDir(dir);
@@ -4323,14 +4333,14 @@ async function offerOver(id) {
   return !!a && (a.ok === true || a.reason === "offer");
 }
 const OFFER_SAID = {
-  unreached: "Etiuda's servers did not answer, so Studio does not know whether this was done. The page shows it once they answer again.",
+  unreached: "Etiuda's servers did not answer, so Studio does not know whether this was done. This page shows it once they answer again.",
   "no-seat": "This account can no longer do this on the licence. Nothing was changed.",
   team: "That team cannot be offered a catalog just now: it has no leader, or it is changing leaders. Nothing was changed.",
-  offered: "Another author's catalog of the same id is on that team, or is offered to it. Nothing was changed.",
+  offered: "This catalog is already on that team, or offered to it, from another author. Nothing was changed.",
   offer: "That offer is no longer open. Nothing was changed.",
   invite: "This invitation is no longer open. The leader who sent it can send a new one.",
   own: "This Studio already publishes that catalog to the team, so there is nothing to accept. Nothing was changed.",
-  gone: "The revision to go back to does not open on this computer, so nothing was changed. Stop the author on the computer that accepted the catalog.",
+  gone: "The revision to go back to does not open on this computer, so nothing was changed. Stop the catalog on the computer where it was accepted.",
   below: "This team has had a later revision under your signature, so this one cannot take its place. Put the later one back instead.",
   key: "The signing key does not open on this computer, so nothing was changed.",
 };
@@ -4339,7 +4349,7 @@ async function offerRefused(a) {
   throw Object.assign((await refusal()).refuse(OFFER_SAID[why] || (why === "fault" ? LICENCE_SAID.unavailable : LICENCE_SAID[why]) || LICENCE_SAID.refused), { offer: why }); /* plant:au-offer-refused */
 }
 async function offerCall(act, waits) {
-  await signInWaits(waits || "Offering a catalog to a team waits for sign-in.");
+  await signInWaits(waits || "Sign in to offer a catalog to a team.");
   const open = await leadOpen();
   if (!open) await offerRefused({ reason: "key" });
   const a = await act(await licenceClient(), open);
@@ -6158,7 +6168,7 @@ function ownPersonNow() {
 }
 /* THE SENTENCE A STUDIO THAT DOES NOT WORK ANSWERS A CLOSED CHANNEL WITH, marked as a stop so the page can show the door (the
    words are the copywriter's to settle; the page reads the mark, not the sentence). */
-const STOPPED_SAID = "Studio works once you are signed in under a trial or a licence, so nothing was done.";
+const STOPPED_SAID = "Studio works after signing in with a trial or a licence, so nothing was done.";
 async function stoppedAnswer() {
   const stopped = (await refusal()).refuse(STOPPED_SAID);
   stopped.said.why = "stopped";
@@ -6828,7 +6838,7 @@ async function editorsAsideKept() {
   if (!w || (typeof w.isDestroyed === "function" && w.isDestroyed())) return true;
   const list = await askPage(w, "aside", HIDE_WAIT_MS);
   if (!Array.isArray(list)) return !editorsUnsaved(); /* plant:sw-aside-holds */
-  return typingKept.put(list) || !list.length; /* plant:sw-aside-kept */
+  return typingKept.put(keptPicks(list)) || !list.length; /* plant:sw-aside-kept */
 }
 async function switchGoes(letGo) {
   const mine = accountSwitch, held = () => accountSwitch !== mine || windowAway(); /* plant:sw-held */
@@ -10012,6 +10022,7 @@ answer("studio:v1-land", async (e, file, name) => !chosen.took("v1", file)
   ? unchosen("studio:v1-land", file) : guard(async () => {
   holdCheck(projectsRoot());
   const landed = await thread.call("upgradeLand", projectsRoot(), String(file || ""), String(name || ""));
+  noteFolder();
   /* A move's newer hand-up landed as a separate catalog: its line goes, and the kept file with it, so it is not added twice. */
   const at = path.resolve(String(file || ""));
   if (path.dirname(path.dirname(at)) === await moveKeptAt("")) { const move = path.basename(path.dirname(at)); await moveNewerGone(move); await moveKeptDrop(move); } /* plant:mv-shell-landed */

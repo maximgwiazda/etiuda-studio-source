@@ -418,7 +418,7 @@ async function main() {
   check(/aria-label="Kształt treści"/.test(p0) && rowLabel(p0) === "Układ" && />Jeden tekst</.test(p0) && />Warianty</.test(p0) && />Kroki</.test(p0)
         && label(p1) === "Pierwszy krok" && label(p2) === "Pierwszy wariant"
         // MOVED (wording): && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linijka podzieliłaby/.test(p2)
-        && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linia podzieliłaby/.test(p2)
+        && /Wysyłane po kolei/.test(p1) && /Konsultant wybiera/.test(p2) && /Pusta linia podzieliłaby/.test(p2)
         && ![p0, p1, p2].some((x) => english.test(x)),
     "ns10 a Polish Studio's cover says the row's label, the shape, the first reply's name, the shape's line and the blank-line"
     + " note in Polish: " + JSON.stringify([rowLabel(p0), label(p1), label(p2)]));
@@ -492,7 +492,7 @@ async function main() {
   hn.doc.heard.filter((v) => v.type === "input").forEach((v) => v.fn({ target: box }));
   PN.paint();
   check(calls.length === 0 && /id="newCardCatName"[^>]*aria-invalid="true"[^>]*aria-describedby="ncCatMiss"/.test(none)
-        && /<div class="edp-missing" role="alert" id="ncCatMiss">Name the first category</.test(none)
+        && /<div class="edp-missing" role="alert" id="ncCatMiss">The first category needs a name.</.test(none)
         && !(left.cards || []).length && !(left.tags || []).some((t) => t.kind === "shelf")
         && !/ncCatMiss/.test(hn.node("#edw-card").innerHTML),
     "ns15 Create with the first category unnamed makes nothing and says why under its box, until the box is typed into");

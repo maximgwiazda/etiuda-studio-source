@@ -30,7 +30,9 @@
  *   ip34        a document saved by Word: its columns named, those read as one said, a reply in another language marked
  *   ip41        a column whose replies come in two languages is called the text, with no language
  *   ip42        rows that name no category are not counted as one in "in N categories"
- *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English) */
+ *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English)
+ *   ip44 to ip53  an import with no catalog: opened from the question, by paste or a dropped file; Cancel, a used name, a disk
+ *               that refuses and an opening that fails leave nothing; kept like other typing; Save makes the catalog whole */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,7 +47,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 42;
+const EXPECTED = 52;
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -322,7 +324,7 @@ async function main(argv) {
   await read();
   act("im-send");
   await until(() => !!(St.undo && St.undo.sent));
-  check(/Replies rejected before:\s2\./.test(refused) && stayed && /^Sent to Review:\s1\. Rejected before:\s2/.test((St.undo || {}).said || ""),
+  check(/Already rejected:\s2\./.test(refused) && stayed && /^Sent to Review:\s1\. Already rejected:\s2/.test((St.undo || {}).said || ""),
     "ip19 rejected before: nothing is sent and the page stays; with one new reply the two are said: " + JSON.stringify([refused, stayed, (St.undo || {}).said]));
 
   /* ---- a category lost while the replies wait ------------------------------------------------------------------- */
@@ -373,7 +375,7 @@ async function main(argv) {
   act("import");
   act("im-pick");
   await until(() => im() && !im().going && !!im().bad);
-  check(/autumn\.doc could not be read\. This file is an old \.doc document.*save a copy as \.docx without a password, and import that\./.test(text(main())),
+  check(/autumn\.doc could not be read\. It is an old \.doc document.*save it as \.docx without a password, and import that copy\./.test(text(main())),
     "ip24 an old .doc is refused on the page in a sentence of its own, saying what to do: " + text(main()).slice(0, 200));
   act("im-cancel");
   P.__get("window.STUDIO_T.set")("pl");
@@ -509,7 +511,7 @@ async function main(argv) {
   await read();
   const sample = text(main()), shown = text(list());
   check(/9 new replies/.test(sample) && /Text under headings/.test(sample) && /Upper headings/.test(sample)
-    && /Read as one column, as no row fills more than one of them: Text under headings and .{1,8}English/.test(sample)
+    && /Read as one column, because no row fills more than one of them: Text under headings and .{1,8}English/.test(sample)
     && /Zwrot pieniędzy Polish /.test(shown) && !/Changing a bulb (English|Polish)/.test(shown),
     "ip34 columns named, those read as one said, the Polish reply marked: " + JSON.stringify([sample.slice(0, 600), shown.slice(0, 700)]));
   const chosenOf = (h) => ((new RegExp('data-h="' + h + '"[^>]*>(?:(?!</select>).)*? selected>([^<]*)<').exec(main()) || [])[1]);
@@ -580,7 +582,7 @@ async function main(argv) {
   await pick(boatFile); backs.push(Object.keys(im().doc.hand).length);
   check(backs.join() === "1,1,1", "ip39 after a restart the pasted text and both marked files have their marks, a table being on show: " + JSON.stringify(backs));
 
-  const CHANGED = /This file has changed, so its marks begin anew\./;
+  const CHANGED = /The file has changed and was read again\. Anything typed or marked here was removed\./;
   const before4 = CHANGED.test(text(main()));
   await pick(pierFile);
   fs.writeFileSync(boatFile, "Boat\nThe boat leaves at eleven.\n\nDeck\nThe deck is open.\n");
@@ -602,10 +604,152 @@ async function main(argv) {
   const counted = text(main()).replace(/\u00a0/g, " ");
   check(/3 new replies from three\.csv ?, in 2 categories\./.test(counted), "ip42 rows that name no category are not counted as one: " + counted.slice(0, 200));
 
+  await beforeACatalog();
+
   process.stdout.write("\nimport-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) { process.stderr.write("import-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n"); failed++; }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "import-page");
   process.exit(failed ? 1 : 0);
+}
+
+/* ---- before there is a catalog --------------------------------------------------------------------------------------- */
+async function beforeACatalog() {
+  const root = path.join(SCRATCH, "bare-projects"), work = path.join(SCRATCH, "bare-work");
+  const rows = path.join(SCRATCH, "rota_list-autumn.csv");
+  fs.writeFileSync(rows, csvOf([["Title", "Category", "Text"], ["Gangway", "Boarding", "The gangway opens at nine."],
+    ["Ramp", "Vehicles", "The ramp takes cars only."]]));
+  const asked = [];
+  let dropped = rows;
+  const api = {
+    projects: async () => wire(S.listProjects(root)),
+    newFolder: async (name) => wire(S.catalogFolder(root, name)),
+    open: (d) => wire(S.openProject(d)),
+    importRead: (file, ch, into) => wire(S.importRead(root, file, ch, into)),
+    importSend: (file, ch, into, fp, ids, name) => wire(S.importSend(root, file, ch, into, fp, ids, name)),
+    importPaste: (words, cut, name, old) => wire(S.writeCut(words, cut, name, work, old)),
+    importPick: async () => { asked.push("import"); return { error: null, file: rows }; },
+    bringPick: async () => { asked.push("bring"); return { error: null, file: null, kind: "" }; },
+    importDropped: async () => ({ error: null, file: dropped }),
+    proposals: async () => ({ error: "stand-in" }),
+  };
+  const home = loadPage({ api, uiLang: "en" });
+  const P = home.page, St = P.S;
+  P.S.host = { tour: { offered: true }, langs: S.builtLangs() };
+  Object.assign(St, { screen: "projects", home: "overview", projects: [], root, rootMissing: true });
+  P.paint();
+  const main = () => P.__get('document.querySelector("#main")').innerHTML;
+  const im = () => P.__get('S.imps[""]');
+  const read = () => until(() => im() && im().R && !im().pending && !im().reading && !im().busy && !im().going);
+  const hear = (type, e) => home.doc.heard.filter((h) => h.type === type).forEach((h) => h.fn(Object.assign({ preventDefault() {} }, e)));
+  const target = () => ({ closest: () => null, getAttribute: () => null });
+  const paste = (words) => hear("paste", { target: target(), clipboardData: { getData: (k) => (k === "text/plain" ? words : "") } });
+  const drop = () => hear("drop", { target: target(), dataTransfer: { types: ["Files"], files: [{ name: path.basename(dropped) }] } });
+  const typeName = (value) => hear("input", { target: Object.assign(target(), { id: "imName", value }) });
+  const nothing = () => !fs.existsSync(root);
+  const made = () => (fs.existsSync(root) ? fs.readdirSync(root).sort() : []);
+
+  await P.ACTS.bring();
+  const page = main();
+  check(St.home === "import" && !asked.length && /id="imName" value="Team replies"/.test(page) && /Catalog name/.test(page)
+    && /before anything is saved\./.test(page) && nothing(),
+    "ip44 the first answer opens the Import page with no dialog, the new catalog's name field, and nothing on disk: " + JSON.stringify([St.home, asked]));
+
+  P.ACTS["im-cancel"]();
+  paste("Parking\nParking is free for two hours.\n\nSeats\nSeats can be chosen at booking.\n");
+  await read();
+  const before = !!im() && im().text.length > 0 && im().R.replies.length;
+  P.ACTS["im-cancel"]();
+  const cancelled = !im() && St.home === "overview" && nothing();
+  paste("Parking\nParking is free for two hours.\n");
+  await read();
+  check(before === 2 && cancelled && St.home === "import" && /Parking is free/.test(im().text) && nothing(),
+    "ip45 a paste on the question starts the import with it, and Cancel leaves the disk and the lists as they were: " + JSON.stringify([before, cancelled]));
+  P.ACTS["im-cancel"]();
+
+  St.home = "overview"; P.paint();
+  drop();
+  await read();
+  check(St.home === "import" && !!im() && im().base === "rota_list-autumn.csv" && im().name === "Rota list autumn" && im().R.replies.length === 2 && nothing(),
+    "ip46 a file dropped on the question starts its import, the catalog named from the file's name: " + JSON.stringify(im() && [im().base, im().name]));
+
+  /* ---- a name already used ------------------------------------------------------------------------------------ */
+  fs.mkdirSync(path.join(root, "Rota list autumn"), { recursive: true });
+  P.ACTS["im-cancel"]();
+  St.home = "overview"; P.paint();
+  drop();
+  await read();
+  const proposed = im().name;
+  typeName("Rota list autumn");
+  await P.ACTS["im-send"]();
+  await until(() => im() && !im().busy && !!im().err);
+  check(proposed === "Rota list autumn 2" && /there is already a folder at/i.test(im().err) && made().join() === "Rota list autumn"
+    && !fs.readdirSync(path.join(root, "Rota list autumn")).length && im().R.replies.length === 2,
+    "ip47 a used name is numbered when proposed, and typed it is refused at Save, nothing made and the replies still on the page: "
+    + JSON.stringify([proposed, im() && im().err, made()]));
+  fs.rmSync(root, { recursive: true, force: true });
+
+  /* ---- a disk that refuses, and an open that fails ------------------------------------------------------------ */
+  const full = () => Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  const real = { write: fs.writeFileSync, open: fs.openSync, read: fs.readFileSync };
+  let hit = 0;
+  const half = (p) => /[\\/]\.importing-[^\\/]+[\\/].*project\.json/.test(String(p));
+  fs.writeFileSync = (p, ...a) => { if (half(p)) { hit++; throw full(); } return real.write(p, ...a); };
+  fs.openSync = (p, ...a) => { if (half(p)) { hit++; throw full(); } return real.open(p, ...a); };
+  try { await P.ACTS["im-send"](); await until(() => im() && !im().busy && !!im().err); }
+  finally { fs.writeFileSync = real.write; fs.openSync = real.open; }
+  const refused = !!im() && !!im().err && im().R.replies.length === 2;
+  check(hit > 0 && refused && nothing(), "ip48 a disk that refuses half way leaves nothing, not the catalogs folder it had to make, and the replies stay on the page: "
+    + JSON.stringify([hit, made()]));
+
+  const final = path.join(root, String(im().name));
+  let shut = 0;
+  const busy = (read) => (p, ...a) => { if (String(p).startsWith(final + path.sep)) { shut++; throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY", path: String(p) }); } return read(p, ...a); };
+  fs.readFileSync = busy(real.read);
+  fs.openSync = busy(real.open);
+  try { await P.ACTS["im-send"](); await until(() => !im() || (!im().busy && !!im().err)); }
+  finally { fs.readFileSync = real.read; fs.openSync = real.open; }
+  check(shut > 0 && !!im() && !!im().err && nothing(), "ip49 a catalog made whose opening then fails goes again, so none is left behind: " + JSON.stringify([shut, made()]));
+
+  /* ---- an unsaved import is work ------------------------------------------------------------------------------ */
+  typeName("Harbour rota");
+  const kept = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
+  P.__set("edCloseFrom", "signout");
+  const ask = P.__get("studioCloseCoverHtml()");
+  P.__get("imForget")("");
+  if (kept) P.__get("imGiveBack")(kept);
+  St.home = "import"; P.paint();
+  await read();
+  check(!!kept && kept.im.file === rows && /An import waiting on the Import page will be lost\./.test(ask) && !!im() && im().name === "Harbour rota"
+    && im().R.replies.length === 2,
+    "ip50 an import of a table with no catalog is kept and given back with its name, and Sign out says it would be lost: "
+    + JSON.stringify([kept && [kept.im.file, kept.im.name], im() && im().name]));
+
+  const enter = () => hear("keydown", { key: "Enter", target: Object.assign(target(), { id: "imName" }) });
+  enter();
+  await until(() => !im());
+  const list = S.listProjects(root).projects;
+  const open = list.length === 1 ? await S.openProject(list[0].dir) : null;
+  check(!!open && list[0].name === "Harbour rota" && path.basename(list[0].dir) === "Harbour rota" && open.counts.cards === 2 && St.screen === "project"
+    && made().join() === "Harbour rota",
+    "ip51 Enter in the name makes the catalog with every reply, under the name typed, and opens it: " + JSON.stringify(list.map((p) => [p.name, p.counts])));
+
+  /* English replies read in a Polish Studio: the category they have not got is said in the page's language. */
+  const pl = loadPage({ api, uiLang: "pl" });
+  pl.page.S.host = { tour: { offered: true }, langs: S.builtLangs() };
+  Object.assign(pl.page.S, { screen: "projects", home: "overview", projects: [], root: path.join(SCRATCH, "bare-polish"), rootMissing: true });
+  pl.page.paint();
+  pl.doc.heard.filter((h) => h.type === "paste").forEach((h) => h.fn({ preventDefault() {}, target: target(), clipboardData: { getData: () => "Parking\nParking is free for two hours.\n" } }));
+  const got = () => pl.page.__get('S.imps[""]');
+  await until(() => got() && got().R && !got().pending && !got().reading && !got().busy);
+  pl.page.paint();
+  const shown = text(pl.node("#imVl").innerHTML).replace(/\u00a0/g, " ");
+  check(got().R.replies.length === 1 && /Bez kategorii/.test(shown) && !/No category/.test(shown),
+    "ip52 in Polish a reply with no category of its own is said to be \"Bez kategorii\", whatever language the reply is in: " + shown.slice(0, 160));
+  const marked = () => (/<a class="ra on"[^>]*data-act="bring"/.test(pl.node("#rail").innerHTML) ? "bring" : /class="ra on"/.test(pl.node("#rail").innerHTML) ? "other" : "");
+  const during = marked();
+  pl.page.ACTS["im-cancel"]();
+  check(during === "bring" && marked() === "", "ip53 the left panel marks Import replies… while the import with no catalog is open, and no longer after Cancel: "
+    + JSON.stringify([during, marked()]));
 }
 
 main(process.argv.slice(2)).catch((e) => {

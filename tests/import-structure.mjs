@@ -110,6 +110,8 @@ async function main() {
   pg.page.paint();
   const chrome = pg.node("#chrome").innerHTML;
   const pRail = pg.node("#rail").innerHTML;
+  /* a Studio that has a catalog: with none, Import replies opens the Import page, which picks for itself */
+  pg.page.S.projects = [{ dir: path.join(LAB, "held"), name: "held", counts: { cards: 1 }, rev: 0 }];
   asked.push({ file: v1At, kind: "catalog" }, { file: sheet, kind: "import" });
   await pg.page.ACTS.bring();
   const toUpgrade = pg.page.S.cover === "upgrade";

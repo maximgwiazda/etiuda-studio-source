@@ -170,7 +170,7 @@ async function main(argv) {
   await leg("dq1f where that file lacks replies, its proposal says once that they are not shown; a file with a base here, and one"
     + " lacking none, say nothing", async () => {
     const zeros = { id: projectId, rev: 4, sha: "sha256:" + "0".repeat(64) };
-    const note = "Made from a revision that is not on this computer, so what is missing from it is not shown.";
+    const note = "This file was made from a revision that is not on this computer, so anything it leaves out is not shown.";
     const said = async (opts, ext) => {
       const at = place(SHARE, deskFile(ala, rev4, opts), path.relative(SHARE, fileOf(ala)) + ext);
       const o = await S.openProposal(dir, at);

@@ -311,24 +311,24 @@ async function main(argv) {
     + J({ g15en: g15en.exSaid, g9pl: g9pl.exSaid, g9PL: g9PL.exSaid }));
 
   /* tb8: the scenario pair */
-  const NO_INS = "A scenario with no instrumental puts its nominative here.", NO_NOM = "A scenario with no nominative puts its instrumental here.";
+  const NO_INS = "A scenario with no wording for a sentence puts its name here.", NO_NOM = "A scenario with no name puts its wording for a sentence here.";
   const ZLINE = "Write a plain z before it in Polish; Etiuda turns it into ze where needed.";
   const i8en = parts(E.html("en", "SCENARIO_INSTRUMENTAL")), i8pl = parts(E.html("pl", "SCENARIO_INSTRUMENTAL"));
   const n8en = parts(E.html("en", "SCENARIO_NOMINATIVE")), n8pl = parts(E.html("pl", "SCENARIO_NOMINATIVE"));
-  check(i8en.what === "The chosen scenario in the instrumental." && i8en.exSaid === "In this catalog, for example:\nhelp with changing your berth"
+  check(i8en.what === "The chosen scenario, worded for a sentence." && i8en.exSaid === "In this catalog, for example:\nhelp with changing your berth"
       && J(i8en.bold) === J(["changing your berth"]) && J(i8en.rules) === J([NO_INS]),
     "tb8 SCENARIO_INSTRUMENTAL in an English box: the first scenario with an instrumental, after help with, and the borrowing alone under the rule: " + J(i8en));
   check(i8pl.exSaid === "In this catalog, for example:\npomoc ze zmianą miejsca cumowania" && J(i8pl.bold) === J(["zmianą miejsca cumowania"])
       && J(i8pl.rules) === J([ZLINE, NO_INS]),
     "tb8b in a Polish box: pomoc ze, agreed by the engine, and the plain z above the borrowing: " + J(i8pl));
-  check(n8en.what === "The chosen scenario in the nominative." && J(n8en.bold) === J(["a lost mooring line"]) && J(n8en.rules) === J([NO_NOM])
+  check(n8en.what === "The chosen scenario's name." && J(n8en.bold) === J(["a lost mooring line"]) && J(n8en.rules) === J([NO_NOM])
       && J(n8pl.bold) === J(["zmiana miejsca cumowania"]) && J(n8pl.rules) === J([NO_NOM]),
     "tb8c SCENARIO_NOMINATIVE: the first scenario with a nominative in the box's language (English, the first; Polish, the second), no frame, no z: "
     + J({ en: n8en, pl: n8pl }));
   const i8PL = parts(PLp.html("pl", "SCENARIO_INSTRUMENTAL")), i8PLen = parts(PLp.html("en", "SCENARIO_INSTRUMENTAL"));
-  check(i8PL.what === "Wybrana sytuacja w" + NB + "narzędniku." && plain(i8PL.ex).startsWith("W" + NB + "tym katalogu na przykład:")
-      && J(i8PL.rules) === J(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez narzędnika wstawi tu swój mianownik."])
-      && J(i8PLen.rules) === J(["Sytuacja bez narzędnika wstawi tu swój mianownik."]),
+  check(i8PL.what === "Wybrana sytuacja, w" + NB + "formie do zdania." && plain(i8PL.ex).startsWith("W" + NB + "tym katalogu na przykład:")
+      && J(i8PL.rules) === J(["Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.", "Sytuacja bez formy do zdania wstawi tu swoją nazwę."])
+      && J(i8PLen.rules) === J(["Sytuacja bez formy do zdania wstawi tu swoją nazwę."]),
     "tb8d on a Polish page the same lines in the table's Polish, the z line on the Polish box and not on the English one: " + J({ pl: i8PL, en: i8PLen }));
 
   /* tb8e: a catalog with no scenario: the designer's own after For example:, framed on an English or Polish box, none in another */
@@ -420,7 +420,7 @@ async function main(argv) {
 
   /* tb10: the bubble's lines come bound on a Polish page, and not on an English one */
   const pagePl = PLp.html("pl", "SCENARIO_INSTRUMENTAL"), pageEn = E.html("pl", "SCENARIO_INSTRUMENTAL");
-  check(/w narzędniku/.test(pagePl) && /pomoc ze /.test(pagePl) && !/ /.test(parts(pageEn).what) && !/ /.test(parts(pageEn).rules.join("")),
+  check(/w formie do zdania/.test(pagePl) && /pomoc ze /.test(pagePl) && !/ /.test(parts(pageEn).what) && !/ /.test(parts(pageEn).rules.join("")),
     "tb10 a Polish page's bubble binds its Polish lines; an English page's English lines are untouched: "
     + J({ pl: parts(pagePl).what, en: parts(pageEn).what }));
 
@@ -431,13 +431,13 @@ async function main(argv) {
   /* tb11: the margin's live note, the main bubble of a reply's box */
   const lnBub = (Q) => { const f = Q.get("mlBubbleHtml"); return f ? String((/<p>([\s\S]*?)<\/p>/.exec(f({ f: { kind: "lang", l: "en", bl: "pl" }, at: 0, all: 1 }, 0)) || [])[1] || "") : ""; };
   const ln11pl = lnBub(PLp), ln11en = lnBub(E);
-  check(/^<b>W\u00a0zakładce /.test(ln11pl) && ln11en.indexOf(NB) < 0 && /In that language, the reply still goes out as it was before this edit\./.test(ln11en),
+  check(/^<b>W\u00a0karcie /.test(ln11pl) && ln11en.indexOf(NB) < 0 && /In that language, the reply still goes out as it was before this edit\./.test(ln11en),
     "tb11 the margin's bubble binds its Polish one-letter words on a Polish page and leaves the English page's as written: " + J({ pl: ln11pl, en: ln11en }));
 
   /* tb12: Studio's one-form note, a scenario with its Polish nominative alone */
   const note = (Q) => { const f = Q.get("tagWinFormNote"), h = Q.get("tagWinNoteHtml"); return f && h ? plain(h(f({ topic: () => "zmiana", text: () => "" }, "pl"), "pl", "")) : ""; };
   const n12pl = note(PLp), n12en = note(E);
-  check(n12pl.indexOf("i" + NB + "po „z”") >= 0 && n12pl.indexOf("w" + NB + "złym") >= 0 && n12en.indexOf(NB) < 0 && /and after (?:"|&quot;)z(?:"|&quot;) it reads/.test(n12en),
+  check(n12pl.indexOf("po „z”") >= 0 && n12pl.indexOf("w" + NB + "złym") >= 0 && n12en.indexOf(NB) < 0 && /it also stands inside sentences/.test(n12en),
     "tb12 the one-form note binds its Polish one-letter words, the English note as written: " + J({ pl: n12pl, en: n12en }));
 
   /* tb13: a question hung as the blue bubble (the cover painter's one point) binds its frame; a cover that is a dialog does not. tb16:

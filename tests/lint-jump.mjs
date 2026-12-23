@@ -90,7 +90,7 @@ const WANT = [
   /* A CATEGORY MISSING ITS POLISH NAME (bug hunt 3, item 18) opens that name. The window shows
      the category's name where the engine wrote its id, so the pattern holds for either. */
   { key: "category-without-polish",
-    says: /^(?:categoriesPl|PL) covers 1 of 2 categories; the rest fall back to EN: (?:t-glemule|Glemule)$/,
+    says: /^No Polish name, so the English one shows: (?:t-glemule|Glemule)\.$/,
     section: "cards", category: "Glemule", id: "t-glemule", focus: { id: "tw-name-pl", l: "pl" } },
   /* STUDIO'S OWN RULE, stricter than the pin's warning (src/placeholders.mjs unknownTokens): the
      tour's old spelling, in the English of one card, opens that body. */
@@ -251,7 +251,7 @@ async function main(argv) {
   /* THE ROW SAYS THE LANGUAGE AND THE CATEGORY BY NAME (bug hunt 3, item 18), where the engine's
      line says its field `categoriesPl` and the tag's id; `why` keeps the engine's line. */
   const catRow = said["category-without-polish"][0];
-  check(catRow.what === "PL covers 1 of 2 categories; the rest fall back to EN: Glemule"
+  check(catRow.what === "No Polish name, so the English one shows: Glemule."
         && /^categoriesPl covers .*: t-glemule$/.test(catRow.why)
         && JSON.stringify(catRow.go) === JSON.stringify({ section: "categories", id: "t-glemule",
           field: "label", lang: "pl" }),
@@ -520,7 +520,7 @@ async function main(argv) {
      her draft, so a change to them is a change here too, made on purpose. The table is still
      read, only to say in a red line what it holds. */
   const SAME_PL = "ten sam tytuł ma odpowiedź {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną odpowiedź";
-  const HEAD_PL = "odpowiedź {N} (\"{TITLE}\"): {WHAT}";
+  const HEAD_PL = "odpowiedź {N} („{TITLE}”): {WHAT}";
   const langWin = {};
   vm.runInNewContext(langText.replace("window.STUDIO_T = {",
     "window.STUDIO_T = { __pl: () => Object.assign({}, PL),"),

@@ -243,7 +243,7 @@ function preflight() {
   const shell = tab(ask("places", [], CHILD_ENV));
   for (const n of Object.keys(H.places))
     if (!P.samePath(shell[n], H.places[n])) said.push("Windows puts " + n + " at " + (shell[n] || "nothing") + " for the scratch home, not " + H.places[n]);
-  /* Documents is where the app's default catalogs folder stands, and what a start with no chosen folder would seed the sample into. */
+  /* Documents is where the app's default catalogs folder stands, and so it is the scratch home's too. */
   if (!P.samePath(shell.MyDocuments, H.documents)) said.push("Windows puts Documents at " + (shell.MyDocuments || "nothing") + " for the scratch home, not " + H.documents);
   for (const [k, what] of [[KU.uninstall, "a per-user uninstall key"], [KU.install, "a per-user install key"],
                            [KM.uninstall, "an all-users uninstall key"], [KM.install, "an all-users install key"]])
@@ -328,14 +328,7 @@ async function updateLeg(newer) {
   const aside = path.join(LAB, "left-by-this-run");
   fs.mkdirSync(aside, { recursive: true });
   safeMove(STORE, path.join(aside, "studio.json"));
-  /* MOVED: the control used to run with no store at all. A start with no store and no chosen folder now plants the sample catalog in
-     the default catalogs folder, so that control counted one project and not the empty-folder block it claims to be. The installed
-     app is packaged and so ignores STUDIO_PROJECTS; the control's store now holds only the note that the first start is past (a
-     person who removed their sample copy): no chosen folder, no setting, and the default folder under the scratch Documents empty,
-     which the check below reads for itself. Was: safeMove(STORE, ...); const bare = probe(APP); */
   const defaultCatalogs = path.join(H.documents, "Etiuda Studio");
-  fs.mkdirSync(UD, { recursive: true });
-  fs.writeFileSync(STORE, JSON.stringify({ sampleSeeded: true }) + "\n", "utf8");
   const bare = probe(APP);
   const defaultHeld = listing(defaultCatalogs).length;
   check(defaultHeld === 0, "U11a the control's default catalogs folder " + defaultCatalogs + " held " + defaultHeld

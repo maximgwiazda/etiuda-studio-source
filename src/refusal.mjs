@@ -56,6 +56,9 @@ export function langNamed(code, name) {
   return { lang, name: String(name || lang.toUpperCase()) };
 }
 
+/** A name taken from a file, inside the quotation marks of the language it is read in. */
+export const quoted = (name) => ({ frame: "“{TEXT}”", vars: { TEXT: String(name) } });
+
 const isLang = (v) => v !== null && typeof v === "object" && typeof v.lang === "string";
 
 /** The English of a frame: the form English picks, with an ORDINARY space before the noun. The

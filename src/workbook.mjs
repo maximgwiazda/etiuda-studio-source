@@ -79,10 +79,8 @@ function endRecord(buf) {
 /* The zip half is shared with the Word reader (src/word.mjs), which passes `word` so that a refusal
    speaks of its own kind of file. Every file is held to the same ceilings. */
 const ENTRIES_MAX = 10000;
-const damaged = (word) => refuse(word ? "this Word document is damaged and cannot be read. Word may be able to repair it: "
-  + "open it there, save a copy as .docx, and import that" : "this workbook's directory is damaged and it cannot be opened", {});
-const zip64 = (word) => refuse(word ? "this Word document is in the zip64 format, which this reader does not read. Open it in Word, "
-  + "save a copy as .docx, and import that" : "this workbook is in the zip64 format, which this reader does not read", {});
+const damaged = (word) => refuse(word ? "the document is damaged. Word may be able to repair it: open it there, save it as .docx, and import that copy" : "this workbook's directory is damaged and it cannot be opened", {});
+const zip64 = (word) => refuse(word ? "the document is saved in a form Studio does not read. Open it in Word, save it as .docx, and import that copy" : "this workbook is in the zip64 format, which this reader does not read", {});
 
 /** Every entry's name, method, sizes and local header offset, from the central directory.
  *  The central directory is used rather than the local headers because a local header may
@@ -92,8 +90,7 @@ function zipEntries(buf, word) {
      an old .xls is a compound file, and so is a password-protected .xlsx, whose one stream is
      the encrypted package. One sentence covers both, and it names the remedy they share. */
   if (buf.length >= 8 && buf.readUInt32LE(0) === 0xE011CFD0)
-    throw refuse("this file is an old .xls workbook or a password-protected one, and neither can be read. Open "
-      + "it, save a copy as .xlsx without a password, and import that", {});
+    throw refuse("it is an old .xls workbook or is protected with a password. Open it in Excel, save it as .xlsx without a password, and import that copy", {});
   const end = endRecord(buf);
   if (end < 0 || buf.readUInt32LE(0) !== LOCAL_SIG) {
     if (word) throw damaged(word);
@@ -104,7 +101,7 @@ function zipEntries(buf, word) {
   const cdSize = buf.readUInt32LE(end + 12);
   const cdOff = buf.readUInt32LE(end + 16);
   if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) throw zip64(word);
-  if (count > ENTRIES_MAX) throw refuse("this file holds too many parts to be read", {});
+  if (count > ENTRIES_MAX) throw refuse("the file has too many parts to be read", {});
   const out = new Map();
   let p = cdOff;
   for (let i = 0; i < count; i++) {
@@ -128,7 +125,7 @@ function zipEntries(buf, word) {
    and held against the bytes while they are: a zip of a hundred kilobytes
    can unpack to gigabytes, and its directory can say anything. No pile of cards comes near it. */
 const UNPACKED_MAX = 64 * 1024 * 1024;
-const tooBig = (word) => refuse(word ? "this Word document unpacks to more than {MB} MB, which this reader does not read"
+const tooBig = (word) => refuse(word ? "the document is larger than {MB} MB once unpacked, which is the most Studio reads"
   : "this workbook unpacks to more than {MB} MB, which this reader does not read", { MB: String(UNPACKED_MAX / 1048576) });
 
 /** One entry's bytes. Stored and deflate only; the length is the directory's, so a data
@@ -148,8 +145,7 @@ function entryBytes(buf, e, room, word) {
     try { return zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, left) }); }
     catch (x) { if (x && x.code === "ERR_BUFFER_TOO_LARGE") throw tooBig(word); throw broken(); }
   }
-  if (word) throw refuse("this Word document is packed in a way this reader does not read. Open it in Word, save a copy as "
-    + ".docx, and import that", {});
+  if (word) throw refuse("the document is saved in a form Studio does not read. Open it in Word, save it as .docx, and import that copy", {});
   throw refuse("this workbook's entry {NAME} is packed by a method this reader does not read"
     + " (method {METHOD})", { NAME: e.name, METHOD: String(e.method) });
 }

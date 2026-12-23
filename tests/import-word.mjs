@@ -229,18 +229,18 @@ async function main() {
   /* ---- wd7: hostile files ---- */
   const bomb = docx(para("x"), { parts: [{ name: "word/media/big.bin", data: "" }] });
   const huge = docx("<w:p><w:r><w:t>" + " ".repeat(65 * 1024 * 1024) + "</w:t></w:r></w:p>");
-  check(/unpacks to more than 64 MB/.test(await refusal(huge)), "wd7 a document that unpacks past the ceiling is refused");
+  check(/larger than 64 MB once unpacked/.test(await refusal(huge)), "wd7 a document that unpacks past the ceiling is refused");
   const lying = Buffer.from(huge);
   /* The directory says 100 bytes; the inflating is held to the ceiling. */
   for (let i = 0; i < lying.length - 46; i++)
     if (lying.readUInt32LE(i) === 0x02014b50 && lying.toString("utf8", i + 46, i + 46 + lying.readUInt16LE(i + 28)) === "word/document.xml")
       lying.writeUInt32LE(100, i + 24);
-  check(/unpacks to more than 64 MB/.test(await refusal(lying)), "wd7 and one whose directory lies about it");
+  check(/larger than 64 MB once unpacked/.test(await refusal(lying)), "wd7 and one whose directory lies about it");
   const many = Array.from({ length: 10001 }, (x, i) => ({ name: "word/extra/" + i, data: "" }));
   check(/too many parts/.test(await refusal(docx(para("x"), { parts: many }))), "wd7 a file of more parts than the ceiling is refused");
   check(/damaged/.test(await refusal(docx("<w:p><w:r><w:t>open"))) && /damaged/.test(await refusal(docx('<w:p a="' + "x".repeat(100)))),
     "wd7 an element or a tag with no end is refused at once");
-  check(/too large or too deeply nested/.test(await refusal(docx("<w:customXml>".repeat(500) + "</w:customXml>".repeat(500)))),
+  check(/too large or too complex/.test(await refusal(docx("<w:customXml>".repeat(500) + "</w:customXml>".repeat(500)))),
     "wd7 a document nested past the ceiling is refused");
   const dtd = zip([{ name: "word/document.xml", data: head + '<!DOCTYPE d [<!ENTITY a "b">]><w:document ' + NS + "><w:body/></w:document>" }]);
   check(/damaged/.test(await refusal(dtd)), "wd7 a document that declares entities of its own is refused");
@@ -251,8 +251,8 @@ async function main() {
   /* ---- wd8: refusals ---- */
   const ole = Buffer.concat([Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]), Buffer.alloc(600)]);
   const oldSaid = await refusal(ole, "old.doc");
-  check(/old \.doc document or a password-protected one/.test(oldSaid) && /\.docx/.test(oldSaid), "wd8 an old .doc is refused and .docx named: " + oldSaid);
-  check(/password-protected one/.test(await refusal(ole, "locked.docx")) && /old \.xls workbook/.test(await refusal(ole, "old.xls")),
+  check(/old \.doc document or is protected with a password/.test(oldSaid) && /\.docx/.test(oldSaid), "wd8 an old .doc is refused and .docx named: " + oldSaid);
+  check(/protected with a password/.test(await refusal(ole, "locked.docx")) && /old \.xls workbook/.test(await refusal(ole, "old.xls")),
     "wd8 a password-protected document is refused so, and a workbook still in its own words");
   const whole = docx(para("x"));
   check(/damaged/.test(await refusal(whole.subarray(0, whole.length - 40), "cut.docx")), "wd8 a cut file is refused as damaged");
@@ -261,7 +261,7 @@ async function main() {
   const rtf = await refusal(Buffer.from("{\\rtf1 Parking}"), "note.rtf");
   check([texty, zipped, rtf].every((s) => /not a Word document/.test(s || "") && /\.docx/.test(s || "")),
     "wd8 a file that is no Word file is refused and .docx named: " + [texty, zipped, rtf].join(" / "));
-  check(/no text that can become replies/.test(await refusal(docx(blank + p(textbox)))), "wd8 a document with no text of its own says so");
+  check(/there is no text in the document itself/.test(await refusal(docx(blank + p(textbox)))), "wd8 a document with no text of its own says so");
 
   /* ---- wd9: the document's own title ---- */
   const covered = await read(docx(para("Replies of the desk", "Okladka") + para("Spring edition", "Podtytul")
@@ -277,7 +277,7 @@ async function main() {
     "wd9 with no heading only a title that opens the document is its own: " + JSON.stringify([titles(plain), notes(plain)]));
 
   /* ---- wd10: a heading repeated over two columns ---- */
-  const said = /^More than one column is headed "Text", and only the last of them was read\./;
+  const said = /^More than one column is headed “Text”, and only the last of them was read\./;
   const twice = await read(docx(table([["Title", "Text", "Text"], ["Parking", "Old words.", "Parking is free."]])));
   check(notes(twice).some((x) => said.test(x)) && bodies(twice)[0] === "Parking is free.",
     "wd10 a table's repeated heading is named where the notes stand: " + JSON.stringify([bodies(twice), notes(twice)]));
@@ -295,7 +295,7 @@ async function main() {
     && !endless.out.length && !notes(endless).length, "wd11 a field that never ends hides nothing: "
     + JSON.stringify([titles(endless), bodies(endless), notes(endless)]));
   const deep = await refusal(docx(p(fld("begin").repeat(200) + r("Parking is free."))));
-  check(/too large or too deeply nested/.test(deep || ""), "wd11 fields open past reason are refused: " + deep);
+  check(/too large or too complex/.test(deep || ""), "wd11 fields open past reason are refused: " + deep);
 
   /* ---- wd12: two levels, the upper heading the text ---- */
   const upper = await read(docx(para("Luggage", "Nagwek1") + para("We are looking for it.") + para("Bicycles", "Nagwek1") + para("In a box.")
@@ -337,7 +337,7 @@ async function main() {
     "wd14 a title is in its reply's language: " + JSON.stringify(word.replies.map((x) => Object.keys(x.title))));
   check(JSON.stringify(notes(word)) === '["Text boxes not read: 1.","Footnotes not read: 1."]',
     "wd14 the text box and the footnote are named: " + JSON.stringify(notes(word)));
-  check(!word.doubled.length && whats(word).includes('Read as one column, as no row fills more than one of them: Text under headings and "English".'),
+  check(!word.doubled.length && whats(word).includes('Read as one column, because no row fills more than one of them: Text under headings and “English”.'),
     "wd14 columns that no row fills twice raise no question and are named: " + JSON.stringify([word.doubled, whats(word)]));
   const columns = word.columns.map((c) => c.label || c.header);
   check(JSON.stringify(columns) === '["Title","Text under headings","Upper headings","English","Polish"]',
@@ -417,7 +417,7 @@ async function main() {
     "wd16 a line alone under a reply that is left out goes with it: " + JSON.stringify([bodies(dropped), bodies(again)]));
 
   /* ---- wd17: columns read as one ---- */
-  const together = (x, a, b) => whats(x).includes('Read as one column, as no row fills more than one of them: "' + a + '" and "' + b + '".');
+  const together = (x, a, b) => whats(x).includes('Read as one column, because no row fills more than one of them: “' + a + '” and “' + b + '”.');
   const apart = await csv("apart.csv", ["Title,Text,Body", "Parking,Parking is free.,", "Seats,,Chosen at booking."]);
   check(apart.replies.length === 2 && !apart.doubled.length && together(apart, "Text", "Body"), "wd17 a CSV says which columns it read as one: "
     + JSON.stringify(whats(apart)));

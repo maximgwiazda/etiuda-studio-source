@@ -32,8 +32,8 @@
     const again = T("Studio tries again by itself.");
     if (!t.relay) return T("The folder cannot be reached just now.") + " " + again;
     if (t.why === "leader") return T("The team leader's Studio has not let this catalog in yet.") + " " + again;
-    const no = { licence: T("The licence does not cover this team just now."), seat: T("This Studio's place on the licence is not confirmed just now."), full: T("This team has no room for another revision just now."),
-      key: T("The signing key does not open on this computer."), refused: T("Etiuda's servers did not take this revision.") }[t.why];
+    const no = { licence: T("The licence does not cover this team at the moment."), seat: T("This Studio's place on the licence is not confirmed at the moment."), full: T("This team has no room for another revision at the moment."),
+      key: T("The signing key cannot be opened on this computer."), refused: T("Etiuda's servers did not take this revision.") }[t.why];
     if (no) return no + " " + again; /* plant:ct-why-refused */
     return (t.why === "server" ? T("Etiuda's servers cannot be reached just now.")
       : T("This team's files on this computer cannot be saved just now.")) + " " + again; /* plant:ct-why-server */
@@ -64,7 +64,7 @@
     return o.by === "declined" ? T("{PERSON} declined it.", { PERSON }) : o.by === "leader" ? T("{PERSON} stopped it. New revisions no longer reach this team.", { PERSON })
       : o.by === "admin" ? T("An administrator stopped it. New revisions no longer reach this team.")
         : o.by === "team" ? T("The team has a new team leader, or it has ended. New revisions no longer reach it.")
-          : o.by === "role" ? T("You are no longer a team leader on this licence. New revisions no longer reach this team.") : o.by === "key" ? T("It was offered under a signing key that is no longer in use. New revisions no longer reach this team.") : T("Sending was stopped. The team keeps the revision it has.");
+          : o.by === "role" ? T("You are no longer a team leader on this licence. New revisions no longer reach this team.") : o.by === "key" ? T("It was offered with a signing key that is no longer in use. New revisions no longer reach this team.") : T("Sending was stopped. The team keeps the revision it has.");
   }
   function ctElseHtml(p, o) {
     const rev = (p.project && p.project.rev) || 0, late = o.state === "on" && o.owed && !!o.why, led = o.leader && o.name ? T("led by {PERSON}", { PERSON: o.leader }) + ". " : "";
@@ -130,7 +130,7 @@
     return ctSum(files, (p) => Math.max(0, (p.pending | 0) - (on ? p.flags | 0 : 0)))
       + (on ? (r.flags || []).filter((f) => f && Array.isArray(f.teams) && f.teams.length === 1 && f.teams[0] === team).length : 0);
   }
-  const ctLeftSaid = (others, name) => (others > 0 ? T("The catalog is off {TEAM}. The other teams keep it.", { TEAM: name })
+  const ctLeftSaid = (others, name) => (others > 0 ? T("The catalog no longer goes to {TEAM}. The other teams keep it.", { TEAM: name })
     : T("The catalog is off the team, and it publishes nowhere until it is given a team."));
   async function ctRead(dir) {
     try { const t = await API.teams(); if (t && Array.isArray(t.teams)) S.teams = t.teams; } catch { /* the teams as last read */ }
@@ -205,7 +205,7 @@
   function ctAfterSaid(r, rev) {
     const w = ctWent(r), togo = w.all - w.sent, stuck = w.rows.some((t) => t.state === "kept" && ctStuck(t));
     if (w.all < 2 && !w.rows.some((t) => t.other)) return null;
-    return { title: !togo ? T("Revision {N} is published", { N: rev }) : w.sent ? T("Revision {N} is published on {A} of {B} teams", { N: rev, A: w.sent, B: w.all }) : "",
+    return { title: !togo ? T("Revision {N} is published", { N: rev }) : w.sent ? T("Revision {N} is published to {A} of {B} teams", { N: rev, A: w.sent, B: w.all }) : "",
       line: !togo ? "" : stuck ? ctAgain() : togo === 1 ? T("Studio sends it to the remaining team by itself. This window can be closed.") : T("Studio sends it to the remaining teams by itself. This window can be closed.") };
   }
 
@@ -218,7 +218,7 @@
   /** The publish window's title over a revision some of its teams have and some do not; "" where none or all do. */
   function ctOwedTitle(p) {
     const r = ctAll(p), a = r.filter((t) => !t.owed).length;
-    return a && a < r.length ? T("Revision {N} is published on {A} of {B} teams", { N: p.rev, A: a, B: r.length }) : "";
+    return a && a < r.length ? T("Revision {N} is published to {A} of {B} teams", { N: p.rev, A: a, B: r.length }) : "";
   }
 
   const CT_ACTS = {
@@ -271,7 +271,7 @@
       if (r && !r.error) S.offers = r;
       else {
         await offersRead();
-        const over = !invites().some((x) => x.id === id), said = errOf(r) || { frame: "Etiuda's servers did not answer, so Studio does not know whether this was done. The page shows it once they answer again.", vars: {} };
+        const over = !invites().some((x) => x.id === id), said = errOf(r) || { frame: "Etiuda's servers did not answer, so Studio does not know whether this was done. This page shows it once they answer again.", vars: {} };
         if (over && !inBub) tell(saidText(said)); else S.invSaid = { id, w, over, said };
       }
       paint();
@@ -380,8 +380,8 @@
   function ctStoodSaid(o) {
     const PERSON = o.author || T("The author"), by = o.ended.by;
     return by === "author" ? T("{PERSON} stopped sending this catalog.", { PERSON }) : by === "admin" ? T("An administrator stopped this catalog on every team.")
-      : by === "role" ? T("{PERSON} is no longer a team leader, so can no longer publish this catalog.", { PERSON })
-      : T("{PERSON} can no longer publish this catalog: their signing key is no longer in use, or their place on the licence has ended.", { PERSON });
+      : by === "role" ? T("{PERSON} is no longer a team leader and can no longer publish this catalog.", { PERSON })
+      : T("{PERSON} can no longer publish this catalog: their signing key is no longer in use, or they no longer have a seat on the licence.", { PERSON });
   }
   /** The press that makes a catalog of this leader's own from the revision the team has, or, once made, opens it by its name. */
   function ctCopyBtn(o) {
@@ -393,15 +393,15 @@
   function ctAuthorRows(team) {
     const btn = (act, words, data) => '<button class="btn sm" data-act="' + act + '"' + data + ">" + esc(words) + "</button>";
     const asked = ctAsked(team).map((o) => { const d = ' data-offer="' + esc(o.offer) + '"'; return { key: "offer", say: esc(o.author ? T("{PERSON} offers this team the catalog {TITLE}.", { PERSON: o.author, TITLE: o.name || "" }) : T("This team is offered the catalog {TITLE}.", { TITLE: o.name || "" })),
-      beside: '<p class="tm-dim">' + esc(T("Once accepted, every revision the author publishes reaches this team. The author sees which revision the team has, and nothing of its people.") + " " + T("After accepting, you can also make your own copy of the catalog.")) + (o.replaces ? " " + esc(T("This team already has the catalog {TITLE} under the same id, and accepting replaces it.", { TITLE: o.replaces })) : "") + "</p>"
+      beside: '<p class="tm-dim">' + esc(T("Once accepted, every revision the author publishes reaches this team. The author sees which revision the team has, but not its people.") + " " + T("After accepting, you can also make your own copy of the catalog.")) + (o.replaces ? " " + esc(T("This team already has the catalog {TITLE}, with the same id. Accepting this offer replaces it.", { TITLE: o.replaces })) : "") + "</p>"
         + '<div class="ct-foot">' + btn("offer-accept", T("Accept"), d) + btn("offer-decline", T("Decline"), d) + "</div>" }; });
     const led = ctLed(team).map((o) => {
       const d = (how) => ' data-team="' + esc(team) + '" data-cat="' + esc(o.catalog) + '" data-how="' + how + '"', back = o.back != null, N = o.rev;
-      const say = N == null ? T("The team receives {TITLE}, written by {PERSON}. No revision has come yet.", { TITLE: o.name || "", PERSON: o.author || "" }) : T("The team receives {TITLE}, written by {PERSON}, rev {N}.", { TITLE: o.name || "", PERSON: o.author || "", N });
+      const say = N == null ? T("The team receives {TITLE}, written by {PERSON}. No revision has arrived yet.", { TITLE: o.name || "", PERSON: o.author || "" }) : T("The team receives {TITLE}, written by {PERSON}, rev {N}.", { TITLE: o.name || "", PERSON: o.author || "", N });
       if (o.stopping) return { key: "author", say: esc(T("{TITLE}, written by {PERSON}", { TITLE: o.name || "", PERSON: o.author || "" })), beside: '<p class="tm-dim">'
-        + esc(N == null ? T("Stopped on this computer. It takes effect when Studio is next online.") : T("Stopped on this computer. It takes effect when Studio is next online, and rev {N} then stands on the team.", { N })) + "</p>" };
+        + esc(N == null ? T("Stopped on this computer. It takes effect when Studio is next online.") : T("Stopped on this computer. It takes effect when Studio is next online, and the team then has rev {N}.", { N })) + "</p>" };
       if (!o.ended) return { key: "author", say: esc(say), beside: '<p class="tm-dim">' + esc(back ? T("Stop puts rev {N} back on every computer of the team, under your signature.", { N: o.back })
-        : N == null ? T("Stop ends it before anything is sent.") : T("Stop keeps rev {N} on the team, under your signature.", { N })) + '</p><div class="ct-foot">' + btn("author-stop", T("Stop"), d(back ? "back" : "keep")) + ctCopyBtn(o) + "</div>" };
+        : N == null ? T("After a stop nothing is sent.") : T("Stop keeps rev {N} on the team, under your signature.", { N })) + '</p><div class="ct-foot">' + btn("author-stop", T("Stop"), d(back ? "back" : "keep")) + ctCopyBtn(o) + "</div>" };
       return { key: "author", look: true, say: esc(ctStoodSaid(o)), beside: '<p class="tm-dim">' + esc(say) + '</p><div class="ct-foot">' + (back ? btn("author-stop", T("Put rev {N} back", { N: o.back }), d("back")) : "")
         + (o.keep !== false || !back ? btn("author-stop", N == null ? T("Close") : T("Keep rev {N}", { N }), d("keep")) : "") + "</div>" };
     });

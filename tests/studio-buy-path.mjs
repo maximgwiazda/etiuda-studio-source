@@ -126,11 +126,11 @@ const WORDS = {
     pl: "To konto już płaci za licencję, a jedna licencja ma jedną subskrypcję, więc drugiego zamówienia nie ma." },
   "already-pays": { en: "A second payment from this account, of {DATE}, is held: the licence it already pays for takes more seats at {PROVIDER} instead, and the second payment is refunded.",
     pl: "Druga płatność z tego konta, z {DATE}, jest wstrzymana: licencja, za którą to konto już płaci, przyjmuje dodatkowe miejsca w serwisie {PROVIDER}, a druga płatność zostanie zwrócona." },
-  managed: { en: "A payment from this account, of {DATE}, is held, because this account's organisation holds its Etiuda licence. It is refunded or attached by hand, and this line then goes by itself.",
-    pl: "Płatność z tego konta, z {DATE}, jest wstrzymana, bo licencję Etiudy dla tego konta ma jego organizacja. Zostanie zwrócona albo przypisana ręcznie, a wtedy ten wiersz sam zniknie." },
+  managed: { en: "A payment from this account, of {DATE}, is under manual review, because its organisation already holds a licence. It will be refunded or attached to that licence.",
+    pl: "Płatność z tego konta z {DATE} czeka na ręczne sprawdzenie, ponieważ organizacja ma już licencję. Zostanie zwrócona albo przypisana do tej licencji." },
   review: said("A payment from this account, of {DATE}, is under manual review."),
-  pending: { en: "{PROVIDER} has not yet confirmed this account's payment of {DATE}. The licence comes by itself once it does.",
-    pl: "{PROVIDER} nie potwierdził jeszcze płatności tego konta z {DATE}. Licencja przyjdzie sama, gdy to nastąpi." },
+  pending: { en: "{PROVIDER} has not yet confirmed the payment of {DATE}. The licence starts once it does.",
+    pl: "{PROVIDER} nie potwierdził jeszcze płatności z {DATE}. Licencja zacznie obowiązywać po potwierdzeniu." },
 };
 const KINDS = ["already-pays", "managed", "review", "pending"];
 

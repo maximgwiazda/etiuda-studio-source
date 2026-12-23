@@ -1141,7 +1141,7 @@ async function main(argv) {
   check(pl48[0].indexOf("<b>Może <code>{NAME}</code>, czyli imię i nazwisko klienta?</b> Zmiennej <code>{NMAE}</code> katalog nie wypełnia, więc klient zobaczyłby ją dosłownie, razem z nawiasami.</p>") > 0
         && pl48[0].indexOf('data-act="ml-fix">Zamień na {NAME}</button><button class="btn sm" data-act="ml-leave">Zostaw bez zmian</button>') > 0
         && pl48[0].indexOf("1 z 2 · <kbd>F8</kbd>: następna") > 0
-        && pl48[1].indexOf("<b>W zakładce Polski jest jeszcze poprzedni tekst</b> W tym języku odpowiedź nadal wychodzi w postaci sprzed tej zmiany.") > 0
+        && pl48[1].indexOf("<b>W karcie Polski jest jeszcze poprzedni tekst</b> W tym języku odpowiedź nadal wychodzi w postaci sprzed tej zmiany.") > 0
         && pl48[1].indexOf('data-act="ml-open">Otwórz Polski</button>') > 0,
     "ckw48 on a Polish page the bubbles say the desk's own Polish, the main button first: " + J(pl48));
   const ret48 = sp(bub48({ f: { kind: "field", raw: "{Z}", sug: "z", retired: true, bl: "pl", i: null, nth: 1, at: 0, end: 3 }, at: 0, all: 1 }));
@@ -1383,7 +1383,7 @@ async function main(argv) {
   const named = (pg, c) => { try { return pg.__get("langSaid")(c); } catch (e) { return "absent"; } };
   const en55 = ["en", "pl", "de", "tx"].map((c) => named(TP, c)), pl55 = ["en", "pl", "de", "tx"].map((c) => named(pagePl, c));
   const f8pl55 = (() => { try { return pagePl.__get("T")("Finding {AT} of {ALL}: “{TITLE}”, {LANG} text.", { AT: 2, ALL: 5, TITLE: "Berths", LANG: named(pagePl, "en") }); } catch (e) { return "absent"; } })();
-  check(J(en55) === J(["English", "Polish", "German", "TX"]) && J(pl55) === J(["angielski", "polski", "niemiecki", "TX"]) && sp(f8pl55) === "Usterka 2 z 5: „Berths”, język: angielski.",
+  check(J(en55) === J(["English", "Polish", "German", "TX"]) && J(pl55) === J(["angielski", "polski", "niemiecki", "TX"]) && sp(f8pl55) === "Uwaga 2 z 5: „Berths”, język: angielski.",
     "ckw55 a language named in a sentence takes the interface's language, a code with no name its capitals, and the Polish walk line takes it after a colon: " + J({ en55, pl55, f8pl55 }));
   try { TP.__set("mlPauseMs", defaultPause); } catch (e) { /* absent in this source */ }
   const asked55 = (pg, f) => { try { return f(); } catch (e) { return "absent: " + e.message; } };

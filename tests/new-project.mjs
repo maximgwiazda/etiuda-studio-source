@@ -94,8 +94,8 @@ async function main(argv) {
     })`));
     check(cover.up && cover.h2 === "New catalog" && cover.label === "Name",
       "1a the New catalog page comes up in its tab, no cover, with the canvas's own heading and field label");
-    check(/A catalog is one folder on disk/.test(cover.lede) && cover.focused === "newName",
-      "1b saying what a project is, with the one field ready to type into");
+    check(cover.lede === "" && cover.focused === "newName",
+      "1b with the name's field ready to type into and no line over the card");
 
     await press('[data-act="do-new"]', 400);
     /* a projects folder off the system disk, as a hosted runner's is, carries Studio's hold file (src/root-hold.cjs): not a catalog's folder */

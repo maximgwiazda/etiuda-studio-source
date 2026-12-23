@@ -70,10 +70,9 @@
  *      names none, and never an object, beside the four strings it always carried; the preload passes the five through
  *      (the New card cover, E2)
  *   17 no planted sample: a harness's own folder has no project after a first start, nothing in src/, shell/ or ui/ exports
- *      a catalog builder for planting; the sample is no press and no channel but an ordinary catalog landed once (: the first list of an empty catalogs folder lands the fetched engine sample as one catalog holding the
- *      file's cards and keeps a flag (17b), a copy removed is never made again, at the next look or the next start (17c),
- *      and a folder that holds a catalog gets none (17d); a planted starter is caught by both the builder scan and the
- *      non-empty folder (17p), and the flag taken out is caught by 17c (17q)
+ *      a catalog builder for planting; a first start puts no catalog and no folder in Studio's own catalogs folder, which is not
+ *      called missing (17b), while a chosen folder that is gone still is (17c); a planted starter is caught by both the
+ *      builder scan and the non-empty folder (17p)
  *   18 invitations and auto-admit (board 885, S2): the page never gets an invitation's secret or its blob, which goes to the
  *      clipboard from the shell and is sealed in teams.json, and each live invitation's check code is the desk's own; the
  *      watch looks every five minutes and on focus, reads nothing in a folder that has not changed, lets a request that
@@ -145,7 +144,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3; /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2; /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -798,6 +797,30 @@ async function main() {
       + JSON.stringify(took && took.file === dropped) + ", read " + (plan !== null));
   }
 
+  /* 2r2 A DROP ON THE QUESTION OF A STUDIO WITH NO CATALOG is sorted as the import's dialog sorts, and a waiting import's file, kept
+     with the typing, is written only where a pick answered it and picked again when handed back. */
+  {
+    const dir = path.join(SCRATCH, "kept-import"), ec = path.join(dir, "harbour.ec"), rows = path.join(dir, "rows.csv"), stray = path.join(dir, "stray.csv");
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of [ec, rows, stray]) fs.writeFileSync(f, "Title,Body\nA,B\n");
+    const s = await loadShell("kept-import", { thread: (verb, ...a) => Promise.resolve(verb === "bringKind" ? { kind: a[0] === ec ? "catalog" : "import" } : { verb }) });
+    const cat = await s.ask("studio:import-dropped", ec, true);
+    const plan = await s.ask("studio:v1-plan", ec);
+    const sheet = await s.ask("studio:import-dropped", rows, true);
+    await s.ask("studio:editors-kept", [{ dir: "", im: { text: "", file: rows } }, { dir: "", im: { text: "", file: stray } }]);
+    s.done();
+    const again = await loadShell("kept-import");
+    const host = await again.ask("studio:host");
+    const handed = ((host && host.editorsAside) || []).map((x) => x.im.file);
+    const read = await again.ask("studio:import-read", rows, {}, "");
+    const readStray = await again.ask("studio:import-read", stray, {}, "");
+    again.done();
+    check(cat && cat.kind === "catalog" && cat.file === ec && plan !== null && sheet && sheet.kind === "import"
+          && JSON.stringify(handed) === JSON.stringify([rows, ""]) && read !== null && readStray === null,
+      "2r2 a dropped catalog file is the upgrade's pick and a sheet the import's, and a kept import's file is one the person chose, "
+      + "picked again at the next start: " + JSON.stringify([cat && cat.kind, plan !== null, handed, read !== null, readStray]));
+  }
+
   /* 2s THE PRELOAD'S HALF OF THE DROP (the test architect's read): 2r holds the shell's half, and the guard
      that matters is here, that the path comes from webUtils off the File and never from the page. Electron's webUtils
      answers a File's path and throws for anything else; stubbed so, the channel must hear the File's path, then "" for a
@@ -813,9 +836,9 @@ async function main() {
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
     try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     for (const given of [real, "C:/Users/someone/elsewhere.csv", { path: "C:/Users/someone/elsewhere.csv" }])
-      await stub.api.importDropped(given);
-    check(JSON.stringify(heard) === JSON.stringify([["studio:import-dropped", files.get(real)], ["studio:import-dropped", ""],
-      ["studio:import-dropped", ""]]),
+      await stub.api.importDropped(given, given === real);
+    check(JSON.stringify(heard) === JSON.stringify([["studio:import-dropped", files.get(real), true], ["studio:import-dropped", "", false],
+      ["studio:import-dropped", "", false]]),
       "2s the preload hands the shell the dropped File's own path, and nothing for a page's string or a page's {path}: "
       + JSON.stringify(heard.map(h => h[1])));
   }
@@ -2960,7 +2983,6 @@ async function main() {
       thread: (verb, ...a) => typeof Studio[verb] === "function" ? Studio[verb](...a) : Promise.resolve({ verb }),
     });
     let st17 = {}, listed17 = null, builderHits = [];
-    let seedRun = null; /* made in the try below, used by the plant after it (17q) */
     try {
       builderHits = scanCatalogBuilders(ROOT);
       st17 = fs.existsSync(storeOf("sample-first-start")) ? readJson(storeOf("sample-first-start")) : {};
@@ -2974,61 +2996,45 @@ async function main() {
         + JSON.stringify({ builderHits, rootEntries: fs.readdirSync(root17), storeKeys: Object.keys(st17),
           listedProjects: listed17 && listed17.projects && listed17.projects.length, hasSampleProp: !!(listed17 && "sample" in listed17) }));
 
-      /* Was: 17b the fetched sample opens through the press's road (studio:sample-pick -> studio:v1-plan -> studio:v1-land) into a project holding
-         the file's cards, leaving the fetched file unchanged, and no remove channel; 17c pressed twice, the road makes a second project.
-         The press and its channel are gone: the same file now lands once by itself, through the upgrade's own landing. */
-      const sampleAt = Engine.sampleCatalog();
-      const wantCards = readCatalogDocument(sampleAt).cards.length;
-      const shaOf = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
-      const beforeSampleSha = shaOf(sampleAt);
-      /* One shell over a folder it may seed (STUDIO_TEST_SEED), listed once; `remove` takes what it landed away and looks again, then starts a
-         second shell over the same profile and looks a third time. */
-      seedRun = async (name, o) => {
-        const opt = o || {};
-        const root = path.join(SCRATCH, name + "-root");
-        if (!opt.absent) fs.mkdirSync(root, { recursive: true });
-        if (opt.before) await opt.before(root);
-        /* `chosen`: the person named this folder themselves, which the store keeps as `root` */
-        const load = () => loadShell(name, { main: opt.main, store: opt.chosen ? { root } : undefined, env: { STUDIO_PROJECTS: root, STUDIO_TEST_SEED: "1" },
+      /* 17b, 17c: NOTHING IS PUT IN THE CATALOGS FOLDER BUT WHAT A PERSON ASKS FOR. app.getPath answers the profile for every
+         folder, so with no folder named Studio's own stands inside it. */
+      const look = async (name, store) => {
+        const sh = await loadShell(name, { store, env: { STUDIO_PROJECTS: "" },
           thread: (verb, ...a) => typeof Studio[verb] === "function" ? Studio[verb](...a) : Promise.resolve({ verb }) });
-        const out = {};
-        const sh = await load();
-        try {
-          const first = await sh.ask("studio:projects");
-          out.first = ((first && first.projects) || []).map((p) => [p.name, p.counts.cards]);
-          out.flag = fs.existsSync(storeOf(name)) ? !!readJson(storeOf(name)).sampleSeeded : false;
-          out.entries = fs.existsSync(root) ? fs.readdirSync(root) : null;
-          out.samplePick = !!sh.handlers["studio:sample-pick"];
-          if (opt.remove) for (const p of first.projects) fs.rmSync(p.dir, { recursive: true, force: true });
-          out.second = (((await sh.ask("studio:projects")) || {}).projects || []).length;
-        } finally { sh.done(); }
-        if (opt.remove) {
-          const again = await load();
-          try { out.third = (((await again.ask("studio:projects")) || {}).projects || []).length; } finally { again.done(); }
-        }
-        return out;
+        try { return await sh.ask("studio:projects"); } finally { sh.done(); }
       };
-      const r17 = await seedRun("sample-seed-first", { remove: true });
-      check(r17.first.length === 1 && r17.first[0][0] === "Sample catalog" && r17.first[0][1] === wantCards && r17.flag === true
-            && !r17.samplePick && beforeSampleSha === shaOf(sampleAt),
-        "17b the first list of an empty catalogs folder lands the fetched sample once as one ordinary catalog holding the file's cards ("
-        + wantCards + "), keeps the flag, has no sample channel, and leaves the fetched file unchanged: " + JSON.stringify(r17));
-      check(r17.second === 0 && r17.third === 0,
-        "17c a copy the person removed is not made again, at the next look or at the next start of Studio over the same profile: "
-        + JSON.stringify({ second: r17.second, third: r17.third }));
-      const r17d = await seedRun("sample-seed-had", { before: async (root) => { await Studio.newProject(root, "Own work", [{ code: "en", label: "EN" }]); } });
-      check(r17d.first.length === 1 && r17d.first[0][0] === "Own work" && r17d.flag === true,
-        "17d a catalogs folder that already holds a catalog is given no sample, and the flag is kept all the same: " + JSON.stringify(r17d));
-      /* 17e to 17g: only Studio's own folder, empty or not there yet, is ever seeded */
-      const r17e = await seedRun("sample-seed-chosen", { chosen: true });
-      check(r17e.first.length === 0 && r17e.entries.length === 0 && r17e.flag === true,
-        "17e a folder the person chose (kept in the store as root) is never given the sample, though it is empty, and the flag is kept: " + JSON.stringify(r17e));
-      const r17f = await seedRun("sample-seed-files", { before: async (root) => { fs.writeFileSync(path.join(root, "notes.txt"), "a lead's own file", "utf8"); } });
-      check(r17f.first.length === 0 && r17f.entries.join() === "notes.txt" && r17f.flag === true,
-        "17f a catalogs folder holding another file is left exactly as it was, with no sample, and the flag is kept: " + JSON.stringify(r17f));
-      const r17g = await seedRun("sample-seed-absent", { absent: true });
-      check(r17g.first.length === 1 && r17g.first[0][1] === wantCards && r17g.flag === true,
-        "17g Studio's own folder that is not there yet is made for the sample on the first list: " + JSON.stringify(r17g));
+      const own = path.join(SCRATCH, "fresh-own", "Etiuda Studio");
+      const first = await look("fresh-own");
+      check(!!first && Array.isArray(first.projects) && first.projects.length === 0 && !("made" in first) && !fs.existsSync(own),
+        "17b a first start over Studio's own folder, not made yet, puts no catalog and no folder there, and does not call it missing: "
+        + JSON.stringify([first && first.projects && first.projects.map((p) => p.name), first && first.made, fs.existsSync(own)]));
+      const gone = path.join(SCRATCH, "fresh-gone-root");
+      const chosenGone = await look("fresh-gone", { root: gone });
+      check(!!chosenGone && chosenGone.made === false && !fs.existsSync(gone),
+        "17c a folder the person chose that is not there is still said to be missing, and is not made: " + JSON.stringify(chosenGone && chosenGone.made));
+      /* 17d, 17e: ONCE THERE, STUDIO'S OWN FOLDER IS MISSED WHEN IT GOES, as when the Documents folder is moved or renamed. */
+      const seen = path.join(SCRATCH, "fresh-seen", "Etiuda Studio");
+      fs.mkdirSync(seen, { recursive: true });
+      const there = await look("fresh-seen");
+      fs.renameSync(seen, seen + " moved");
+      const after = await look("fresh-seen");
+      check(!!there && !("made" in there) && !!after && after.made === false && !fs.existsSync(seen),
+        "17d Studio's own folder, listed once and then renamed, is said to be missing, and is not made again: " + JSON.stringify([there && there.made, after && after.made]));
+      const left = [];
+      for (const [name, make] of [["fresh-new", (sh) => sh.ask("studio:new", "Quay", null, {})],
+        ["fresh-import", async (sh) => sh.ask("studio:import-send", (await sh.ask("studio:import-paste", "Gangway\nThe gangway opens at nine.\n", {}, "", "")).file, {}, "", "", null, "Quay")]]) {
+        const dir = path.join(SCRATCH, name, "Etiuda Studio");
+        const sh = await loadShell(name, { env: { STUDIO_PROJECTS: "" },
+          thread: (verb, ...a) => typeof Studio[verb] === "function" ? Studio[verb](...a) : Promise.resolve({ verb }) });
+        let made = null;
+        try { made = await make(sh); } finally { sh.done(); }
+        const stood = fs.existsSync(path.join(dir, "Quay"));
+        if (stood) fs.renameSync(dir, dir + " moved");
+        const next = await look(name);
+        left.push([name, stood, made && made.error ? String(made.error) : "", next && next.made]);
+      }
+      check(left.every((l) => l[1] === true && !l[2] && l[3] === false),
+        "17e an empty catalog, or an import, that makes the folder leaves the note too, with no list between: " + JSON.stringify(left));
     } finally { s17.done(); }
 
     if (PLANTS_OFF) console.log("  NOT RUN 17p, planted starter and builder caught by 17a (ETIUDA_PLANTS=off)");
@@ -3060,33 +3066,6 @@ async function main() {
           "17p PLANT: a planted starter module and first-launch folder are caught by 17a's checks: "
           + JSON.stringify({ caughtHits, plantedDirs }));
       } finally { sp.done(); }
-      /* 17r: the chosen folder not told apart from Studio's own, in the same copy with the shell as it was shipped: the sample lands in a folder the
-         person chose, which 17e catches. */
-      {
-        const shipped = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
-        const marked = shipped.map((l, i) => (l.indexOf("/* plant:seed-chosen */") >= 0 ? i : -1)).filter((i) => i >= 0);
-        if (marked.length !== 1) check(false, "17r plant:seed-chosen is on " + marked.length + " lines of shell/main.js, not one");
-        else {
-          shipped[marked[0]] = "  /* planted: a chosen folder is seeded like any other */";
-          fs.writeFileSync(plantMain, shipped.join("\n"), "utf8");
-          const rq = await seedRun("sample-seed-chosen-planted", { chosen: true, main: plantMain });
-          check(rq.first.length === 1,
-            "17r PLANT: a chosen folder taken for Studio's own gets the sample, which 17e catches: " + JSON.stringify({ first: rq.first.length }));
-        }
-      }
-      /* 17q: the flag never read, in the same copy with the shell as it was shipped: a removed copy is made again, which 17c catches. */
-      {
-        const shipped = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
-        const marked = shipped.map((l, i) => (l.indexOf("/* plant:seed-flag */") >= 0 ? i : -1)).filter((i) => i >= 0);
-        if (marked.length !== 1) check(false, "17q plant:seed-flag is on " + marked.length + " lines of shell/main.js, not one");
-        else {
-          shipped[marked[0]] = "  /* planted: the flag is never read */";
-          fs.writeFileSync(plantMain, shipped.join("\n"), "utf8");
-          const rq = await seedRun("sample-seed-planted", { remove: true, main: plantMain });
-          check(rq.first.length === 1 && !(rq.second === 0 && rq.third === 0),
-            "17q PLANT: the flag taken out of the shell's first list makes a removed sample come back, which 17c catches: " + JSON.stringify({ second: rq.second, third: rq.third }));
-        }
-      }
     }
   }
 

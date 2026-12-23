@@ -160,12 +160,17 @@ process.on("unhandledRejection", (e) => { thrown.push(String(e && e.stack || e).
   P.page.paintProjects();
   const emptyHtml = P.node("#main").innerHTML;
 
-  /* Was, between the first row and the folder line: a row with the Open the sample catalog press and its note (the sample is an
-     ordinary catalog now). THE CANVAS: the head, the start block as the Library's, and Make a team while the Studio leads none. Until then the
-     expected screen was the old Overview's: its lede, the start block, the Connections heading and the unconnected map (noneHtml). */
-  /* The third press says Import replies since the owner's findings of 16 December; was Bring in your replies. */
-  /* A fourth press, Add the practice catalog, since the tour runs on the practice catalog. */
-  const EXPECTED_EMPTY = "<div class=\"pad projects ov\"><div class=\"ov-head\"><div class=\"ov-title\"><h1>Overview</h1><p class=\"lede\">Your open catalogs, the teams they are published to, and what waits for you in each.</p></div></div><div class=\"none\"><div class=\"e-fifth-spot\"></div><div class=\"row2\"><button type=\"button\" class=\"btn solid\" data-act=\"new\">New catalog</button><button type=\"button\" class=\"btn\" data-act=\"open-catalog\">Open a catalog file…</button><button type=\"button\" class=\"btn\" data-act=\"bring\">Import replies…</button><button type=\"button\" class=\"btn\" data-act=\"practice-add\">Add the practice catalog</button></div><div class=\"none-dir\">Catalogs are kept in C:\\Projects.</div></div><div class=\"row2 ov-make\"><button class=\"btn\" data-act=\"team-new\"><svg class=\"ic\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.5 5.5v14M5.5 12.5h14\"/></svg>New team…</button></div></div>";
+  /* The screen is the question a Studio with no catalog asks: its four answers and the catalogs folder, no heading above. */
+  const icon = (name) => P.page.__get('I("' + name + '")');
+  const way = (act, glyph, said, line) => '<button type="button" class="fh-way" data-act="' + act + '">' + icon(glyph)
+    + "<span><b>" + said + "</b><small>" + line + "</small></span>" + icon("chevron-right") + "</button>";
+  const EXPECTED_EMPTY = '<div class="pad projects ov"><div class="none fh-none"><div class="fd-mark fh-mk" aria-hidden="true"></div>'
+    + '<div class="fh-ask"><h1>Where are your team&#39;s replies now?</h1><div class="fh-ways">'
+    + way("bring", "import", "In a document, a spreadsheet or another program", "Choose the file, or copy the replies and paste them here.")
+    + way("open-catalog", "open-project", "In an Etiuda catalog file", "It opens as it is, ready to edit and publish.")
+    + way("new", "new-project", "Not written down yet", "Start an empty catalog and write the first one.")
+    + way("practice-add", "cards", "I want to look round first", "A practice catalog opens, with a tour.")
+    + '</div><p class="fh-dir">Catalogs are kept in C:\\Projects.</p></div></div></div>';
 
   if (emptyHtml !== EXPECTED_EMPTY) {
     let k = 0; while (k < emptyHtml.length && emptyHtml[k] === EXPECTED_EMPTY[k]) k++;

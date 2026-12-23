@@ -460,10 +460,10 @@ async function windows(browser, root) {
 
 /* ---- df17 to df21: Studio's own fault at Publish, headless Chrome ---- */
 const FAULT = {
-  en: { s: ["Studio made a mistake in this catalog's draft, so it cannot be published.", "Nothing was changed.",
+  en: { s: ["This catalog's draft is damaged, so it cannot be published.", "Nothing was changed.",
     "Copy the details to report the fault, or restore a revision from the Archive."],
   b: ["Copy the details", "Open the Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied" },
-  pl: { s: ["Studio popełniło błąd w szkicu tego katalogu, więc nie można go opublikować.", "Nic nie zmieniono.",
+  pl: { s: ["Szkic tego katalogu jest uszkodzony, więc nie można go opublikować.", "Nic nie zmieniono.",
     "Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wersję z Archiwum."],
   b: ["Skopiuj szczegóły", "Otwórz Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
 };

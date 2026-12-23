@@ -684,8 +684,7 @@ function examine(o) {
       t.body.filter(filled).forEach(() => { loose.push(0); mine.push(false); });
       return Object.assign({ sheet: { name: g.category }, top: 0 }, t);
     });
-    if (!loose.length) throw refuse("this document has no text that can become replies. Text in text boxes, headers, footers and "
-      + "footnotes is not read. Move it into the body of the document and import it again", {});
+    if (!loose.length) throw refuse("there is no text in the document itself. Text boxes, headers, footers and footnotes are not read. Move their text into the document and import it again", {});
     table = sheetsTable(sheets, true, main);
     if (table.unnamed.length)
       note("warning", noteOf("Some fields have no heading, so they were not imported: {FIELDS}. Add a heading in the file and "

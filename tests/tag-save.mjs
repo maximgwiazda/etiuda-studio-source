@@ -300,7 +300,7 @@ async function main(argv) {
     + " language's words stay: " + J(left.map((t) => [t.id, t.topic, t.action])));
 
   /* tgs17: either form names a scenario in the primary language, and neither is refused, whichever verb would empty the last */
-  const NEITHER = "a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language";
+  const NEITHER = "a scenario needs a name in {LANG}, the catalog's primary language";
   const r4 = (await S.addTag(dir, "request", {}, { en: "Fuel stop" })).tag;
   const b17 = bytes();
   const noNew = await wire(S.addTag(dir, "request", { en: " " }, { en: "" }));

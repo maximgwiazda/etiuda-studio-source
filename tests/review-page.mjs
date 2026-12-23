@@ -1335,7 +1335,7 @@ async function main() {
       const m = got.moved, r = got.refused, h = got.half;
       check(!m.wrote.length && /Not saved\./.test(m.said) && !m.decided[0]
         && r.wrote.join() === "en,pl" && r.undos === 1 && !r.decided[0] && /Not saved\./.test(r.said)
-        && h.decided[0] && !h.decided[1] && /Only part was saved, and it could not be taken back: [^.]*English/.test(h.said),
+        && h.decided[0] && !h.decided[1] && /Only part was saved, and that part could not be undone: [^.]*English/.test(h.said),
         "rp40 a card of both languages is saved whole or not at all, and where the first cannot be taken back the card says which part is saved", got);
     });
     await leg("rp41", async () => {
@@ -1384,8 +1384,8 @@ async function main() {
       }
       page = await fresh(onlyTheirs([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" })]));
       got.none = await page.evaluate(() => document.querySelectorAll("#stkList .rvw-unshown").length);
-      check(got.en.join("|") === "Made from a revision that is not on this computer, so what is missing from it is not shown."
-        && got.pl.join("|") === "Plik powsta\u0142 na podstawie wersji, kt\u00f3rej nie ma na tym komputerze, wi\u0119c tego, czego w nim brakuje, nie pokazano." && got.none === 0,
+      check(got.en.join("|") === "This file was made from a revision that is not on this computer, so anything it leaves out is not shown."
+        && got.pl.join("|") === "Plik powstał na podstawie wersji, której nie ma na tym komputerze, więc nie widać, co w nim pominięto." && got.none === 0,
         "rp43 a proposal that hides what its file lacks says so once under its heading, and no other does", got);
     });
     await leg("rp44", async () => {
@@ -1439,8 +1439,8 @@ async function main() {
         await page.close();
       }
       const one = (l) => got[l].join("//");
-      check(got.en.length === 1 && got.after.length === 1 && got.pl.length === 1 && /^Ola[\s\S]*not shown\.\|Nothing here to accept\.$/.test(one("en"))
-        && /^Ola[\s\S]*nie pokazano\.\|Nie ma tu nic do przyj\u0119cia\.$/.test(one("pl")),
+      check(got.en.length === 1 && got.after.length === 1 && got.pl.length === 1 && /^Ola[\s\S]*not shown\.\|Nothing to accept\.$/.test(one("en"))
+        && /^Ola[\s\S]*nie wida\u0107, co w nim pomini\u0119to\.\|Nie ma nic do przyj\u0119cia\.$/.test(one("pl")),
         "rp46 a file whose rows are all left out keeps its heading and says there is nothing to accept", got);
     });
     await leg("rp47", async () => {

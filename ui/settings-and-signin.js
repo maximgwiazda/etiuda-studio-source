@@ -651,7 +651,7 @@ let doorButtonsWere = false;
         + (tilesHit.length || secsHit.length || resetHit ? "" : '<p class="sx-none" data-mt-none>' + esc(T("Nothing in Maintenance matches this search.")) + "</p>"));
     }
     return frame(false, "<h2>" + esc(page.name) + "</h2>" + (page.id === "health"
-      ? '<p class="mt-sub">' + esc(T("What this computer reports, and ways to set things right.")) + '</p><div class="mt-health">' + m.tiles.map(mtTileHtml).join("") + "</div>"
+      ? '<p class="mt-sub">' + esc(T("Computer details and recovery tools.")) + '</p><div class="mt-health">' + m.tiles.map(mtTileHtml).join("") + "</div>"
       : '<p class="lede">' + esc(page.lede) + '</p><h3 class="mt-readings">' + esc(T("Readings")) + '</h3><div class="mt-grid">' + page.secs.map(mtSecHtml).join("") + "</div>" + (page.id === "storage" ? m.reset : "")));
   }
 
@@ -676,7 +676,7 @@ let doorButtonsWere = false;
     return "<h2>" + esc(T("Licence")) + "</h2>"
       + '<div class="body">'
       + row(T("Licence"), esc(licLine))
-      + row(T("Access to Etiuda's servers"), relay, g ? esc(T("The quiet check renews it while the licence is paid.")) : "")
+      + row(T("Access to Etiuda's servers"), relay, g ? esc(T("Renewed automatically while the licence is paid.")) : "")
       + (Array.isArray(n.relayTeams) ? n.relayTeams.map(lapseRowHtml).join("") : "") /* plant:g2s-page-cover */
       + row(T("Checked"), n.checked ? esc(day(n.checked)) : '<span class="miss">' + esc(T("not yet")) + "</span>", "",
           n.by ? '<button class="btn sm" data-act="lic-check">' + I("restore") + esc(T("Check now")) + "</button>" : "")
@@ -1296,9 +1296,9 @@ let doorButtonsWere = false;
   }
   const PAY_HELD_LINES = {
     "already-pays": (v) => T("A second payment from this account, of {DATE}, is held: the licence it already pays for takes more seats at {PROVIDER} instead, and the second payment is refunded.", v),
-    managed: (v) => T("A payment from this account, of {DATE}, is held, because this account's organisation holds its Etiuda licence. It is refunded or attached by hand, and this line then goes by itself.", v),
+    managed: (v) => T("A payment from this account, of {DATE}, is under manual review, because its organisation already holds a licence. It will be refunded or attached to that licence.", v),
     review: (v) => T("A payment from this account, of {DATE}, is under manual review. It will be refunded or attached to a licence.", v),
-    pending: (v) => T("{PROVIDER} has not yet confirmed this account's payment of {DATE}. The licence comes by itself once it does.", v),
+    pending: (v) => T("{PROVIDER} has not yet confirmed the payment of {DATE}. The licence starts once it does.", v),
   };
   /** The day of a payment at `at` (ms) on this computer's own clock, as the desk draws it: "21 Nov", "21 lis", with its year where it is not this one. */
   function payDay(at) {
@@ -1979,7 +1979,7 @@ let doorButtonsWere = false;
     const lines = [day ? T("Released on {DATE}", { DATE: day }) : ""];
     if (o) lines.push(T("Newest available: {VERSION}", { VERSION: o.version }));
     else if (u) lines.push(u.about === "newest" ? T("This is the newest version.")
-      : T("Whether a newer version exists could not be checked just now. This one works as it is."));
+      : T("Whether a newer version exists could not be checked just now."));
     const cap = lines.filter(Boolean).map(esc).join("<br>");
     return '<div class="ab-ver"><span class="ab-num">' + esc(h.version || "") + "</span>"
       + (cap ? '<span class="ab-cap">' + cap + "</span>" : "") + (o ? updateSeeHtml("btn sm ab-see") : "") + "</div>";

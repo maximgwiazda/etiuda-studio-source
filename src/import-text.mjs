@@ -832,8 +832,7 @@ async function importText(o) {
     findings.push(f);
   };
   if (dec.encoding !== "utf-8") {
-    const named = (dec.offsets && dec.offsets.length) ? dec.offsets.join(", ") : String(dec.replaced);
-    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any reply that looked wrong before this catalog goes out", { ENC: dec.encoding, LIST: named }));
+    note("warning", noteOf("Read as {ENC}. Check that the accented letters are right.", { ENC: dec.encoding }));
   }
 
   const ask = opts.ask;

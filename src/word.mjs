@@ -15,14 +15,13 @@ import { splitPaste } from "./paste.mjs";
 import { refuse, noteOf } from "./refusal.mjs";
 
 const DEPTH_MAX = 200, NODES_MAX = 1500000, SPAN_MAX = 63, CHAIN_MAX = 20, FIELDS_MAX = 50;
-const complex = () => refuse("this Word document is too large or too deeply nested to read. Split it and import the parts", {});
+const complex = () => refuse("the document is too large or too complex to read. Split it and import the parts", {});
 
 /** A name ending that says the person chose a document of words, whatever its bytes turn out to be. */
 const WORD_NAME = /\.(docx|docm|dotx|dotm|doc|rtf|odt)$/i;
 const isWordZip = (zip) => Array.from(zip.keys()).some((k) => /^word\/document\d*\.xml$/.test(k));
-const oldDocument = () => refuse("this file is an old .doc document or a password-protected one, and neither can be read. Open it in "
-  + "Word, save a copy as .docx without a password, and import that", {});
-const notWord = () => refuse("this file is not a Word document. Open it in Word, save it as .docx, and import that", {});
+const oldDocument = () => refuse("it is an old .doc document or is protected with a password. Open it in Word, save it as .docx without a password, and import that copy", {});
+const notWord = () => refuse("it is not a Word document. Open it in Word, save it as .docx, and import that copy", {});
 
 /* ---- the tree ----------------------------------------------------------------------------- */
 

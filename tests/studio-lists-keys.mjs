@@ -406,7 +406,7 @@ try {
     check("pa.e", map, "Paths: Enter shows that path's map, as a click does", { map });
     await page.close();
     const p2 = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "paths"));
-    const m = await menus(p2, rows, 1, null, "Show on the Paths map");
+    const m = await menus(p2, rows, 1, null, "Show on the map");
     check("pa.m", held(m.f), "Paths: a right click, the Menu key and Shift+F10 offer the same acts", m);
     await p2.close();
     const p3 = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "paths"));

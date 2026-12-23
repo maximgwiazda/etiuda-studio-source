@@ -671,7 +671,7 @@ await leg("lgt4 a teams file that will not read, and one a newer Studio wrote, e
   for (const [name, file] of [["unreadable", bad], ["newer", newer]]) {
     const facts = await Studio.teamFacts(s.dir, { key: w.keyPath, teamsFile: file });
     out[name + "Facts"] = facts.mark === s.team && facts.letGo === false;
-    out[name + "Refused"] = (await refusedBy(Studio.letGoTeam(s.dir, { teamsFile: file }), "so nothing was let go")) === true && bytes() === was && lookAt(w, s) === look;
+    out[name + "Refused"] = (await refusedBy(Studio.letGoTeam(s.dir, { teamsFile: file }), "so nothing was disconnected")) === true && bytes() === was && lookAt(w, s) === look;
   }
   /* The same, through the shell, with this Studio's own teams file replaced by the newer one. */
   const kept = fs.readFileSync(w.tf);
@@ -686,7 +686,7 @@ await leg("lgt4 a teams file that will not read, and one a newer Studio wrote, e
   return ok;
 });
 
-await leg("lgt3 the Team screen offers 'Let go of the team…' only where the facts say so, in place of the line about the team file; the question says what stays and what ends; Cancel changes and asks nothing; Let go asks the shell once and the screen is read again", async () => {
+await leg("lgt3 the Team screen offers 'Disconnect from the team…' only where the facts say so, in place of the line about the team file; the question says what stays and what ends; Cancel changes and asks nothing; Let go asks the shell once and the screen is read again", async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   const ENT = { "&#39;": "'", "&quot;": "\"", "&lt;": "<", "&gt;": ">", "&amp;": "&" };
   const textOf = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/&#39;|&quot;|&lt;|&gt;|&amp;/g, (m) => ENT[m]).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
@@ -705,12 +705,12 @@ await leg("lgt3 the Team screen offers 'Let go of the team…' only where the fa
     return { home, P, text: textOf(home.node("#main").innerHTML), html: home.node("#main").innerHTML };
   };
   const en = open("en", true), pl = open("pl", true), no = open("en", false);
-  const LINE = "This project belongs to a team whose keys are not in this Studio, so nothing can be published to it from here. Letting go of the team leaves the draft as it is and lets the project make or choose a team again.";
-  out.shown = en.text.indexOf(LINE) >= 0 && en.text.indexOf("Let go of the team…") >= 0 && /data-act="team-letgo-ask"/.test(en.html)
+  const LINE = "This catalog belongs to a team whose keys are not in this Studio, so it cannot be published from here. Disconnecting it leaves the draft as it is, and the catalog can then be given a team again.";
+  out.shown = en.text.indexOf(LINE) >= 0 && en.text.indexOf("Disconnect from the team…") >= 0 && /data-act="team-letgo-ask"/.test(en.html)
     && en.text.indexOf("The team file has gone from this folder") < 0;
-  out.polish = pl.text.indexOf("Odłącz zespół…") >= 0 && pl.text.indexOf("zespołu, którego kluczy nie ma w tym Studiu") >= 0;
+  out.polish = pl.text.indexOf("Odłącz od zespołu…") >= 0 && pl.text.indexOf("zespołu, którego kluczy nie ma w tym Studiu") >= 0;
   /* MOVED 2026-11-26: with no team file and no keys to let go of, the page says the catalog is on no team (was: the folder's line, The team file has gone from this folder). */
-  out.notShown = no.text.indexOf("Let go of the team…") < 0 && !/team-letgo-ask/.test(no.html) && no.text.indexOf("The team file has gone from this folder") < 0
+  out.notShown = no.text.indexOf("Disconnect from the team…") < 0 && !/team-letgo-ask/.test(no.html) && no.text.indexOf("The team file has gone from this folder") < 0
     && no.text.indexOf("This catalog is on no team") >= 0;
   /* The question, then Cancel. */
   await en.P.ACTS["team-letgo-ask"]();

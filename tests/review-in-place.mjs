@@ -147,7 +147,7 @@ async function main(argv) {
   const come = P.inboxTook(a.dir, { proposals: listed.concat([anna]), inbox: "x" });
   check(come.length === 1 && home.node("#arrive").hidden === false && home.node("#arriveTitle").textContent === "A file from a team member"
         && plain(home.node("#arriveBody").textContent) === "Anna proposes changes to North shop: 3 changes."
-        && home.node("#arriveLine").textContent === "Nothing is written until you land them."
+        && home.node("#arriveLine").textContent === "Nothing is written until it is saved."
         && home.node("#arriveReview").textContent === "Review" && home.node("#arriveLater").textContent === "Later",
     "rp4c a desk's file raises the bubble: " + JSON.stringify(plain(home.node("#arriveBody").textContent)));
   const said4 = plain(home.node("#said").textContent);
@@ -326,11 +326,11 @@ async function main(argv) {
     return { bare, named: say() };
   };
   const gEn = await gone("en"), gPl = await gone("pl");
-  check(gEn.named[0] === "A next reply is gone: Lost parcel." && gEn.named[1] === gEn.named[0] && gEn.named[2] === "",
+  check(gEn.named[0] === "A next reply no longer exists: Lost parcel." && gEn.named[1] === gEn.named[0] && gEn.named[2] === "",
     "rp10a a next reply that is gone is said by the title it had, once: " + JSON.stringify(gEn.named));
-  check(gEn.bare[0] === "A next reply is gone." && !/c-|\[|next\[/.test(gEn.bare.join(" ")),
+  check(gEn.bare[0] === "A next reply no longer exists." && !/c-|\[|next\[/.test(gEn.bare.join(" ")),
     "rp10b where the title can no longer be known, the sentence stands without it: " + JSON.stringify(gEn.bare));
-  check(gPl.named[0] === "Nie ma już następnej odpowiedzi: Lost parcel." && gPl.bare[0] === "Nie ma już następnej odpowiedzi.",
+  check(gPl.named[0] === "Kolejna odpowiedź już nie istnieje: Lost parcel." && gPl.bare[0] === "Kolejna odpowiedź już nie istnieje.",
     "rp10c in Polish: " + JSON.stringify([gPl.named[0], gPl.bare[0]]));
 
   /* ---- 11. NO ROW WITH TWO SIDES THAT READ THE SAME --------------------------------------------- */
@@ -437,8 +437,8 @@ async function main(argv) {
   R.S.rv.open = await S.openProposal(n.dir, thin, { lang: "en" });
   R.__get("paintProposal")();
   const opened = plain(seen.node("#main").innerHTML);
-  check(queue.length === 1 && queue[0].pending === 0 && queue[0].decided === false && /thin\.json[\s\S]*Nothing here to accept\.[\s\S]*old\.json[\s\S]*Decided/.test(listing)
-    && /<td colspan="3">Nothing here to accept\.<\/td>/.test(opened),
+  check(queue.length === 1 && queue[0].pending === 0 && queue[0].decided === false && /thin\.json[\s\S]*Nothing to accept[\s\S]*old\.json[\s\S]*Decided/.test(listing)
+    && /<td colspan="3">Nothing to accept\.<\/td>/.test(opened),
     "rp13a a file that offers nothing says so in the list and where its rows would stand: " + JSON.stringify({ rows: queue.map((r) => [r.pending, r.decided, r.dropped]), listing: textOf(listing).slice(0, 200) }));
 
   return finish(argv);

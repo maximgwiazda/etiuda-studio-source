@@ -65,7 +65,7 @@ import { htmlToText } from "./adapt.mjs";
    the Error's message and carries the frame and its variables beside it so the page can say
    the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
    names a flag or reports a fault in this program, and stays English on purpose. */
-import { refuse, noteOf, counted } from "./refusal.mjs";
+import { refuse, noteOf, counted, quoted, langNamed } from "./refusal.mjs";
 import { lintSaid, importLintSaid } from "./lint-said.mjs";
 import { isPasteFile } from "./paste.mjs";
 
@@ -172,7 +172,14 @@ function scenarioForms(dir, primary, codes) {
 function langFrame(code) {
   if (code === "en") return { frame: "English" };
   if (code === "pl") return { frame: "Polish" };
-  return String(code || "").toUpperCase();
+  return listedLang(code);
+}
+
+/* A third language, named as the page's select names it (`listed`: capital first in Polish too), never by its code. */
+function listedLang(code) {
+  let name = "";
+  try { name = new Intl.DisplayNames(["en"], { type: "language" }).of(code) || ""; } catch { name = ""; }
+  return { ...langNamed(code, name), listed: true };
 }
 
 /* A label the sibling file gives is what the shelf shows, including where it is the same words
@@ -292,15 +299,14 @@ function absentLanguages(catalog, base, lintCatalog, builtIn, contentHash) {
 function awaitingOver(catalog, base, lintCatalog, builtIn, contentHash) {
   const declared = (catalog.langs || []).map(l => l.code);
   const primary = declared[0];
-  const declaredList = declared.join(", ");
   const nCards = (catalog.cards || []).length;
   const rows = [], notes = [], classed = new Set();
   const row = (code, cards, lines) => {
     const n = cards == null
-      ? noteOf("this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says \"{SAYS}\". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
-          { LANG: langFrame(code), LANGS: declaredList, SAYS: String(lines[0]) })
-      : noteOf("this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.", /* plant:wf-tail */
-          { LANG: langFrame(code), LANGS: declaredList, N: cards, TOTAL: nCards });
+      ? noteOf("some {LANG} text is missing: “{SAYS}”. Only the primary language is required, so the catalog can be published as it is.",
+          { LANG: langFrame(code), SAYS: String(lines[0]) })
+      : noteOf("replies with no {LANG} text: {N} of {TOTAL}. Only the primary language is required, so the catalog can be published as it is.", /* plant:wf-tail */
+          { LANG: langFrame(code), N: cards, TOTAL: nCards });
     rows.push({
       severity: "awaiting", lang: code, cards, engineFindings: lines.length, sample: lines[0],
       what: n.message, said: n.said,
@@ -452,20 +458,15 @@ function fieldFrame(field, lang) {
   if (!lang) return { frame: head };
   if (lang === "en") return { frame: head + " (English)" };
   if (lang === "pl") return { frame: head + " (Polish)" };
-  return { frame: "{HEAD} ({LANG})", vars: { HEAD: { frame: head }, LANG: lang.toUpperCase() } };
+  return { frame: "{HEAD} ({LANG})", vars: { HEAD: { frame: head }, LANG: listedLang(lang) } };
 }
 
 function colsJoinFrame(cols) {
   if (!cols || !cols.length) return "";
-  if (cols.length === 1) return JSON.stringify(cols[0]);
-  if (cols.length === 2) {
-    return { frame: "{A} and {B}", vars: { A: JSON.stringify(cols[0]), B: JSON.stringify(cols[1]) } };
-  }
-  const head = cols.slice(0, -1).map(c => JSON.stringify(c)).join(", ");
-  return { frame: "{HEAD} and {LAST}", vars: { HEAD: head, LAST: JSON.stringify(cols[cols.length - 1]) } };
+  return joinFrame(cols.map(quoted));
 }
 
-/* A list of any length, each part a name already quoted or a frame. */
+/* A list of any length, each part a frame. */
 function joinFrame(parts) {
   if (parts.length === 1) return parts[0];
   const head = parts.slice(0, -1).reduce((acc, cur) => ({ frame: "{A}, {B}", vars: { A: acc, B: cur } }));
@@ -540,7 +541,7 @@ async function importCsv(opts) {
     encoding: o.encoding || null, primary: o.primary || null });
   const dec = { encoding: src.encoding };
   if (!src.sure)
-    note("warning", noteOf("Read as {ENC}. Check that the Polish letters are right.", { ENC: src.encoding.toUpperCase() }));
+    note("warning", noteOf("Read as {ENC}. Check that the accented letters are right.", { ENC: src.encoding.toUpperCase() }));
   const isTableTwice = n => (n.said && n.said.frame && n.said.frame.startsWith("Some names appear more than once in the heading row"))
     || (typeof n.what === "string" && n.what.startsWith("Some names appear more than once in the heading row"));
   src.notes.filter(n => !isTableTwice(n)).forEach(n => note(n.severity, n.said ? { message: n.what, said: n.said } : n.what,
@@ -550,7 +551,7 @@ async function importCsv(opts) {
   t.duplicateHeaders.forEach(h =>
     note("error", noteOf("More than one column is headed {NAME}, and only the last of them"
       + " was read. Once each has a name of its own in the file, a second import reads them all.",
-      { NAME: JSON.stringify(h) }), null, { loss: true }));
+      { NAME: quoted(h) }), null, { loss: true }));
 
   /* ---- columns to fields ----------------------------------------------------------------- */
 
@@ -581,10 +582,10 @@ async function importCsv(opts) {
     doubled.push({ field: c.field, lang: c.lang || "", chosen, others });
   });
   /* Columns read as one are named, whether the sheets of a workbook put them together or no row fills two of them. */
-  const nameOf = (h) => (src.labels && src.labels[h] ? { frame: src.labels[h] } : JSON.stringify(h));
+  const nameOf = (h) => (src.labels && src.labels[h] ? { frame: src.labels[h] } : quoted(h));
   (src.merged || []).concat((mapped.collisions || []).filter(apart)
     .map(c => c.columns.filter(h => t.rows.some(r => filledIn(r, h)))).filter(names => names.length > 1))
-    .forEach(columns => note("warning", noteOf("Read as one column, as no row fills more than one of them: {COLUMNS}.",
+    .forEach(columns => note("warning", noteOf("Read as one column, because no row fills more than one of them: {COLUMNS}.",
       { COLUMNS: joinFrame(columns.map(nameOf)) })));
   /* The two-claim note replaces the raw English '2 columns claim ...' error and points only
      at actions the screen really offers (board 780). */
@@ -592,18 +593,15 @@ async function importCsv(opts) {
     .filter(e => !/^columns claiming /.test(typeof e === "string" ? e : e.message))
     .forEach(e => note("error", e));
   clashes.forEach(c => {
-    note("error", noteOf("The columns {COLUMNS} went under the same field, \"{FIELD}\", which"
-      + " holds only one; for now, {FIRST} is the one read. On the screen \"What is in this file\","
-      + " each can be given a field of its own on its row, or left out with \"Do not import\".", {
+    note("error", noteOf("Columns {COLUMNS} have the same field, “{FIELD}”, which holds only one, so {FIRST} is the one read. Under Columns, each can be given another field or left out.", {
         COLUMNS: colsJoinFrame(c.columns),
         FIELD: fieldFrame(c.field, c.lang),
-        FIRST: JSON.stringify(c.first),
+        FIRST: quoted(c.first),
       }));
   });
   mapped.columns.filter(c => !c.field && c.rule !== "override, dropped").forEach(c =>
-    note("warning", noteOf("Column {NAME} was not imported, as its field could not be recognised. If it holds catalog "
-      + "content, choose its field on its row in \"What is in this file\".",
-      { NAME: JSON.stringify(c.header) }), null, { loss: "column" }));
+    note("warning", noteOf("Column {NAME} was not imported, because its field was not recognised. If it belongs in the catalog, its field can be chosen under Columns.",
+      { NAME: quoted(c.header) }), null, { loss: "column" }));
 
   /* When a column took its language from neighbouring headings and text does not confirm it,
      say so (board 779). Where text confirms it, or reads as the other of pl and en (where
@@ -614,10 +612,8 @@ async function importCsv(opts) {
     const confirmed = said.verdict === c.lang;
     const isOtherPlEn = (c.lang === "pl" && said.verdict === "en") || (c.lang === "en" && said.verdict === "pl");
     if (!confirmed && !isOtherPlEn) {
-      note("warning", noteOf("Column {COLUMN} was matched to \"{FIELD}\" from the headings beside it, not from its text. If the "
-        + "language is wrong, choose the right one, or \"Do not import\", on its row in \"What is in this "
-        + "file\".", {
-          COLUMN: JSON.stringify(c.header),
+      note("warning", noteOf("Column {COLUMN} was read as “{FIELD}” from the headings beside it, not from its text. If the language is wrong, another can be chosen under Columns.", {
+          COLUMN: quoted(c.header),
           FIELD: fieldFrame(c.field, c.lang),
         }));
     }
@@ -677,7 +673,7 @@ async function importCsv(opts) {
          reads it; a sentence of the detector's inside this one would be English on any screen. */
       note("error", noteOf("the column {NAME} is headed {CODE} and reads as {READS}; the header"
         + " was kept, so either the heading or the content is wrong and only a person can say"
-        + " which", { NAME: JSON.stringify(header), CODE: code, READS: said.verdict }));
+        + " which", { NAME: quoted(header), CODE: code, READS: said.verdict }));
     /* A reply with no primary text is the engine's own error, said by its checks; any other language is optional. */
     if (header && filled && filled < t.rows.length && code !== primary)
       note("warning", noteOf("Replies with no {LANG} text: {N} of {TOTAL}. They can be published as they are.",
@@ -899,7 +895,7 @@ async function importCsv(opts) {
       FIRST: lostIds.slice(0, 3).map(x => x.row + " " + JSON.stringify(x.own) + " -> " + x.id)
         .join(", ") }));
 
-  if (cleaned.size) note("warning", noteOf("Replies turned from HTML into plain text: {N}.", { N: cleaned.size }));
+  if (cleaned.size) note("warning", noteOf("Replies cleaned of HTML tags: {N}.", { N: cleaned.size }));
 
   /* ---- duplicates ------------------------------------------------------------------------ */
 

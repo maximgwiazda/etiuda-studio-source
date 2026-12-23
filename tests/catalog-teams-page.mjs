@@ -255,7 +255,7 @@ await leg("cp6", async () => {
   const title = await said(p, ".pwc-title h2"), line = await said(p, ".pwc-line"), went = await list(p, ".pwt-list li"), note = await said(p, ".ct-note"), out = await said(p, ".pwc-out"), head = await said(p, "#pwcDestH");
   const tab = await said(p, "#tabs .tab.on .rev"), after = await p.$eval("#prGo", (b) => { const r = b.getBoundingClientRect(); return [Math.round(r.right), Math.round(r.bottom), b.innerText.trim()]; });
   const place = await p.evaluate(() => window.CALLS.find((c) => c[0] === "publish")[1].coverFolder), cancel = await p.$eval("#prCancel", (b) => b.hidden);
-  check(title === "Revision " + NEXT + " is published on 2 of 3 teams" && line === "Studio sends it to the remaining team by itself. This window can be closed." && head === "Where it went"
+  check(title === "Revision " + NEXT + " is published to 2 of 3 teams" && line === "Studio sends it to the remaining team by itself. This window can be closed." && head === "Where it went"
     && went[0] === "Evening team not sent yet The folder cannot be reached just now. Studio tries again by itself." && went[2] === "Harbour team 12 of 12", "cp6 the team without it first, with its reason, and the title counts", [title, line, head, went]);
   check(after[0] === before[0] && after[1] === before[1] && after[2] === "Close" && cancel && note === "The reply on broken glass is new." && tab === "rev " + NEXT && new RegExp("^12 replies went out in rev " + NEXT).test(out) && place === "the place",
     "cp6 Close stands where Confirm stood, the note beside it as text, the tab on the new revision", [before, after, cancel, note, tab, out, place]);
@@ -274,7 +274,7 @@ await leg("cp7", async () => {
     "cp7 a team found to have another computer's revision says so, and the window no longer says that Studio sends it", beaten);
   await tell(2, true); await settle(p);
   const three = [await said(p, ".pwc-title h2"), await said(p, ".pwc-line"), await p.$$eval(".pwt-list .late", (l) => l.length)];
-  check(one[0] === "Revision " + NEXT + " is published on 1 of 3 teams" && one[1].startsWith("Sending rev " + NEXT + "…|Sending rev") && two[0] === "Revision " + NEXT + " is published on 2 of 3 teams" && /^Weekend team not sent yet .*servers/.test(two[1])
+  check(one[0] === "Revision " + NEXT + " is published to 1 of 3 teams" && one[1].startsWith("Sending rev " + NEXT + "…|Sending rev") && two[0] === "Revision " + NEXT + " is published to 2 of 3 teams" && /^Weekend team not sent yet .*servers/.test(two[1])
     && three.join("|") === "Revision " + NEXT + " is published|Each computer loads it by itself, between conversations.|0", "cp7 each team's own word moves its row and the title, to every team having it", [one, two, three]);
   await p.close();
 });
@@ -405,10 +405,10 @@ await leg("cp15", async () => {
     await press(p, '[data-act="offer-see"]'); await waitFor(p, '[data-act="offer-accept"]'); await settle(p); await shoot(p, "leader-offer-" + lang);
     const asks = await said(p, '[data-tm="offer"]');
     await press(p, '[data-act="offer-accept"]'); await waitFor(p, '[data-tm="author"]'); await settle(p);
-    if (en) check(/Marta Quill offers Harbour team the catalog Tide tables\./.test(line) && count === "Team 1" && /This team already has the catalog Tide hours under the same id, and accepting replaces it\. Accept Decline/.test(asks) && JSON.stringify(await calls(p)).includes('["offerAnswer","' + OFFER + '","accept"]'), "cp15 the offer is read on the Overview and answered on the Team page", [line, asks]);
+    if (en) check(/Marta Quill offers Harbour team the catalog Tide tables\./.test(line) && count === "Team 1" && /This team already has the catalog Tide hours, with the same id\. Accepting this offer replaces it\. Accept Decline/.test(asks) && JSON.stringify(await calls(p)).includes('["offerAnswer","' + OFFER + '","accept"]'), "cp15 the offer is read on the Overview and answered on the Team page", [line, asks]);
     await p.close();
     for (const [name, l, how, re] of [["stop", led(), "back", /rev 5\. Stop puts rev 4 back on every computer of the team, under your signature\. Stop Take as a base$/], ["ended", led({ ended: { at: 1, by: "author" } }), "back", /Marta Quill stopped sending this catalog\..*Put rev 4 back Keep rev 5$/],
-      ["stopping", led({ stopping: true, rev: 4, back: null }), "", /^Tide tables, written by Marta Quill Stopped on this computer\. It takes effect when Studio is next online, and rev 4 then stands on the team\.$/]]) {
+      ["stopping", led({ stopping: true, rev: 4, back: null }), "", /^Tide tables, written by Marta Quill Stopped on this computer\. It takes effect when Studio is next online, and the team then has rev 4\.$/]]) {
       const q = await open(world([row(0)], 1, { offers: Object.assign({}, base, { led: l }), next: { offers: { led: [] } } }), { lang, overview: true });
       const over = await said(q, '[data-cv="team"] .tin');
       await press(q, '#rail [data-act="home"][data-v="team"]'); await waitFor(q, '[data-tm="author"]'); await settle(q); await shoot(q, "leader-" + name + "-" + lang);

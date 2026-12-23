@@ -276,7 +276,7 @@ async function main(argv) {
     "Farewell,\"Auf Wiedersehen, schönen Tag noch.\",\"Do widzenia, miłego dnia.\""]
     .join(CRLF) + CRLF });
   const guessedGerman = (germanCsv.report.findings || []).filter(f =>
-    /"Text \(English\)"/.test(f.what) && f.what.indexOf("headings beside it") >= 0);
+    /“Text \(English\)”/.test(f.what) && f.what.indexOf("headings beside it") >= 0);
 
   const confirmedCsv = await importCsv({ dir: SCRATCH, text: ["Title,Treść,body_en",
     "Greeting,\"Dzień dobry, proszę o cierpliwość, sprawdzam to teraz i wracam z odpowiedzią.\","
@@ -291,7 +291,7 @@ async function main(argv) {
     "Farewell,\"Goodbye, have a good day.\",\"Goodbye, have a good day.\""]
     .join(CRLF) + CRLF });
   const twoClaimFinding = (twoClaimCsv.report.findings || []).filter(f =>
-    /The columns "Body" and "body_en" went under the same field, "Text \(English\)"/.test(f.what));
+    /Columns “Body” and “body_en” have the same field, “Text \(English\)”/.test(f.what));
   const hasOverrideTable = (twoClaimCsv.report.findings || []).some(f =>
     /override table/.test(f.what));
 
@@ -319,7 +319,7 @@ async function main(argv) {
     const fs2 = r.report.findings || [];
     contra.push({ col,
       readsAs: fs2.filter(f => f.said && /is headed \{CODE\} and reads as \{READS\}/.test(f.said.frame)
-        && f.said.vars.NAME === JSON.stringify(col)).length,
+        && (f.said.vars.NAME.vars || {}).TEXT === col).length,
       guessed: fs2.filter(f => /headings beside it/.test(f.what)).length });
   }
   check(contra.length === 2 && contra.every(c => c.readsAs === 1 && c.guessed === 0),
@@ -335,7 +335,7 @@ async function main(argv) {
   const plGuessed = (plGuess.report.findings || []).filter(f =>
     /headings beside it/.test(f.what));
   check(plGuessed.length === 1 && plGuessed[0].severity === "warning"
-        && plGuessed[0].what.indexOf("\"Treść\"") >= 0 && plGuessed[0].what.indexOf("\"Text (Polish)\"") >= 0,
+        && plGuessed[0].what.indexOf("“Treść”") >= 0 && plGuessed[0].what.indexOf("“Text (Polish)”") >= 0,
     "1q a Polish guess the text cannot confirm is named as Polish ["
     + plGuessed.map(f => f.what.slice(0, 60)).join(" | ") + "]");
 
@@ -348,8 +348,8 @@ async function main(argv) {
     "Greeting," + ENTXT + ",greet,f1", "Farewell,\"Goodbye, have a good day.\",bye,f2"]
     .join(CRLF) + CRLF });
   const idClashSaid = (idClash.report.findings || []).filter(f => f.severity === "error"
-    && f.what.indexOf("The columns \"Category\" and \"Folder\" went under the same field,"
-      + " \"Categories\", which holds only one; for now, \"Category\" is the one read.") === 0);
+    && f.what.indexOf("Columns “Category” and “Folder” have the same field,"
+      + " “Categories”, which holds only one, so “Category” is the one read.") === 0);
   check(idClashSaid.length === 1
         && !(idClash.report.findings || []).some(f => /columns claim/.test(f.what)),
     "1r two columns on a field with no language get the two-claim note, naming the field and"
@@ -370,7 +370,7 @@ async function main(argv) {
     || (f.said && /override table/.test(JSON.stringify(f.said))));
   const unclaimedSaid = cycleFindings.filter(f => f.said
     && f.said.frame.indexOf("{NAME}") >= 0 && f.said.frame.indexOf("{CODE}") < 0
-    && f.said.vars.NAME === JSON.stringify("cell 4 of the cycle"));
+    && (f.said.vars.NAME.vars || {}).TEXT === "cell 4 of the cycle");
   check(cycleOverride.length === 0 && unclaimedSaid.length === 1 && unclaimedSaid[0].severity === "warning",
     "1s a periodic file with an unclaimed position shows no override table note, and names the"
     + " unclaimed position in the screen's language ["
@@ -383,8 +383,8 @@ async function main(argv) {
   const dupTitleCsv = await importCsv({ dir: SCRATCH, text: ["Title,Body,Title",
     "First,Body one,Second", "Third,Body two,Fourth"].join(CRLF) + CRLF });
   const dupFindings = dupTitleCsv.report.findings || [];
-  const dupTwoClaim = dupFindings.filter(f => /went under the same field/.test(f.what)
-    || (f.said && /went under the same field/.test(JSON.stringify(f.said))));
+  const dupTwoClaim = dupFindings.filter(f => /have the same field/.test(f.what)
+    || (f.said && /have the same field/.test(JSON.stringify(f.said))));
   const dupCards = dupTitleCsv.catalog.cards || [];
   check(dupTwoClaim.length === 0
         && dupCards.length === 2
@@ -396,7 +396,7 @@ async function main(argv) {
 
   /* THE ENGLISH SAME-NAME ERROR NAMES THE HEADING AND SAYS ONLY THE LAST WAS READ (board 788 / 791).
      Copywriter's words: "More than one column is headed {NAME}, and only the last of them was read..." */
-  const wantSameNameEn = 'More than one column is headed "Title", and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.';
+  const wantSameNameEn = 'More than one column is headed “Title”, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.';
   const sameNameEnFound = dupFindings.filter(f => f.what === wantSameNameEn);
   check(sameNameEnFound.length === 1 && !dupFindings.some(f => /only the first of them was read/i.test(f.what || "")),
     "1w same-name error in English states only the last of them was read ["
@@ -408,8 +408,8 @@ async function main(argv) {
   const dupIdCsv = await importCsv({ dir: SCRATCH, text: ["id,title_en,body_en,id",
     "c-1,Title one,Body one,c-2", "c-3,Title two,Body two,c-4"].join(CRLF) + CRLF });
   const dupIdFindings = dupIdCsv.report.findings || [];
-  const dupIdTwoClaim = dupIdFindings.filter(f => /went under the same field/.test(f.what)
-    || (f.said && /went under the same field/.test(JSON.stringify(f.said))));
+  const dupIdTwoClaim = dupIdFindings.filter(f => /have the same field/.test(f.what)
+    || (f.said && /have the same field/.test(JSON.stringify(f.said))));
   const dupIdCards = dupIdCsv.catalog.cards || [];
   check(dupIdTwoClaim.length === 0
         && dupIdCards.length === 2

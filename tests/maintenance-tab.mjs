@@ -455,7 +455,7 @@ async function main() {
     [...chunk.matchAll(/<span class="k">(?:<b>)?([^<]*)</g)].map((m) => dec(m[1]))]);
   const rowsOf = (html) => [...html.matchAll(/<span class="k">([^<]*)<\/span><span class="v">([^<]*)</g)].map((m) => [dec(m[1]), dec(m[2])]);
   const EN = [
-    { id: "health", name: "Health", lede: "What this computer reports, and ways to set things right.", secs: [] },
+    { id: "health", name: "Health", lede: "Computer details and recovery tools.", secs: [] },
     { id: "studio", name: "Studio and display", lede: "What runs Etiuda Studio here, and what the screen offers it.",
       secs: [["Studio", ["Version", "Electron", "Windows", "engine", "spelling"]], ["Display", ["window", "notifications"]]] },
     { id: "catalogs", name: "Catalogs and teams", lede: "The catalogs this Studio holds, and its teams.",
@@ -464,7 +464,7 @@ async function main() {
       secs: [["Storage", ["data folder", "local memory used"]], ["Starts", ["Last start", "Last crash"]]] },
   ];
   const PL = [
-    { id: "health", name: "Stan", lede: "Co raportuje ten komputer i jak przywrócić porządek.", secs: [] },
+    { id: "health", name: "Stan", lede: "Dane komputera i narzędzia naprawcze.", secs: [] },
     { id: "studio", name: "Studio i ekran", lede: "Co uruchamia tu Etiudę Studio i co daje jej ekran.",
       secs: [["Studio", ["Wersja", "Electron", "Windows", "silnik", "pisownia"]], ["Ekran", ["okno", "powiadomienia"]]] },
     { id: "catalogs", name: "Katalogi i zespoły", lede: "Katalogi, które ma to Studio, i jego zespoły.",

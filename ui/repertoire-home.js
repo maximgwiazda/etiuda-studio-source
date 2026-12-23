@@ -187,26 +187,38 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     libSeen.observe(pane);
   }
 
-  /* A FOLDER WITH NO PROJECT IN IT, OR NO FOLDER AT ALL, NAMES THE FOLDER under the mark and offers
-     the ordinary ways to start, and the practice catalog, which Studio lands once as an ordinary catalog on its first start
-     (seedSample) and lands again only on this press or the tour's second step (addSample).
+  /* NO CATALOG OF THE PERSON'S OWN: one question, and its answers are the ways in; a refusal of what was chosen is said under them.
      `rootMissing` is listProjects' `made:false`. */
+  /* A file that cannot be read is said here as two sentences of its own: the shared refusal is written to be joined to others. */
+  const UNREAD = "{FILE} could not be read as a catalog file, perhaps because it is damaged or is not a catalog file at all";
+  const askSaid = () => (S.err && S.err.frame === UNREAD
+    ? T("{FILE} could not be read as a catalog file. It may be damaged, or not a catalog file at all.", S.err.vars) : errText());
   function emptyBlockHtml() {
-    const dirLine = S.rootMissing
-      ? T("The folder {DIR} is not there yet; the first new catalog will make it.", { DIR: S.root })
-      : T("Catalogs are kept in {DIR}.", { DIR: S.root });
-    return '<div class="none"><div class="e-fifth-spot"></div>'
-      + '<div class="row2">'
-      + '<button type="button" class="btn solid" data-act="new">' + esc(T("New catalog")) + "</button>"
-      + '<button type="button" class="btn" data-act="open-catalog">' + esc(T("Open a catalog file…")) + "</button>"
-      + '<button type="button" class="btn" data-act="bring">' + esc(T("Import replies…")) + "</button>"
-      + '<button type="button" class="btn" data-act="practice-add">' + esc(T("Add the practice catalog")) + "</button>"
-      + "</div>"
-      + '<div class="none-dir">' + esc(dirLine) + "</div>"
-      + (S.rootMissing ? '<div class="row2"><button type="button" class="btn" data-act="pick-root">' + I("change")
-        + esc(T("Change folder…")) + "</button></div>" : "")
-      + "</div>";
+    const way = (act, glyph, said, line) => '<button type="button" class="fh-way" data-act="' + act + '">' + I(glyph)
+      + "<span><b>" + esc(said) + "</b><small>" + esc(line) + "</small></span>" + I("chevron-right") + "</button>";
+    const waiting = core.imLive(S.imps[""]) ? S.imps[""] : null;
+    const tried = listedProjects().some((p) => p.practice);
+    const licence = (S.lic && S.lic.licence) || {};
+    const until = licence.status === "trial" && licence.trial && licence.trial.until ? dated(licence.trial.until) : "";
+    return '<div class="none fh-none"><div class="fd-mark fh-mk" aria-hidden="true">' + core.markHtml() + '</div><div class="fh-ask"><h1>'
+      + esc(T("Where are your team's replies now?")) + '</h1><div class="fh-ways">'
+      + way("bring", "import", T("In a document, a spreadsheet or another program"),
+        waiting ? T("An import is open: {FILE}", { FILE: waiting.base || T("pasted text") }) : T("Choose the file, or copy the replies and paste them here."))
+      + way("open-catalog", "open-project", T("In an Etiuda catalog file"), T("It opens as it is, ready to edit and publish."))
+      + way("new", "new-project", T("Not written down yet"), T("Start an empty catalog and write the first one."))
+      + way("practice-add", "cards", tried ? T("Back to the practice catalog") : T("I want to look round first"),
+        tried ? T("With the replies tried out there.") : T("A practice catalog opens, with a tour."))
+      + "</div>" + (errBoxHtml() ? '<p class="fh-bad" role="alert">' + esc(askSaid()) + "</p>" : "")
+      + '<p class="fh-dir">' + esc(S.rootMissing ? T("The catalogs folder is missing: {DIR}. The first catalog makes it.", { DIR: S.root })
+        : T("Catalogs are kept in {DIR}.", { DIR: S.root }))
+      + (S.rootMissing ? ' <button type="button" class="btn sm" data-act="pick-root">' + I("change") + esc(T("Change folder…")) + "</button>" : "") + "</p>"
+      + (until ? '<p class="fh-dir">' + esc(T("The trial runs until {DATE}.", { DATE: until })) + "</p>" : "")
+      + "</div></div>";
   }
+  /* The question stands in Overview's place while no catalog is listed, or only the practice one with no team led, and in
+     Library's while none is listed at all. */
+  const overviewAsks = () => !listedProjects().length || (listedProjects().every((p) => p.practice) && !ovLed().length);
+  const homeAsks = () => S.screen === "projects" && (S.home === "library" ? !listedProjects().length : S.home === "overview" && overviewAsks());
 
   /* ---- THE OVERVIEW IS THE CANVAS (the designer's layout) ---------------------------------------------------------------
    * A hub: every thing on it states a fact or leads to the one place in Studio where that thing is done, and nothing on it publishes,
@@ -444,15 +456,20 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     ovVisitOpen = true;
     const q = searchFold(S.q);
     const all = listedProjects();
-    const hasProjects = all.length > 0;
     const led = ovLed();
     const match = (p) => !q || searchFold(p.name + " " + (p.dir || "")).indexOf(q) >= 0;
     const tabbed = (p) => S.tabs.some((t) => samePath(t.dir, p.dir)); /* plant:txpr-pr7 */
     if (ovFront && !S.tabs.some((t) => samePath(t.dir, ovFront))) ovFront = "";
 
+    if (overviewAsks()) {
+      $("#main").innerHTML = '<div class="pad projects ov">' + updateStripHtml() + core.ctAskedHtml() + emptyBlockHtml() + fileToastHtml() + "</div>";
+      ovFill++;
+      projectsMark();
+      return;
+    }
+
     const head = (() => {
       const lede = '<p class="lede">' + esc(T("Your open catalogs, the teams they are published to, and what waits for you in each.")) + "</p>";
-      if (!hasProjects) return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + "</div></div>";
       const needN = all.filter((p) => !p.unreadable && ovNeedy(ovChips(p, ovTeamOf(p), tabbed(p)), ovTeamOf(p))).length; /* plant:rv-twice */
       const totalCards = all.reduce((acc, p) => acc + ((p.counts && p.counts.cards) | 0), 0);
       /* the archive's editions (listProjects' `editions`), not the rev, which is the project's own counter */
@@ -472,16 +489,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         + sep + ovNumHtml(T("computers on the team: {N}", { N: "\u0001" }), "teammates", totalTeammates) + "</span>";
       return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + '</div><div class="ov-sum">' + count + totals + "</div></div>"; /* plant:rv-totals */
     })();
-
-    if (!hasProjects) {
-      /* THE START BLOCK AND NOTHING ELSE, as the Library's; New team… stays the way in while this Studio leads none. */
-      const make = led.length ? "" : '<div class="row2 ov-make"><button class="btn" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>"; /* plant:ton-overview */ /* plant:nf-chans */
-      $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + core.ctAskedHtml() + emptyBlockHtml() + make + fileToastHtml()
-        + errBoxHtml() + "</div>";
-      ovFill++;
-      projectsMark();
-      return;
-    }
 
     /* THE LEFT COLUMN: for each led team in its order, its open catalogs then its closed ones; then the open catalogs on no team.
        Grouping by team is what keeps the wires from crossing. A closed catalog on no team is not drawn here: Catalogs lists it. */
@@ -521,7 +528,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const focused = keepFocus && document.activeElement && m.contains(document.activeElement) ? document.activeElement : null;
     const back = focused ? (focused.getAttribute("data-dir") ? '[data-cv][data-dir="' + CSS.escape(focused.getAttribute("data-dir")) + '"]' : focused.getAttribute("data-cv") === "team" ? '[data-cv="team"][data-i="' + focused.getAttribute("data-i") + '"]' : "") : "";
     m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + core.ctAskedHtml()
-      + (q && hasProjects && !left.length && !teamsShown.length ? '<p class="sx-none" data-ov-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
+      + (q && !left.length && !teamsShown.length ? '<p class="sx-none" data-ov-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
       + '<div class="canvas' + (few ? " few" : "") + '"><div class="ccol">' + leftHtml + '</div><div class="cgap"></div><div class="tcol">' + rightHtml + "</div></div>"
       + keys + fileToastHtml()
       + errBoxHtml()
@@ -824,7 +831,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + (!q && kept.length && !list.length && !counting ? '<div data-lib-empty>' + core.ptNoneHtml({ said: T("No catalog is shown"),
         acts: '<button type="button" class="btn sm" data-act="section" data-v="all">' + esc(T("Show every catalog")) + "</button>" }) + "</div>" : "")
       + fileToastHtml()
-      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
+      + (S.err && kept.length ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
     libFit();
     libWatch();
@@ -871,6 +878,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   };
 
   return {
-    HOME_ACTS, draftWords, homeCounting, homeWaiting, libLeave, ovBack, ovChord, ovFit, ovKey, ovRowSoon, ovShutPress, paintLibrary, paintOverview
+    HOME_ACTS, draftWords, homeAsks, homeCounting, homeWaiting, libLeave, ovBack, ovChord, ovFit, ovKey, ovRowSoon, ovShutPress, paintLibrary, paintOverview
   };
 };

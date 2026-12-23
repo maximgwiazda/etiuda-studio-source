@@ -138,7 +138,7 @@ function missingMembers(seen, required, ordered) {
 
 /* The Scenarios list's heads: the name, the comment action in the language shown, the count of replies. */
 const TAG_HEADS = ["Scenario", "Replies"];
-const TAG_LANGS = ["Scenario", "Comment action"];
+const TAG_LANGS = ["Scenario", "In the internal comment"];
 function tagHeadsHeld(heads) {
   const list = (heads || []).map(s => String(s));
   const missing = missingMembers(list, TAG_HEADS, true);
@@ -403,7 +403,7 @@ async function main(argv) {
 
   /* ---- what the refusals said --------------------------------------------------------------- */
 
-  check(/Deleted “Asked twice” and took it off[\s\u00a0]2[\s\u00a0]replies\./.test(refusal),
+  check(/Deleted “Asked twice”\. Replies no longer linked to it:[\s\u00a0]2\./.test(refusal),
     "7a the line beside the Undo names the scenario and counts the replies it came off: " + JSON.stringify(refusal));
   check(/^The category “Greeting” holds 2[ \u00a0]replies\. /.test(catRefusal),
     "7b the category refusal names the category and counts its replies: " + JSON.stringify(catRefusal));

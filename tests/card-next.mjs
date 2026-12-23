@@ -209,7 +209,7 @@ async function main(argv) {
     const door = /<button class="btn sm cn-door"([^>]*)>/.exec(ed);
     /* Held until S3c built the map; since then it opens the map at the card (tests/paths-map.mjs pm4a and pm4b). */
     check(door && !/disabled/.test(door[1]) && /data-act="paths-show"/.test(door[1])
-          && door[1].indexOf('data-id="' + id.a + '"') >= 0 && /Show on the Paths map/.test(ed),
+          && door[1].indexOf('data-id="' + id.a + '"') >= 0 && /Show on the map/.test(ed),
       "cn4d the door to the Paths map is drawn, open, and names the card it opens the map at");
     const C = P.cardById(id.c), Q = P.cardById(id.q), Pc = P.cardById(id.p);
     check(!/Terminus|cn-end/.test(P.nextHtml(C)) && !/cn-end/.test(P.nextHtml(Q))
@@ -327,7 +327,7 @@ async function main(argv) {
       "Checks: “{PHRASE}” reads like a commitment.", "Dismiss",
       // MOVED (wording): "Commitment: the customer can hold the firm to this.", "Next cards",
       "Commitment: the firm is bound by this.", "Next replies",
-      "After this reply, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
+      "After this reply, every desk offers these in this order. Drag to reorder.", "Show on the map",
       "Take it off this list", "Add a reply", "Find a reply by its title",
       "No reply's title holds that."];
     const missing = WORDS.filter(w => lang.indexOf(JSON.stringify(w) + ":") < 0 || app.indexOf(JSON.stringify(w).slice(0, 30)) < 0);

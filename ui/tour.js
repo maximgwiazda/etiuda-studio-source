@@ -243,7 +243,7 @@
       },
       ring: () => first("#findStrip") },
     { id: "scenarios", title: "Scenarios", body: "A scenario is what the customer came about. Team members pick one, and the replies that answer it come forward. <b>Categories</b>, just below, are where replies are filed. Click <b>Scenarios</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("intents"), landed: () => S.section === "intents" },
-    { id: "paths", title: "Paths", body: "Which reply usually follows which. Once a reply is sent, the desk offers the next ones. Click <b>Paths</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("paths"), landed: () => S.section === "paths" },
+    { id: "paths", title: "Next replies", body: "Which reply usually follows which. Once a reply is sent, the desk offers the next ones. Click <b>Next replies</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("paths"), landed: () => S.section === "paths" },
     { id: "path", title: "A path", body: "Each row is a reply that leads to others. Click this one to see its path as a map.", at: "practice", ask: "click", padTop: 2, prefer: "left",
       stand: () => showSection("paths"),
       ring: () => first('#main tr[data-act="paths-show"]') },
@@ -314,7 +314,7 @@
       on: () => S.screen === "settings" && !!first('.sx-nav-link[data-v="maintenance"]'),
       ring: () => first('.sx-nav-link[data-v="maintenance"]'),
       leave: () => closeSettings() },
-    { id: "ready", title: "Ready for the first catalog", body: "<b>+</b> makes one: empty or from a file. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.", ask: "finish", width: 420, prefer: "below",
+    { id: "ready", title: "Ready for the first catalog", body: "<b>+</b> makes one. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.", ask: "finish", width: 420, prefer: "below",
       ring: () => first("#tabs .tab.add") },
   ];
 

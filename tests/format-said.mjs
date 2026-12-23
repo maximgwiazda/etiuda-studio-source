@@ -235,7 +235,7 @@ async function main(argv) {
   check(vRows.length === 2 && vLines[0].map(nb).sort().join("|") === [EN_T, EN_Z].sort().join("|")
         && vLines[1].map(nb).filter((s) => PL_T.test(s) || PL_Z.test(s)).length === 2
         && [EN_T, EN_Z].indexOf(nb(vSaid[0])) >= 0 && (PL_T.test(nb(vSaid[1])) || PL_Z.test(nb(vSaid[1])))
-        && nb(bareSaid[0]) === "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {INTENT} first."
+        && nb(bareSaid[0]) === "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in the variable {INTENT} first."
         && nb(bareSaid[1]) === "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w zmiennej {INTENT}."
         && /its reply/.test(rSaid) && pages[0].__get("notelessSaid")([]) === null
         && nb(pages[0].__get("refuseLine")(vRows[0])) === nb(vLines[0][0])
@@ -280,7 +280,7 @@ async function main(argv) {
   const oFrame = "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence";
   check(oLine.said && oLine.said.frame === oFrame && oLine.said.vars.WORDS === "o" && oLine.said.vars.TOKEN === "{SCENARIO_INSTRUMENTAL}"
         && oLine.what === say(oFrame, oLine.said.vars)
-        && langText.indexOf(JSON.stringify(oFrame) + ":\n      " + JSON.stringify("treść polska ma \"{WORDS}\" przed {TOKEN}, a narzędnik stoi tu po z. Należy wpisać tam z albo przeredagować zdanie")) >= 0,
+        && langText.indexOf(JSON.stringify(oFrame) + ":\n      " + JSON.stringify("treść polska ma „{WORDS}” przed {TOKEN}, a narzędnik stoi tu po z. Należy wpisać tam z albo przeredagować zdanie")) >= 0,
     "fs4e the pinned lint's line about another preposition before {SCENARIO_INSTRUMENTAL} is said in the designer's words, English and Polish: "
     + JSON.stringify({ said: oLine.said, what: oLine.what }));
   const named = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)),
@@ -314,7 +314,7 @@ async function main(argv) {
     + " note, its Jump opening the scenario in that language: " + JSON.stringify(formRows.map((r) => [r.why, r.go, r.said && r.said.frame])));
   const tagLine = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)), { tags: [shelf, { id: req.id, kind: "request" }] }))).errors;
   const tagSaid = tagLine.map((l) => displayLintSaid(lintSaid(l)));
-  check(tagLine.length === 1 && tagSaid[0] && tagSaid[0].frame === "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language"
+  check(tagLine.length === 1 && tagSaid[0] && tagSaid[0].frame === "scenario {ID}: no name and no wording for a sentence in {LANG}, the primary language"
         && tagSaid[0].vars.ID === req.id && tagSaid[0].vars.LANG === "en",
     "fs4d a scenario with neither form in the primary language is the pinned reader's line, said in Studio's words for it: "
     + JSON.stringify({ tagLine, tagSaid }));

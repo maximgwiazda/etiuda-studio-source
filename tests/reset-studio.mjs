@@ -13,7 +13,7 @@
  *        Local State and relay/, removes caches and any folder it does not know,
  *        never touches sibling project folder
  *   rs6  shell reset refuses if path falls outside userData, changing nothing
- *   rs7  after reset, studio.json is rewritten keeping only root, other settings removed, a first-run day an older Studio wrote included
+ *   rs7  after reset, studio.json is rewritten keeping only root and the note of a found catalogs folder, other settings removed, a first-run day an older Studio wrote included
  *        (was: trialFrom kept, so the evaluation period did not restart; the evaluation period is gone)
  *   rs8  uninstaller script packaging/installer-pages.nsh carries "Remove my data" checkbox,
  *        off by default, in English and Polish with the note saying what is not removed
@@ -431,6 +431,7 @@ async function main() {
         lang: "pl",
         trialFrom: "2026-10-01",
         root: siblingProjects,
+        folderFound: true,
         tabs: [{ dir: "p1" }],
       };
       fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify(initialStore, null, 1), "utf8");
@@ -522,8 +523,8 @@ async function main() {
         const trialKept = storeAfter && storeAfter.trialFrom === undefined;
         const rootKept = storeAfter && storeAfter.root === siblingProjects;
         const otherGone = storeAfter && storeAfter.theme === undefined && storeAfter.lang === undefined && storeAfter.tabs === undefined;
-        check(trialKept && rootKept && otherGone,
-          "rs7 studio.json is rewritten keeping only root, a first-run day an older Studio stamped dropped with the rest, so catalogs remain reachable"
+        check(trialKept && rootKept && otherGone && storeAfter.folderFound === true,
+          "rs7 studio.json is rewritten keeping only root and the note that the catalogs folder was found, a first-run day an older Studio stamped dropped with the rest, so catalogs remain reachable"
           + " (was: keeping trialFrom and root so the evaluation period does not restart)");
       }
 

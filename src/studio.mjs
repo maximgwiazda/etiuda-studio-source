@@ -65,7 +65,7 @@ import { readAllTeams } from "./team-reader.mjs";
    same thing in Polish (board 523). A plain `throw new Error` below is deliberate and means one
    of two things: the sentence names a flag or a tool and can only come from a command line, or
    it reports a fault in this program rather than in what a person did. See src/refusal.mjs. */
-import { refuse, refusalOf, noteOf, counted, say, langNamed } from "./refusal.mjs";
+import { refuse, refusalOf, noteOf, counted, say, langNamed, quoted } from "./refusal.mjs";
 import { plainMarkerIn, plainMarkerAmong, replyName, heldMarkerSaid, MARKER_HERE, MARKER_THERE } from "./plain-marker.mjs";
 import { ENGINE_FLOOR, versionBelow, versionParts } from "./engine-floor.mjs";
 import { readJson } from "./plain-json.mjs";
@@ -701,6 +701,7 @@ function discardUntouched(dir) {
    free name on upgradeFacts' rule, "<name> 2" and on, which the tab band's "+" asks for; without
    it the name typed is refused as before. */
 function claimProjectDir(root, name, numbered) {
+  sweepStaging(root);
   fs.mkdirSync(root, { recursive: true });
   for (let n = 1; n < 100; n++) {
     const { named, dir } = numberedDir(root, name, n);
@@ -849,8 +850,7 @@ function whereTo(line, draft) {
   return null;
 }
 
-/* The engine's line names the map by its field and each category by its key; the row says the
-   language by its code and each category by its name in the primary language. `why` keeps the line. */
+/* The engine's line names each category by its key; the row says each by its name in the primary language. `why` keeps the line. */
 function coversSaid(said, draft, m) {
   if (!said) return said;
   const primary = primaryOf(draft);
@@ -858,8 +858,7 @@ function coversSaid(said, draft, m) {
     const t = (draft.tags || []).find(x => x.id === k);
     return (t && t.label && t.label[primary]) || k;
   });
-  return { frame: said.frame, vars: Object.assign({}, said.vars,
-    { MAP: (m[1] || "pl").toUpperCase(), KEYS: names.join(", ") }) };
+  return { frame: said.frame, vars: Object.assign({}, said.vars, { KEYS: names.join(", ") }) };
 }
 
 /* `classed` is the awaiting classifier's set of engine lines a language's absence accounts for
@@ -956,6 +955,8 @@ function findings(draft, classed, awaits, dismissed, left, changedNumbers, publi
       /* The two sentences as frames where src/lint-said.mjs has one, for a Polish screen. */
       said,
       whySaid: m ? displayLintSaid(lintSaid(String(line))) : said,
+      /* The heading where Review shows this finding on a card of its own. */
+      ...(cov ? { headSaid: { frame: "Category names", vars: {} } } : {}),
       where: named ? cardTitle(draft, named) : (m ? (m[2] || "") : ""),
       /* Kept beside `go` because it is what the row has always carried and what says, in one
          field, whether this finding is about a card at all. */
@@ -1428,7 +1429,7 @@ function fileFacts(file) {
   (src.table.duplicateHeaders || []).forEach(h => {
     const s = noteOf("More than one column is headed {NAME}, and only the last of them"
       + " was read. Once each has a name of its own in the file, a second import reads them all.",
-      { NAME: JSON.stringify(h) });
+      { NAME: quoted(h) });
     notes.push({ severity: "error", what: s.message, said: s.said });
   });
   return { encoding: src.encoding, rows: src.table.rows.length, head: src.table.head,
@@ -1513,7 +1514,7 @@ function intoProject(into) {
   if (!dir) return null;
   const home = path.resolve(dir);
   if (!fs.existsSync(path.join(home, PROJECT_FILE)))
-    throw refuse("there is no catalog at {DIR}, so an import cannot land in it", { DIR: home });
+    throw refuse("there is no catalog at {DIR}, so nothing can be imported into it", { DIR: home });
   const p = readProject(home);
   return { dir: home, id: String(p.draft.id || p.project.id || ""),
            name: projectName(home, p.project), draft: p.draft };
@@ -1662,22 +1663,61 @@ async function writeProposal(target, at, catalog, report, isPaste) {
            proposal: path.basename(proposalAt), id: catalog.id, report };
 }
 
-async function writeNewCatalog(root, dir, catalog, report) {
-  /* A NEW CATALOG LANDS WHOLE OR NOT AT ALL, as the sample does (seedSample): it is made in a folder beside where it will
-     stand and moved into place at the end, so a write that fails half way leaves no folder to refuse the next try. */
-  fs.mkdirSync(root, { recursive: true });
-  const stage = fs.mkdtempSync(path.join(root, ".importing-"));
-  try {
-    const made = path.join(stage, path.basename(dir)); /* plant:import-staged */
-    const { draftAt } = writeImport(made, catalog, report, path.basename(dir));
-    writeProject(made, { id: catalog.id, rev: 0,
-      edition: "", draft: path.basename(draftAt), folder: null });
-    renamePatiently(made, dir);
-  } finally {
-    try { fs.rmSync(stage, { recursive: true, force: true }); }
-    catch { /* the staging folder is empty or goes with the next start's look */ }
+/* WHERE `write` MAKES A CATALOG'S FOLDER, a catalogs folder that had to be made for it goes again when it fails. */
+/* WHAT A STOPPED WRITE LEFT BEHIND HOLDS REPLIES' TEXT, so a catalog's making removes a staging folder of these two names, directly in
+   the catalogs folder and over a day old. A link or a junction is left, and so is a folder that will not go. */
+const STAGING = /^\.(importing|seeding)-[A-Za-z0-9]{6}$/;
+function sweepStaging(root) {
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { return; }
+  for (const name of names.filter((n) => STAGING.test(n))) {
+    const at = path.join(root, name);
+    try {
+      const st = fs.lstatSync(at); /* a link or a junction is no directory to lstat */
+      if (st.isDirectory() && Date.now() - st.mtimeMs > 86400000) fs.rmSync(at, { recursive: true, force: true }); /* plant:stage-sweep */
+    } catch { /* left for the next catalog made */ }
   }
-  return Object.assign(await openProject(dir), { report });
+}
+
+async function inRoot(root, write) {
+  const missing = [];
+  for (let at = path.resolve(root); !fs.existsSync(at) && path.dirname(at) !== at; at = path.dirname(at)) missing.push(at);
+  fs.mkdirSync(root, { recursive: true });
+  sweepStaging(root);
+  try { return await write(); }
+  catch (e) {
+    /* rmdir takes an empty folder alone, so nothing anyone put there meanwhile goes */
+    for (const at of missing) { try { fs.rmdirSync(at); } catch { break; } }
+    throw e;
+  }
+}
+/* A CATALOG JUST MADE THAT CANNOT THEN BE OPENED GOES AGAIN: it is this call's own folder, and left behind it would refuse
+   the next try by its name. */
+async function openMade(dir) {
+  try { return await openProject(dir); }
+  catch (e) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the first fault is the one the person is told */ }
+    throw e;
+  }
+}
+
+async function writeNewCatalog(root, dir, catalog, report, displayName) {
+  /* A NEW CATALOG LANDS WHOLE OR NOT AT ALL: it is made in a folder beside where it will stand and moved into place at the
+     end, so a write that fails half way leaves no folder to refuse the next try. */
+  return inRoot(root, async () => {
+    const stage = fs.mkdtempSync(path.join(root, ".importing-"));
+    try {
+      const made = path.join(stage, path.basename(dir)); /* plant:import-staged */
+      const { draftAt } = writeImport(made, catalog, report, path.basename(dir));
+      writeProject(made, Object.assign({ id: catalog.id, rev: 0, edition: "", draft: path.basename(draftAt), folder: null },
+        displayName ? { displayName } : {}));
+      renamePatiently(made, dir);
+    } finally {
+      try { fs.rmSync(stage, { recursive: true, force: true }); }
+      catch { /* sweepStaging takes it when a catalog is made a day or more later */ }
+    }
+    return Object.assign(await openMade(dir), { report });
+  });
 }
 
 /* WHERE A NEW CATALOG OF THIS NAME GOES: the name, or the name and the first number that no catalog's folder holds, so that
@@ -1770,11 +1810,16 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
       return { did: { kind: "import", cards: n } };
     }), { straight: true, n });
     else {
-      const stem = String(name || "").trim() || String(reading.report.source).replace(/\.[^.]+$/, "");
-      done = Object.assign(await writeNewCatalog(root, freeProjectDir(root, stem), doc, reading.report), { n });
+      /* A name that was given follows New catalog's rule: kept as typed, and refused where its folder is taken. Without one the
+         file's name is taken, numbered. */
+      const typed = String(name || "").trim();
+      if (typed && catalogFolder(root, typed).exists) throw refuse("there is already a folder at {DIR}", { DIR: newProjectDir(root, typed) });
+      const dir = typed ? newProjectDir(root, typed) : freeProjectDir(root, String(reading.report.source).replace(/\.[^.]+$/, ""));
+      done = Object.assign(await writeNewCatalog(root, dir, doc, reading.report, typed), { n });
     }
   }
-  if (written) fs.rmSync(at, { force: true });
+  /* The catalog or the proposal is made: a work file another program holds is left, never a send told as failed. */
+  if (written) { try { fs.rmSync(at, { force: true }); } catch { /* the work folder's own sweep takes it */ } }
   return done;
 }
 
@@ -1792,9 +1837,9 @@ async function whatWaits(dir, file) {
   if (!waits.size && (rejected.length || accepted.length)) {
     gone();
     const vars = { N: rejected.length, A: accepted.length };
-    if (!accepted.length) throw refuse("Nothing was sent. Replies rejected before: {N}.", vars);
-    if (!rejected.length) throw refuse("Nothing was sent. Replies accepted before: {A}.", vars);
-    throw refuse("Nothing was sent. Replies rejected before: {N}, accepted before: {A}.", vars);
+    if (!accepted.length) throw refuse("Nothing new to send. Already rejected: {N}.", vars);
+    if (!rejected.length) throw refuse("Nothing new to send. Already accepted: {A}.", vars);
+    throw refuse("Nothing new to send. Already rejected: {N}, already accepted: {A}.", vars);
   }
   return { n: waits.size, rejected: rejected.length, accepted: accepted.length };
 }
@@ -3429,7 +3474,7 @@ function textFor(draft, kind, text, was) {
 function scenarioForms(draft, clause, topic) {
   const primary = primaryOf(draft);
   if (!String((clause || {})[primary] || "").trim() && !String((topic || {})[primary] || "").trim())
-    throw refuse("a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language",
+    throw refuse("a scenario needs a name in {LANG}, the catalog's primary language",
       { LANG: primarySaid(primary) });
 }
 
@@ -4812,9 +4857,11 @@ async function bringKind(file) {
   /* A FILE THAT NAMES A 1.x CATALOG IN ITS FIRST 4 KB GOES TO THE UPGRADE, at any extension and declared or not (the test architect's
      read of studio-import): the wizard read such a file's source lines as a column and made a project of junk from it.
      The upgrade opens it or refuses it truthfully. The same sniff notACatalog makes. */
-  let head = "";
-  try { head = fs.readFileSync(at, "utf8").slice(0, 4096); } catch { head = ""; }
+  let head = "", held = false;
+  try { head = fs.readFileSync(at, "utf8").slice(0, 4096); } catch { head = ""; held = true; }
   if (/\b(PB_CATALOG|PB_SAMPLE)\b/.test(head)) return { kind: "catalog" };
+  /* A .ec cut short or held by another program is a catalog file still: the upgrade names what is wrong with it. */
+  if (/\.ec$/i.test(at) && (held || /^\uFEFF?\s*\{/.test(head))) return { kind: "catalog" };
   if (/\.(js|json|ec)$/i.test(at)) {
     try { const v1 = Engine.readCatalogV1()(at); if (v1 && (+v1.format === 1 || v1.kind === "playbook-catalog") && Array.isArray(v1.cards)) return { kind: "catalog" }; } catch { /* not format 1 */ }
   }
@@ -4823,6 +4870,9 @@ async function bringKind(file) {
 async function upgradeOf(file) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
+  /* A file another program holds is said as that, never as a damaged one, which the readers below would call it. */
+  try { fs.closeSync(fs.openSync(at, "r")); fs.readFileSync(at); }
+  catch (e) { if (e && typeof e.code === "string") { e.reading = true; e.path = e.path || at; } throw e; }
   const F = await Engine.format();
   let doc = null;
   try { doc = readCatalogDocument(at); } catch { doc = null; }
@@ -4981,7 +5031,11 @@ async function upgradeLand(root, file, name, o) {
   const dir = named ? projectDir(root, Engine.fileStem()(named)) : facts.dir;
   if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}, and Studio never writes"
     + " over a catalog that is already there", { DIR: dir });
-  fs.mkdirSync(dir, { recursive: true });
+  /* THE CATALOG LANDS WHOLE OR NOT AT ALL: a write or an opening that fails takes its folder back, and a catalogs folder made
+     for it. */
+  return inRoot(path.dirname(dir), async () => {
+  fs.mkdirSync(dir);
+  try {
   fs.writeFileSync(path.join(dir, DRAFT_FILE), json(u.v2), "utf8");
   /* THE REVISION AND THE EDITION COME OFF THE FILE, unlike an import's, which starts at zero: a
      format 1 catalog has been published before, its `version` label became the edition and its
@@ -4997,6 +5051,11 @@ async function upgradeLand(root, file, name, o) {
     edition: u.v2.date || "", draft: DRAFT_FILE, folder: null,
     fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : undefined }, shown, came)); /* plant:fn-title-first */
   return Object.assign(await openProject(dir), { upgrade: facts });
+  } catch (e) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the first fault is the one the person is told */ }
+    throw e;
+  }
+  });
 }
 
 /** A CATALOG KEPT FROM A MOVE, LANDED WITH NOBODY PRESSING (its team ended here while it waited): `file` lands in the catalogs folder `root` by the
@@ -5024,15 +5083,11 @@ async function landKept(root, file, o) {
   }
 }
 
-/* THE SAMPLE CATALOG IS AN ORDINARY CATALOG, LANDED ONCE. Studio holds no sample button: on its first start the pinned
-   engine's sample file comes in through upgradeLand, the road any catalog file takes, into Studio's own folder of catalogs, and
-   from then on it is a catalog like any other, to change, rename, publish or remove. It lands only where nothing stands: a folder
-   that is not there yet, or one with nothing in it. A folder holding a catalog or any other file is left as it is, and the shell
-   never asks for a folder the person chose (shell/main.js, seedSampleOnce, which also keeps the flag that stops a removed copy
-   being made again). It lands WHOLE OR NOT AT ALL: it is made in a folder beside where it will stand and moved into place at the
-   end, so a failure half way leaves no catalog behind, and the answer says where it landed. The folder's name is the catalog's name
-   in the list, in the language of the interface (words: placeholders). */
-const SAMPLE_NAMES = { en: "Sample catalog", pl: "Przykładowy katalog" };
+/* THE PRACTICE CATALOG IS AN ORDINARY CATALOG, MADE ONLY WHEN ASKED FOR (addSample): the pinned engine's sample file comes in
+   through upgradeLand, the road any catalog file takes, and from then on it is a catalog like any other, to change, rename,
+   publish or remove. It lands WHOLE OR NOT AT ALL: it is made in a folder beside where it will stand and moved into place at the
+   end. The folder's name is the catalog's name in the list, in the language of the interface. */
+const SAMPLE_NAMES = { en: "Practice catalog", pl: "Przykładowy katalog" };
 /* THE PRACTICE CATALOG'S REVIEW. When it is placed, every reply the check raises as a possible commitment is recorded as already
    answered "Not a commitment" (project.json's notPromises, as dismissLikely writes it), except these, which stay for Review to
    answer, the first of them being the one the tour's step on Review takes. Computed from the draft as landed, so it follows the
@@ -5061,6 +5116,7 @@ function noteSampleReview(dir, account) {
 /** Lands the sample in a staging folder beside `root` and moves it into place under `name`; the practice catalog's review is recorded. */
 async function landSample(root, file, name, account) {
   fs.mkdirSync(root, { recursive: true });
+  sweepStaging(root);
   const stage = fs.mkdtempSync(path.join(root, ".seeding-"));
   try {
     const landed = await upgradeLand(stage, file, name); /* plant:seed-road */
@@ -5078,17 +5134,8 @@ async function landSample(root, file, name, account) {
     return to;
   } finally {
     try { fs.rmSync(stage, { recursive: true, force: true }); } /* plant:seed-clean */
-    catch { /* the staging folder is empty or goes with the next start's look */ }
+    catch { /* sweepStaging takes it when a catalog is made a day or more later */ }
   }
-}
-async function seedSample(root, lang, o) {
-  let held = null;
-  try { held = fs.readdirSync(root); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
-  /* Studio's own hold file (a synced or shared folder has one, root-hold.cjs) is not another file: Documents on a synced drive is Studio's folder all the same. */
-  if (held && held.some((n) => n !== HOLD_FILE)) return { seeded: false, why: "not-empty" }; /* plant:seed-not-empty */
-  const file = Engine.sampleCatalog();
-  if (!fs.existsSync(file)) return { seeded: false, why: "no-file" };
-  return { seeded: true, dir: await landSample(root, file, SAMPLE_NAMES[lang] || SAMPLE_NAMES.en, o && o.account) };
 }
 /* "ADD THE PRACTICE CATALOG", for a person who removed it: the same landing, on the person's asking, where no catalog with the sample's
    id is in the folder already (that one is answered, never a second), and never over a folder that stands: a taken name is numbered, as a
@@ -5640,7 +5687,7 @@ function letGoOffered(project, o) {
   const row = o && o.onTeam ? teamRow(project, o.onTeam) : teamsOf(project)[0];
   return !!row && letGoRows(project, o).includes(row);
 }
-const LET_GO_NOT_OFFERED = "This Studio now holds that team's keys, or the project names no team any more, so nothing was let go.";
+const LET_GO_NOT_OFFERED = "This Studio now has that team's keys, or the catalog no longer has a team, so nothing was disconnected.";
 
 /** A project lets go of a team this Studio holds no keys for (a fresh profile after a reinstall, or a projects folder copied to a new
  *  computer), the one `o.onTeam` names, else its first: that team's row comes off its project.json. Nothing else is written: not the draft,
@@ -6145,7 +6192,7 @@ async function handoverTeamOnce(dir, o) {
     try { leadBox = keepLeadBox(newRead, newOpen, oldBox); }
     catch (e) {
       /* plant:lb-used-key */
-      if (/already carries a box of its own/.test(String(e && e.message))) throw refuse("The handover cannot be completed from this computer. Start a new team on the Team screen instead.");
+      if (/already carries a box of its own/.test(String(e && e.message))) throw refuse("The handover cannot be completed from this computer. Start a new team on the Team page instead.");
       throw e;
     }
   } else {
@@ -8522,7 +8569,7 @@ async function modelDraftAccept(dir, id, edit, o) {
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home).filter((x) => x.id !== d.id) });
 }
 
-export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
+export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
          publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,

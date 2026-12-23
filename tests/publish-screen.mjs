@@ -321,10 +321,10 @@ async function main(argv) {
     check(!wait.asks && !wait.ticks.some(w => /waiting|awaiting|language/i.test(w)),
       "2i and it asks for nothing: no override box, and no tick on the cover is about the"
       + " awaiting state (" + JSON.stringify(wait.ticks) + ")");
-    /* The cover counts findings in one word ("{N} findings", "Usterki: {N}"): errors, warnings and suggestions together, so the
+    /* The cover counts findings in one word ("{N} findings", "Uwagi: {N}"): errors, warnings and suggestions together, so the
        warnings are read from the catalog's own lint, and the cover must count them. */
     const lintW = await (await import("../src/studio.mjs")).lintProject(waiting.dir);
-    const m2k = /(\d+) findings?|Usterki: (\d+)/.exec(wait.checked) || [];
+    const m2k = /(\d+) findings?|Uwagi: (\d+)/.exec(wait.checked) || [];
     const shownN = +(m2k[1] || m2k[2] || 0), warnN = lintW.warnings | 0;
     check(warnN > 0 && shownN === (lintW.errors | 0) + warnN + (lintW.suggestions | 0) && wait.ticks.length === 0,
       "2k no tick is offered over warnings either, as warnings ask for nothing: " + warnN + " warning(s) in the lint, " + shownN

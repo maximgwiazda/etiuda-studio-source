@@ -1461,7 +1461,7 @@ async function runTeamRev(argv) {
     const limitSaid = await throwsOn(() => T.withHandover(teamChain, step(k(9), k(10)), k(10)));
 
     return planted.hits === 1 && planted.red && planted.back
-      && /already been led by that signing key|cannot return to a key already in the chain/i.test(cycleSaid)
+      && /This signing key has led the team before|cannot be handed to it again/i.test(cycleSaid)
       && /8 times, the most a team can be|limit of 8/i.test(limitSaid);
   });
 
