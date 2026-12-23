@@ -1264,6 +1264,8 @@
     /* An intent's comment action and a category's look, the heads of their fields (board 1018, piece A): the desk's own
        pairs. The colours keep the engine's own names, which its table leaves untranslated. */
     "In the internal comment": "W komentarzu wewnętrznym",
+    /* The column's head, short enough to stand beside the next one. */
+    "In the internal comment ##column": "W komentarzu",
     "Icon": "Ikona",
     "Colour": "Kolor",
     "Supporting category": "Kategoria wspierająca",
@@ -1347,8 +1349,8 @@
     "Unsaved changes in “{TITLE}” will be lost.": "Niezapisane zmiany w edytorze „{TITLE}” zostaną utracone.",
     "Editors with unsaved changes that will be lost: {N}.": "Edytory z niezapisanymi zmianami, które zostaną utracone: {N}.",
     /* A replace refused because a ticked row no longer holds the text its preview showed. */
-    "Nothing was replaced, because some of the text has changed since the search. The list now shows the current text. Check what is ticked, then select Replace the ticked again.":
-      "Niczego nie zamieniono, ponieważ od czasu wyszukania część tekstu się zmieniła. Lista pokazuje teraz aktualny tekst. Należy sprawdzić, co jest zaznaczone, i ponownie wybrać Zamień zaznaczone.",
+    "Nothing was changed, because some of the text has changed since the search. The list now shows the current text. Check what is ticked, then try again.":
+      "Nic nie zmieniono, ponieważ od czasu wyszukania część tekstu się zmieniła. Lista pokazuje teraz aktualny tekst. Należy sprawdzić, co jest zaznaczone, i\u00a0spróbować ponownie.",
     "Show the editors": "Pokaż edytory",
     "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
     "“{TITLE}” was deleted elsewhere, so its title was not changed.": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej tytułu nie zmieniono.",
@@ -1463,8 +1465,8 @@
     "User name": "Nazwa użytkownika",
     "Password": "Hasło",
     /* The invite's own sentence, then each step's title and body of the tour. */
-    "How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.":
-      "Jak jedna osoba dba o tre\u015b\u0107, kt\u00f3r\u0105 wysy\u0142a ca\u0142y zesp\u00f3\u0142. Oko\u0142o\u00a030\u00a0kr\u00f3tkich krok\u00f3w; przewodnik mo\u017cna przerwa\u0107 w dowolnej chwili.",
+    "How one person keeps the wording the whole team sends. The tour can be left at any point.":
+      "Jak jedna osoba dba o\u00a0tre\u015b\u0107, kt\u00f3r\u0105 wysy\u0142a ca\u0142y zesp\u00f3\u0142. Przewodnik mo\u017cna przerwa\u0107 w\u00a0ka\u017cdej chwili.",
     "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.":
       "W Studiu jedna osoba dba o odpowiedzi, kt\u00f3re wysy\u0142a ca\u0142y zesp\u00f3\u0142. Przewodnik pokazuje to na katalogu do \u0107wicze\u0144, niczego w nim nie zmienia i niczego nie publikuje.",
     "Welcome to Etiuda Studio":
@@ -1603,9 +1605,9 @@
     /* Keyboard shortcuts rebinding (board 965, S4b), borrowed from engine ui-lang.js */
     "Reset shortcuts": "Przywróć skróty",
     "Shortcuts reset": "Przywrócono domyślne skróty",
-    "Click, then press the new combination": "Kliknij, a następnie naciśnij nową kombinację klawiszy",
+    "Click, then press the new combination": "Po kliknięciu należy nacisnąć nową kombinację klawiszy",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
-    "Press keys…": "Naciśnij klawisze…",
+    "Press keys…": "Czeka na klawisze…",
     "Saved {KEY}": "Zapisano {KEY}",
     "{KEY} is fixed and keeps its own meaning": "{KEY} to klawisz stały i zachowuje swoje znaczenie",
     /* Shortcut recording refusal for field keys (board 965, S4b). */
@@ -1765,6 +1767,9 @@
     "{PERSON} moved to another team by invitation.": "{PERSON}: przejście na zaproszenie do innego zespołu.",
     "{PERSON} moved to another team.": "{PERSON}: przejście do innego zespołu.",
     "Moved {DATE}": "Przeniesiono {DATE}",
+    /* Someone who left the team on their own desk, told to its leader. */
+    "{PERSON} left the team.": "{PERSON}: odejście z\u00a0zespołu.",
+    "Left {DATE}": "Odejście: {DATE}",
     "to {NEW}": "do zespołu {NEW}",
     "to another team": "do innego zespołu",
     "to {NEWLEAD}'s team": "do zespołu, który prowadzi {NEWLEAD}",
@@ -2762,6 +2767,7 @@
       "Całe słowa",
     "Match case":
       "Wielkość liter",
+    "Remove the ticked ({N})": "Usuń zaznaczone ({N})",
     "Replace the ticked": "Zamień zaznaczone",
     "Replace the ticked ({N})":
       "Zamień zaznaczone ({N})",
@@ -2785,6 +2791,7 @@
       "Shift+klik zaznacza zakres",
     "Replaced: {PLACES} ({WHERE}).":
       "Zamieniono: {PLACES} ({WHERE}).",
+    "Removed: {PLACES} ({WHERE}).": "Usunięto: {PLACES} ({WHERE}).",
     "Retired: {CARDS}.":
       "Wycofano: {CARDS}.",
     "Deleted: {CARDS}.":
@@ -3128,7 +3135,6 @@
     "What the customer writes about. The reply is offered under each one ticked.": "O czym pisze klient. Odpowiedź pojawia się przy każdej zaznaczonej.",
     "Words an agent might search for that are not in the reply itself.": "Słowa, których można szukać, a których nie ma w samej odpowiedzi.",
     "No earlier versions yet.": "Nie ma jeszcze wcześniejszych wersji.",
-    "A reply needs a title.": "Odpowiedź musi mieć tytuł.",
     "A reply needs a text.": "Odpowiedź musi mieć tekst.",
     "Choose a category.": "Należy wybrać kategorię.",
     "This reply has been deleted. Create adds it as a new one.": "Ta odpowiedź została usunięta. Utwórz doda ją jako nową.",
@@ -4352,6 +4358,8 @@
       "Usługa licencji otrzymała już tę samą prośbę, najpewniej przy ponownej próbie tego komputera, więc nie przyjęła jej drugi raz. Można spróbować jeszcze raz.",
     "The licence service could not read this request, so nothing was changed. A newer version of Studio may be needed: look on etiuda.dev, or write to us there.":
       "Usługa licencji nie mogła odczytać tej prośby, więc nic nie zmieniono. Być może potrzebna jest nowsza wersja Studia: warto zajrzeć na etiuda.dev albo napisać do nas przez tę stronę.",
+    "This team has more than 1,000 computers, the most a team can have. Those added last cannot sync until others are removed.":
+      "Zespół ma ponad 1000 komputerów, a\u00a0więcej mieć nie może. Komputery dodane jako ostatnie nie będą synchronizowane, dopóki inne nie zostaną usunięte.",
     "Sync did not complete: the team's storage is full (4096 files). Write to us through etiuda.dev.":
       "Synchronizacja nie została ukończona: miejsce zespołu jest pełne (4096 plików). Można napisać do nas przez etiuda.dev.",
     "This computer's latest upload did not match the team's current state. Studio sends it again within a few minutes.":
@@ -4377,6 +4385,9 @@
     "<b>{K}</b> person has accepted an invitation, but the address is not verified. Admit the person if you know them.": "Zaproszenie z niepotwierdzonego adresu przyjęła <b>{K}</b> osoba. Należy ją przyjąć, jeśli jest znana.",
     "<b>{K}</b> people have accepted an invitation, but the address is not verified. Admit each person you know. ##few": "Zaproszenie z niepotwierdzonego adresu przyjęły <b>{K}</b> osoby. Należy przyjąć te, które są znane.",
     "<b>{K}</b> people have accepted an invitation, but the address is not verified. Admit each person you know.": "Zaproszenie z niepotwierdzonego adresu przyjęło <b>{K}</b> osób. Należy przyjąć te, które są znane.",
+    "<b>{K}</b> person who left the team has asked to join again.": "<b>{K}</b> osoba, która opuściła zespół, prosi o ponowne dołączenie.",
+    "<b>{K}</b> people who left the team have asked to join again. ##few": "<b>{K}</b> osoby, które opuściły zespół, proszą o ponowne dołączenie.",
+    "<b>{K}</b> people who left the team have asked to join again.": "<b>{K}</b> osób, które opuściły zespół, prosi o ponowne dołączenie.",
     "<b>{K}</b> invitation has not been accepted yet.": "Jeszcze nieprzyjęte zaproszenie: <b>{K}</b>.",
     "<b>{K}</b> invitations have not been accepted yet.": "Jeszcze nieprzyjęte zaproszenia: <b>{K}</b>.",
     "Admitted: {N}.": "Przyjęto: {N}.",
@@ -4948,6 +4959,7 @@
     "This Studio leads no team yet.": "To Studio nie prowadzi jeszcze żadnego zespołu.",
     "No catalog is open": "Żaden katalog nie jest otwarty",
     "Make a catalog": "Utwórz katalog",
+    "Open a catalog": "Otwórz katalog",
     "Rename the team": "Zmiana nazwy zespołu",
     "Team name": "Nazwa zespołu",
     "A team's name needs at least one letter. Nothing was changed.": "Nazwa zespołu musi mieć co najmniej jedną literę. Nic nie zostało zmienione.",
@@ -5052,7 +5064,7 @@
     "Fold all": "Zwiń wszystko",
     "Unfold all": "Rozwiń wszystko",
     "Sort the replies inside each category": "Sortuj odpowiedzi w każdej kategorii",
-    "Press again for the catalog's order": "Kliknij ponownie, aby wrócić do kolejności katalogu",
+    "Press again for the catalog's order": "Ponowne kliknięcie przywraca kolejność katalogu",
     "Catalog's order": "Kolejność katalogu",
     "Show the catalog's order, in which replies can be dragged": "Pokaż kolejność katalogu, w której odpowiedzi można przeciągać",
     ", {N} retired": ", wycofane: {N}",
@@ -5183,7 +5195,8 @@
     "Remove “{NAME}”": "Usuń „{NAME}”",
     "Writes ##rule": "Wpisuje",
     "Left empty, nothing is written": "Puste pole nic nie wpisuje",
-    "Fill in the name or the wording for a sentence.": "Należy wpisać nazwę albo formę używaną w zdaniu.",
+    "Required here or in the next field": "Wymagane tu lub w\u00a0następnym polu",
+    "Required in the primary language": "Wymagany w\u00a0języku głównym",
     "Not written yet. Customers get: {WORDS}": "Jeszcze bez tekstu. Klient dostaje: {WORDS}",
     "the first words written in the reply": "pierwsze słowa zapisane w odpowiedzi",
     "the second words written in the reply": "drugie słowa zapisane w odpowiedzi",
@@ -5196,9 +5209,7 @@
     "A press opens the reply's editor.": "Naciśnięcie otwiera edytor odpowiedzi.",
     "In no reply yet. It is put into a reply from the reply's editor.": "Jeszcze w żadnej odpowiedzi. Wstawia się ją w edytorze odpowiedzi.",
     "With one reply's own words": "Z własnymi słowami jednej odpowiedzi",
-    "A variable needs a name.": "Zmienna musi mieć nazwę.",
-    "Say what it fills in.": "Należy podać, co wstawia.",
-    "A variable needs words to write.": "Zmienna musi mieć tekst do wpisania.",
+    "Required": "Wymagane",
     "This variable changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.": "Tę zmienną zmieniono gdzie indziej, gdy była otwarta. Zapisz zachowuje to, co wpisano tutaj; Anuluj pozostawia tamtą zmianę.",
     "This variable has been deleted. Create adds it as a new one.": "Ta zmienna została usunięta. Utwórz doda ją jako nową.",
     "“{TITLE}” was deleted elsewhere, so its editor was closed. ##variable": "Zmienną „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",

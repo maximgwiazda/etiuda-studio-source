@@ -626,6 +626,9 @@ body.s-backdrop .band *:focus-visible{outline-color:var(--band-ink)}
 input.field,textarea.ta,select.field{font:13.5px var(--sans);color:var(--ink);width:100%}
 input.field,select.field{height:32px;display:block}
 textarea.ta{resize:vertical;line-height:1.5;font-family:var(--sans);width:100%;display:block}
+/* Quick facts is one field to the page's foot, the round buttons clear of it */
+#main>.pad.qf{display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:calc(var(--disc) + var(--disc-inset) + 14px)}
+#main>.pad.qf>textarea.ta{flex:1 0 240px;resize:none}
 input.field::placeholder,textarea.ta::placeholder{color:var(--dim);opacity:1}
 /* Quick facts, empty (board 976, item 8): the hint is dimmer than a field's own placeholder,
    and it keeps the field's face. */
@@ -1305,7 +1308,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
    carries a chip more than the others and put Remove 37px outside the pane at 1280. */
 .ls>div>.row2:first-child{flex-wrap:wrap;row-gap:6px;justify-content:flex-end}
 /* A held button wears the engine's own disabled weight (.tab-add:disabled, .field-clear). */
-.foot .btn[disabled],#bulk .btn[disabled],#findStrip .btn[disabled]{opacity:.35;cursor:default}
+.foot .btn[disabled],#bulk .btn[disabled],#findHead .btn[disabled]{opacity:.35;cursor:default}
 /* A REFUSED ANSWER'S LIST OF KEYS AND THE STATISTICS FOLDER'S PATH BREAK where they must,
    because neither has a space to break at and each pushed #main sideways. */
 #main .dashed.refused{overflow-wrap:anywhere}
@@ -1456,6 +1459,8 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .fchip .dot.w{background:var(--mark)} .fchip .dot.m{background:var(--wait-ink)}
 .rc-shown{font:12.5px/18px var(--sans);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rc-head .btn.sm{flex:0 0 auto;background:var(--panel)}
+.rc-head .btn.sm.solid{background:var(--solid)}
+.rc-head .btn.sm.solid:not([disabled]):hover,.rc-head .btn.sm.solid:not([disabled]):focus-visible{background:color-mix(in srgb,#fff 12%,var(--solid))}
 /* the table's foot margin is room for the round buttons, so a row brought into view stops above it and not at the pane's foot */
 #main.rc-on > .pad.rc > .pane.rc-pane{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;container-type:inline-size;container-name:reg;scroll-padding-bottom:72px}
 /* the table: fixed columns, the scenario's joining once the list is wide enough */
@@ -1662,6 +1667,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .hist .hrow.now i{background:var(--solid);border-color:var(--solid)}
 .hist .hrow .hnote{color:var(--ink);font-size:13.5px;min-width:0;overflow-wrap:anywhere}
 .hist .hacts{display:flex;gap:8px;padding:4px 0 0 21px}
+.hist .hrow .mono{font:13px var(--sans);font-variant-numeric:tabular-nums}
 .undo{flex:0 0 auto;position:relative;z-index:2;background:var(--chrome);border-top:1px solid var(--line);
   padding:9px var(--app-pad);display:flex;align-items:center;gap:12px;font-size:13.5px}
 /* The ticked cards' bar's words start where the page does, beside the rail at every width. */
@@ -1679,6 +1685,8 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .fstrip .k{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
 .fstrip input.field{width:200px;flex:0 0 auto}
 .fstrip .n{font-size:13px;color:var(--dim)}
+/* the count takes what room is left and fades, so its arrival moves nothing */
+#findStrip .n{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 2em),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 2em),transparent)}
 #main td.fp{white-space:normal;word-break:normal;font-size:13.5px}
 #main td.fp .fl{display:block;padding:2px 0}
 #main td.fp .chip{margin-right:8px}
@@ -2040,7 +2048,7 @@ body.pt-pan,body.pt-pan *{cursor:grabbing!important}
   background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));font-weight:600}
 .tour-actions .btn.primary:hover,.tour-actions .btn.primary:focus-visible{filter:brightness(.94)}
 .tour-actions .tour-skip{margin-right:auto}
-/* THE INVITE, the same panel with its own words, hung off the Menu button. It is NOT inside
+/* THE INVITE, the same panel with its own words, beside Overview's Show tour row. It is NOT inside
    #tourRoot: the root is the tour running, and the invite is the offer of it. */
 #tourInvite{top:0;left:0;z-index:241;width:min(300px,calc(100vw - 28px))}
 #tourInvite h3{margin:0 0 6px;font-size:15px;font-weight:700;letter-spacing:-.2px;
@@ -2050,8 +2058,7 @@ body.pt-pan,body.pt-pan *{cursor:grabbing!important}
 #tourInvite p{margin:0 0 12px;font-size:13px;line-height:1.45;color:var(--bub-dim);
   text-wrap:balance}
 /* A COVER IS IN FRONT OF THE INVITE AND UNDER IT AT ONCE, which is a floating panel's one
-   real hazard here: the Menu button opens the desk-settings cover, and the invite hangs off that
-   very button. So while a cover is up the invite stands down. The engine does the same for its
+   real hazard here: a cover opens over the page the invite stands on. So while one is up the invite stands down. The engine does the same for its
    own two covers. IT IS #scrim AND NOT #dlg: `#dlg` is always in the document and always
    painted, and the cover is up exactly when its scrim is not hidden (ui/app.js: `scrim.hidden =
    true` and `$("#dlg").innerHTML = ""`). The tour stands down the same way, as the desk's goes behind its windows. */
@@ -2596,6 +2603,7 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .ed-reply:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .edp-rows .cat-dot{flex:none}
 .tw-sup{display:flex;align-items:flex-start;gap:8px}
+.tw-sup>.cbx{flex:none;margin-top:2px}
 .tw-sup small{display:block;font-size:12.5px;color:var(--dim)}
 .ed-pv{display:flex;justify-content:center;background:var(--chrome);border-radius:12px;padding:14px}
 .ed-pill{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;font-weight:600}
@@ -2674,6 +2682,7 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
 .edp-use>p{font-weight:600;margin-bottom:5px}
 .edp-sub{font-size:13px;font-weight:600}
+#cardOwn>.ed-radios+.edp-sub{margin:20px 0 6px}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
 .edp-i:disabled{opacity:.3}
@@ -2757,6 +2766,16 @@ body.s-test-service .eds{top:var(--s-tb-h)}
   --edp-rail:var(--chrome);--edp-on:var(--panel);--edp-ln:var(--line);--edp-ln2:var(--line-strong);--edp-in:var(--ink);--edp-di:var(--dim);
   --edp-fd:var(--field);--edp-am:var(--state-look);--edp-rd:#b42318;--edp-dot:var(--state-look)}
 :root[data-theme=dark] .edw{--edp-rd:#ff8a7d}
+/* A FIELD'S REFUSAL stands on the label's own line, just after the label, so the label is never covered and nothing under it
+   moves; a wrapped one grows upwards. A title's label line also holds the stamp, so there the refusal goes inside that line. */
+.edw :is(.tw-f,.ed-f):has(>.edp-missing:not([data-err])){grid-template-columns:auto minmax(0,1fr);column-gap:8px}
+.edw :is(.tw-f,.ed-f):has(>.edp-missing:not([data-err]))>*{grid-column:1/-1}
+.edw :is(.tw-f,.ed-f):has(>.edp-missing:not([data-err]))>:is(label,.tw-k,.ce-k,[data-ck-lab]){grid-area:1/1;align-self:end}
+.edw :is(.tw-f,.ed-f):has(>.edp-missing:not([data-err]))>.edp-missing:not([data-err]){grid-area:1/2;justify-self:start;align-self:end;
+  margin:-20px 0 0;padding:0 8px;font-size:12.5px;line-height:18px}
+.edw .ce-row>.edp-missing{align-self:center;margin:-1px auto -1px 0;padding:0 8px;font-size:12.5px;line-height:18px}
+/* the variable's first row leaves room above it for a refusal of two lines, and the name, whose refusals say the most, the wider column */
+.edw .ve-two{margin-top:8px;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 .edw.edp-card{max-width:760px;height:620px}
 .edw .body.edp-body{padding:0;overflow:hidden;display:flex;flex-direction:column}
 .edp-body>#cardEditor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
@@ -2843,7 +2862,9 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 .mg-bub code{font:600 12.5px var(--mono);padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.18);color:#fff;white-space:nowrap}
 .mg-bub .btn.solid{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
 :is(.kv,.ed-f) .mg-bub .btn.solid:hover,:is(.kv,.ed-f) .mg-bub .btn.solid:focus-visible{background:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));filter:brightness(.94)}
-input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[aria-invalid=true]:focus-visible{box-shadow:inset 0 0 0 1.5px var(--mark),inset 0 -2px 0 0 var(--mark);background:color-mix(in srgb,var(--mark) 6%,var(--field))} /* plant:ec-edge */
+input.field[aria-invalid=true],textarea.ta[aria-invalid=true],[contenteditable][aria-invalid=true]{box-shadow:inset 0 0 0 1.5px var(--edp-rd,#b42318),inset 0 -2px 0 0 var(--edp-rd,#b42318);background:color-mix(in srgb,var(--edp-rd,#b42318) 6%,var(--field))} /* plant:ec-edge */
+/* under the hand the edge stays red and the foot is the focus's violet */
+input.field[aria-invalid=true]:focus,textarea.ta[aria-invalid=true]:focus,[contenteditable][aria-invalid=true]:focus{box-shadow:inset 0 0 0 1.5px var(--edp-rd,#b42318),inset 0 -2px 0 0 var(--mark)}
 :is(.kv,.ed-f) .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px}
 
 /* THE BAR OF THE ROWS SELECTED, one line: the count, how many are not shown with Show, then the acts (paintBulk in ui/app.js). */
@@ -3040,6 +3061,7 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .ov-sum .hn{display:inline-flex;align-items:center;font:13px/19px var(--sans);color:var(--ink)}
 .ov .st-dot{display:inline-block;flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--state-ok)}
 .ov .st-dot.look{background:var(--state-look)}
+.ov .st-dot.wait{background:var(--dim)}
 .ov .arr{display:inline-grid;color:var(--dim);font-style:normal}.ov .arr .ic{width:13px;height:13px}
 .ov-make{margin-top:10px}
 /* the ground and its two columns, the gap between them the wires cross (section 7 sets its widths) */
@@ -3117,6 +3139,7 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 /* The column with no catalog open and the column with no team led: a dashed area, transparent over the page's dots. */
 .ov .cv.vacant{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border-style:dashed;border-color:var(--line-strong);background:none;padding:14px 18px;font:13px/19px var(--sans);color:var(--dim)}
 .ov .cv.vacant p{margin:0}
+.ov .cv.vacant .ov-acts{display:flex;flex-wrap:wrap;gap:8px}
 /* one or two catalogs and at most one team: the cards take the room */
 .ov .canvas.few{grid-template-columns:minmax(0,1.2fr) 120px minmax(0,1fr)}
 .ov .canvas.few .cv.open .cvb{grid-template-columns:minmax(0,1fr)}
@@ -4437,7 +4460,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     </div>
   </div>
   <!-- THE INVITE, outside #tourRoot because the root is the tour RUNNING and this is the offer of
-       it. It hangs off the Menu button, as the desk's hangs off its settings button, and it sits
+       it. It stands beside Overview's Show tour row, and sits
        straight after the band so that Tab reaches it after the band and before the work area
        (sense pass 3, item 34). Fixed, so its place here moves nothing on the screen. -->
   <div id="tourInvite" class="bub" hidden role="dialog" aria-labelledby="tourInviteTitle">

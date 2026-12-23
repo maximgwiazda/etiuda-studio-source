@@ -33,7 +33,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-queue");
-const EXPECTED = 29;
+const EXPECTED = 30;
 const NL = String.fromCharCode(10);
 const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "a passphrase for the lead's key in this gate";
@@ -211,6 +211,19 @@ async function main(argv) {
     process.stdout.write("       " + JSON.stringify([done.pending, done.decided, done.dropped, only.changes.length, bare.pending, bare.decided, bare.dropped, bare.unshown]) + "\n");
     return done.pending === 0 && done.decided === true && !done.dropped
       && bare.pending === 0 && !bare.decided && bare.dropped > 0 && bare.unshown === true;
+  });
+
+  await leg("dq1h the queue counts a reply a file changes in two languages once, as Review's page does,"
+    + " before the page has read the file and on the Overview", async () => {
+    const fay = newDesk("Fay");
+    const at = place(SHARE, deskFile(fay, rev4, { edit: d => { const y = d.cards.find(c => c.id === ids.y);
+      y.body.en = yAla; y.body.pl = "Odpowiedz y, inaczej."; } }), path.relative(SHARE, fileOf(fay)));
+    const rowOf = async () => (await S.listProposals(dir)).proposals.find(p => p.file === at) || {};
+    const two = await rowOf(), rows = (await S.openProposal(dir, at)).changes.length, home = (await S.reviewCounts(dir)).files;
+    const others = (await S.listProposals(dir)).proposals.reduce((n, p) => n + (p.file === at ? 0 : p.pending), 0);
+    fs.rmSync(at);
+    process.stdout.write("       " + JSON.stringify([rows, two.pending, home, others]) + "\n");
+    return rows === 2 && two.pending === 1 && home === others + 1;
   });
 
   /* A KEPT SHARED CARD (board 1013): a custom card carrying `from: {desk, card}` in the keeper's own desk file. The row's card

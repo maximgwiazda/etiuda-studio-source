@@ -1,6 +1,7 @@
 /* THE STAND-IN D1 BINDS AS D1 DOES: tests/d1-stand-in.mjs refuses a statement bound with more or fewer values than its
  * placeholders name, where node's SQLite would quietly drop a value no ?NNN names. Without it a service statement that binds
- * a value it no longer names passes every leg in node and fails on Cloudflare.
+ * a value it no longer names passes every leg in node and fails on Cloudflare. It also counts `changes` as D1 does, with the
+ * rows a trigger or a foreign key action writes, so a service that reads "one row" fails here as it would there.
  *
  *   db1  a statement bound with exactly the values its ?NNN name runs, through prepare().bind() and through batch()
  *   db2  one value more than the highest ?NNN is refused with D1's error, and so is one fewer; a batch holding such a
@@ -8,13 +9,15 @@
  *   db3  bare ? count one value each, and a ?NNN named twice still takes one value
  *   db4  CONTROL: the refusal is the stand-in's, not SQLite's: node's SQLite, given the same over-bound statement
  *        rewritten as the stand-in rewrites it, runs it and drops the extra value
+ *   db5  `changes` counts the rows a statement's triggers and foreign key actions write, alone and in a batch, 0 where
+ *        nothing was written
  *
  *     node tests/d1-stand-in-binds.mjs
  */
 import { DatabaseSync } from "node:sqlite";
 
 const { standInD1 } = await import("./d1-stand-in.mjs");
-const EXPECTED = 4;
+const EXPECTED = 5;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -57,6 +60,15 @@ const rawRows = raw.prepare("SELECT COUNT(*) AS n FROM t").get().n;
 check(rawSaid === null && rawRows === 1 && d1Said(over),
   "db4 CONTROL: node's SQLite runs the rewritten statement the stand-in refuses, so the refusal is the stand-in's own: "
   + JSON.stringify({ rawSaid, rawRows }));
+
+const fired = standInD1("CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE c (p INTEGER REFERENCES p (id) ON DELETE CASCADE);"
+  + "CREATE TABLE log (x); CREATE TRIGGER pi AFTER INSERT ON p BEGIN INSERT INTO log VALUES (1); END;");
+const put = fired.prepare("INSERT INTO p VALUES (?1) ON CONFLICT DO NOTHING");
+const alone = (await put.bind(1).run()).meta.changes, again = (await put.bind(1).run()).meta.changes;
+await fired.prepare("INSERT INTO c VALUES (1)").run();
+const both = (await fired.batch([put.bind(2), fired.prepare("DELETE FROM p WHERE id = 1"), fired.prepare("SELECT * FROM p")])).map((r) => r.meta.changes);
+check(alone === 2 && again === 0 && both.join() === "2,2,0",
+  "db5 changes counts what D1 counts, a trigger's and a cascade's rows too: " + JSON.stringify({ alone, again, batch: both }));
 
 console.log("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);
 if (asserted !== EXPECTED) { console.log("SUITE DID NOT COMPLETE: " + asserted + " of " + EXPECTED); process.exit(78); }

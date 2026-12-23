@@ -1585,12 +1585,12 @@ async function main(argv) {
   const pl64 = (() => { win64.miss = true; win64.missErr = { frame: "a reply needs a title in {LANG}, the catalog's primary language", vars: { LANG: { lang: "en", name: "English" } } };
     const said = (w) => { try { return NP.__get("tagWinSaid")(w); } catch (err) { return "absent"; } };
     nh.sandbox.STUDIO_T.set("pl"); const v = said(win64); nh.sandbox.STUDIO_T.set("en"); const e = said(win64); win64.miss = false; win64.missErr = null; return [v, e]; })();
-  check(NP.S.err === null && /id="newCard"[^>]*aria-invalid="true"[^>]*aria-describedby="ncMiss"/.test(newHtml) && /<div class="edp-missing" role="alert" id="ncMiss">A reply needs a title in English/.test(newHtml)
-        && !/needs a title|data-err/.test(savedHtml) && !/needs a title|data-err/.test(savedAfter) && /id="ncMiss"/.test(newAfter),
+  check(NP.S.err === null && /id="newCard"[^>]*aria-invalid="true"[^>]*aria-describedby="ncMiss"/.test(newHtml) && /<div class="edp-missing" role="alert" id="ncMiss">Required in the primary language</.test(newHtml)
+        && !/in the primary language|data-err/.test(savedHtml) && !/in the primary language|data-err/.test(savedAfter) && /id="ncMiss"/.test(newAfter),
     "ckw64a a new card with no title is refused in its own window, by the line under the field: the page holds no error and no other window draws the sentence, through a paint of all: "
-    + J({ err: NP.S.err, saved: /needs a title/.test(savedHtml), fieldHtml: (/<input class="field" id="newCard"[^>]*>/.exec(newHtml) || [])[0] }));
+    + J({ err: NP.S.err, saved: /in the primary language/.test(savedHtml), fieldHtml: (/<input class="field" id="newCard"[^>]*>/.exec(newHtml) || [])[0] }));
   check(gone64.length === 1 && !("aria-invalid" in edge64.attrs) && !("aria-describedby" in edge64.attrs) && !win64.miss
-        && /^Odpowiedź musi mieć tytuł w\u00a0głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A reply needs a title in English/.test(pl64[1]),
+        && pl64[0] === "Wymagany w\u00a0języku głównym" && pl64[1] === "Required in the primary language",
     "ckw64b the first key in the title ends the mark and the bubble in place, and the refusal is kept as the shell gave it, so a Polish screen says it in Polish: " + J({ gone64, attrs: edge64.attrs, pl64 }));
 
   /* ckw65: Mark as a commitment over the diagram ticks the window's own box */

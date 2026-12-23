@@ -22,7 +22,7 @@ import { dayWords } from "./date-words.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 69;
+const EXPECTED = 71;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -342,6 +342,27 @@ async function main(argv) {
       const dead = [];
       for (const more of [{ damaged: true }, { studioFault: { id: "x", rev: 1, lines: ["a"] } }]) for (const lang of ["en", "pl"]) { const v = await win({ plan: more }, lang); dead.push([go(v), v.says()[0]].join()); }
       check(dead.join("|") === "grey,Not read|grey,Nie odczytano|grey,Not read|grey,Nie odczytano", "pr2z a damaged file and Studio's own fault keep Publish greyed in its place, and the Changes are said as not read: " + JSON.stringify(dead));
+    }
+    /* A catalog on no team that came in at a revision it was not published at here: the real plan, nothing laid over it. */
+    {
+      const alone = (await S.newProject(root, "Alone", [{ code: "en", name: "English" }])).dir, place = path.join(SCRATCH, "alone-share");
+      fs.mkdirSync(place, { recursive: true });
+      const shelf = (await S.addTag(alone, "shelf", { en: "General" })).tag.id;
+      const x = (await S.addCard(alone, shelf, "One", "Hello.")).card.id;
+      await S.setPublishFolder(alone, place);
+      await S.publishProject(alone, { now: "2026-09-01T09:00:00.000Z" });
+      const record = path.join(alone, "project.json"), was = JSON.parse(fs.readFileSync(record, "utf8"));
+      delete was.published;
+      fs.writeFileSync(record, JSON.stringify(Object.assign(was, { folder: null })));
+      const api = { publishPlan: (d) => wire(S.publishPlan(d, licence)), open: (d) => wire(S.openProject(d)) };
+      const at = async () => win({ opened: await api.open(alone), api });
+      const go = (v) => (/<button[^>]*id="pbGo"[^>]* disabled/.test(v.foot()) ? "grey" : "on");
+      const idle = await at(), idleSaid = said(idle.sec("changes"));
+      await S.saveCard(alone, x, { title: { en: "One, again" } });
+      const edited = await at();
+      check(go(idle) === "grey" && /^Changes Nothing has changed since rev 1, published \d/.test(idleSaid) && go(edited) === "on",
+        "pr2x2 on no team Publish stands greyed where the draft is the last revision, and the Changes say since when; CONTROL: an edit offers it: "
+        + JSON.stringify([go(idle), idleSaid, go(edited)]));
     }
     {
       const v = await win({ plan: { newer: { rev: 3, from: 1, opens: true, unsent: null }, licence: { status: "none", canPublish: false } }, teams: teams([["k-1", "Ola", 1], ["k-2", "Jan"], ["k-3", "Ewa"]]) }, "pl");
@@ -786,6 +807,26 @@ async function main(argv) {
     const auditText = plain(why.node("#main").innerHTML);
     check(rowText.indexOf("c-0123456789") < 0 && auditText.indexOf("This file has changed since it was published.") >= 0 && !/recompute/.test(auditText),
       "pr3ag a row of a file in Review shows no key, and an altered file is said as changed: " + JSON.stringify([rowText, auditText.slice(0, 80)]));
+
+    /* The Replies page behind the window: what waits to be published, asked once per state of the draft, asked again after an Undo. */
+    const stDir = (await S.newProject(root, "Stale", [{ code: "en", name: "English" }])).dir;
+    const stCat = (await S.addTag(stDir, "shelf", { en: "General" })).tag.id;
+    for (const t of ["One", "Two"]) await S.addCard(stDir, stCat, t, "The tide is high.");
+    await S.setPublishFolder(stDir, path.join(SCRATCH, "stale-share"));
+    await S.publishProject(stDir, { now: "2026-09-01T09:00:00.000Z" });
+    const hits = (await S.findPlaces(stDir, { find: "tide" })).rows;
+    await S.replacePlaces(stDir, { find: "tide", replace: "" }, hits.map((r) => r.key));
+    const stApi = Object.assign({}, api, { changedSince: (d) => wire(S.changedSince(d)), changesSince: (d) => wire(S.changesSince(d)), undoChange: (...a) => wire(S.undoChange(...a)) });
+    const St = loadPage({ api: stApi, uiLang: "en" }).page;
+    Object.assign(St.S, { open: await wire(S.openProject(stDir)), screen: "project", section: "cards", lang: "en" });
+    const waitsNow = async (n) => { for (let i = 0; i < 300 && !(St.S.regSince && St.S.regSince.total === n); i++) await new Promise((r) => setTimeout(r, 20)); return St.S.regSince ? [St.S.regSince.total, St.S.regSince.cards.size] : null; };
+    St.paint(); St.__get("regSinceOf")();
+    const stWas = await waitsNow(2);
+    St.S.chg = Object.assign(JSON.parse(JSON.stringify(await S.changesSince(stDir))), { dir: St.S.open.dir });
+    const gone = await St.chgUndo(St.S.chg.list.filter((e) => e.did && e.did.kind === "replace")[0].n);
+    const stNow = await waitsNow(0);
+    check(!!stWas && stWas.join() === "2,2" && !gone.err && !!stNow && stNow.join() === "0,0",
+      "pr3st an Undo from the Publish window is followed by the Replies page's count of changes to publish and its rows' dots: " + JSON.stringify([stWas, gone.err || null, stNow]));
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));
   }

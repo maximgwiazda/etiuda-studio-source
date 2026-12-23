@@ -38,6 +38,7 @@
  *   ns11 choosing a shape puts the hand back on the shape chosen, where the keyboard left it, and not in the card's title
  *   ns12 a tab that hides the cover and comes back shows it at the shape it kept, with what was typed, whatever another
  *        tab's cover chose meanwhile, and New card then makes a card of that shape
+ *   ns16 Steps or Alternatives take further boxes in the window itself, kept through One text and back; an empty one is not made
  *   ns13 every leg ran
  *
  * Invented words. Node only, no window; where the hand lands is read from the stand-in's focus (a node's focus() makes it
@@ -52,7 +53,7 @@ import { loadPage } from "./page-stand-in.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-new-shape");
-const EXPECTED = 16;
+const EXPECTED = 17;
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -174,9 +175,9 @@ async function main() {
     addTag: (...a) => wire(S.addTag(...a)), saveCard: (...a) => wire(S.saveCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)) };
   /* `first`: the cover of a catalog with no category yet, which names one in #newCardCatName in place of the select.
      `verbs`: the page's api, where a leg needs more of it than the verbs above. */
-  function page(uiLang, { first = false, verbs = api } = {}) {
+  function page(uiLang, { first = false, verbs = api, further = [] } = {}) {
     const h = loadPage({ api: verbs, uiLang });
-    const P = h.page, ids = ["newCard", first ? "newCardCatName" : "newCardCat", "newCardBody"];
+    const P = h.page, ids = ["newCard", first ? "newCardCatName" : "newCardCat", "newCardBody", ...further];
     /* THE HAND: a node's focus() makes it the active element, as a real one's does. The other covers' first fields are
        absent, as on a real card cover, so a repaint's own choice of field falls where a real one's does, on the title. */
     const find = h.doc.querySelector;
@@ -185,7 +186,7 @@ async function main() {
     const dlg = h.node("#edw-card");
     /* A rebuilt cover has fresh, empty fields and a fresh note, hidden as its markup says, as a real one has; what the page
        keeps of them it puts back itself. The cover is the card's window in new mode (board 1018, piece H). */
-    dlg.querySelectorAll = () => (P.__get("ceNew")() ? ids.map((id) => Object.assign(h.node("#" + id), { id })) : []);
+    dlg.querySelectorAll = () => (P.__get("ceNew")() ? ids.filter((id) => further.indexOf(id) < 0 || String(dlg._html).indexOf('id="' + id + '"') >= 0).map((id) => Object.assign(h.node("#" + id), { id })) : []);
     Object.defineProperty(dlg, "innerHTML", { configurable: true, get() { return this._html; },
       set(v) { this._html = String(v); ids.forEach((id) => { h.node("#" + id).value = ""; });
         h.node("#newCardBlank").hidden = /id="newCardBlank" hidden/.test(this._html); } });
@@ -317,6 +318,31 @@ async function main() {
     + " first card, its category named on the cover, keeps Steps and Alternatives alike: "
     + JSON.stringify([asked, madeCard && madeCard.body, askedPlain, askedFirst, firstCard && [firstCard.bodyShape, firstCard.body],
       askedAlts, altsCard && [altsCard.bodyShape, altsCard.body && altsCard.body.en], askedNexan, nexanCard && [nexanCard.bodyShape, nexanCard.body]]));
+
+  /* ns16: further steps written in the window before Create */
+  const hs = page("en", { further: ["newCardStep2", "newCardStep3"] }), PS = hs.page;
+  Object.assign(PS.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
+  await newCard(PS);
+  await PS.ACTS["card-new-shape"](el({ "data-v": "steps" }));
+  const one = hs.node("#edw-card").innerHTML;
+  hs.node("#newCard").value = "Widuma further"; hs.node("#newCardCat").value = shelf; hs.node("#newCardBody").value = "Raz.";
+  await PS.ACTS["nc-add"](el({}));
+  await PS.ACTS["nc-add"](el({}));
+  const three = hs.node("#edw-card").innerHTML;
+  hs.node("#newCard").value = "Widuma further"; hs.node("#newCardCat").value = shelf; hs.node("#newCardBody").value = "Raz."; hs.node("#newCardStep2").value = "Dwa.";
+  await PS.ACTS["card-new-shape"](el({ "data-v": "plain" }));
+  const joined = PS.__get("ceNew")().staged.newCardBody;
+  await PS.ACTS["card-new-shape"](el({ "data-v": "steps" }));
+  const back = [PS.__get("ceNew")().staged.newCardBody, PS.__get("ceNew")().staged.newCardStep2, PS.__get("ceNew")().staged.extra];
+  hs.node("#newCard").value = "Widuma further"; hs.node("#newCardCat").value = shelf; hs.node("#newCardBody").value = "Raz."; hs.node("#newCardStep2").value = "Dwa."; hs.node("#newCardStep3").value = "";
+  await PS.ACTS["do-card-new"]();
+  await sleep(50);
+  const furtherCard = PS.S.sel ? cardOnDisk(dir, PS.S.sel) : null;
+  check(/data-act="nc-add"/.test(one) && !/newCardStep2/.test(one) && /id="newCardStep2"/.test(three) && /id="newCardStep3"/.test(three) && />Step\s3</.test(three)
+        && joined === "Raz.\n\nDwa." && JSON.stringify(back) === JSON.stringify(["Raz.", "Dwa.", 2])
+        && furtherCard && furtherCard.bodyShape === "steps" && furtherCard.body.en === "[step]\nRaz.\n\n[step]\nDwa.",
+    "ns16 further steps are added and written in the new reply's window, kept through One text and back, and an empty one is not made: "
+    + JSON.stringify([joined, back, furtherCard && furtherCard.body]));
 
   /* ns14: Steps, then Alternatives, each with a body of only spaces. The press still names the shape; the card is that shape and has no body,
      which is what addCard writes when the text trims to nothing (ns4 asks the verb; this asks the press). */

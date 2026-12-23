@@ -8,6 +8,9 @@
  *   stmt.run()                        the same
  *   db.batch([stmt, ...])             every statement in one transaction, rolled back whole on a throw, as D1's batch is
  *
+ * `changes` COUNTS AS D1'S DOES: the difference of total_changes() round the statement, so the rows its triggers and foreign
+ * key actions write are in it too. One row inserted into a table with a trigger reports 2 or more, never "one row".
+ *
  * EVERY CALL YIELDS TO THE EVENT LOOP BEFORE IT RUNS, as a call to D1 crosses the network, so two requests in flight
  * interleave at each statement exactly as two Worker requests may: a decision taken by reading and then writing races
  * here as it would there, and one taken inside a statement or a batch does not, since a statement and a batch run whole.
@@ -62,11 +65,11 @@ function standInD1(schemaSql) {
   function exec(text, given) {
     const [sql, values] = numbered(text, given);
     const st = db.prepare(sql);
+    const total = () => Number(db.prepare("SELECT total_changes() AS c").get().c), before = total();
     const rows = st.columns().length ? st.all(...values) : null;
-    if (rows) return { results: rows.map(r => Object.assign({}, r)), success: true,
-      meta: { changes: /^\s*SELECT\b/i.test(sql) ? 0 : db.prepare("SELECT changes() AS c").get().c, last_row_id: 0 } };
+    if (rows) return { results: rows.map(r => Object.assign({}, r)), success: true, meta: { changes: total() - before, last_row_id: 0 } };
     const r = st.run(...values);
-    return { results: [], success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
+    return { results: [], success: true, meta: { changes: total() - before, last_row_id: Number(r.lastInsertRowid) } };
   }
 
   function statement(sql, values) {

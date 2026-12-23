@@ -27,6 +27,14 @@
  *   otherlicence  an invitation from another company's licence makes no move and tells neither side of a team
  *   newleader   taken off, the team is given another leader, and she is added back: the new leader's catalog reaches her
  *   newkey      taken off, the team's leader replaces their signing key, and she is added back: the team's revisions reach her again
+ *   invitedback taken off by the leader with a colleague, the leader replaces their signing key and invites her alone: her Join lets her in, the
+ *               revisions reach her again, and the colleague stays out
+ *   newinvited  the same where the team is given another leader, who invites her: that leader's catalog comes into use by itself, and the
+ *               colleague stays out
+ *   leaves      she leaves the team on her desk with the network down: her leader is told once it is back, both her computers go and stay off, a
+ *               colleague stays, and an invitation sent since lets her in again
+ *   asksagain   she leaves it with her leader's Studio closed: her other computer lets it go by itself and keeps the catalog; she asks for it again
+ *               from Settings, nothing changes until her leader admits her, and both computers are back; taken off by the leader, she is offered nothing
  *   staysoff    taken off by an administrator, or by the leader while another admission still seats the person, and not added back: a desk made to
  *               knock with a certificate issued since is let in by nobody, waits on no page and is sent nothing, a leader's Studio with older books included
  *   shared      one catalog on two teams of one leader: a person who joins the second team later opens its current revision, and a desk moved from the
@@ -353,6 +361,113 @@ legs.newkey = async () => {
   await after(c, A, A, { ended: true, home: true });
   return c;
 };
+/* Ada and Cleo taken off by their leader, which ends their seats; then `change` made, and Ada alone invited back by whoever leads the team now. */
+async function invitedBack(name, change) {
+  const c = await company(name), { w, ada, anna, olga, A } = c, cleo = await w.desk("cleo");
+  await w.joins(cleo, A); await cleo.closes(); await ada.watches();
+  for (const x of ["ada", "cleo"]) {
+    const row = (await anna.teamPage(A)).raw.team.roster.find((r) => new RegExp(x, "i").test(r.rosterName || r.name));
+    await anna.ask("studio:member-remove", A.dir, A.id, row.id, true);
+  }
+  const r = await w.until(async () => !(await anna.teamPage(A)).on.length && (await ada.says()).bubbles.some((x) => /no longer includes this desk/.test(x)));
+  const had = await cleo.replies();
+  check(r.ok && (await ada.answersFrom()) === A.catalog, "their leader takes both off, and she is told so", await ada.says());
+  const now = await change(c);
+  await now.lead.invites(now, "ada"); await w.pass(HOUR);
+  /* Her desk says that her seat was taken back and that the invitation wants a new sign-in. */
+  await ada.closes();
+  await ada.opensAct("another"); await ada.press('[data-signin-act="another"]', "Sign in again"); await ada.press('[data-e-open="signin"][data-e-provider="microsoft"]');
+  await w.pass(MINUTE); await ada.pressesJoin();
+  const on = await w.until(async () => same((await now.lead.teamPage(now)).on, ["ada"]));
+  check(on.ok, "invited back, her Join lets her in with nobody pressing anything in Studio" + (on.ok ? ", " + spent(on.took) + " later" : ""), { says: await ada.says(), on: (await now.lead.teamPage(now)).on });
+  const use = await w.until(async () => (await ada.answersFrom()) === now.catalog);
+  check(use.ok, "and " + now.name + "'s catalog is in use, with no press", { says: await ada.says(), list: await ada.replies() });
+  await after(c, now, A, { ended: true, home: now === A });
+  const page = await now.lead.teamPage(now), hers = (await olga.adminPage()).people.cleo;
+  check(same(await cleo.replies(), had) && !page.on.includes("cleo") && !page.waiting.length && !hers.teams.length, "the colleague nobody added back stays out: on neither page, and no revision reaches them", { list: await cleo.replies(), on: page.on, waiting: page.waiting, hers });
+  return c;
+}
+legs.invitedback = () => invitedBack("invitedback", async ({ anna, A }) => { await anna.replacesKey(); return A; });
+legs.newinvited = () => invitedBack("newinvited", async ({ w, olga, boris, A }) => {
+  await olga.givesTeam(A, "boris");
+  let N = null;
+  await w.until(async () => !!(N = N || await boris.takesTeam(A.name, "Second opening")));
+  return N;
+});
+/* Ada leaves the team on her desk with the network down; her other computer and a colleague are on the team too. */
+legs.leaves = async () => {
+  const c = await company("leaves"), { w, ada, anna, olga, A } = c, two = await w.desk("ada", "two"), cleo = await w.desk("cleo");
+  await w.joins(cleo, A); await cleo.closes();
+  const both = await w.until(async () => same((await anna.teamPage(A)).on, ["ada", "ada", "cleo"]) && (await two.answersFrom()) === A.catalog);
+  await two.account(); await two.page.keyboard.press("Escape"); await two.closes();
+  check(both.ok, "she is on " + A.name + " with two computers, and a colleague beside her", { on: (await anna.teamPage(A)).on, says: await two.says() });
+  await ada.watches(); await ada.closes();
+  await ada.call("eval", "(globalThis.wire = net.fetch, net.fetch = () => Promise.reject(new Error('offline')), true)");
+  await ada.press("#signinBtn"); await sleep(400); await ada.press('[data-signin-act="account"]'); await sleep(800);
+  await ada.press('[data-sx="teams"]'); await ada.press("[data-leave-team]"); await sleep(400);
+  const offer = await ada.page.evaluate(() => (document.querySelector("#eUndo") || {}).innerText || "");
+  const left = await w.until(async () => ada.call("eval", `!teamPins["${A.id}"]`)), when = Date.now();
+  check(left.ok && /^This account will leave the team on all its computers\./.test(offer), "offline, she leaves it at once, told that her account leaves it on every computer", { offer, took: left.took });
+  await ada.press('.tab.screen[data-sid="settings"] .tab-x');
+  await w.pass(3 * HOUR);
+  const before = (await anna.teamPage(A)).on;
+  await ada.call("eval", "(net.fetch = globalThis.wire, true)");
+  const off = await w.until(async () => same((await anna.teamPage(A)).on, ["cleo"]), { within: A_DAY, step: 30 * MINUTE });
+  check(same(before, ["ada", "ada", "cleo"]) && off.ok, "connected again, her word goes by itself: the leader's Studio takes both her computers off, and nobody else" + (off.ok ? ", " + spent(off.took) + " later" : ""), { before, on: (await anna.teamPage(A)).on });
+  const told = (await anna.told()).filter((x) => x.team === A.id), row = w.db.raw.prepare("SELECT left_at AS l, at FROM people_orders WHERE left_at > 0").all();
+  const said = told.flatMap((x) => x.moved || []);
+  check(said.length === 1 && said[0].name === "Ada Example" && Object.keys(said[0]).sort().join() === "left,name" && Math.abs(said[0].left - when) < 30 * MINUTE && row.length === 1 && row[0].at - row[0].l > 2 * HOUR && !told.some((x) => x.asked.length),
+    "the leader is told that she left and when she did, by nobody else's hand", { told, row, when });
+  const there = await w.until(async () => two.call("eval", `!teamPins["${A.id}"]`));
+  await anna.publishes(A, "Words after she left");
+  const reached = await w.until(async () => (await cleo.replies()).includes("Words after she left"));
+  await w.pass(5 * HOUR);
+  const page = await anna.teamPage(A), hers = (await olga.adminPage()).people.ada;
+  check(there.ok && reached.ok && same(page.on, ["cleo"]) && !page.waiting.length && !hers.teams.length && hers.seat === "held" && !(await ada.replies()).includes("Words after she left") && !(await two.replies()).includes("Words after she left"),
+    "her other computer has let the team go, and both stay off through the renewals of five hours: no revision reaches them, nobody waits, and she keeps her seat", { there: there.ok, reached: reached.ok, on: page.on, waiting: page.waiting, hers, says: [await ada.says(), await two.says()] });
+  check((await ada.answersFrom()) === A.catalog && !ada.had.includes(""), "her desk answers from the catalog she keeps", await ada.says());
+  await anna.invites(A, "ada"); await w.pass(HOUR); await ada.closes(); await ada.pressesJoin();
+  const back = await w.until(async () => (await anna.teamPage(A)).on.includes("ada") && (await ada.replies()).includes("Words after she left"));
+  await w.pass(3 * HOUR);
+  check(back.ok && (await anna.teamPage(A)).on.includes("ada"), "invited again, her Join lets her in, and the word of her leaving takes her off no more" + (back.ok ? ", " + spent(back.took) + " later" : ""), { on: (await anna.teamPage(A)).on, says: await ada.says(), list: await ada.replies() });
+};
+legs.asksagain = async () => {
+  const c = await company("asksagain"), { w, ada, anna, A } = c, two = await w.desk("ada", "two");
+  const both = await w.until(async () => same((await anna.teamPage(A)).on, ["ada", "ada"]) && (await two.answersFrom()) === A.catalog);
+  await two.account(); await two.page.keyboard.press("Escape"); await two.closes(); await two.watches();
+  check(both.ok, "she is on " + A.name + " with two computers", { on: (await anna.teamPage(A)).on, says: await two.says() });
+  await anna.stop();
+  await ada.closes();
+  const settings = async () => { await ada.opensAct("account"); await ada.press('[data-signin-act="account"]'); await sleep(800); };
+  const row = () => ada.page.evaluate(() => { const b = document.querySelector('[data-signin-act="rejoin"]'), body = document.querySelector("#setBody"); return { ask: !!b, text: body ? body.innerText.replace(/\s+/g, " ") : "" }; });
+  await settings(); await ada.press('[data-sx="teams"]'); await ada.press("[data-leave-team]"); await sleep(400);
+  const gone = await w.until(async () => await ada.call("eval", `!teamPins["${A.id}"]`) && await two.call("eval", `!teamPins["${A.id}"]`), { within: A_DAY, step: 30 * MINUTE });
+  check(gone.ok && (await two.answersFrom()) === A.catalog && (await ada.answersFrom()) === A.catalog && !two.had.includes(""), "she leaves it with her leader's Studio closed: her other computer lets it go by itself, and both answer from the catalog they keep" + (gone.ok ? ", " + spent(gone.took) + " later" : ""), [await ada.says(), await two.says()]);
+  await anna.start();
+  const off = await w.until(async () => !(await anna.teamPage(A)).on.length);
+  await ada.press('.tab.screen[data-sid="settings"] .tab-x'); await ada.closes(); await settings();
+  const offered = await row();
+  await ada.press('[data-signin-act="rejoin"]'); await sleep(800);
+  const asked = await row();
+  await ada.press('.tab.screen[data-sid="settings"] .tab-x'); for (const x of ["#tourSkip", "#ecNo"]) if (await two.page.$(x)) { await two.press(x); await sleep(600); }
+  await w.pass(3 * HOUR);
+  const page = await anna.teamPage(A), list = await anna.ask("studio:people-list", A.dir), ask = (list.confirms || [])[0] || {};
+  check(off.ok && offered.ask && offered.text.includes("This account left " + A.name + ".") && !asked.ask && asked.text.includes("The request to join again is waiting for the team leader.") && !page.on.length && ask.again === true && ask.name === "Ada Example" && list.confirms.length === 1
+    && !await ada.call("eval", `!!teamPins["${A.id}"] || !!teamJoin`) && !await two.call("eval", `!!teamPins["${A.id}"] || !!teamJoin`), "she asks for it again from Settings, and hours later nothing has changed but that her leader sees the request", { off: off.ok, offered, asked, on: page.on, confirms: list.confirms });
+  const yes = await anna.ask("studio:person-confirm", A.dir, ask.ask);
+  const inside = await w.until(async () => same((await anna.teamPage(A)).on, ["ada", "ada"]) && !await two.call("eval", "!!teamJoin"));
+  await w.pass(10 * MINUTE);
+  await anna.publishes(A, "Words since she came back");
+  /* A desk started again while on no team asks before its next revision, which others load unasked. */
+  const back = await w.until(async () => same((await anna.teamPage(A)).on, ["ada", "ada"]) && (await ada.replies()).includes("Words since she came back") && ((await two.replies()).includes("Words since she came back") || (await two.says()).bubbles.some((x) => x.includes("Rev 2 is ready to load"))));
+  check(yes.confirmed === true && inside.ok && back.ok && !((await anna.ask("studio:people-list", A.dir)).confirms || []).length, "admitted, both her computers are on the team again, and its next revision reaches both" + (back.ok ? ", " + spent(back.took) + " later" : ""), { yes, on: (await anna.teamPage(A)).on, says: [await ada.says(), await two.says()], lists: [await ada.replies(), await two.replies()] });
+  const roster = (await anna.teamPage(A)).raw.team.roster;
+  for (const x of roster) await anna.ask("studio:member-remove", A.dir, A.id, x.id, true);
+  const out = await w.until(async () => !(await anna.teamPage(A)).on.length);
+  await w.pass(3 * HOUR);
+  const none = [await ada.drawnAct("rejoin"), await ada.call("eval", "signinState().held.again || null"), await two.call("eval", "signinState().held.again || null")];
+  check(out.ok && same(none, [false, null, null]) && !(await anna.teamPage(A)).on.length, "taken off by her leader, she is offered no request, and stays off", { on: (await anna.teamPage(A)).on, none });
+};
 /* `desk` made to ask at the door of `t` it was handed while it was on the team: what a changed program could do, since this one never does. */
 const holdsDoor = (desk, t) => desk.call("eval", `(globalThis.kept = signinState().held.doors.find((x) => x.team === "${t.id}")) ? true : false`);
 const knocks = (desk) => desk.call("eval", `(() => {
@@ -440,7 +555,7 @@ legs.shared = async () => {
 };
 
 /* How many checks each leg makes where it runs to its end. */
-const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, ownteam: 19, otherlicence: 5, newleader: 14, newkey: 13, staysoff: 15, shared: 9 };
+const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, ownteam: 19, otherlicence: 5, newleader: 14, newkey: 13, invitedback: 13, newinvited: 14, leaves: 9, asksagain: 7, staysoff: 15, shared: 9 };
 
 async function alone() {
   for (const [name, leg] of Object.entries(legs)) {

@@ -2025,13 +2025,13 @@
   const regFree = () => !regSorted() && !regNarrowed();
 
   /* WHAT WAITS TO BE PUBLISHED, entry by entry (src/studio.mjs changedSince), asked once per state of the draft and painted when it
-     answers; until then the last answer stands. regTick moves with every answer that changed the draft, a save's too, and where the
-     catalog was read again from the disk. */
+     answers; until then the last answer stands. regTick moves with every answer that changed the draft, a save's too, and with a
+     draft taken in the old one's place, whether an act answered it or the catalog was read again from the disk. */
   let regTick = 0, regAsk = null, regRead = null;
   function regSinceOf() {
     const o = S.open;
     if (!o || !API || typeof API.changedSince !== "function") return null;
-    if (regRead !== o) { regRead = o; regTick++; }
+    if (regRead !== o.draft) { regRead = o.draft; regTick++; }
     const stamp = o.dir + "|" + regTick + "|" + String((o.project || {}).rev);
     const w = S.regSince && S.regSince.dir === o.dir ? S.regSince : null;
     if ((!w || w.stamp !== stamp) && !(regAsk && regAsk.stamp === stamp)) {
@@ -4553,7 +4553,11 @@
   /* The new card's fields, by id: what new mode stages, draws back and reads at Create. */
   /* The title and the text are one field each per language, the first under the bare id. */
   const ncId = (base, l) => (l === (langs()[0] || "en") ? base : base + "_" + l);
-  const ceNewIds = () => ["newCard", "newCardCat", "newCardCatName", "newCardBody"].concat(...langs().slice(1).map((l) => [ncId("newCard", l), ncId("newCardBody", l)]));
+  /* A new reply's further steps or alternatives: `staged.extra` of them, numbered from 2, a box in each language. */
+  const ncStep = (n) => "newCardStep" + n;
+  const ncSteps = (s) => Array.from({ length: (s && s.extra) | 0 }, (_, i) => i + 2);
+  const ceNewIds = (s) => ["newCard", "newCardCat", "newCardCatName", "newCardBody"].concat(...langs().slice(1).map((l) => [ncId("newCard", l), ncId("newCardBody", l)]),
+    ...ncSteps(s).map((n) => langs().map((l) => ncId(ncStep(n), l))));
   /* A new reply's window placed beside another new one gives its fields ids of their own; the staged names stay bare. */
   const ncSfx = (w) => (w && w.nc) || "";
   function ncMark(w, key) {
@@ -4566,13 +4570,13 @@
     ceKeys().forEach((k) => {
       const w = edsHere().win[k];
       if (w.id || !w.staged) return;
-      ceNewIds().forEach((id) => { const f = document.getElementById(id + ncSfx(w)); if (f && typeof f.value === "string") ceStage(w, id, f.value); });
+      ceNewIds(w.staged).forEach((id) => { const f = document.getElementById(id + ncSfx(w)); if (f && typeof f.value === "string") ceStage(w, id, f.value); });
     });
   }
   /** One of the new card's fields staged. WHAT IS TYPED SURVIVES WHATEVER IS DRAWN OVER IT, a situation's draft in its place, a
    *  shape chosen, a tab left, because it lives here and the form is drawn from it. */
   function ceStage(w, id, v) {
-    if (w && w.staged && ceNewIds().indexOf(id) >= 0) w.staged[id] = v; /* plant:ckw-stage */ /* plant:nc-hold */
+    if (w && w.staged && ceNewIds(w.staged).indexOf(id) >= 0) w.staged[id] = v; /* plant:ckw-stage */ /* plant:nc-hold */
   }
   /** The languages the card editor draws: the window's tab, else (an editor built with no window) the toolbar's. */
   function ceLangs() {
@@ -4786,13 +4790,13 @@
     const h = w.hold, out = [], ls = langs(), p = ls[0] || "en", changed = ceChanges(w).map((x) => x.f);
     const empty = (v) => !String(v || "").trim();
     if (changed.indexOf("title") >= 0 && empty(text(h.card.title, p)))
-      out.push({ sec: "content", l: p, sel: '[data-f="title"][data-l="' + p + '"]', message: T("A reply needs a title.") });
+      out.push({ sec: "content", l: p, sel: '[data-f="title"][data-l="' + p + '"]', after: '[data-lp="' + p + '"] [data-ck-lab="t"]', message: T("Required in the primary language") });
     const reps = h.patch.replies && h.patch.replies.shape !== "plain" ? h.patch.replies.blocks : null;
     if (reps) reps.forEach((b, i) => Object.keys(b.label || {}).forEach((l) => {
       if (!empty(b.label[l]) && empty((b.text || {})[l])) out.push({ sec: "content", l, sel: 'textarea[data-rp="' + i + '"][data-l="' + l + '"]', message: T("A reply needs a text.") });
     }));
     else if (changed.indexOf("body") >= 0 && ls.every((l) => empty(text(h.card.body, l))))
-      out.push({ sec: "content", l: p, sel: 'textarea[data-f="body"][data-l="' + p + '"]', message: T("A reply needs a text.") });
+      out.push({ sec: "content", l: p, sel: 'textarea[data-f="body"][data-l="' + p + '"]', after: '[data-lp="' + p + '"] [data-ck-lab="r"]', message: T("A reply needs a text.") });
     if (changed.indexOf("shelf") >= 0 && !h.card.shelf) out.push({ sec: "cat", sel: '[data-f="shelf"]', message: T("Choose a category.") });
     return out;
   }
@@ -4804,7 +4808,7 @@
     edDraw(key, true);
     edPlace();
     const el = edEl(key);
-    EDP().edPanelMiss(el, miss.filter((m) => !m.l || m.l === w.lang).map((m) => ({ sec: m.sec, field: el.querySelector(m.sel), message: m.message })));
+    EDP().edPanelMiss(el, miss.filter((m) => !m.l || m.l === w.lang).map((m) => ({ sec: m.sec, field: el.querySelector(m.sel), after: m.after ? el.querySelector(m.after) : null, message: m.message })));
   }
   /** SAVE (ce-save): what the window changed goes to the file, field by field, what is written here kept where another writer changed
    *  the same field too, as the desk's line says (ceNoteHtml). The window stays open, as the desk's does; a refusal keeps everything it
@@ -5102,10 +5106,21 @@
     });
     if (s.newCardCat && moved("newCardCat") && s.newCardCat !== c.shelf) out.shelf = s.newCardCat;
     const shape = ncShape(w), was = c.bodyShape || "plain", R = cv2Ready();
+    const steps = shape === "plain" ? [] : ncSteps(s), late = steps.filter((n) => ls.some((l, i) => moved(id(ncStep(n), i))));
     if (shape === "plain" && was === "plain") { if (Object.keys(body).length) out.body = Object.assign({}, out.body, body); }
-    else if (R && (shape !== was || Object.keys(body).length)) {
+    else if (R && (shape !== was || Object.keys(body).length || late.length)) {
       const blocks = (out.replies || {}).blocks || rpParse(R, c);
       Object.assign(blocks[0].text, out.body, body);
+      /* a further box typed into since: its block where Create sent one, else a new one in its place */
+      let at = 1;
+      steps.forEach((n) => {
+        const sentIt = ls.some((l, i) => String(sent[id(ncStep(n), i)] || "").trim()), words = {};
+        ls.forEach((l, i) => { words[l] = s[id(ncStep(n), i)] || ""; });
+        const full = Object.values(words).some((v) => v.trim());
+        if (late.indexOf(n) >= 0 && sentIt && blocks[at]) Object.assign(blocks[at].text, words);
+        else if (late.indexOf(n) >= 0 && full) blocks.splice(at, 0, { label: {}, text: words });
+        if (sentIt || (late.indexOf(n) >= 0 && full)) at++;
+      });
       out.replies = { shape, blocks }; out.bodyShape = shape;
       if (shape === "plain") out.body = Object.assign({}, blocks[0].text); else delete out.body;
     }
@@ -5144,6 +5159,12 @@
       return;
     }
     const text = at("newCardBody", own);
+    /* The further steps or alternatives that hold anything, as blocks; an empty box is not one. */
+    const further = !shape ? [] : ncSteps(w.staged).map((n) => {
+      const t = {};
+      langs().forEach((l) => { const v = at(ncStep(n), l); if (v.trim()) t[l] = v; });
+      return { label: {}, text: t };
+    }).filter((b) => Object.keys(b.text).length);
     const more = {};
     langs().slice(1).forEach((l) => ["title", "body"].forEach((f) => {
       const v = at(f === "title" ? "newCard" : "newCardBody", l);
@@ -5163,8 +5184,14 @@
       } else delete rest.replies;
       Object.assign(more, rest);
     }
+    if (further.length) {
+      const body = Object.assign({ [own]: text }, more.body);
+      const had = more.replies ? more.replies.blocks : [{ label: {}, text: body }];
+      more.replies = { shape, blocks: had.concat(further).filter((b) => Object.values(b.text).some((v) => String(v || "").trim())) };
+      delete more.body;
+    }
     /* everything this Create sends is read here, before the first write: what is typed from now on is not in it */
-    ls.forEach((l) => ["newCard", "newCardBody"].forEach((x) => ceStage(w, ncId(x, l), at(x, l))));
+    ls.forEach((l) => ["newCard", "newCardBody"].concat(ncSteps(w.staged).map(ncStep)).forEach((x) => ceStage(w, ncId(x, l), at(x, l))));
     const sent = ceCopy(w.staged);
     let shelf = pick ? pick.value : "";
     if (first) {
@@ -5212,9 +5239,9 @@
     paint();
     madeShown("cards", r.card.id, false);   /* the window stays in hand, so only the list moves */
     edKept.soon();
-    /* A card made as Steps or Alternatives opens with its second reply added and focused, so the lead types it at once
-       (ux triage, Studio 10); One reply stays one. */
-    if (shape) ACTS["rp-add"](null, false, r.card.id);   /* the card made, not whatever a paint left in S.sel */
+    /* A card made as Steps or Alternatives with its first reply alone opens with its second added and focused, so the lead types it
+       at once; One reply stays one, and so does a card whose further ones were written here. */
+    if (shape && !further.length) ACTS["rp-add"](null, false, r.card.id);   /* the card made, not whatever a paint left in S.sel */
     if (shape && hand && unsaved) { w.caret = hand; edFocus(edKeyOfWin(edsHere(), w)); }   /* who typed on goes on where they were */
   }
   /** The save line and the head's title of a card window said in place while typing, never redrawing a field under the hand. */
@@ -5229,11 +5256,11 @@
    *  window arrives with in a catalog that has no category. */
   const ceNewTyped = (s, k) => k !== "newCardCat" && !!String(s[k] || "").trim() && !(k === "newCardCatName" && s[k] === T("General"));
   /** A new reply's window with something typed, a category named or another shape chosen. */
-  const ceNewStaged = (w) => ceNewIds().some((k) => ceNewTyped(w.staged, k))
+  const ceNewStaged = (w) => ceNewIds(w.staged).some((k) => ceNewTyped(w.staged, k))
     || (w.staged.shape || "plain") !== "plain"; /* plant:ckw-staged */
   const ceNewSecs = (w) => {
     const s = w.staged || {}, typed = (k) => ceNewTyped(s, k);
-    return { content: ceNewIds().some((k) => !/^newCardCat/.test(k) && typed(k)), cat: typed("newCardCatName"), layout: (s.shape || "plain") !== "plain" };
+    return { content: ceNewIds(s).some((k) => !/^newCardCat/.test(k) && typed(k)), cat: typed("newCardCatName"), layout: (s.shape || "plain") !== "plain" };
   };
   /** What each row of a reply's panel says, saved or new. */
   function ceSaysOf(w) {
@@ -5251,13 +5278,13 @@
     if (w.id || !same) return {};
     const typed = edTypedIn(el), sfx = ncSfx(w);
     delete typed["newCardCat" + sfx]; /* the category is a choice, not typing: its hidden field must not put the last one back */ /* plant:nc-cat-kept */
-    ceNewIds().forEach((id) => { if (typed[id + sfx] != null) ceStage(w, id, typed[id + sfx]); });
+    ceNewIds(w.staged).forEach((id) => { if (typed[id + sfx] != null) ceStage(w, id, typed[id + sfx]); });
     return typed;
   }
   function ceDrawn(w, el) {
     if (w.id) { el.setAttribute("data-card", w.id); return; }
     el.removeAttribute("data-card");
-    if (w.staged && typeof document.getElementById === "function") ceNewIds().forEach((id) => {
+    if (w.staged && typeof document.getElementById === "function") ceNewIds(w.staged).forEach((id) => {
       const f = document.getElementById(id + ncSfx(w));
       if (f && w.staged[id] != null && f.value !== w.staged[id]) f.value = w.staged[id];
     });
@@ -6527,8 +6554,10 @@
     if (d.kind === "text") { const c = cardById(d.id); return T("The text of “{TITLE}” from rev {N} is in the draft.", { TITLE: c ? titleShown(c) : d.id, N: d.rev == null ? edDay(d.edition) : d.rev })
       /* a language written since that had alternatives, where the restored text is one */
       + (d.left && d.left.length ? " " + T("Later translations keep only their first alternative. Alternatives removed: {LIST}.", { LIST: d.left.map((x) => langSaid(x.lang) + " (" + x.n + ")").join(", ") }) : ""); }
-    if (d.kind === "replace") return T("Replaced: {PLACES} ({WHERE}).",
-      { PLACES: C(d.places, "{N} place", "{N} places"), WHERE: findWhere(d) });
+    if (d.kind === "replace") {
+      const at = { PLACES: C(d.places, "{N} place", "{N} places"), WHERE: findWhere(d) };
+      return d.to === "" ? T("Removed: {PLACES} ({WHERE}).", at) : T("Replaced: {PLACES} ({WHERE}).", at);
+    }
     if (d.kind === "retire") return T("Retired: {CARDS}.", { CARDS: cards2(d.cards) });
     if (d.kind === "delete") return T("Deleted: {CARDS}.", { CARDS: cards2(d.cards) });
     if (d.kind === "commit") return T("Marked as commitments: {N}.", { N: d.cards });
@@ -6652,24 +6681,27 @@
 
   /* NO COUNT UNTIL SOMETHING IS FOUND, on the strip or on its button, which is grey until then. */
   const findCounted = (k) => (k.places ? findSaid(k) : "");
-  const findDoSaid = (k) => (k.places ? T("Replace the ticked ({N})", { N: k.ticked }) : T("Replace the ticked"));
+  /* With nothing to put in their place the button says what it does, which is removing them. */
+  const findDoGlyph = (k) => (k.places && !S.find.to ? "remove" : "accept");
+  const findDoSaid = (k) => (!k.places ? T("Replace the ticked") : S.find.to ? T("Replace the ticked ({N})", { N: k.ticked }) : T("Remove the ticked ({N})", { N: k.ticked }));
 
   const findTick = (on, label2, act, name) => '<label class="row2">' + tickCell(on, label2, act, "")
     + '<span style="font-size:13.5px">' + esc(name) + "</span></label>";
 
   function findStrip() {
     const f = S.find, k = findCounts();
-    return '<div class="fstrip" id="findStrip">' + (f.scope ? '<span class="chip tr-scope">'
+    /* The page keeps its heading and its two buttons on that line, so they are where they are before anything is found. */
+    return '<div class="rc-head" id="findHead"><h1>' + esc(T("Replies")) + '</h1><span class="rc-acts">'
+      + '<button class="btn sm solid" id="findDo" data-act="find-do"' + (k.ticked && findReady() ? "" : " disabled") + ">" + I(findDoGlyph(k))
+      + esc(findDoSaid(k)) + "</button>"
+      + '<button class="btn sm" data-act="find-close">' + esc(T("Close")) + "</button></span></div>"
+      + '<div class="fstrip" id="findStrip">' + (f.scope ? '<span class="chip tr-scope">'
       + esc(T("Selected: {CARDS}", { CARDS: C(f.scope.size, "{N} reply", "{N} replies") })) + "</span>" : "")
       + '<span class="k">' + esc(T("Replace with")) + "</span>"
       + '<input class="field" id="findTo" aria-label="' + esc(T("Replace with")) + '" value="' + esc(f.to) + '">'
       + findTick(f.whole, T("Whole words"), "find-whole", T("Whole words"))
       + findTick(f.matchCase, T("Match case"), "find-case", T("Match case"))
-      + '<span class="n" id="findCount">' + esc(findCounted(k)) + "</span>"
-      + '<span class="spacer"></span>'
-      + '<button class="btn solid" id="findDo" data-act="find-do"' + (k.ticked && findReady() ? "" : " disabled") + ">" + I("accept")
-      + esc(findDoSaid(k)) + "</button>"
-      + '<button class="btn" data-act="find-close">' + esc(T("Close")) + "</button></div>";
+      + '<span class="n" id="findCount">' + esc(findCounted(k)) + "</span></div>";
   }
 
   /** The preview: the table's place while find and replace is up, one row for each card (and the facts) with a place. */
@@ -6681,14 +6713,21 @@
     if (!rows.length) return S.q ? '<div class="dashed">' + esc(T("nothing")) + "</div>" : "";
     const ctx = rowCtx();
     const allOn = rows.every((r) => !f.off.has(r.key));
-    const to = esc(f.to);
+    const to = f.to ? "<ins>" + esc(f.to) + "</ins>" : "";
+    /* the words round a place, variables by their names; the word at a cut end fades */
+    const about = (text, cutL, cutR) => {
+      const m = /^(\s*)(\S+)([\s\S]*)$/.exec(cutL ? text : ""), n = /^([\s\S]*?)(\S+)(\s*)$/.exec(cutR ? text : "");
+      if (m) return esc(m[1]) + '<span class="fo-l">' + namedHtml(m[2]) + "</span>" + namedHtml(m[3]);
+      if (n) return namedHtml(n[1]) + '<span class="fo-r">' + namedHtml(n[2]) + "</span>" + esc(n[3]);
+      return namedHtml(text);
+    };
     const row = (r) => {
       const card = r.kind === "card" ? cardById(r.id) : null;
       const shelf = card ? ctx.tag.get(card.shelf) : null;
       const lines = r.places.map((p) => '<div class="fl">' + (p.lang ? '<span class="chip">' + esc(p.lang.toUpperCase()) + "</span>" : "")
         + (p.field === "title" ? '<span class="chip">' + esc(T("title")) + "</span>" : "")
-        + cutHtml(p.pre, p.preCut, false) + "<del>" + esc(p.hit) + "</del><ins>" + to + "</ins>"
-        + cutHtml(p.post, false, p.postCut) + "</div>").join("");
+        + about(p.pre, p.preCut, false) + "<del>" + esc(p.hit) + "</del>" + to
+        + about(p.post, false, p.postCut) + "</div>").join("");
       return '<tr class="' + (r.retired ? "ret" : "") + '" data-key="' + esc(r.key) + '"><td class="tk">'
         + tickCell(!f.off.has(r.key), r.kind === "facts" ? T("Quick facts") : r.title, "find-tick", ' data-key="' + esc(r.key) + '"')
         + '</td><td class="t-title">' + esc(r.kind === "facts" ? T("Quick facts") : r.title)
@@ -6706,7 +6745,7 @@
     if (body) body.innerHTML = findTable();
     if (n) n.textContent = findCounted(k);
     if (go) {
-      go.innerHTML = I("accept") + esc(findDoSaid(k));
+      go.innerHTML = I(findDoGlyph(k)) + esc(findDoSaid(k));
       go.disabled = !k.ticked || !findReady();
     }
   }
@@ -6807,7 +6846,7 @@
     const table = ptPaint("request", { label: head, rows, under: pageErrHtml(),
       head: ptHead({ name: head, chips, shown: scNarrowed() ? { n: list.length, of: all.length } : null, acts: ptMake("tag-new", T("New scenario")) }),
       cols: ptCols({ act: "sc-sort", sort: s, order: { act: "sc-sort-off", said: T("Catalog's order"), tip: T("Show the catalog's order, in which scenarios can be dragged") },
-        cols: [{ k: "name", said: T("Scenario"), attrs: ' class="h-w" colspan="2"' }, { k: "act", said: T("In the internal comment"), attrs: ' class="c-sc"' }, { k: "n", said: T("Replies") }] }) });
+        cols: [{ k: "name", said: T("Scenario"), attrs: ' class="h-w" colspan="2"' }, { k: "act", said: T("In the internal comment ##column"), attrs: ' class="c-sc"' }, { k: "n", said: T("Replies") }] }) });
     ptWire(table, "request", { main: (id) => tagEditMany(chosenFor("request", id)), choose: (r, why, from) => rowWalked("request")(r, why, from), menu: (id) => tagRowsMenu(id) });
   }
   /** What a page of the table says over its list when something was refused. */
@@ -7407,8 +7446,9 @@
   const tagWinCap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
   /** The window's refusal in the screen's language now: it is kept as the shell gave it (its frame and its values), not as text, so a
    *  switch of language says it in the other. */
-  const tagWinSaid = (w) => (w && w.miss && w.missErr != null
-    ? plBound(() => (w.kind === "request" ? T("Fill in the name or the wording for a sentence.") : tagWinCap(saidText(w.missErr)))) : "");
+  const tagWinSaid = (w) => (w && w.miss && w.missErr != null ? plBound(() => (w.kind === "request" ? T("Required here or in the next field")
+    : w.missErr.frame === "a reply needs a title in {LANG}, the catalog's primary language" ? T("Required in the primary language")
+    : tagWinCap(saidText(w.missErr)))) : "");
   /** The field a tag window marks when nothing is written. */
   const tagWinMissField = (w) => (w.kind === "request" ? "topic" : "text");
   /** The red line under a required field; the field names it in aria-describedby. */
@@ -8715,6 +8755,7 @@
     ceRebaseAll(); tagWinRebaseAll();
     const opened = ceSync();
     edReportUnsaved();
+    if (S.tour == null) tourInvitePaint();
     if (ceGoneSaid) { ceGoneSaid = false; paintMain(); }
     const e = edsHere();
     /* A window whose entry left the draft (deleted elsewhere, an undo) closes; nothing of it is left to save. */
@@ -10228,10 +10269,10 @@
   function veRefusals(w) {
     const s = w.staged, out = [];
     if (!veOwn(w)) {
-      const bad = !s.name ? T("A variable needs a name.") : w.lost && s.name === w.lost ? "" : vrNameSaid(s.name, w.id);
-      if (!String(s.about || "").trim()) out.push({ sec: "words", field: "#vrAbout", message: T("Say what it fills in.") });
+      const bad = !s.name ? T("Required") : w.lost && s.name === w.lost ? "" : vrNameSaid(s.name, w.id);
+      if (!String(s.about || "").trim()) out.push({ sec: "words", field: "#vrAbout", message: T("Required") });
       if (bad) out.push({ sec: "words", field: "#vrCode", message: bad });
-      if (!veWorded(s)) out.push({ sec: "words", field: "", message: T("A variable needs words to write.") });
+      if (!veWorded(s)) out.push({ sec: "words", field: "", message: T("Required") });
     }
     if (s.hours && !veHoursOk(s.hours)) {
       const m = veMins(s.hours), k = V().VAR_DAYPARTS[!isFinite(m[0]) ? 0 : !isFinite(m[1]) || m[1] <= m[0] ? 1 : 2];
@@ -10562,12 +10603,10 @@
     onScreen("facts");
     const waiting = factsPending && factsPending.dir === S.open.dir ? factsPending : factsKept.get(S.open.dir);
     const v = waiting ? waiting.text : String((S.open.draft || {}).facts || "");
-    $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Quick facts")) + "</h1>"
-      + '<div class="pane"><div class="sc"><div class="kv">'
-      + '<textarea class="ta tall" data-facts="1" placeholder="'
+    $("#main").innerHTML = '<div class="pad qf"><h1>' + esc(T("Quick facts")) + "</h1>"
+      + '<textarea class="ta" data-facts="1" aria-label="' + esc(T("Quick facts")) + '" placeholder="'
       + esc(T("What the whole team should have to hand: opening hours, prices, deadlines, who does what."))
       + '">' + esc(v) + "</textarea>"
-      + "</div></div></div>"
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
   }
@@ -10621,7 +10660,7 @@
     if (d && d.kind === "replace" && Array.isArray(d.pairs))
       return { line: d.pairs.map((x) => (x[1] ? T("Replaced “{WAS}” with “{NOW}”", { WAS: x[0], NOW: x[1] }) : T("Deleted “{WAS}”", { WAS: x[0] }))).join("; "),
         size: findWhere(d) };
-    if (d && d.kind === "replace") return { line: T("Replaced “{WAS}” with “{NOW}”", { WAS: d.find, NOW: d.to }),
+    if (d && d.kind === "replace") return { line: d.to === "" ? T("Deleted “{WAS}”", { WAS: d.find }) : T("Replaced “{WAS}” with “{NOW}”", { WAS: d.find, NOW: d.to }),
       size: d.vars ? findWhere(d) : d.cards === 1 ? T("{PLACES} in {N} reply", { PLACES: C(d.places, "{N} place", "{N} places"), N: 1 })
         : T("{PLACES} in {N} replies", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
     if (d && d.kind === "move") { const t = tags().find((x) => x.id === d.shelf);
@@ -10659,9 +10698,9 @@
   }
   const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   /** One run of changed words, faded where its context was cut, the old struck and the new underlined. */
-  const chgRun = (pre, was, now, post) => '<div class="fl">' + cutHtml(String(pre).slice(-48), String(pre).length > 48, false)
+  const chgRun = (pre, was, now, post, cutL, cutR) => '<div class="fl">' + cutHtml(String(pre).slice(-48), !!cutL || String(pre).length > 48, false)
     + (was ? "<del>" + esc(was) + "</del>" : "") + (now ? "<ins>" + esc(now) + "</ins>" : "")
-    + cutHtml(String(post).slice(0, 48), false, String(post).length > 48) + "</div>";
+    + cutHtml(String(post).slice(0, 48), false, !!cutR || String(post).length > 48) + "</div>";
   /** A card's fields the text rows leave out (scenarios, next replies, keywords, Advanced), each as one row: {what, run}. */
   function chgFieldRows(was, now, moved) {
     const w = was || {}, n = now || {}, changed = (ks) => ks.some((k) => moved.indexOf(k) >= 0);
@@ -10762,7 +10801,7 @@
         d.spots.forEach((s, i) => {
           const c = s.id ? cardById(s.id) : null;
           out[k].push({ e, t: s.id ? (c ? titleShown(c) : s.id) : T("Quick facts"), what: s.lang ? langName(s.lang) : "",
-            run: s.undone ? chgRun(s.pre, "", "", s.was + s.post) : chgRun(s.pre, s.was, d.to, s.post), spot: i, off: !!s.undone, key });
+            run: s.undone ? chgRun(s.pre, "", "", s.was + s.post, s.preCut, s.postCut) : chgRun(s.pre, s.was, d.to, s.post, s.preCut, s.postCut), spot: i, off: !!s.undone, key });
         });
         return;
       }
@@ -10915,6 +10954,7 @@
     listedTook(r);
     S.err = null; S.undo = null; paintUndo(); touchRail();
     await chgRead(dir);
+    paintMain(); /* the page behind the window: its count of what waits and its rows' dots follow the draft */
     tell(T("Undone: {LINE}", { LINE: line }));
     statusEvent(T("Undone: {LINE}", { LINE: line }));
     return {};
@@ -13397,7 +13437,7 @@
   /* src/placeholders.mjs NOTELESS, the page's copy. */
   /** Whether nothing would change for anyone (src/publish.mjs nothingNew), so that nothing is offered to publish: never where a key other
    *  than the team's last would sign the revision. */
-  const prNothing = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.unchanged) && !(sg.opens && sg.keyId && sg.keyId !== p.lastKeyId); };
+  const prNothing = (p) => { const sg = (p && p.signing) || {}; return (!!(p && p.asSent) && !ctAll(p).length) || (!!(p && p.unchanged) && !(sg.opens && sg.keyId && sg.keyId !== p.lastKeyId)); };
   const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$|card .+: next\[\d+\] names (?:the card itself|.+, which is no card|.+ a second time)$)/;
 
   /* ---- PUBLISHING, ONE DOT A COMPUTER -----------------------------------------------------------------------------------------
@@ -13583,8 +13623,8 @@
      is where the window opens. A blank line in a first step or alternative is
      said under it, as the Replies block says it, since the writer keeps it as one break. */
   const ncShape = (of) => { const w = of || ceNew(), k = w && w.staged ? w.staged.shape : ""; return k === "alts" || k === "steps" ? k : "plain"; };
-  function ncBlankSay(of) {
-    const w = of || ceNew(), note = w ? $("#newCardBlank" + ncSfx(w)) : null, box = w ? $("#" + ncId("newCardBody", ncLang(w)) + ncSfx(w)) : null;
+  function ncBlankSay(of, n) {
+    const w = of || ceNew(), note = w ? $("#newCardBlank" + (n || "") + ncSfx(w)) : null, box = w ? $("#" + ncId(n ? ncStep(n) : "newCardBody", ncLang(w)) + ncSfx(w)) : null;
     if (note && box) note.hidden = !RP_BLANK.test(box.value || "");
   }
 
@@ -13594,6 +13634,22 @@
      THE NEW CARD'S WINDOW IN NEW MODE (board 1018, piece H): the cover's fields, drawn from what is staged (w.staged, typed in
      as it is typed), with Create; nothing reaches the draft before Create. */
   const ncLang = (w) => (langs().indexOf(w.lang) >= 0 ? w.lang : langs()[0] || "en");
+  /* To one text, the boxes joined at a blank line in each language; back again, they are the boxes they were where the joined text still reads the same. */
+  function ncLayOut(s, shape) {
+    const ids = (l) => [ncId("newCardBody", l)].concat(ncSteps(s).map((n) => ncId(ncStep(n), l)));
+    if (shape === "plain" && ncSteps(s).length) {
+      s.was = { extra: s.extra, v: {}, joined: {} };
+      langs().forEach((l) => {
+        ids(l).forEach((id) => { s.was.v[id] = s[id] || ""; });
+        s.was.joined[l] = ids(l).map((id) => s[id]).filter(Boolean).join("\n\n");
+      });
+      langs().forEach((l) => { ids(l).forEach((id) => { delete s[id]; }); s[ncId("newCardBody", l)] = s.was.joined[l]; });
+      s.extra = 0;
+    } else if (shape !== "plain" && s.was && langs().every((l) => (s[ncId("newCardBody", l)] || "") === s.was.joined[l])) {
+      Object.assign(s, s.was.v, { extra: s.was.extra });
+      delete s.was;
+    }
+  }
   function ceNewParts(w) {
     /* A situation's draft opened here (the job's own arrival, or its row in the queue) fills the window, marked; what was typed
        in the form stays staged behind it and is drawn again when the form comes back. */
@@ -13602,6 +13658,15 @@
     const s = w.staged || {}, shape = ncShape(w), miss = tagWinSaid(w), sfx = ncSfx(w); /* the empty title's refusal is this window's own */
     const now = shelves().some((t) => t.id === s.newCardCat) ? s.newCardCat : (shelves()[0] || {}).id;
     const l = ncLang(w), title = ncId("newCard", l), text = ncId("newCardBody", l);
+    /* a text box of the reply under its name: the first, or step or alternative `n` of the further ones */
+    const box = (id, name, n) => '<div class="ed-f"><span class="n ce-k">' + esc(name) + "</span>"
+      + '<div class="vm-field">' + mirrorHtml(s[id] || "", "", [])
+      + '<textarea class="ta tall" id="' + esc(id + sfx) + '" lang="' + esc(l) + '" placeholder="' + esc(T("Write as the customer should read it")) + '">' + esc(s[id] || "") + "</textarea></div>"
+      + (shape === "plain" ? "" : '<span class="n rp-warn" id="newCardBlank' + n + sfx + '"' + (RP_BLANK.test(s[id] || "") ? "" : " hidden") + ">"
+        + esc(T("A blank line would split this text in two on the desks, so it is saved as a single line break.")) + "</span>")
+      + "</div>";
+    const further = shape === "plain" ? "" : ncSteps(s).map((n) => box(ncId(ncStep(n), l), shape === "alts" ? T("Alternative {N}", { N: n }) : T("Step {N}", { N: n }), n)).join("")
+      + '<div class="cn-foot"><button class="btn sm" data-act="nc-add">' + I("add") + esc(shape === "alts" ? T("Add an alternative") : T("Add a step")) + "</button></div>";
     const content = goneHtml(w) + winTabsHtml(winLangTabs(langs(), l), "ce-tab") + '<div class="ed-f"><span class="n ce-k">' + esc(T("Title")) + "</span>"
       + '<input class="field" id="' + esc(title + sfx) + '" data-tw-first lang="' + esc(l) + '" value="' + esc(s[title] || "") + '" autocomplete="off" placeholder="'
       + esc(T("What the team will look for")) + '"'
@@ -13611,13 +13676,8 @@
       + (aiSet() && !w.gone ? '<div class="ed-f"><span class="n ce-k">' + esc(T("What happened, and what does the team do about it?")) + "</span>"
         + '<textarea class="ta" id="newCardSituation" rows="3" maxlength="600">' + esc(S.aiSituation || "") + "</textarea>"
         + aiJobHtml("situation", { hidden: !String(S.aiSituation || "").trim() }) + "</div>" : "")
-      + '<div class="ed-f"><span class="n ce-k">' + esc(shape === "steps" ? T("First step") : shape === "alts" ? T("First alternative")
-        : T("Text")) + "</span>"
-      + '<div class="vm-field">' + mirrorHtml(s[text] || "", "", [])
-      + '<textarea class="ta tall" id="' + esc(text + sfx) + '" lang="' + esc(l) + '" placeholder="' + esc(T("Write as the customer should read it")) + '">' + esc(s[text] || "") + "</textarea></div>"
-      + (shape === "plain" ? "" : '<span class="n rp-warn" id="newCardBlank' + sfx + '"' + (RP_BLANK.test(s[text] || "") ? "" : " hidden") + ">"
-        + esc(T("A blank line would split this text in two on the desks, so it is saved as a single line break.")) + "</span>")
-      + "</div>" + (S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "");
+      + box(text, shape === "steps" ? T("First step") : shape === "alts" ? T("First alternative") : T("Text"), "")
+      + further + (S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "");
     /* A CATALOG WITH NO CATEGORY NAMES ITS FIRST ONE HERE (sense pass item 29): an empty list was a Create the reader refuses. */
     const cat = edHeadHtml(T("Category"), T("Where the reply stands among the others.")) + (shelves().length
       ? '<input type="hidden" id="newCardCat' + sfx + '" value="' + esc(now) + '"><div class="ed-cats" role="radiogroup" aria-label="' + esc(T("Category")) + '">'
@@ -16731,10 +16791,9 @@
     leftOffer();
     ordersPaint();
     invitePaint();
-    /* THE INVITE IS PART OF EVERY PAINT, and so is a standing tour. The invite hangs off a band button whose position a paint can
-       move, and the page under a tour stays usable, so a paint can move what a step points at. */
-    if (S.tour == null) tourInvitePaint();
-    else tourRepaint();
+    /* A STANDING TOUR IS PART OF EVERY PAINT: the page under it stays usable, so a paint can move what a step points at. The
+       invite is part of every paint too, through paintEds above, which also answers to editors opening and closing. */
+    if (S.tour != null) tourRepaint();
     /* BACK TO THE CHROME WHEN THE PAINT IS DONE. Each painter above declared its own screen and
        none of them puts it back, so what is current at this point is whichever painted last;
        an act's own T() call - a picker's title, a refusal - belongs to the frame rather than to
@@ -18493,11 +18552,27 @@
     "card-new-shape": (el) => {
       const v = el.getAttribute("data-v"), w = ceNew();
       if (!w || rpShapes().every((x) => x[0] !== v) || v === ncShape()) return;
+      ceStageTyped();
+      ncLayOut(w.staged, v);
+      /* the first box holds what the lay-out made of it, so the draw does not stage the old words over it */
+      const first = document.getElementById(ncId("newCardBody", ncLang(w)) + ncSfx(w));
+      if (first) first.value = w.staged[ncId("newCardBody", ncLang(w))] || "";
       w.staged.shape = v;
       edDraw(ceNewKey(), true);
       edPlace();
       const b = document.querySelector("#edw-" + ceNewKey() + ' [data-act="card-new-shape"][data-v="' + v + '"]');
       if (b) b.focus({ preventScroll: true });
+    },
+    "nc-add": (el) => {
+      const w = ceWinFrom(el) || ceNew();
+      if (!w || w.id || !w.staged || ncShape(w) === "plain") return;
+      ceStageTyped();
+      w.staged.extra = (w.staged.extra | 0) + 1;
+      const k = edKeyOfWin(edsHere(), w);
+      edDraw(k, true);
+      edPlace();
+      const f = document.getElementById(ncId(ncStep(w.staged.extra + 1), ncLang(w)) + ncSfx(w));
+      if (f && f.focus) f.focus();
     },
     "do-card-new": async () => {
       const w = ceNew();
@@ -18685,7 +18760,7 @@
       if (!onDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); paintFind(); return; }
       if (r.refused) { /* the rows are found again, as the text is now */
-        if (r.refused === "changed") S.err = T("Nothing was replaced, because some of the text has changed since the search. The list now shows the current text. Check what is ticked, then select Replace the ticked again.");
+        if (r.refused === "changed") S.err = T("Nothing was changed, because some of the text has changed since the search. The list now shows the current text. Check what is ticked, then try again.");
         if (S.find === f) { f.asked = f.got = null; paintFind(); } else paint();
         return;
       }
@@ -20615,13 +20690,15 @@
     /* A NEW CARD'S FIELDS ARE STAGED AS THEY ARE TYPED (board 1018, piece H), nothing reaching the draft before Create; its first
        step or alternative says a blank line as it is typed (E2), and the head's amber dot follows the typing. */
     const ncAt = el.id && el.id.indexOf("newCard") === 0 ? /^(.*?)(?:-w([0-9]+))?$/.exec(el.id) : null;
-    const ncOf = ncAt && ceNewIds().indexOf(ncAt[1]) >= 0 ? ceKeys().map((k) => edsHere().win[k]).find((w) => !w.id && ncSfx(w) === (ncAt[2] ? "-w" + ncAt[2] : "")) : null;
+    const ncAny = ncAt ? ceKeys().map((k) => edsHere().win[k]).find((w) => !w.id && ncSfx(w) === (ncAt[2] ? "-w" + ncAt[2] : "")) : null;
+    const ncOf = ncAny && ceNewIds(ncAny.staged).indexOf(ncAt[1]) >= 0 ? ncAny : null;
     if (ncOf) {
       ceStage(ncOf, ncAt[1], el.value);
       if (ncAt[1] === "newCard" && ncOf.miss) ncUnmark(ncOf, el); /* plant:nc-unmark */
       if (ncAt[1] === "newCardCatName" && ncOf.catMiss) ncCatUnmark(ncOf, el);
-      if (ncAt[1].indexOf("newCardBody") === 0) {
-        ncBlankSay(ncOf);
+      const step = /^newCardStep(\d+)/.exec(ncAt[1]);
+      if (step || ncAt[1].indexOf("newCardBody") === 0) {
+        ncBlankSay(ncOf, step ? +step[1] : "");
         const mirror = el.previousElementSibling;
         if (mirror && mirror.classList && mirror.classList.contains("mg-mirror")) mirror.innerHTML = mgMirror(el.value, "", []);
       }
@@ -20834,7 +20911,7 @@
      writes as well is declared at the top of the screen's file instead, where both hold the one binding. */
   const CORE = {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, adminTabIn, dated, edDay, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
-    bubbleModule, ceKeyOf, chooseTeams, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, edsUp, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, fullNamed, hasRev, joinedSaid, knownName, personLine,
+    bubbleModule, ceKeyOf, chooseTeams, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, edsModal, edsUp, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, fullNamed, hasRev, joinedSaid, knownName, personLine,
     chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxCopy, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldBase, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, projectsMark, proxyAskHang,
@@ -20847,7 +20924,7 @@
     updateSeeHtml, CUT_EPS,
     EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
-    prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
+    phraseHtml, prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
     CTX_KINDS, cardNameField, catalogMoving: () => renaming, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,
     paintStatus, repliesOf, seeHtml, shaped, testNow: vrTest, touchRail, unUndo
   };

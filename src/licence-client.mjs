@@ -1808,6 +1808,8 @@ async function seatStay(ask, open, persons, now) {
    may take: LIST_PAGE (1000) members, each at its longest (a 512-byte name, an address of about 762 bytes, the pseudonym and the team) about
    1.6 MB, with as many invitations beside them. */
 const LIST_PAGES = 100, LIST_ANSWER_MAX = 2 * 1024 * 1024;
+/* catalog/offers comes whole: every offer of a licence, a second time for those the asker wrote. */
+const OFFERS_ANSWER_MAX = 4 * LIST_ANSWER_MAX;
 
 /* ---- THE LEAD'S LIST OF PEOPLE WHO SIGNED IN, AND ADMITTING ONE (board 980; the product designer's handoff, section 6) ------
  * The people of the licence's organisations whose desk signed in within 30 days, by pseudonym and day, never a personal account
@@ -1846,12 +1848,12 @@ const parseEnded = (list) => (Array.isArray(list) ? list : []).filter((x) => x &
 /* AN ADMINISTRATOR'S ORDERS ON THE ASKER'S OWN TEAMS the list names, for this Studio to do and say so (peopleDone): "on" to let in, "off" to take
    off, each with the person and their name, who asked by name, since when, `quiet` where nothing is said of it, and the row of `moves` that
    carries the person's computers. `invited` on an "off" is the person's own Join on another leader's invitation: `to` is the team they joined and
-   `by` its leader; `moved` on one says only that the person moved to another team themselves. A row of another shape is left out. */
+   `by` its leader; `moved` on one says only that the person moved to another team themselves, `left` that they left the team on their desk, and when. A row of another shape is left out. */
 const parseOrders = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object" && HANDLE_RE.test(String(x.order))
     && (x.kind === "on" || x.kind === "off") && TEAM_RE.test(String(x.team)) && PERSON_RE.test(String(x.person))).slice(0, 200)
   .map((x) => Object.assign({ order: x.order, kind: x.kind, team: x.team, person: x.person, name: textOr(x.name, 128) || "", by: textOr(x.by, 128) || "", at: count(x.at) },
     x.quiet === true ? { quiet: true } : {}, HANDLE_RE.test(String(x.move)) ? { move: x.move } : {},
-    x.invited === true && x.kind === "off" ? { invited: true, to: textOr(x.to, 128) || "" } : x.moved === true && x.kind === "off" ? { moved: true } : {}));
+    x.invited === true && x.kind === "off" ? { invited: true, to: textOr(x.to, 128) || "" } : x.moved === true && x.kind === "off" ? { moved: true } : x.kind === "off" && count(x.left) ? { left: x.left } : {}));
 
 /** The people of this Studio's licence whose name has a word starting with each word of `q` (person/search), signed by the owner's or a
  *  team leader's key: {ok, people: [{code, name}], more} or a refusal ("no-seat": a member who leads nothing). */
@@ -1903,14 +1905,14 @@ async function listPeople(ask, open, now) {
   const reduction = parseReduction(a.reduction);
   const shown = new Set(people.map((p) => p.person));
   const staysKept = reduction ? [...keptSet].filter((p) => !shown.has(p)) : []; /* plant:seat-team-client-kept */
-  /* The open asks (board 1017's member invitation: an unvouched Join waits, source "unconfirmed", for the lead's confirmation), each with what
+  /* The open asks (board 1017's member invitation: an unvouched Join waits, source "unconfirmed", for the lead's confirmation; `again` someone who left that team asks to join it again), each with what
      the provider says of its person, and the invitations by handle. */
   const newest = (x, y) => (y.until || 0) - (x.until || 0);
   const asks = once(asks0, "ask").filter((x) => HANDLE_RE.test(String(x.ask)) && PERSON_RE.test(String(x.person)))
     .map((x) => Object.assign(candidateOf(x), { ask: x.ask, address: textOr(x.address, 254), vouched: x.vouched === true,
       source: typeof x.source === "string" ? x.source.slice(0, 20) : null,
       team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null }, pictureSaid(x),
-      x.source === "unconfirmed" ? { claimants: count(x.claimants) } : {})).sort(newest);
+      x.source === "unconfirmed" ? { claimants: count(x.claimants) } : {}, x.again === true ? { again: true } : {})).sort(newest);
   /* Every invitation the pages gave, with no cap of its own. */
   const invites = once(invites0, "invite").filter((x) => HANDLE_RE.test(String(x.invite)))
     .map((x) => Object.assign({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) },
@@ -1979,7 +1981,7 @@ async function myTeams(ask, open, now) {
 const OFFER_ID_RE = /^[0-9a-f]{32}$/, OFFER_CATALOG_RE = /^[a-z0-9][a-z0-9-]{2,63}$/, OFFER_KEY_RE = /^[0-9a-f]{64}$/;
 async function catalogOffers(ask, open, now) {
   const lead = open.public, t = Math.floor(now), body = Object.assign({ lead, t }, namedLicence(open));
-  const a = await call(ask, "catalog/offers", Object.assign(body, { sig: signHex(open, Q.catalogOffersBytes(body)) }), LIST_ANSWER_MAX);
+  const a = await call(ask, "catalog/offers", Object.assign(body, { sig: signHex(open, Q.catalogOffersBytes(body)) }), OFFERS_ANSWER_MAX);
   if (a.ok !== true) return a;
   const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
   const row = (x) => ({ offer: x.offer, catalog: x.catalog, name: textOr(x.name, 128), team: x.team, label: textOr(x.label, 128), leader: textOr(x.leader, 128), author: textOr(x.author, 128),

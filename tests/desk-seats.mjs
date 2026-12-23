@@ -63,6 +63,7 @@
  *        admission is left; a removed person is taken back only by a list asked after the service answered the removal
  *   ds22 one look at a relay team's door driven (src/desk-seat.mjs doorLook): no read on a quiet look, one read and a second pass
  *        where a request is refused, nothing dropped while no read may be made, the first pass's refusals dropped with no list at all
+ *   ds44 a removed computer nobody can name is asked about once, and again only once its request, its removal or the list has changed
  *   ds26 each computer is matched to its person's full name, never an address, and the team file carries it: written only where a name moves
  *   ds25 the watch's admission and its sign-in hint, each meeting another writer's team file once, read the team again and land on
  *        top of it, both changes standing
@@ -95,7 +96,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 245; /* no member certificate: 248 less ds2e and its two plants; nobody let in on a held book: 247 + ds43; a colleague at a removed computer: 244 + ds42 and the plants knock-left, knock-shown; a team another leads: 241 + ds41 and the plants elsewhere-roster, elsewhere-settled; the shared record holds whom and when: 240 + the plant book-holds-who; what a stop, a knock and an order leave in the record: 230 + ds38, ds39, ds40 and 7 plants; one clock for two removals and none dropped: 226 + ds36, ds37 and the plants off-one-person, lb-files-alone; 224 + ds35, the leader's own computer taken off, and its plant own-back; 222 + ds34, the leader's own computer, and its plant own-known; a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 247; /* the reads of the lead's list that come back: 246 + ds45; a waiting computer asked about once: 245 + ds44; no member certificate: 248 less ds2e and its two plants; nobody let in on a held book: 247 + ds43; a colleague at a removed computer: 244 + ds42 and the plants knock-left, knock-shown; a team another leads: 241 + ds41 and the plants elsewhere-roster, elsewhere-settled; the shared record holds whom and when: 240 + the plant book-holds-who; what a stop, a knock and an order leave in the record: 230 + ds38, ds39, ds40 and 7 plants; one clock for two removals and none dropped: 226 + ds36, ds37 and the plants off-one-person, lb-files-alone; 224 + ds35, the leader's own computer taken off, and its plant own-back; 222 + ds34, the leader's own computer, and its plant own-known; a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -1260,6 +1261,34 @@ async function main() {
     return Object.values(parts).every(Boolean) || (console.error("ds42 " + JSON.stringify({ parts, rows })), false);
   });
 
+  await leg("ds44 a computer taken off that nobody can name is asked about once: looks after that read no list and leave it waiting, a colleague's Join beside it is read for and let in at once, a list read since for another reason judges it with no read, and a new request or removal of it is asked about again", async () => {
+    const S = await twoStudios("ds44"), now = Date.now(), M = 60000, file = S.files[0], asked = new Map(), seen = [], parts = {};
+    let list = null, reads = 0, book = { [S.T]: { [personOf("kit")]: { via: "admit", at: now - 90 * M } } };
+    const look = async (rows) => { const was = reads, in_ = [], drop = [];
+      await D.doorLook({ team: S.T, lookAt: Date.now(), people: () => book, relook: () => {}, knew: async () => {}, drop: async (r) => { drop.push(...r.map((x) => x.desk)); },
+        fresh: async () => { reads++; list = { at: Date.now(), people: rows || [] }; return list; }, keep: async (people, at) => { book = D.joinedPeople(book, S.T, people, at) || book; },
+        asked, newer: (at) => (list && list.at > at ? list : null), stampOf: (x) => JSON.stringify([x.door, S.Store.removedOf(file, S.T)[x.desk] || null]),
+        admit: async (people, named) => { const r = await Studio.watchAdmit(S.w.share, S.w.keyAt, PASS, { teamKeys: S.w.teamKeys, seatRef: REF, teamsFile: file, people, named }); in_.push(...(r.admitted || [])); return r; } });
+      const r = { reads: reads - was, in: in_, drop }; seen.push(r); return r; };
+    const eq = (r, n, who) => r.reads === n && r.in.join() === (who || "") && !r.drop.length;
+    const old = doorDesk(S.w, "The old one", { person: "kit" });
+    S.Store.markAsked(file, S.T, old.id, { id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, door: old.door });
+    S.off(old, now - 60 * M, 2, now - 60 * M, "", file, "");
+    parts.once = eq(await look(), 1) && eq(await look(), 0) && eq(await look(), 0);
+    const jo = doorDesk(S.w, "Jo's", { person: "jo" });
+    S.Store.markAsked(file, S.T, jo.id, { id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, door: jo.door });
+    parts.beside = eq(await look([S.row("jo", now)]), 1, jo.id) && eq(await look(), 0);
+    S.off(old, now - 50 * M, 3, now - 50 * M, "", file, "");
+    parts.removed = eq(await look(), 1) && eq(await look(), 0);
+    await new Promise((r) => setTimeout(r, 5));
+    list = { at: Date.now(), people: [S.row("kit", now - 55 * M)] };
+    parts.before = eq(await look(), 0) && eq(await look(), 0);
+    await new Promise((r) => setTimeout(r, 5));
+    list = { at: Date.now(), people: [S.row("kit", now)] };
+    parts.newer = eq(await look(), 0, old.id);
+    return Object.values(parts).every(Boolean) || (console.error("ds44 " + JSON.stringify({ parts, seen })), false);
+  });
+
   await leg("ds40 an administrator's removal is done only once the record the leader's computers share holds each person, by the order's own time, after a stop before it was written and where they had no computer here; one the record holds since is not written again; and a removal still owed is sent before an invitation", async () => {
     const shell = fs.readFileSync(path.join(ROOT, "shell/main.js"), "utf8"), Store = await import("../src/team-store.mjs"), T = "t-" + "4".repeat(16), P = "7".repeat(64), Q = "8".repeat(64), S = Date.parse("Mon, 02 Nov 2026 09:00:00 GMT"), M = 60000, parts = {}, nothing = async () => null;
     const cut = (name) => { const i = shell.indexOf("async function " + name + "("); return shell.slice(i, shell.indexOf("\n}\n", i) + 3); }, file = path.join(SCRATCH, "ds40", "teams.json");
@@ -1393,6 +1422,35 @@ async function main() {
     parts.shell = seen.join() === "true" && shell.includes("if (unreadOf(people)) throw unreadOf(people);")
       && shell.includes("if (refusedRead(err)) watchDeferred = true;");
     return Object.values(parts).every(Boolean) || (console.error("ds43 " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds45 thirty people asking fourteen seconds apart, and one more after them, each need a read of the lead's list: whoever finds none to be had is let in at the next, two minutes later at the most, and never more than forty-five are made in an hour; a clock set back an hour stops nothing, and nobody is judged by a list older than their asking", async () => {
+    /* The shell's own reads (from its constants to joinedKept), on a clock and timers of this leg's: a look serves everybody waiting, or asks for a later one. */
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n"), from = shell.indexOf("const JOIN_MIN_MS"), text = shell.slice(from, shell.indexOf("async function joinedKept", from));
+    const S = 1000, M = 60 * S, start = Date.UTC(2030, 0, 7, 8);
+    const morning = async (asks, back) => {
+      const w = { t: 0, off: 0, timers: [], reads: [], waiting: [], waits: [], old: 0 }, team = { team: "t-" + "4".repeat(16), folder: "mirror" };
+      const clock = { now: () => start + w.t + w.off }, quiet = async () => {};
+      const hands = { Date: clock, setTimeout: (fn, ms) => { w.timers.push({ at: w.t + ms, fn }); return w.timers.length; }, relayIdOf: async () => "relay", readServiceState: () => ({ by: "signin" }), leadOpen: async () => ({}),
+        licenceClient: async () => ({ listPeople: async () => { w.reads.push(w.t); return { ok: true, people: [] }; } }), wire: {}, leaderList: () => {}, moveKept: quiet, deskSeatLib: async () => D, teamWatch: () => { w.look = true; } };
+      const own = new Function(...Object.keys(hands), text + "\nreturn { joinedFresh, joinRelookFor };")(...Object.values(hands));
+      const look = async () => { w.look = false; if (!w.waiting.length) return;
+        const got = await own.joinedFresh(team.team, clock.now());
+        if (got) { w.old += w.waiting.filter((x) => !(w.reads[w.reads.length - 1] >= x)).length; w.waits.push(...w.waiting.map((x) => w.t - x)); w.waiting = []; } else await own.joinRelookFor(team); };
+      const ahead = asks.map((at) => ({ at, fn: () => { w.waiting.push(at); w.look = true; } })).concat(back === undefined ? [] : [{ at: back, fn: () => { w.off = -60 * M; } }]);
+      for (let turn = 0; turn < 5000; turn++) {
+        const next = ahead.concat(w.timers).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        for (const list of [ahead, w.timers]) if (list.includes(next)) list.splice(list.indexOf(next), 1);
+        w.t = Math.max(w.t, next.at); next.fn();
+        if (w.look) await look();
+      }
+      return { left: w.waiting.length, old: w.old, served: w.waits.length, longest: Math.max(...w.waits) / S, hour: Math.max(...w.reads.map((r) => w.reads.filter((x) => x >= r && x < r + 60 * M).length)) };
+    };
+    const every = (n, ms) => Array.from({ length: n }, (_, i) => i * ms), two = 2 * 60 + 2;
+    const busy = await morning(every(31, 14 * S)), long = await morning(every(600, 14 * S)), set = await morning(every(31, 14 * S), 5 * M), said = JSON.stringify({ busy, long, set });
+    process.stdout.write("  ds45 longest waits in seconds: " + said + "\n");
+    return [busy, long, set].every((x) => x.old === 0) && busy.served === 31 && busy.longest <= two && long.served === 600 && long.longest <= two && long.hour <= 45 && long.hour > 30 && set.served === 31 && set.longest <= 2 * two || (console.error("ds45 " + said), false);
   });
 
   await leg("ds34 a computer of the very person this Studio is signed in as is let in at the door of the team they lead with nobody acting, one of theirs taken off before or not; one of the same name, of a co-administrator, or of theirs on another licence waits, and so does every one where Studio does not hold its own certificate on that licence", async () => {

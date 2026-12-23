@@ -1,13 +1,13 @@
 /* THE PROJECTS LIST, BOARD 831. The Written to cell keeps one line per fact and fades at the end,
- * the first-run invitation is the blue bubble hung off the Menu button, and the name field shows the
- * whole name.
+ * the first-run invitation is the blue bubble beside Overview's Show tour row, and the name field
+ * shows the whole name.
  *
  *     node tests/projects-band.mjs
  *
  * Node only, on the page stand-in (tests/page-stand-in.mjs). It reads the painted markup and the sheet.
  *   c  the Written to lines are in the cut pass and carry no ellipsis. Each stays one line, and the
  *      whole path is the cell's title and each line's, which is what a hover reads
- *   b  the invitation is the blue bubble in the page, hung off the Menu button, and the projects
+ *   b  the invitation is the blue bubble in the page, beside Overview's Show tour row, and the projects
  *      paint does not write a band
  *   n  the name field's value and its title are the whole name, and the column's floor holds the two
  *      names the sheet clipped
@@ -148,8 +148,8 @@ const proj = (dir, name, folder, fileName) => ({
 
 /* The invitation on Studio main: a fixed bubble after the band, not a band the projects paint writes. */
 const BUBBLE_MARK = 'id="tourInvite" class="bub" hidden role="dialog" aria-labelledby="tourInviteTitle"';
-const BUBBLE_NOTE = "It hangs off the Menu button, as the desk's hangs off its settings button";
-const BUBBLE_CSS = "THE INVITE, the same panel with its own words, hung off the Menu button.";
+const BUBBLE_NOTE = "It stands beside Overview's Show tour row";
+const BUBBLE_CSS = "THE INVITE, the same panel with its own words, beside Overview's Show tour row.";
 const COVER_CSS = "A COVER IS IN FRONT OF THE INVITE AND UNDER IT AT ONCE";
 P.S.host = { tour: { offered: false, taken: false, at: 0 } };
 P.S.projects = [
@@ -166,13 +166,12 @@ check(SHEET.indexOf(BUBBLE_MARK) >= 0 && SHEET.indexOf(BUBBLE_NOTE) >= 0
   && SHEET.indexOf("#tourInvite.in-flow") < 0 && SHEET.indexOf("THE INVITE is not here") < 0
   && APP.indexOf("function tourBand") < 0 && APP.indexOf("function tourOffer") < 0
   && APP.indexOf("tourBand()") < 0 && APP.indexOf('class="bub in-flow"') < 0
-  && APP.indexOf("The invite hangs off a band") >= 0
   && APP.indexOf('$("#tourInvite").hidden = true;') >= 0
   && APP.indexOf('else if ($("#tourInvite") && !$("#tourInvite").hidden) tourInvitePaint();') >= 0
-  && paintFn.indexOf('const b = $("#btnMenu").getBoundingClientRect();') >= 0
-  && paintFn.indexOf("tourPlace(inv, { top: b.top, left: b.left, width: b.width, height: b.height }, { width: 300 });") >= 0
+  && paintFn.indexOf('$(\'#rail [data-act="tour-show"]\')') >= 0
+  && paintFn.indexOf('tourPlace(inv, { top: at.top, left: at.left, width: at.width, height: at.height }, { prefer: "right", width: 300 });') >= 0
   && mainOn.indexOf("tourInvite") < 0,
-  "b1 the invitation is the blue bubble hung off the Menu button, and the projects page paints no band");
+  "b1 the invitation is the blue bubble beside Overview's Show tour row, and the projects page paints no band");
 
 /* ---- n. the name, whole ----------------------------------------------------------------------- */
 

@@ -33,7 +33,7 @@
  *   sv18 the same for a new scenario and a new category, the replies ticked for it linked
  *   sv19 the same for a new reply, one text and Steps; a second press of Create while the first writes makes no second reply
  *   sv20 what is typed in a saved reply while its Save is being written stays in the window, unsaved, its tab in front or not
- *   sv21 a new variable's one field holds no placeholder, and "A variable needs a name." goes once the name has filled itself in
+ *   sv21 a new variable's one field holds no placeholder, and the name's refusal goes once the name has filled itself in
  *   sv22 a new scenario or category with nothing written is told as a variable is: a red line under the field, the hand in it, and the
  *        section says Something is missing
  *   sv23 a scenario, category, variable or reply just made is brought into view in its list and selected there
@@ -423,7 +423,8 @@ try {
     seen.rules = C.vr("STORM_LINE").rules; f.saved = seen.rules.map((x) => x.write.en).join("|") === "it is quiet|stay ashore|fair winds" && seen.rules[0].when[0].fact === "weekday" && seen.rules[0].when[0].value === 6;
     await page.tap(rule(0, "ve-rule")); await page.tap(rule(0, "vr-rule-del")); await page.tap(W() + SAVE); f.taken = C.vr("STORM_LINE").rules.length === 2;
     await page.tap(W() + CANCEL); await page.tap('#main [data-act="vr-new"]'); await page.tap(W() + SAVE);
-    seen.refused = await page.text(W()); f.refused = ["Say what it fills in.", "A variable needs a name.", "A variable needs words to write."].every((x) => seen.refused.includes(x));
+    seen.refused = await page.evaluate((q) => Array.from(document.querySelectorAll(q + " .edp-missing")).map((e) => e.closest(".tw-f").querySelector("label, .tw-k").textContent + ": " + e.textContent).join("|"), W());
+    f.refused = seen.refused === "What it fills in: Required|Name in replies: Required|Always writes: Required";
     await put(page, W() + ABOUT, "the tide table"); await put(page, W() + WORDS, "on the wall"); await page.tap(W() + SAVE); seen.made = C.vr("TIDE_TABLE"); f.made = !!seen.made && seen.made.about === "the tide table" && (await windows(page)) === 0;
   });
   await leg("sv16", "one of Etiuda's own put back while typed in: the file and the typing both come back with the Undo", "variables", async (page, f, seen) => {
@@ -513,11 +514,11 @@ try {
     await page.tap('#main [data-act="vr-new"]');
     seen.hint = await page.evaluate((q) => document.querySelector(q + ' [data-vr="write"]').getAttribute("data-ph"), W()); f.blank = !seen.hint;
     await page.tap(W() + ' [data-act="ve-save"]');
-    const lines = () => page.evaluate((q) => Array.from(document.querySelectorAll(q + " .edp-missing")).map((e) => e.textContent), W());
-    seen.before = await lines(); f.asked = seen.before.includes("A variable needs a name.");
+    const lines = () => page.evaluate((q) => Array.from(document.querySelectorAll(q + " .edp-missing")).map((e) => e.closest(".tw-f").querySelector("label, .tw-k").textContent + ": " + e.textContent), W());
+    seen.before = await lines(); f.asked = seen.before.includes("Name in replies: Required");
     await put(page, W() + ' [data-vr="about"]', "the tide table");
     seen.after = await lines(); seen.name = await read(page, W() + ' [data-vr="name"]');
-    f.gone = seen.name === "TIDE_TABLE" && !seen.after.includes("A variable needs a name.") && !seen.after.includes("Say what it fills in.") && seen.after.includes("A variable needs words to write.");
+    f.gone = seen.name === "TIDE_TABLE" && seen.after.join("|") === "Always writes: Required";
     f.marks = await page.evaluate((q) => !document.querySelector(q + ' [data-vr="name"]').hasAttribute("aria-invalid"), W());
   });
   await leg("sv22", "a new scenario or category with nothing written is told as a variable is, under its field, with the hand in it", "intents", async (page, f, seen) => {
@@ -527,7 +528,7 @@ try {
         invalid: i.getAttribute("aria-invalid"), section: (w.querySelector(".edp-s.on, .edp-s[aria-selected=true], .edp-s") || {}).textContent, bubble: !!w.querySelector(".bub") }; }, T, field);
     await act(page, "tag-new"); await page.tap(T + ' [data-act="tw-create"]');
     seen.scenario = await told('input[data-tw="topic"][data-l="en"]'); const s = seen.scenario;
-    f.scenario = s.line === "Fill in the name or the wording for a sentence." && s.under && s.hand && s.invalid === "true" && /Something is missing/.test(s.section) && !s.bubble;
+    f.scenario = s.line === "Required here or in the next field" && s.under && s.hand && s.invalid === "true" && /Something is missing/.test(s.section) && !s.bubble;
     await put(page, T + ' input[data-tw="topic"][data-l="en"]', "a late ferry");
     seen.typed = await page.evaluate((q) => ({ lines: document.querySelectorAll(q + " .edp-missing").length, miss: document.querySelectorAll(q + " .edp-miss").length }), T);
     f.gone = seen.typed.lines === 0 && seen.typed.miss === 0;

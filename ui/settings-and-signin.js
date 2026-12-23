@@ -176,7 +176,7 @@ let doorButtonsWere = false;
   }
   function sxFirstCloseRow() {
     const on = S.trayBubble !== false;
-    return sxRow("firstclose", "forward", T("Show a notice at the first close"),
+    return sxRow("firstclose", "bell", T("Show a notice at the first close"),
       T("After each start, a bubble over the tray icon shows that Etiuda Studio is still running. Don't show again in the bubble turns this off."),
       seg("set-tray-bubble", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Show a notice at the first close")));
   }

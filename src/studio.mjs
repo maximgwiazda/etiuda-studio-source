@@ -2094,6 +2094,19 @@ async function listProposals(dir, o) {
   return mine;
 }
 
+/* HOW MANY THINGS A FILE'S WAITING ROWS MAKE, by the page's rule (ui/app.js rowUnits), so that the count is one before the page
+   has read the file and after: one a reply in an import; else one a row, save the words of a reply changed in several languages. */
+const WORDS_ROW = /^(?:title|body|note)\.(.+)$/;
+function unitsOf(rows, anImport) {
+  const spoken = new Map();
+  rows.forEach((c) => {
+    const m = c.scope === "card" && c.op === "change" && WORDS_ROW.exec(c.path || "");
+    if (m) spoken.set(c.id, (spoken.get(c.id) || new Set()).add(m[1]));
+  });
+  return new Set(rows.map((c) => (anImport ? (c.scope === "card" ? "card " + c.id : c.key)
+    : (spoken.get(c.id) || new Set()).size > 1 && WORDS_ROW.test(c.path || "") ? "words " + c.id : c.key))).size;
+}
+
 /* WHAT WAITS IN A CATALOG'S REVIEW, READ WITHOUT OPENING IT (the Overview's "Review: N" for a catalog nobody has fronted). The
    parts the page's own count (ui/app.js reviewCount) adds up, from the same sources and by the same rule: an inbox file's waiting rows
    (the listing above, kept by file stamp, with a desk's flags taken out of a file's rows where the flags are counted apart), the
@@ -2297,7 +2310,7 @@ async function readInbox(home, teamKeys, removed, o) {
          says nothing useful about the first. proposesOf counts rows of this queue and nothing
          else, so these add up to `changes` and nothing is lost by saying them instead. */
       proposes: r && r.ok ? proposesOf(r.changes) : null,
-      pending: (r && r.ok ? r.pending.length : 0) + (countFlags ? deskFlags.length : 0),
+      pending: (r && r.ok ? unitsOf(r.pending, r.foreign || r.importedFrom || r.paste) : 0) + (countFlags ? deskFlags.length : 0),
       flags: deskFlags.length,
       /* HOW MANY REWORDED PASSAGES ARE WAITING IN IT (604). A file the text importer wrote
          is the only one that has any, so the column is empty on every other row rather
@@ -4553,7 +4566,7 @@ async function findPlaces(dir, opts) {
   const draft = draftOn(dir), r = findRows(draft, o);
   return { places: r.places, rows: r.rows.map(x => ({ key: x.key, kind: x.kind, id: x.id, title: x.title,
     retired: x.retired, print: rowPrint(draft, x), places: x.places.map(p => ({ field: p.field, lang: p.lang, pre: p.pre, hit: p.hit,
-      post: p.post })) })) };
+      post: p.post, preCut: p.preCut, postCut: p.postCut })) })) };
 }
 
 /** Replaces in the rows named, as one change. `opts.prints`, by row, is what the person was shown (findPlaces): where any row named is no
@@ -4571,7 +4584,7 @@ function replacePlaces(dir, opts, keys) {
         let shift = 0;
         ps.slice().sort((a, b) => a.start - b.start).forEach((p) => {
           spots.push({ id: r.kind === "facts" ? "" : r.id, field: p.field, lang: p.lang, at: p.start + shift, was: p.hit,
-            pre: p.pre, post: p.post });
+            pre: p.pre, post: p.post, preCut: p.preCut, postCut: p.postCut });
           shift += to.length - (p.end - p.start);
         });
       });
@@ -7109,6 +7122,9 @@ async function publishPlan(dir, opts) {
   const edition = nextEdition(rules, p.project.edition || p.draft.date || "", home, taken);
   const after = nextEdition(rules, edition, home, taken.concat([edition])), record = sentRecord(home, p.project);
   const stands = standsFor(home, p, opts, suggested), id = String(p.draft.id || p.project.id || "");
+  /* On no team there is nobody to send to, and `asSent` says whether the draft is still the last revision. */
+  const goes = teamsOf(p.project).length > 0 || othersOf(p.project).some((r) => r.state === "on");
+  const asSent = !goes && !newer && sentIn(home).length > 0 && !(await changedSince(home)).total;
   const unchanged = !newer && !!planFolder && await nothingNew(home, p.project, p.draft, { places: stands,
     teamKeys: opts && opts.teamKeys, answered: flagsAnswered(home, { places, teamKeys: opts && opts.teamKeys, userData: opts && opts.userData }) });
   const known = stands.map((x) => teamKnown(home, p.project, Object.assign({ id, teamKeys: opts && opts.teamKeys }, x)));
@@ -7117,6 +7133,7 @@ async function publishPlan(dir, opts) {
     rev: record.rev || 0, next: ahead.rev,
     /* Nothing would change for anyone (src/publish.mjs nothingNew): the window offers no Confirm. */
     unchanged,
+    asSent,
     /* The last revision has not arrived at the team: the window says so over its offer. */
     owed: owedLast(home, p.project),
     presses: pressesIn(home, p.project),
@@ -7657,7 +7674,7 @@ async function teamKeyBack(dir, keyFile, secret, o) {
                  written: JSON.parse(JSON.stringify(h.team)) } : null;
 }
 /** THE KEY OF THE TEAM FILE A RELAY MIRROR HOLDS, out of that file's recovery copy under the signing key (the ruling):
- *  how the lead's other computer, which reached the newest team file through a remaining desk's copy, takes its
+ *  how the lead's other computer, which reached the newest team file through a line of its own in it, takes its
  *  key. {id, epoch, key, aside}: `aside` true where this Studio keeps a different key under that number (one it made in a fork,
  *  to be set aside); null where it holds that key already, the file is not its own, or the copy does not open. */
 async function teamKeyFromFile(folder, keyFile, secret, o) {

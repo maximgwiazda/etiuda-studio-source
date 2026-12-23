@@ -361,20 +361,25 @@ function withoutJoins(all) {
  * ONE LOOK AT A RELAY TEAM'S DOOR (board 1017). The first pass admits by the people kept
  * without their Joins. Only where it refuses a request is the lead's list read, at or after the look's start, so the service is asked once per
  * look that holds a refused request and never on a quiet one; the Joins it names are kept, and a second pass admits by them. What that pass still
- * refuses is dropped at the relay. Where no read may be made now (its spacing or hourly budget) nothing is dropped and a later look is asked for;
+ * refuses is dropped at the relay. Where no read may be made now (its spacing, or none left in the store of them) nothing is dropped and a later look is asked for;
  * where no list is to be had at all (not signed in, not a relay team, never answered) the first pass's refusals are dropped, as before Joins were
  * read. The second pass admits by the Joins this read itself confirms, never by older kept ones, and is handed whom the read names on the team,
  * and since when ({person, placed}), on whose word alone a computer taken off it before that comes back. `o`: {team, lookAt, people() -> team-people
  * as kept, admit(people, named) -> the watch's answer, fresh(since) -> {at, people} | null | false, keep(people, at), drop(refused), relook(), knew(knocks)}, the last handed
  * whose the computers taken off are that the second pass refuses (watchAdmit's `knocks`). Its `waits` are refused and dropped by nobody: they stay for the leader to see.
+ * One of those is asked about once: while every request refused is one the list was read for already, `asked` (a Map this function keeps, one a team) holding it
+ * unchanged by `stampOf`, no read is made, and only a list read since for another reason (`newer(at)`) judges it again.
  * Answers {passes, read: "none" | "fresh" | "wait" | "no-list", dropped}.
  */
 async function doorLook(o) {
   const toDrop = (r) => (Array.isArray(r.dropDoors) ? r.dropDoors : []).filter((x) => !(r.waits || []).includes(x.desk)); /* plant:knock-shown */
   const first = (await o.admit(withoutJoins(o.people()), [])) || {};
   const refused = Array.isArray(first.dropDoors) ? first.dropDoors : [];
-  if (!refused.length) return { passes: 1, read: "none", dropped: [] };
-  const got = await o.fresh(o.lookAt);
+  const asked = o.asked || new Map();
+  if (!refused.length) { asked.clear(); return { passes: 1, read: "none", dropped: [] }; }
+  const known = (x) => { const a = (first.waits || []).includes(x.desk) ? asked.get(x.desk) : null; return !!a && a.stamp === o.stampOf(x); }; /* plant:waits-once */
+  const once = refused.every(known), got = once ? o.newer(Math.max(...refused.map((x) => asked.get(x.desk).at))) : await o.fresh(o.lookAt);
+  if (once && !got) return { passes: 1, read: "none", dropped: [] };
   if (got === false) { await o.drop(toDrop(first)); return { passes: 1, read: "no-list", dropped: toDrop(first) }; }
   if (!got) { o.relook(); return { passes: 1, read: "wait", dropped: [] }; } /* plant:jd-wait */
   await o.keep(got.people, got.at);
@@ -382,10 +387,29 @@ async function doorLook(o) {
   const named = (Array.isArray(got.people) ? got.people : []).filter((row) => onTeamRow(row, o.team)).map((row) => ({ person: row.person, placed: row.placed }));
   const second = (await o.admit(joinedPeople(bare, o.team, got.people, got.at) || bare, named)) || {}; /* plant:jd-second */
   const still = toDrop(second);
+  asked.clear();
+  if (o.stampOf) for (const x of second.dropDoors || []) if ((second.waits || []).includes(x.desk)) asked.set(x.desk, { stamp: o.stampOf(x), at: got.at });
   if (Array.isArray(second.knocks) && second.knocks.length) await o.knew(second.knocks); /* plant:knock-knew */
   if (still.length) await o.drop(still); /* plant:jd-drop-after */
   return { passes: 2, read: "fresh", dropped: still };
 }
 
-export { hintFor, hintOf, orgOf, readSeat, checkSeat, checkOwnSeat, certBytes, seatBook, seatFreed, claimsOf, joinedPeople, withoutJoins, offSince, doorLook,
+/* THE READS OF THE LEAD'S LIST a look at the door may make: a store of READS_MOST that fills again by one every READ_BACK_MS, so a burst is served
+   at once, nobody waits longer than that for a read, and no hour takes more than 45, under the route's sixty. */
+const READS_MOST = 15, READ_BACK_MS = 2 * 60 * 1000;
+/** The store at `now`, `{left, from}`, `from` being when the next read began to come back; `kept` as answered before, null for a full one.
+ *  A clock set back counts from its new time. */
+function readsAt(kept, now) {
+  if (!kept) return { left: READS_MOST, from: now };
+  const back = Math.floor((now - kept.from) / READ_BACK_MS);
+  if (back < 0) return { left: kept.left, from: now }; /* plant:jd-clock-back */
+  return kept.left + back >= READS_MOST ? { left: READS_MOST, from: now } : { left: kept.left + back, from: kept.from + back * READ_BACK_MS };
+}
+/** How long from `now` until the store holds a read. */
+function readWait(kept, now) {
+  const s = readsAt(kept, now);
+  return s.left > 0 ? 0 : s.from + READ_BACK_MS - now;
+}
+
+export { readsAt, readWait, READS_MOST, READ_BACK_MS, hintFor, hintOf, orgOf, readSeat, checkSeat, checkOwnSeat, certBytes, seatBook, seatFreed, claimsOf, joinedPeople, withoutJoins, offSince, doorLook,
   DESKS_PER_PERSON, PROOF_MS, SEAT_FILE, SEAT_FORMAT, CERT_KIND, CERT_FORMAT, CERT_LINE };

@@ -30,7 +30,8 @@
  *   rs8s F2 on the statistics page: a file of a desk since removed that Studio cannot place before the removal is listed
  *        as missing from the figures with its reason, in English and in Polish
  *   rs9  nothing private leaves Studio unsealed: the relay keeps no team id, catalog word, path or name in the clear
- *   rs9k nor any of Studio's keys: its signing key, box secret, team keys, a desk copy's key and the passphrase are found nowhere the relay or the disk holds, and nowhere in what Studio sends
+ *   rs9h a team file sealed while the key file cannot be read waits, and then goes with every computer's line
+ *   rs9k nor any of Studio's keys: its signing key, box secret, team keys, a desk line's key and the passphrase are found nowhere the relay or the disk holds, and nowhere in what Studio sends
  *        (each call's headers and body, and each socket frame), beside two controls that are found
  *   rs10 Studio's one door to the network refuses any address but the relay's
  *   rs10a outside app.asar, ETIUDA_RELAY_ORIGIN set to etiuda.dev/relay-staging/v1/ sends there and refuses /relay/v1/
@@ -1003,9 +1004,39 @@ LEGS.rs9 = async () => {
   await s.runner.stop(); await desk.ch.stop();
 };
 
+/* THE KEY FILE OUT OF REACH WHILE THE TEAM FILE IS SEALED, after a change of the team's key: at the first pass no read of it made there
+   succeeds, at the second only those of the first opening do, two of them. */
+LEGS.rs9h = async () => {
+  const world = await relayWorld(), lab = labDir("relay-rs9h"), X = deskKeys(), Y = deskKeys(), Z = deskKeys(), realRead = fs.readFileSync;
+  const s = await studioLead(world, lab, { roster: [X, Y, Z], wraps: true }), B = Engine.relayRules().blob;
+  const sync = async () => { for (let i = 0; i < 2; i++) { await s.runner.sync(); await s.runner.idle(); } };
+  const files = () => world.entries(s.rt).filter(([k]) => k.startsWith("blob:")).map(([k]) => world.recordOf(s.rt, k.slice(5))).filter((b) => b.rec.epoch === 2)
+    .map((b) => B.linesOf(Buffer.from(b.ct))).map((p) => (p ? p.count : -1));
+  const L = { fails: null, reads: 0 }, depth = Error.stackTraceLimit;
+  Error.stackTraceLimit = 40;
+  let held = null, next = null;
+  try {
+    await sync();
+    const h = await heldTeam(s.mirror, { key: s.keyAt }), n = await newEpoch(h.team, { key: s.keyAt, remove: Y.keyId, secret: labSecret(s.keyAt) });
+    await writeTeam(s.mirror, n.team, { key: s.keyAt, passphrase: labSecret(s.keyAt) });
+    K.keepTeamKey(s.teamsFile, s.vault, s.teamId, 2, n.teamKey);
+    fs.readFileSync = function (file, ...a) {
+      if (L.fails && path.resolve(String(file)) === path.resolve(s.keyAt) && new Error().stack.includes("keyLines") && L.fails(++L.reads)) throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+      return realRead.call(fs, file, ...a);
+    };
+    L.fails = () => true;
+    await sync();
+    held = { files: files().length, tried: L.reads };
+    L.reads = 0; L.fails = (i) => i > 2;
+    await sync();
+    next = { files: files(), reads: L.reads };
+  } finally { fs.readFileSync = realRead; Error.stackTraceLimit = depth; await s.runner.stop(); }
+  check(held.files === 0 && held.tried > 0 && next.files.filter((n) => n > 0).join() === "3" && next.reads === 2,
+    "rs9h a team file sealed while the key file cannot be read does not go up; at the next pass it goes with every line, the key file opened once for all of them: " + JSON.stringify({ held, next }));
+};
 /* rs9's markers are words; these are Studio's keys (the test architect's condition 2). A Studio leading two
    desks, an edition, a desk's file in, and an epoch move taking one desk off, so a desk's
-   own copy and a second team key exist. Every secret, as hex, base64, base64url and latin1, is hunted in every place the
+   own line and a second team key exist. Every secret, as hex, base64, base64url and latin1, is hunted in every place the
    relay or the disk holds, and in what Studio sends (each call's headers and body, and each socket frame). The lead's
    public key must be found in the relay's store and a team key written into a file of the mirror must be found by the same
    search, so a hunt that finds nothing has been seen to find. */
@@ -1033,11 +1064,11 @@ LEGS.rs9k = async () => {
   await desk.ch.stop(); await runner.stop();
   const open = unlockKey(readKeyFile(s.keyAt), labSecret(s.keyAt)), box = openLeadBox(readKeyFile(s.keyAt), open);
   const raw = (k) => k.export({ type: "pkcs8", format: "der" }).subarray(-32);
-  const copyX = world.C.deskCopyOf(agreeWith(X.box)(box.public), { rt: s.rt, teamId: s.teamId, leadKeyId: s.lead.keyId, leadBox: box.public,
-    deskId: X.keyId, deskBox: X.box.pub });
+  const lineX = world.C.deskLineOf(agreeWith(X.box)(box.public), { rt: s.rt, teamId: s.teamId, leadKeyId: s.lead.keyId, leadBox: box.public,
+    deskId: X.keyId, deskBox: X.box.pub, epoch: next.team.epoch });
   const secrets = { "signing key": raw(open.privateKey), "signing key, PKCS#8": open.privateKey.export({ type: "pkcs8", format: "der" }),
     "box secret": raw(box.secretKey), "team key 1": Buffer.from(s.teamKey), "team key 2": Buffer.from(next.teamKey),
-    "desk copy key": copyX && copyX.key ? Buffer.from(copyX.key) : null, passphrase: Buffer.from(PASS, "utf8") };
+    "desk line key": lineX && lineX.key ? Buffer.from(lineX.key) : null, passphrase: Buffer.from(PASS, "utf8") };
   const forms = (b) => [b.toString("hex"), b.toString("base64"), b.toString("base64url"), b.toString("latin1")].filter((f) => f.length >= 16);
   const walk = (dir) => { const out = []; for (const n of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, n.name); if (n.isDirectory()) out.push(...walk(p)); else out.push(p); } return out; };
@@ -1060,9 +1091,9 @@ LEGS.rs9k = async () => {
   fs.writeFileSync(plantAt, "control " + Buffer.from(next.teamKey).toString("base64") + "\n");
   const control = hunt(places());
   fs.renameSync(plantAt, path.join(lab, "rs9k-control.txt"));
-  check(!!copyX && next.team.epoch === 2 && hits.length === 0 && pubFound && control.indexOf("team key 2 in mirror") >= 0,
+  check(!!lineX && next.team.epoch === 2 && hits.length === 0 && pubFound && control.indexOf("team key 2 in mirror") >= 0,
     "rs9k no private key of Studio's leaves it: " + Object.keys(secrets).length + " secrets (signing key, its PKCS#8, box secret, team keys 1"
-    + " and 2, a desk copy's key, the passphrase), each in four encodings, hunted in the relay's"
+    + " and 2, a desk line's key, the passphrase), each in four encodings, hunted in the relay's"
     + " store and bucket, the mirror, the layer's record, the teams file, the said lines, the calls, and what Studio sends (each call's headers"
     + " and body, and each socket frame): " + (hits.length ? "found " + hits.join(", ")
     : "none") + "; CONTROLS: the lead's public key found in the relay's store " + pubFound + ", a team key written into the mirror found "
@@ -2361,7 +2392,7 @@ async function loadStudioShell(ud, o) {
   await Promise.allSettled(shellStops.slice()); /* plant:shell-after-stop */
   const opts = o || {}, Module = nodeRequire("node:module"), main = path.join(ROOT, "shell", "main.js");
   const ui = path.join(ROOT, "ui", "index.html");
-  const got = { handlers: {}, windows: [], said: [], appOn: {}, clipboard: [] };
+  const got = { handlers: {}, windows: [], said: [], appOn: {}, clipboard: [], notes: [] };
   const bag = (into) => (t, fn) => { (into[t] = into[t] || []).push(fn); };
   class Win {
     constructor() {
@@ -2389,6 +2420,8 @@ async function loadStudioShell(ud, o) {
       showOpenDialog: () => Promise.resolve({ canceled: true, filePaths: [] }),
       showSaveDialog: () => Promise.resolve({ canceled: true, filePath: "" }) },
     nativeTheme: { themeSource: "system", shouldUseDarkColors: false },
+    /* `opts.notes`: the system's notifications, each kept in got.notes and none shown. */
+    ...(opts.notes ? { Notification: class { constructor(o) { got.notes.push(o); } on() {} once() {} show() {} close() {} static isSupported() { return true; } } } : {}),
     clipboard: { writeText: (t) => { got.clipboard.push(String(t)); } }, safeStorage: SHELL_VAULT,
     screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, on() {}, removeListener() {} },
     session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {},
@@ -2462,6 +2495,8 @@ async function loadStudioShell(ud, o) {
     if (!opened) restore();
   }
   got.win = got.windows[0] || null;
+  /* Such a leg's shell is not to take itself for a harness's, which raises none; restore() puts the variable back. */
+  if (opts.notes) delete process.env.STUDIO_TEST_OFFSCREEN;
   got.fire = async (t, ...a) => { for (const fn of ((got.win && got.win.winOn[t]) || [])) await fn(...a); };
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.win && got.win.webContents };
   got.ask = (ch, ...a) => { keyConfirmed(got.mod, ch); return got.handlers[ch](got.event, ...a); };
@@ -2838,12 +2873,12 @@ async function shellLead(world, lab, o) {
   };
   /* MOVED (B1b): `x.backupFile` set STUDIO_TEST_BACKUP, which the key's backup copy's save dialog read; nothing reads it now. `x.store` hands
      the leg the shell's own store hands (loadStudioShell). */
-  const shell = await loadStudioShell(ud, { relay: t, thread, store: !!x.store,
+  const shell = await loadStudioShell(ud, { relay: t, thread, store: !!x.store, notes: x.notes === true,
     env: { STUDIO_PROJECTS: path.join(lab, "projects"), STUDIO_SIGNING_KEY: keyAt, STUDIO_RELAY_ROOT: GRANT_ROOT_PUB } });
   const S = { world, lab, ud, keyAt, lead, teamsFile, vault, rt, teamId, teamKey, mirror, dir, t, shell, admitted, hooks };
   S.restart = async () => {
     await S.shell.done();
-    S.shell = await loadStudioShell(ud, { relay: t, thread, store: !!x.store,
+    S.shell = await loadStudioShell(ud, { relay: t, thread, store: !!x.store, notes: x.notes === true,
       env: { STUDIO_PROJECTS: path.join(lab, "projects"), STUDIO_SIGNING_KEY: keyAt, STUDIO_RELAY_ROOT: GRANT_ROOT_PUB } });
     return S.shell;
   };
@@ -3733,6 +3768,71 @@ LEGS.rsA4shell = async () => {
     for (const d of desks) { try { await d.ch.stop(); } catch { /* not started */ } }
     await S.shell.done();
   }
+};
+
+/* ARRIVALS IN A LARGE TEAM GO TOGETHER. A team of forty-eight: the forty-ninth and the fiftieth are let in as they come; whoever comes next waits.
+   A member taken off meanwhile goes at once, with the one waiting behind; the next one waits, Studio closes, and its next start lets them in first;
+   and two who come after that are let in together at the end of the wait. The leader is told of a request a look left standing, and of no other. */
+LEGS.rsA4gather = async () => {
+  const wasVendor = process.env.STUDIO_VENDOR_KEY, wasGather = process.env.STUDIO_TEST_GATHER;
+  process.env.STUDIO_VENDOR_KEY = GRANT_ROOT_PUB; process.env.STUDIO_TEST_GATHER = "600000";
+  const world = await relayWorld(), lab = labDir("relay-rsA4gather"), roster = Array.from({ length: 48 }, () => deskKeys()), desks = [], lets = [];
+  /* The leader's list as the service answers it: Gus on this team by a Join, whom nothing kept here names. */
+  let away = false, team = "";
+  const listed = (base) => Object.assign({}, base, { request: async (method, url, headers, body) => {
+    if (!/\/v1\/person\/list$/.test(String(url))) return base.request(method, url, headers, body);
+    if (away) throw new Error("the lab's licence service is not reached");
+    const people = [{ person: a4Person("gus"), signedIn: "2026-01-02", name: "Gus Lark", team, seated: true }];
+    return { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people, asks: [], invites: [], moves: [], orders: [] })), header: () => null };
+  } });
+  const words = ["ada", "bo", "cy", "dee", "ed", "fay"], S = await shellLead(world, lab, { roster, recovery: true, notes: true, wrap: listed, verbs: ["watchAdmit", "seatProofs", "removeMember", "signTeamAgain", "resealBehind", "readAllTeams"],
+    /* Eve's is made a request the look leaves for the leader to see (watchAdmit's `waits`), so it is not dropped at the relay. */
+    onAdmit: (r) => { lets.push({ epoch: r.written.epoch, ids: r.admitted.slice() }); if (stays) r.waits = [stays]; } });
+  let stays = "";
+  team = S.teamId;
+  const ids = async () => ((await heldTeam(S.mirror, { key: S.keyAt })).team || { roster: [] }).roster.map((e) => e.desk.id), on = async (d) => (await ids()).includes(d.who.keyId);
+  const asked = (d) => fs.existsSync(path.join(S.mirror, "desks", d.who.keyId, "join.json"));
+  const knock = async (word) => { const d = a4Desk(world, S.lab, S, "a4g-" + word, word); desks.push(d); d.ch.start(); await settle(d.ch); return d; };
+  const focused = (done, ms) => orderPass(S.shell, done, ms);
+  /* Whether the leader was told, by a notification, that this desk asks to join. */
+  const told = (d) => { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(S.ud, "studio.json"), "utf8")); } catch { j = {}; } return (j.told || []).some((x) => String(x).endsWith(":" + d.who.keyId)); };
+  /* Asked, seen by three looks after, and still not on the team. */
+  const waits = async (d) => { const seen = await focused(() => asked(d)); for (let i = 0; i < 3; i++) { await S.shell.fire("focus"); await until(() => false, 700); } return seen && !(await on(d)); };
+  const got = {};
+  try {
+    await until(() => !!world.store(S.rt) && !!world.store(S.rt).get("dev:" + roster[0].keyId), 20000);
+    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: A4_REF }));
+    fs.writeFileSync(path.join(S.ud, "team-people.json"), JSON.stringify({ [S.teamId]: Object.fromEntries(words.map((w) => [a4Person(w), { via: "admit", at: Date.now() }])) }));
+    await focused(() => a4Door(world, S) === A4_REF);
+    const ada = await knock("ada"); got.first = await focused(() => on(ada));
+    const bo = await knock("bo"); got.fiftieth = await focused(() => on(bo));
+    const cy = await knock("cy"), eve = await knock("eve"), gus = await knock("gus"); stays = eve.who.keyId; got.waits = await waits(cy) && await waits(eve) && await waits(gus); got.quiet = !told(cy) && !told(eve) && !told(gus);
+    /* Read once, as People reads it, so that a later look which reaches no service waits for it. */
+    const read = await S.shell.ask("studio:people-list", S.dir); away = true;
+    const off = await S.shell.ask("studio:member-remove", S.dir, S.teamId, roster[5].keyId, true);
+    got.off = !!off && off.removed === roster[5].keyId && !(await ids()).includes(roster[5].keyId);
+    got.behind = await until(() => on(cy), 15000) && lets.length === 3 && lets[2].epoch === 2;
+    /* Gus needs a read of the list, not to be had at that look: the next one lets him in, not the end of the wait Cy's letting in began. */
+    got.later = Array.isArray(read.people) && !read.reason && !(await on(gus)); away = false; got.byRead = await until(() => on(gus), 15000) && lets.length === 4;
+    got.stranger = await until(() => told(eve), 15000) && !(await on(eve));
+    const dee = await knock("dee"); got.again = await waits(dee) && !told(dee);
+    process.env.STUDIO_TEST_GATHER = "8000";
+    await S.restart(); await S.shell.fire("focus");
+    got.nextStart = await until(() => on(dee), 15000) && lets.length === 5;
+    const ed = await knock("ed"), fay = await knock("fay");
+    got.together = await focused(async () => (await on(ed)) && (await on(fay))) && lets.length === 6 && lets[5].ids.length === 2;
+    got.untold = ![cy, gus, dee, ed, fay].some(told);
+    got.answered = await focused(() => [cy, dee, ed, fay].every((d) => !!world.store(S.rt).get("dev:" + d.who.keyId)));
+  } catch (e) { got.threw = String(e && e.stack || e).split("\n").slice(0, 3).join(" / "); }
+  finally {
+    if (wasVendor === undefined) delete process.env.STUDIO_VENDOR_KEY; else process.env.STUDIO_VENDOR_KEY = wasVendor;
+    if (wasGather === undefined) delete process.env.STUDIO_TEST_GATHER; else process.env.STUDIO_TEST_GATHER = wasGather;
+    for (const d of desks) { try { await d.ch.stop(); } catch { /* not started */ } }
+    await S.shell.done();
+  }
+  check(Object.keys(got).length === 14 && Object.values(got).every((v) => v === true),
+    "rsA4gather in a team of fifty whoever comes after another waits and is let in with the others; a member taken off goes at once and the one waiting follows; one still waiting when Studio closes is let in first at its next start; one who needs a read of the leader's list goes at that read, not at the end of a wait begun meanwhile; and the leader is told of nobody who only waits this out, but of whoever still asks after it: "
+    + JSON.stringify({ got, lets: lets.map((x) => [x.epoch, x.ids.length]) }));
 };
 
 /* ---- board 926: a team first made on the Etiuda relay ----------------------------------------------------------------- */
@@ -7718,7 +7818,7 @@ async function rsroWorld(tag, o) {
     try { return await fn(sh); } finally { sh.done(); back(mirrorA); } };
   return { failed, world, lab, R, rec, place, s, D1, D2, D3, k1, mirrorA, mirrorB, mirrorBNow, onAWith, teamsFileB, keyAtB, udB, tA, tB, epochIn, keysA, keysB, relayEpoch, seqNow, uploadsAfter, onA, onB };
 }
-/* The ordinary online removal: A removes D2; B, online, holding only key 1, reaches the epoch-2 file by D1's copy, takes key 2 from its
+/* The ordinary online removal: A removes D2; B, online, holding only key 1, reaches the epoch-2 file by its own line, takes key 2 from its
    recovery copy by itself, and publishes at epoch 2. */
 LEGS.rsro1 = async () => {
   let w = null;
@@ -7743,13 +7843,13 @@ LEGS.rsro1 = async () => {
     published: !!atB.pub && !atB.pub.error && !atB.pub.refused && ups.length >= 1 && ups.every((e) => e === 2),
   };
   check(Object.keys(ok).every((k) => ok[k]),
-    "rsro1 a lead removes a desk on one computer; the lead's other computer, online and holding only key 1, reaches the epoch-2 team file by a remaining desk's copy, takes key 2 from its recovery copy by itself, and publishes at epoch 2: "
+    "rsro1 a lead removes a desk on one computer; the lead's other computer, online and holding only key 1, reaches the epoch-2 team file by its own line, takes key 2 from its recovery copy by itself, and publishes at epoch 2: "
     + JSON.stringify({ ok, before, removed: removed && { removed: removed.removed, error: removed.error || null }, atA, atB: { b: atB.b, keysB: atB.keysB, pub: atB.pub && { error: atB.pub.error || null, refused: atB.pub.refused || null }, said: atB.said }, uploads: ups }));
 };
 /* A Remove pressed on a computer that is behind, or offline, waits: no key is made, the Desks screen names it, and once that computer is
    in step it is applied on top of the newest file by itself, so both removals stand and nothing is undone. */
-/* rsro2 with D3 on the roster; rsro3 without it, so B's removal takes off the last desk and A has no desk's copy to open: it reaches
-   epoch 3 through the lead's own copy (the decisi). */
+/* rsro2 with D3 on the roster; rsro3 without it, so B's removal takes off the last desk: A reaches epoch 3 through the lead's own line,
+   the one line left. */
 LEGS.rsro2 = async () => rsroBehind("rsro2", true);
 LEGS.rsro3 = async () => rsroBehind("rsro3", false);
 async function rsroBehind(tag, third) {
@@ -7782,7 +7882,7 @@ async function rsroBehind(tag, third) {
   };
   check(Object.keys(ok).every((k) => ok[k]),
     tag + " a Remove pressed while the computer is behind and offline waits, with no key made and the removal named on the Desks screen, and once in step it is applied on top of the other computer's removal as epoch 3, so the relay's file, read back on the first computer, names "
-    + (third ? "D3 alone" : "no desk, the first reaching it through the lead's own copy") + ": "
+    + (third ? "D3 alone" : "no desk, the first reaching it through the lead's own line") + ": "
     + JSON.stringify({ ok, offline, later, relayFile, relay: w.relayEpoch() }));
 }
 
@@ -9623,6 +9723,7 @@ LEGS.s932key = async () => {
 /* Board 932 (6): the relay's refusal of a background sync is said for that team. The copywriter's sentences, character
    for character. */
 const RS932 = {
+  "team-full": tableSaid("This team has more than 1,000 computers"),
   "team-size": tableSaid("Sync did not complete: the team's storage is full"),
   "out-of-step": tableSaid("This computer's latest upload did not match"),
   "out-of-step-3": tableSaid("This computer's uploads were refused three times"),
@@ -9677,10 +9778,22 @@ LEGS.rs932 = async () => {
     await look();
     snap("size");
     got.size = note() === "team-size" && streak() === 3;
+    /* The device list refused as too long: the relay's one word for both limits, said here as the limit on computers. */
+    s.t.answer = async (method, url) => (method === "POST" && /\/devices$/.test(String(url))
+      ? { status: 403, header: () => null, bytes: Buffer.from(JSON.stringify({ error: "team-size", said: "x" })) } : null);
+    K.markRelay(s.teamsFile, s.teamId, { enrolled: "" });
+    await look();
+    snap("full");
+    got.full = note() === "team-full";
+    s.t.answer = null;
+    await look();
+    snap("fits");
+    got.fits = note() === "";
+    owe();
     refuse("rate", 429);
     await look();
     snap("rate");
-    got.rate = note() === "rate" && streak() === 3;
+    got.rate = note() === "rate" && streak() === 0;
     s.t.answer = null;
     await look();
     snap("clear");
@@ -9691,7 +9804,7 @@ LEGS.rs932 = async () => {
   const mirror = s.mirror;
   const pageBad = [];
   for (const lang of ["en", "pl"]) {
-    for (const kind of ["team-size", "out-of-step", "out-of-step-3", "rate"]) {
+    for (const kind of ["team-full", "team-size", "out-of-step", "out-of-step-3", "rate"]) {
       const home = loadPage({ api: {}, uiLang: lang }), P = home.page;
       Object.assign(P.S, { open: { dir: "C:/quay", draft: { langs: [{ code: "en", name: "English" }], cards: [] }, editions: [],
         project: { rev: 0 }, counts: { cards: 0, intents: 0, cats: 0 }, lint: { errors: 0, warnings: 0 } },

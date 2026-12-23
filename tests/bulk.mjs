@@ -14,7 +14,7 @@ import { shippedSample } from "./shipped-sample.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 48;
+const EXPECTED = 49;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -301,6 +301,17 @@ async function main(argv) {
     const cut = draftOf(q.dir).cards.find((c) => c.id === alts).body.en;
     check(cut.indexOf("[alt:One stage]\nThe st]age.") === 0 && tight.places === (await S.findPlaces(q.dir, { find: "st]age" })).places,
       "bk7c a replacement holding a closing bracket leaves a label alone, and the rows found count only what will change: " + JSON.stringify([cut, tight.places]));
+  }
+
+  /* ---- 8. A CUT IS SAID TO THE PAGE, which fades the end it falls on ------------------------- */
+  {
+    const long = "Words before the place, enough of them to run past the window on this side. Zzyzx. Words after the place, enough of them to run past it too.";
+    await S.saveCard(dir, d0.cards[0].id, { body: { en: long } });
+    const found = (await S.findPlaces(dir, { find: "Zzyzx" })).rows;
+    await S.replacePlaces(dir, { find: "Zzyzx", replace: "Qqq" }, found.map((r) => r.key));
+    const spot = (await S.changesSince(dir)).list.filter((e) => e.did && e.did.find === "Zzyzx")[0].did.spots[0];
+    const flags = [found[0].places[0].preCut, found[0].places[0].postCut, spot.preCut, spot.postCut];
+    check(flags.every((x) => x === true), "bk8 a preview's place and a listed change's place each say which side of their words was cut: " + JSON.stringify(flags));
   }
 
   process.stdout.write("\nbulk  " + asserted + " assertion(s), " + failed + " failure(s)\n");

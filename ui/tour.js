@@ -139,7 +139,7 @@
     return c && /^check:[^:]*:comm/.test(c.getAttribute("data-key") || "") ? first('[data-act="stk-a"][data-a="yes"]', c) : null;
   };
   const REAL_WELCOME = "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.";
-  const INVITE = "How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.";
+  const INVITE = "How one person keeps the wording the whole team sends. The tour can be left at any point.";
   const BACK = { title: "The practice catalog", body: "The next steps are about this catalog. Click its tab to carry on." };
 
   /* What a step ahead of step `i` waits on: the tour's own editor, standing or still to be opened by step 3, and the change its Save
@@ -649,15 +649,17 @@
     const st = tourState();
     const can = S.projects.length > 0 || S.tabs.length > 0;
     const signedIn = core.studioDoorState(S).state === "none";
-    if (st.offered || st.taken || !can || !signedIn || S.tour != null) { inv.hidden = true; return false; }
+    /* it stands beside Overview's Show tour row, so it covers no button, and waits wherever that row is not in front: Catalogs,
+       Team, a catalog, a screen tab, an open editor */
+    const row = S.screen === "projects" && ["library", "team", "import", "door"].indexOf(S.home) < 0 ? $('#rail [data-act="tour-show"]') : null, at = row && row.getBoundingClientRect ? row.getBoundingClientRect() : null;
+    if (st.offered || st.taken || !can || !signedIn || S.tour != null || !at || !at.width || core.edsModal()) { inv.hidden = true; return false; }
     onScreen("tour");
     $("#tourInviteTitle").textContent = T("New here?");
-    $("#tourInviteBody").textContent = T("How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.");
+    $("#tourInviteBody").textContent = T("How one person keeps the wording the whole team sends. The tour can be left at any point.");
     $("#tourNotNow").textContent = T("Not now");
     $("#tourStart").textContent = T("Show tour");
     inv.hidden = false;
-    const b = $("#btnMenu").getBoundingClientRect();
-    tourPlace(inv, { top: b.top, left: b.left, width: b.width, height: b.height }, { width: 300 });
+    tourPlace(inv, { top: at.top, left: at.left, width: at.width, height: at.height }, { prefer: "right", width: 300 });
     return true;
   }
 

@@ -1018,8 +1018,8 @@ async function main(argv) {
     /* moved: was hovered where the page drew it; in a window about 1024 by 768 the run's foot (about 690) leaves the 168px panel no
        room below, before tonight as well (measured headless: foot 688, panel above at 408), so the passage is brought to the top of
        the view first, where the panel has the room it opens into */
-    /* The fresh profile's invite ("New here?", as 10p answers it) hangs off the Menu over #main's top right, where the passage now
-       stands; it is answered first, as a person does before reading under it. */
+    /* The fresh profile's invite ("New here?", as 10p answers it) is answered first where it shows: it stands beside Overview's
+       Show tour row, so with a catalog in front there is nothing to press. */
     await page.evaluate(() => {
       const b = document.querySelector("#tourInvite:not([hidden]) #tourNotNow");
       if (b) b.click();
@@ -1202,10 +1202,8 @@ async function main(argv) {
        ends in a pane whose Back and Land sit at the LEFT of their row; the list put a column of
        buttons at the RIGHT, so the question is asked again rather than assumed to have kept its
        answer. The browser is asked what is at each button's centre, not arithmetic. */
-    /* THE FIRST RUN'S INVITE IS ANSWERED FIRST: the profile is fresh, so "New here?" hangs off the Menu
-       button over #main's top right, and at the end of the scroll the last card's Accept and Reject sat
-       under it (2026-10-07, reproduced in headless Chrome). A cover at the TOP is cleared by scrolling
-       up, and it is not the corner this leg asks about. */
+    /* THE FIRST RUN'S INVITE IS ANSWERED FIRST where it shows; it stands beside Overview's Show tour row, never over #main's
+       buttons with a catalog in front. */
     await page.evaluate(() => {
       const b = document.querySelector("#tourInvite:not([hidden]) #tourNotNow");
       if (b) b.click();

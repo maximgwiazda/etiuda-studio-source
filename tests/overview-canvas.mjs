@@ -401,7 +401,7 @@ async function main() {
       document.querySelectorAll('#main [data-cv="cat"]').forEach((c) => { cards[c.getAttribute("data-dir")] = Array.from(c.querySelectorAll(".cc")).map(said).filter((t) => /^Review/.test(t)); });
       const tot = (k) => { const e = document.querySelector('#main .projects [data-total="' + k + '"]'); return e ? e.textContent : null; };
       const hn = document.querySelector("#main .ov-sum .hn"), dot = hn && hn.querySelector(".st-dot");
-      return { head: said(hn), amber: !!(dot && dot.classList.contains("look")), cards, calls: (window.__rc || []).length,
+      return { head: said(hn), amber: !!(dot && dot.classList.contains("look")), green: !!dot && getComputedStyle(dot).backgroundColor === "rgb(46, 158, 106)", cards, calls: (window.__rc || []).length,
         totals: { catalogs: tot("catalogs"), cards: tot("cards"), editions: tot("editions"), teammates: tot("teammates") },
         max: window.__rcMax || 0, dirMax: window.__rcDirMax || 0 };
     });
@@ -522,7 +522,7 @@ async function main() {
       /* all else clear: the failed one alone must not read as nothing needing the lead */
       const alone = await boot(browser, 1440, 900, { catalogs: three, tabs: [], teams: [team("rv", three)], failing: [three[0].dir] });
       const ra = await rvRead(alone);
-      got.alone = { head: ra.head, amber: ra.amber };
+      got.alone = { head: ra.head, amber: ra.amber, green: ra.green };
       await alone.close();
       /* the next paint reads a failed count again, and the number shows */
       const once = await boot(browser, 1440, 900, { catalogs: three, tabs: [], teams: [team("rv", three)], failOnce: [three[0].dir], reviews: { [three[0].dir]: { files: 2 } } });
@@ -535,8 +535,8 @@ async function main() {
       await once.close();
       got.once = { before: before.head, chipBefore, after: next.head, cards: next.cards[three[0].dir] };
       const failedOk = (g) => g.chip && g.chip.length === 1 && g.chip[0].t === "Review: not counted" && g.chip[0].v === "proposals" && g.chip[0].act === "ov-sec"
-        && g.head === "catalogs needing you: not all counted" && !g.amber && g.other.join("|") === "Review: 1";
-      check(failedOk(got.error) && failedOk(got.throw) && got.alone.head === "catalogs needing you: not all counted" && !got.alone.amber
+        && g.head === "catalogs needing you: not all counted" && !g.amber && !g.green && g.other.join("|") === "Review: 1";
+      check(failedOk(got.error) && failedOk(got.throw) && got.alone.head === "catalogs needing you: not all counted" && !got.alone.amber && !got.alone.green
         && got.once.before === "catalogs needing you: not all counted" && got.once.chipBefore.length === 1 && got.once.chipBefore[0].t === "Review: not counted"
         && got.once.after === "catalogs needing you: 1" && got.once.cards.join("|") === "Review: 2",
         "oc17 a count that fails (an error, a throw) says \"Review: not counted\" on its card, opening the Review, and the head says \"not all counted\" with a neutral dot, never an empty place; the next paint reads it again and the number shows", got);
@@ -606,6 +606,7 @@ async function main() {
         }).map((e) => ({ cls: e.className, bg: getComputedStyle(e).backgroundColor, a: alpha(getComputedStyle(e).backgroundColor) }));
         const vr = vac && vac.getBoundingClientRect(), tr = team && team.getBoundingClientRect();
         return { newCard: document.querySelectorAll("#main .cv.new").length, vacant: !!vac, make: !!(vac && vac.querySelector('button[data-act="new"]')),
+          first: vac ? ["data-act", "data-v"].map((n) => (vac.querySelector("button") || vac).getAttribute(n)).join(" ") : "",
           words: vac ? vac.querySelector("p").textContent.trim().length : 0, key: !!document.querySelector("#main .ckeys"), beside: !!(vr && tr) && vr.right <= tr.left && Math.abs(vr.top - tr.top) < 2, areas };
       });
       const closed = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [], teams: [] });
@@ -629,6 +630,11 @@ async function main() {
       await sleep(400);
       const made = await closed.evaluate(() => !!document.querySelector("#main .newcat"));
       await closed.close();
+      const shut = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [], teams: [] });
+      await press(shut, '#main .ccol [data-ov-vacant="catalogs"] button[data-act="home"]');
+      await sleep(400);
+      const led = await shut.evaluate(() => !!document.querySelector("#main .pad.cats"));
+      await shut.close();
       /* the key under the canvas, with a line and a team's computers to explain */
       const tied = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [cat(0).dir], teams: [team("t1", [cat(0)])] });
       const keyed = await read(tied);
@@ -638,10 +644,10 @@ async function main() {
       await open.close();
       const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
       const placedOk = ["light", "dark"].every((t) => Object.values(placed[t]).every(clear));
-      check(!a.key && !b.key && keyed.key && a.newCard === 0 && a.vacant && a.make && a.words > 0 && a.beside && made && b.newCard === 0 && !b.vacant
+      check(!a.key && !b.key && keyed.key && a.newCard === 0 && a.vacant && a.make && a.first === "home library" && led && a.words > 0 && a.beside && made && b.newCard === 0 && !b.vacant
         && a.areas.length >= 2 && a.areas.every((x) => x.a === 0) && b.areas.every((x) => x.a === 0) && placedOk,
         "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent; the key to lines and dots stands only while there is one to explain",
-        { keyed: keyed.key, a, made, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
+        { keyed: keyed.key, a, made, led, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
     }
     if (on("oc22")) {
       const cats = [0, 1, 2, 3, 4].map((i) => cat(i));

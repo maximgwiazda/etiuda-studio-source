@@ -1515,6 +1515,7 @@ async function teamAct(key, fn) {
     if (teamLocks.get(k) === current) teamLocks.delete(k);
     ended();
     release();
+    gatherMoved(k);
   }
 }
 /* The runner's way into a team's lock (its d.teamAct): inside the act that holds it, reached through that act's own awaits, the write
@@ -3748,7 +3749,7 @@ function teamInStepNow(team) {
   if (prog && typeof prog.teamInStep !== "function") return true;
   return !!prog && prog.teamInStep() === true;
 }
-/* Whether the team's mirror holds a team file this computer cannot yet use: a newer epoch's, through a remaining desk's copy, or one
+/* Whether the team's mirror holds a team file this computer cannot yet use: a newer epoch's, through its own line, or one
    the relay holds that it cannot open (the pinned channel's teamBehind). */
 function teamBehindNow(team) {
   const ch = relayRunner && typeof relayRunner.channel === "function" ? relayRunner.channel(team) : null;
@@ -3787,7 +3788,7 @@ function askedOn(held) {
   return { epoch: held ? Number(held.epoch) || 0 : 0, keys: new Map(on.map((e) => [e.desk.id, String(e.desk.key || "")])), asked: new Map(on.map((e) => [e.desk.id, e.asked && e.asked.id ? String(e.asked.id) : ""])) };
 }
 /* THE LEAD'S OTHER COMPUTER, AND THE REMOVALS THAT WAIT (the ruling), after each sync. A team whose
-   mirror holds a team file this computer has no key for, which a remaining desk's copy brought, takes the key from that file's
+   mirror holds a team file this computer has no key for, which its own line opened, takes the key from that file's
    recovery copy under the signing key, setting aside one this Studio made under the same number; the channel then opens the
    relay's own file and is in step. A team in step applies, on top of the file the relay holds, every removal still waiting, together
    as the next epoch, and lets go of each the file no longer names and each desk admitted again since its press. One pass at a time. */
@@ -3963,6 +3964,49 @@ function teamWatch(force) {
    resealOwed, which a pass that left something keeps it in. Inside the team's act, so it never runs beside a removal or a move
    of that team. */
 const resealOwed = new Set();
+/* ARRIVALS GO TOGETHER in a team of GATHER_FROM computers or more, where each sending of the team's file costs every one of them a fetch.
+   Whoever asks within GATHER_MS of the last letting in waits for the end of it and is let in with the others then. Any other writing of the
+   team's file goes at once, and those waiting are let in behind it. Kept in memory alone: their requests stand in the mirror, so a Studio
+   started again lets them in at its first look. */
+const GATHER_FROM = 50, GATHER_MS = 2 * 60 * 1000, gathers = new Map();
+function gatherMark(folder) {
+  try { const at = fs.statSync(path.join(folder, "etiuda-team.json")); return at.mtimeMs + " " + at.size; } catch { return ""; }
+}
+function gatherEnd(team) {
+  const g = gathers.get(team);
+  if (g) clearTimeout(g.timer);
+  gathers.delete(team);
+}
+function gatherFrom(t, computers) {
+  gatherEnd(t.team);
+  const ms = Number(testOnly("STUDIO_TEST_GATHER")) || GATHER_MS;
+  if (computers >= GATHER_FROM) gathers.set(t.team, { folder: t.folder, until: Date.now() + ms, ms, mark: gatherMark(t.folder), timer: null }); /* plant:gather-from */
+}
+/* The watch's own writing of the team's file, the names of those it let in, is part of the letting in. */
+function gatherWrote(team) { const g = gathers.get(team); if (g) g.mark = gatherMark(g.folder); }
+/* Whether a look at team `team` leaves its door for later, a look then set for the end. */
+function gatherHolds(team) {
+  const g = gathers.get(team), left = g ? g.until - Date.now() : 0;
+  if (!g || left <= 0 || left > g.ms || g.mark !== gatherMark(g.folder)) { gatherEnd(team); return false; }
+  if (!g.timer && !relayClosed) g.timer = setTimeout(() => { teamWatch(""); }, left + 50);
+  return true;
+}
+/* After each act on a team: where it wrote the team's file and somebody waits, they wait no longer. */
+function gatherMoved(team) {
+  const g = gathers.get(team);
+  if (g && g.timer && g.mark !== gatherMark(g.folder)) { gatherEnd(team); void teamWatch(""); } /* plant:gather-moved */
+}
+/* WHOM THE LEADER IS TOLD OF in such a team: a request the last look at its door left standing, never one a look is still to let in. By team,
+   the computers that asked when that look began, less those it let in; a team no look has reached since Studio started has none. */
+const doorLeft = new Map();
+function doorAsking(folder) {
+  const at = path.join(folder, "desks");
+  try { return fs.readdirSync(at).filter((id) => fs.existsSync(path.join(at, id, "join.json"))); } catch { return []; }
+}
+function requestHidden(team, desk) {
+  /* Counted with the one asking, as gatherFrom counts the team with those let in. */
+  return (Array.isArray(team.roster) ? team.roster.length : 0) + 1 >= GATHER_FROM && !(doorLeft.get(team.id) || new Set()).has(desk); /* plant:gather-quiet */
+}
 async function resealLed(t) {
   try {
     await teamAct(t.team, async () => {
@@ -4000,7 +4044,11 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
   let opened = undefined, secret = null;
   const moved = [];
   let under = null;
-  for (const t of K.watchedTeams(at)) await asTeamLead(t.team, async () => {
+  /* The teams that waited for a read of the lead's list, now that the look set for it has come (joinRelookFor). */
+  const readBack = new Set(joinRelook ? [] : joinOwed);
+  /* Those teams first, the longest waiting before the others, so a busy team does not take every read that comes back. */
+  const owed = Array.from(joinOwed), place = (t) => (owed.includes(t.team) ? owed.indexOf(t.team) : owed.length);
+  for (const t of K.watchedTeams(at).sort((a, b) => place(a) - place(b))) await asTeamLead(t.team, async () => {
     /* The key opened for one leader's teams is not another's. */
     if (asLead.getStore() && under !== asLead.getStore().pub) { under = asLead.getStore().pub; opened = undefined; secret = null; }
     else if (!asLead.getStore() && under) { under = null; opened = undefined; secret = null; }
@@ -4022,7 +4070,7 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
     const editionsNow = sealedHere ? W.editionStamp(work, watchMemo) : "";
     const editionsMoved = editionsNow !== watchEditions.get(key);
     const owedReseal = resealOwed.has(t.team), newNames = namesDue(t.team);
-    if (!W.watchDue({ changed, forced, held: watchHeld.has(key), owed: owedReseal || newNames, editions: editionsMoved, lastAt: watchLooked.get(key), now: Date.now() })) return; /* plant:watch-idle-gate */
+    if (!W.watchDue({ changed, forced, held: watchHeld.has(key), owed: owedReseal || newNames || readBack.has(t.team), editions: editionsMoved, lastAt: watchLooked.get(key), now: Date.now() })) return; /* plant:watch-idle-gate */
     watchLooked.set(key, Date.now());
     await absorbLeadFolder(t.folder);
     /* After the lead's book, so a key number this Studio has only just taken from the recovery copy is held. */
@@ -4030,10 +4078,12 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
     /* Read again after the reseal, so its own writes do not count as a change at the next look. */
     watchEditions.set(key, sealedHere ? W.editionStamp(work, watchMemo) : "");
     let told = (changed && was !== undefined) || forced;
-    let watchDeferred = false;
+    let watchDeferred = false, gathering = false, noRead = false;
+    const asking = new Set(doorAsking(work));
     /* A signed-in lead's watch asks: a known person's other desk, one the lead admitted by code, or the lead's own, is let in at the door
        (watchAdmit's `known`). */
     if (offWaits(t.team)) watchDeferred = true; /* the door is held, and looked at again at the next look */
+    else if (!forced && !readBack.has(t.team) && gatherHolds(t.team)) watchDeferred = gathering = true; /* plant:gather-hold */
     else if (Use.admitOpen(paused) && unreadOf(readServiceState())) watchDeferred = true; /* who is signed in is not known yet */
     else if (Use.admitOpen(paused) && !!seatRefNow()) {
       if (secret === null) secret = await keySecret();
@@ -4056,19 +4106,25 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
                 withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, teamsFile: atNow, people, named, self: await ownPersonNow() }));
               if (r && r.needKey) watchHeld.add(key); else watchHeld.delete(key);
               if (r && r.admitted && r.admitted.length) {
-                const doors = (r.doors || []).slice();
+                const doors = (r.doors || []).slice(), computers = r.written && Array.isArray(r.written.roster) ? r.written.roster.length : 0;
                 await tookAdmission(r);
+                gatherFrom(t, computers);
+                r.admitted.forEach((desk) => asking.delete(desk));
                 await answerJoined(t.team, doors);
                 stamp = W.folderStamp(work, watchMemo);
                 told = true;
               }
               return r;
             };
-            await (await deskSeatLib()).doorLook({ team: t.team, lookAt: Date.now(), people: readTeamPeople, admit: admitOnce, /* plant:jd-shell-look */
+            const gone = K.removedOf(atNow, t.team);
+            const look = await (await deskSeatLib()).doorLook({ team: t.team, lookAt: Date.now(), people: readTeamPeople, admit: admitOnce, /* plant:jd-shell-look */
               fresh: (since) => joinedFresh(t.team, since), keep: (people, at) => joinedKept(t.team, people, at),
               drop: (refused) => dropDoorsRefused(t.team, refused), /* plant:a4-shell-drop */
-              relook: () => joinRelookFor(t),
+              relook: () => joinRelookFor(t), asked: knocksAsked.get(t.team) || knocksAsked.set(t.team, new Map()).get(t.team),
+              newer: (at) => (joinList.people && joinList.at > at ? joinList : null), stampOf: (x) => JSON.stringify([x.door, gone[x.desk] || null]), /* plant:waits-once-shell */
               knew: async (knocks) => { await knockedOff(t, knocks, secret); stamp = W.folderStamp(work, watchMemo); } });
+            noRead = look.read === "wait";
+            gatherWrote(t.team);
           } catch (err) {
             if (refusedRead(err)) watchDeferred = true; /* a book held for a moment: looked at again at the next look */
             process.stderr.write("studio  the team watch could not let desks in at " + t.folder + ": " + String(err && err.message || err) + "\n");
@@ -4076,12 +4132,15 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
         });
       }
     } else watchHeld.delete(key);   /* nothing left here that could join with nobody present */
+    /* A team keeps its place among those that wait for a read only where this look found none: whoever is at its door may yet be let in. */
+    if (!gathering && !noRead) joinOwed.delete(t.team);
+    if (!gathering && !joinOwed.has(t.team)) doorLeft.set(t.team, asking);
     /* The desks' proofs of their persons (board 980, stage 3), at a look whose folder moved or with a name to write: one team that fails is said and left. */
     if (changed || forced || newNames) {
       if (secret === null) secret = await keySecret();
       if (secret) {
         try {
-          if ((await teamAct(t.team, () => seatPass(t, secret))) === false) watchDeferred = true;
+          if ((await teamAct(t.team, async () => { const r = await seatPass(t, secret); gatherWrote(t.team); return r; })) === false) watchDeferred = true;
         } catch (err) {
           process.stderr.write("studio  the desks' sign-ins could not be read at " + t.folder + ": " + String(err && err.message || err) + "\n");
         }
@@ -8668,8 +8727,9 @@ function withdrawOwed() {
   return withdrawRun;
 }
 /* A WITHDRAWAL THE SERVICE WILL NEVER TAKE is settled as an answered one, so it never holds the ones behind it: "administrator" (MU5: the
-   person is a co-administrator, which a team leader does not act on) and "malformed" (the request itself). Everything else is asked again. */
-const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);
+   person is a co-administrator, which a team leader does not act on), "malformed" (the request itself) and "not-yours" (the team has another leader
+   or ended, or the asker leads nothing any more). Everything else is asked again: "no-seat" is also a sign-in or a licence that ran out for now. */
+const NEVER_TAKEN = Object.freeze(["administrator", "malformed", "not-yours"]);
 const ADMIN_REFUSED_ID = /^[0-9a-f]{16}$/;
 /** The lead told, on the next Desks screen it opens, that the withdrawal of person `p` was refused: by the name kept with it, under an id of
  *  its own, at most 20 kept. */
@@ -8982,6 +9042,7 @@ async function moveRead() {
   const at = Date.now();
   try { a = await (await licenceClient()).listPeople(wire.licenceRequest, open, at); } catch { a = null; }
   if (a) leaderList(a);
+  if (a && a.ok === true) joinList = { at, people: a.people }; /* the door judges by it too, with no read of its own */
   if (a && a.ok === true) await moveKept(a, at);
   /* An answer, ok or refused, but not a service out of reach or slowing this Studio down. */
   if (a && (a.ok === true || (a.reason !== "unreached" && a.reason !== "slow-down" && a.reason !== "unavailable"))) await moveAsk(open, a); /* plant:mv-shell-ask-read */
@@ -9282,23 +9343,29 @@ async function moveTakeUp(t, secret) {
    lead's placed on one of its own teams, with that team, whether the seat is held now and when they were placed. The watch reads it only at a
    look whose first pass refused a request (src/desk-seat.mjs doorLook), never on a quiet look, and keeps in team-people.json each person listed
    as added, seated and on that team (joinedPeople), as admit-by-code's entry is kept; a kept Join the list no longer shows so goes. The reads are
-   spaced JOIN_MIN_MS and at most JOIN_HOUR_MAX in the hour, below the route's sixty per lead and per address (the test architect's finding 3 on
-   c2ccb0e1); the people screen's reads are its own. */
-const JOIN_MIN_MS = 500, JOIN_HOUR_MAX = 30, HOUR_MS = 3600000;
-let joinList = { at: 0, people: null }, joinRelook = null, joinReads = [];
+   spaced JOIN_MIN_MS and come out of a store that fills again (src/desk-seat.mjs readsAt), below the route's sixty an hour per lead and per
+   address; the people screen's reads are its own. */
+const JOIN_MIN_MS = 500;
+let joinList = { at: 0, people: null }, joinRelook = null, joinReads = null;
+/* The teams whose door waits for a read: the look set for it is at all of them, each past its gathering (watchOnce). */
+const joinOwed = new Set();
+/* By team, the waiting computers nobody can name that the list was read for (doorLook's `asked`); a start asks about each once more. */
+const knocksAsked = new Map();
 /** The lead's list as read at or after `since` (one the people screen made then counts), else read now: `{at, people}`; null where no read may
- *  be made now (within JOIN_MIN_MS of the last, past JOIN_HOUR_MAX in the hour, or the service not reached after an earlier answer); false where
+ *  be made now (within JOIN_MIN_MS of the last, none left in the store, or the service not reached after an earlier answer); false where
  *  no list is to be had at all (no relay team of this Studio, not signed in, no lead key open, never answered). */
 async function joinedFresh(teamId, since) {
   if (!(await relayIdOf(teamId)) || readServiceState().by !== "signin") return false;
+  const now = Date.now(), { readsAt } = await deskSeatLib();
+  /* A list from after now was read before the clock was set back: how old it is cannot be told. */
+  if (joinList.at > now) joinList = Object.assign({}, joinList, { at: 0 });
   if (joinList.people && joinList.at >= since) return joinList;
-  const now = Date.now();
-  joinReads = joinReads.filter((x) => now - x < HOUR_MS);
-  if (now - joinList.at < JOIN_MIN_MS || joinReads.length >= JOIN_HOUR_MAX) return null; /* plant:jd-shell-budget */
+  joinReads = readsAt(joinReads, now);
+  if (now - joinList.at < JOIN_MIN_MS || joinReads.left < 1) return null; /* plant:jd-shell-budget */
   const open = await leadOpen();
   if (!open) return false;
   const at = Date.now();
-  joinReads.push(at);
+  joinReads = Object.assign({}, joinReads, { left: joinReads.left - 1 });
   let a = null;
   try { a = await (await licenceClient()).listPeople(wire.licenceRequest, open, at); } catch { a = null; }
   if (a) leaderList(a);
@@ -9307,11 +9374,13 @@ async function joinedFresh(teamId, since) {
   await moveKept(a, at); /* plant:mv-shell-list */
   return joinList;
 }
-/** A look at team row `t` set for when the next read of the list may be made, one at a time. */
-function joinRelookFor(t) {
+/** A look at team row `t` set for when the next read of the list may be made: one for every team that waits for a read. */
+async function joinRelookFor(t) {
+  joinOwed.add(t.team);
+  const { readWait } = await deskSeatLib();
   if (joinRelook) return;
-  const now = Date.now(), next = Math.max(joinList.at + JOIN_MIN_MS, joinReads.length >= JOIN_HOUR_MAX ? joinReads[0] + HOUR_MS : 0);
-  joinRelook = setTimeout(() => { joinRelook = null; teamWatch(t.folder); }, Math.max(1000, next - now + 200));
+  const now = Date.now(), next = Math.max(joinList.at + JOIN_MIN_MS - now, readWait(joinReads, now));
+  joinRelook = setTimeout(() => { joinRelook = null; teamWatch(""); }, Math.max(1000, next + 200));
 }
 async function joinedKept(teamId, people, at) {
   const next = (await deskSeatLib()).joinedPeople(readTeamPeople(), teamId, people, at); /* plant:jd-shell-pass */
@@ -9365,7 +9434,7 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
     red && (inTeam(p.person) || seated.has(p.person)) ? { seated: true } : {}));
   const staysKept = red && Array.isArray(a.staysKept) ? a.staysKept.filter((p) => typeof p === "string" && /^[0-9a-f]{64}$/.test(p)) : []; /* plant:seat-team-shell-kept */
   /* Board 1017's member invitation: the invitations this Studio typed for this team, waiting, with the address typed and when; and the Joins
-     on an address nobody vouched (source "unconfirmed") for this team, each with what the provider says of the person. */
+     on an address nobody vouched (source "unconfirmed") for this team, with whoever left it and asks to join it again (`again`), each with what the provider says of the person. */
   const relayId = await relayIdOf(teamId);
   pruneTyped("desk", a.invites.map((x) => x.invite));
   const typedDesk = readTyped().desk;
@@ -9373,9 +9442,9 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
     .map((x) => Object.assign({ invite: x.invite, address: String(typedDesk[x.invite].address || ""), at: Number(typedDesk[x.invite].at) || null, until: x.until, claimed: x.claimed },
       x.mail ? { mail: x.mail, mailAt: x.mailAt } : {}, x.elsewhere === true ? { elsewhere: true } : {}, x.declined === true ? { declined: true } : {}));
   /* A team shows the Joins that came to its own relay id, so a Join that names no team is shown on none. */
-  const confirms = a.asks.filter((x) => x.source === "unconfirmed" && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */
-    .map((x) => ({ ask: x.ask, person: x.person, name: x.name, address: x.address, provider: x.provider, account: x.account, domain: x.domain,
-      claimants: x.claimants, at: x.until ? x.until - ASK_SHOWN_MS : null }));
+  const confirms = a.asks.filter((x) => (x.source === "unconfirmed" || x.again === true) && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */
+    .map((x) => Object.assign({ ask: x.ask, person: x.person, name: x.name, address: x.address, provider: x.provider, account: x.account, domain: x.domain,
+      claimants: x.claimants, at: x.until ? x.until - ASK_SHOWN_MS : null }, x.again === true ? { again: true } : {}));
   /* Who left this team for a licence of their own (the service's `left`): each by the name, else the address, the list gives them; one it gives
      neither is not said. */
   const named = new Map(a.people.map((p) => [p.person, p.name || p.address || ""]));
@@ -11523,6 +11592,7 @@ async function runWaitingCheck() {
     lang: recoveryLang(),
     /* A team never renamed is named in the toast by the default drawn from this Studio's account (src/waiting.mjs teamDefaultName). */
     leadName: accountFullName(), /* plant:st-toast-first */
+    hidden: requestHidden,
     genitive: (n) => require("../src/engine.mjs").polishRules().plGenitive(n),
   });
 
@@ -12039,6 +12109,7 @@ function endRelay() {
   if (relayEnding) return relayEnding;
   relayClosed = true;
   clearArmed(watchTimer, clearInterval); watchTimer = null;
+  for (const team of Array.from(gathers.keys())) gatherEnd(team);
   clearArmed(licenceFirst, clearTimeout); licenceFirst = null;
   clearArmed(licenceTick, clearInterval); licenceTick = null;
   clearArmed(noteFirst, clearTimeout); noteFirst = null;

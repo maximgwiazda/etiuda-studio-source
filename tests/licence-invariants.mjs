@@ -231,6 +231,13 @@ function installHook() {
       /* A column a refusal may write is watched by itself, under "table.column", and the table without it. */
       const apart = { persons: "owner_seen", owner_notes: "handle" }[name];
       if (apart) { o[name + "." + apart] = hash(rows.map((r) => r[apart]).filter(Boolean)); for (const r of rows) delete r[apart]; }
+      /* licences.seats_held follows seats (its triggers), which are watched themselves: what is watched of it is that the two still agree. */
+      if (name === "licences") {
+        for (const r of rows) delete r.seats_held;
+        try {
+          o["licences.seats_held"] = hash(db.raw.prepare("SELECT id FROM licences WHERE seats_held <> (SELECT COUNT(*) FROM seats WHERE licence = licences.id AND seen_at > 0)").all());
+        } catch { /* a base tree without the column */ }
+      }
       o[name] = hash(rows);
     }
     return o;

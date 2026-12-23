@@ -2781,8 +2781,6 @@ function rootFiles(world, rt, keys, leads) {
 function rootSwapped(world, rt, from, to) {
   const s = world.store(rt), gone = (id) => { s.del("seq:" + String(s.get("blob:" + id).seq).padStart(16, "0")); s.del("blob:" + id); };
   gone(from.id);
-  /* The leader's own copy of the file and each desk's would bring the one that stands. */
-  for (const [k, v] of world.entries(rt)) if (k.startsWith("blob:") && String(v.place).startsWith("invite:")) gone(k.slice(5));
   /* One that stood goes back to its own place in the list, any other comes last. */
   if (to.back) { s.put("blob:" + to.id, to.rec); s.put("seq:" + String(to.rec.seq).padStart(16, "0"), to.id); }
   else world.inject(rt, Object.assign({}, to.rec, { id: to.id }), to.ct);

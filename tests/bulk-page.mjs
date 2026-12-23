@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 58;
+const EXPECTED = 59;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -189,8 +189,13 @@ async function main(argv) {
   const strip = P.findStrip();
   check(k0.places === 8 && k0.ticked === 8 && k0.cards === 3 && k0.facts === true && P.S.find.rows.length === 4,
     "bp5a `18 zł` in the page's find: 8 places, all ticked, 3 cards and the quick facts, in 4 rows");
-  check(text(strip) === "Replace with Whole words Match case 8 places: 3 replies, Quick facts Replace the ticked (8) Close",
-    "bp5b the strip reads Replace with, Whole words, Match case, the count and the button: " + text(strip));
+  check(text(strip) === "Replies Replace the ticked (8) Close Replace with Whole words Match case 8 places: 3 replies, Quick facts",
+    "bp5b the heading stays, the two buttons on it, over Replace with, Whole words, Match case and the count: " + text(strip));
+  P.S.find.to = "";
+  const unfilled = text(P.findStrip()), unfilledRows = P.findTable();
+  P.S.find.to = "19 zł";
+  check(/ Remove the ticked \(8\) Close /.test(unfilled) && !/Replace the ticked/.test(unfilled) && !/<ins>/.test(unfilledRows),
+    "bp5b2 with nothing typed to put there the button says it removes, and the preview puts nothing in: " + unfilled);
   check(/class="cbx on" role="checkbox" aria-checked="true" data-act="find-whole"/.test(strip) && /class="cbx" role="checkbox" aria-checked="false" data-act="find-case"/.test(strip)
         && /data-act="find-do">[^]*Replace the ticked \(8\)/.test(strip) && /data-act="find-close">Close</.test(strip),
     "bp5c Whole words is on, Match case is off, the button counts 8");

@@ -483,7 +483,7 @@ function keepRelay(file, team, rt, url) {
    the end of the grant it was judged under; `takenFirst`, true where that was its first create; `grantKey`, the service key that signed the grant the relay last took, "" where
    the root signed it or nothing was kept; `revoked`, true once the relay refused that key, until a hello, a session or a
    grant the relay accepts; `revokedNone`, true once the fetch for a new licence has finished without one the relay accepts;
-   `syncNote`, the refusal the relay's last look gave this team's background sync (team-size, out-of-step, out-of-step-3
+   `syncNote`, the refusal the relay's last look gave this team's background sync (team-full, team-size, out-of-step, out-of-step-3
    or rate), "" once a later look succeeds, or "elsewhere" for a team whose relay this build does not reach (src/relay.mjs); `syncStreak`, how many out-of-step looks have followed one another;
    `licenceHeld`, true once the relay refused a trial's grant over the team's running paid licence ("trial-over-paid"), until it takes
    a grant or none is owed; `serviceEnded`, true once the licence service said the team was ended there; `handedBy`, the public half of the former
@@ -510,7 +510,7 @@ function lapseKept(l) {
   return { state: l.state, until: instant(l.until), readOnly: instant(l.readOnly), swept: instant(l.swept), at: instant(l.at) };
 }
 
-const SYNC_NOTES = ["team-size", "out-of-step", "out-of-step-3", "rate", "elsewhere"];
+const SYNC_NOTES = ["team-full", "team-size", "out-of-step", "out-of-step-3", "rate", "elsewhere"];
 function syncNoteKept(v) {
   if (SYNC_NOTES.indexOf(v) >= 0) return v;
   if (typeof v !== "string") return "";

@@ -7,7 +7,7 @@
   const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, aiSet, cardById, cardOpen, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,
     ctWent, ctWhy, ctxStub, edCatalog, edDay, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere, errOf, errText, esc, faultCopyBtn,
     faultSeen, findingLine, firstText, flush, flushFacts, flushTag, focusFinding, fullNameOf, handHeld, hhmm, knownName, langCode, langName, langSaid, langs, licenceSaid, listMissed, listedTook,
-    loadProjects, namedIn, newerOut, newerShutSaid, notelessSaid, onDir, onRelay, onScreen, openDir, paint, paintDiscs, paintEds, plBound, prInitials, prLater, prNothing, prOwedSaid, prRows, prStateOf,
+    loadProjects, namedIn, newerOut, newerShutSaid, notelessSaid, onDir, phraseHtml, onRelay, onScreen, openDir, paint, paintDiscs, paintEds, plBound, prInitials, prLater, prNothing, prOwedSaid, prRows, prStateOf,
     prSavedSaid, prTally, prUndoWords, publishQuiet, saidText, samePath, saveState, shown, signInBeside, statusEvent, teamName, teamTargetDir, tell, titleShown, typingSoon, undoRestoreHtml, unsentSaid,
     unsentTold, vnOpen } = core;
   const C = window.STUDIO_T.C, NB = String.fromCharCode(160);
@@ -15,6 +15,8 @@
 
   /* ---- the words, each in one place; what names no key of its own is Studio's already ---- */
   const rev = (n) => T("rev {REV} ##publish", { REV: n });
+  /* A catalog that came in already published has no time of its own publishing here: its revision's edition is dated. */
+  const dated = (p) => String(p.published || p.was || "").slice(0, 10);
   const REV = (said, n) => String(said).split(" {REV}").join(NB + n);
   const W = {
     changesN: (n) => C(n, "{N} change", "{N} changes"),
@@ -22,8 +24,8 @@
     computersN: (n) => C(n, "{N} computer ##publish", "{N} computers ##publish"),
     peopleN: (n) => C(n, "{N} person", "{N} people"),
     teamsN: (n) => C(n, "{N} team ##publish", "{N} teams ##publish"),
-    since: (p) => !p.published ? "" : T("Since rev {REV}, published {DATE}.", { REV: p.rev, DATE: edDay(String(p.published || "").slice(0, 10)) }),
-    nothing: (p) => !p.published ? "" : T("Nothing has changed since rev {REV}, published {DATE}.", { REV: p.rev, DATE: edDay(String(p.published || "").slice(0, 10)) }),
+    since: (p) => !dated(p) ? "" : T("Since rev {REV}, published {DATE}.", { REV: p.rev, DATE: edDay(dated(p)) }),
+    nothing: (p) => !dated(p) ? "" : T("Nothing has changed since rev {REV}, published {DATE}.", { REV: p.rev, DATE: edDay(dated(p)) }),
     out: (n) => C(n, "One editor has unsaved changes. They are not published.", "{N} editors have unsaved changes. They are not published."),
     stop: (n) => C(n, "{N} stops publishing", "{N} stop publishing"),
     waits: (l, n) => C(n, "{LANG} is still missing in {N} reply", "{LANG} is still missing in {N} replies").split("{LANG}").join(l),
@@ -222,7 +224,9 @@
   }
   function findingHtml(r) {
     const c = r.card ? cardById(r.card) : null, l = r.lang && langs().length > 1 ? langName(r.lang) + ": " : "", go = r.go || {};
-    return row(r.severity === "error" ? "err" : "", esc(c ? titleShown(c) : String(r.where || "")), esc(l + (findingLine(r, false) || r.what || "")), !r.go && !r.card ? "" : btn("pb-open", T("Open"),
+    /* a quoted clause the commitment rule cut fades at its cut and ends in no dots */
+    const said = esc(l + (findingLine(r, false) || r.what || "")), cut = /\.\.\.$/.test(String(r.phrase || "")) ? said.split(esc(r.phrase)).join(phraseHtml(r.phrase)) : said;
+    return row(r.severity === "error" ? "err" : "", esc(c ? titleShown(c) : String(r.where || "")), cut, !r.go && !r.card ? "" : btn("pb-open", T("Open"),
       ' data-sec="' + esc(go.section || "cards") + '" data-id="' + esc(go.id || r.card || "") + '" data-fld="' + esc(go.field || "") + '" data-l="' + esc(r.lang || "") + '"'));
   }
   function checksHtml(w, run) {

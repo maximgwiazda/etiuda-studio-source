@@ -155,6 +155,13 @@
    "sig": "30cdc0968f5279838da2d7e7318d502fc6c0cee0e32876b4a874c29fcdc590fcc8a59d25d794ba7dbad7a4401eff2b469a03ce3bb86376bcf6e7a0ad83a7d409"
   },
   {
+   "route": "team/leave",
+   "domain": "etiuda-licence-team-leave",
+   "signer": "desk",
+   "text": "etiuda-licence-team-leave\nt-00112233445566aa\nc6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242\n1793609940000\n1793610000000",
+   "sig": "82da2cff173d7967787efa695e186dd17b55d57eb72ccd1be00f0c033b62a7ee26112d1ec43ced33d291cd26c53120dd22bc1ad852a917811719c3c3b629ca09"
+  },
+  {
    "route": "person/list",
    "domain": "etiuda-licence-person-list",
    "signer": "lead",

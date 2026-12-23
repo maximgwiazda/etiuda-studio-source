@@ -18,8 +18,8 @@
  *
  * THE AGREEMENT IS THE LEAD BOX'S (F1; the test architect's condition 4): `agree` is the X25519 of the very
  * box whose public half every team file Studio signs names as lead.box (src/sign.mjs ensureLeadBox, src/team.mjs
- * writeTeam), opened from the key file at each call, so after a move each remaining desk opens its own copy of the new team
- * file. A box of any other key makes copies no desk opens, and nothing says so.
+ * writeTeam), opened from the key file at each call, so after a move each remaining desk opens its own line in the new team
+ * file. A box of any other key makes lines no desk opens, and nothing says so.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -757,7 +757,7 @@ function leadChannel(o) {
     /* The lead's box, its public half: the pinned channel makes the key a request at the standing door is sealed under from it, so
        with none no door request opens. */
     me: () => { const k = o.open(); return k ? { keyId: k.keyId, public: k.public, privateKey: k.privateKey, place: "root", box: typeof o.box === "function" ? String(o.box() || "") : "" } : null; }, /* plant:a4-me-box */
-    agree: o.agree, keyFor: o.keyFor, sealEpoch: o.sealEpoch, sealEdition: o.sealEdition,
+    agree: o.agree, agreement: o.agreement, keyFor: o.keyFor, sealEpoch: o.sealEpoch, sealEdition: o.sealEdition,
     /* The pinned channel opens a request a desk sent at the door only where it is handed this list, which holds no key now. */
     inviteKeys: () => [],
     request, connect: o.connect, say: o.say, onTeam: o.onTeam, onHere: o.onHere, clock: o.clock, watch: o.watch, pollMs: o.pollMs, /* plant:rs-watch */
@@ -1063,11 +1063,13 @@ function relayRunner(d) {
   }
 
   /* A LOOK is one channel cycle for a team (board 932, condition 6). A refusal the relay answers during it is kept for the
-     Desks screen: team-size, which is also what the live-file cap answers, rate, and bad-signature, replay-counter or epoch
-     on an upload. The third out-of-step look in a row for that team is kept as out-of-step-3. A look that succeeds, and
+     Desks screen: team-size, the live-file cap's answer, or team-full where the device list was refused as too long, rate,
+     and bad-signature, replay-counter or epoch on an upload. The third out-of-step look in a row for that team is kept as out-of-step-3. A look that succeeds, and
      recorded none of these, clears the line and the count. What the sync retries, when, and what it keeps, is unchanged. */
   const SYNC_OUT = ["bad-signature", "replay-counter", "epoch"];
   const looks = new Map();
+  /* The teams whose device list the relay refused as longer than a team may be: said until a list is taken, whatever a look brings. */
+  const overfull = new Set();
   function lookOf(team) {
     let n = looks.get(team);
     if (!n) {
@@ -1104,6 +1106,7 @@ function relayRunner(d) {
     let behind = false;
     behind = behindOf(team); /* plant:rmo-behind-note */
     if (behind) { writeSyncNote(team, "behind", n.streak); return; }
+    if (overfull.has(team)) { writeSyncNote(team, "team-full", n.streak); return; } /* plant:rs932-full */
     if (n.kinds.size === 0) {
       if (n.succeeded) { n.streak = 0; writeSyncNote(team, "", 0); }
       return;
@@ -1120,7 +1123,7 @@ function relayRunner(d) {
     if (kind) writeSyncNote(team, kind, n.streak);
   }
   /* Behind the relay's team file: the pinned channel's teamBehind (a newer epoch's blob waits for its key, or the mirror's file came
-     through a desk's copy), or a blob of the lead's own key at the epoch of the file it holds that it cannot open, its key minted
+     through a line of its own), or a blob of the lead's own key at the epoch of the file it holds that it cannot open, its key minted
      apart on the other computer (a fork). A file written here and not yet sent is not behind. */
   function behindOf(team) {
     const c = channels.get(team), p = c && c.ch && c.ch.program;
@@ -1147,6 +1150,7 @@ function relayRunner(d) {
   function markHere(team) {
     const n = lookOf(team);
     if (!n.open) {
+      if (overfull.has(team)) return;
       const row = Store.relayTeams(d.teamsFile).find((w) => w.team === team);
       if (n.streak !== 0 || (row && row.syncNote)) { n.streak = 0; writeSyncNote(team, "", 0); }
       return;
@@ -1205,6 +1209,8 @@ function relayRunner(d) {
     const ch = leadChannel({ rt: t.rt, url: t.url, mirror: t.folder, team: t.team, lead: { keyId: read.keyId, public: read.public },
       open: () => { const x = opened(); return x ? x.open : null; },
       agree: (peer) => { const x = opened(); return x && x.box ? agreeFrom(x.box)(peer) : null; }, /* plant:rs-agree */
+      /* The key file opened once for a whole upload, so no line of the team file is left out by a read that failed between two. */
+      agreement: () => { const x = opened(); return x && x.box ? agreeFrom(x.box) : null; }, /* plant:rs-agreement */
       box: () => { const x = opened(); return x && x.box ? x.box.public : ""; },
       keyFor: (e) => keysOf(t.team)[e] || null,
       onLapse: (l) => keepLapse(t.team, l, clock()), /* plant:g2s-heard */
@@ -1460,9 +1466,10 @@ function relayRunner(d) {
         r = await enrol(call, keys, rev, fileOf(team));
         if (!r.ok && r.reason === "replay-rev") noteKind(t.team, "out-of-step"); /* plant:df-said */
       }
-      if (!r.ok) return r;
+      if (!r.ok) { if (r.reason === "team-size") overfull.add(t.team); return r; }
       Store.markRelay(d.teamsFile, t.team, { devicesRev: rev, enrolled });
     }
+    overfull.delete(t.team);
     await keepDoor(d, t, call);
     let now = team;
     const ring = ringIn(t.folder);
@@ -2041,8 +2048,8 @@ function relayRunner(d) {
     return out;
   }
 
-  /* Whether the relay has taken every file this key owes the team: the team file, each desk's copy of it, and all beside it at the root.
-     One the relay refused is not owed again until it changes, and is not taken either; a copy kept apart never goes. */
+  /* Whether the relay has taken every file this key owes the team: the team file and all beside it at the root.
+     One the relay refused is not owed again until it changes, and is not taken either. */
   function allSent(team) {
     const p = programOf(team), x = opened(), t = Store.relayTeams(d.teamsFile).find((w) => w.team === team);
     if (!p || !x || !t || !p.teamInStep()) return false;

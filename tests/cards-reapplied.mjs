@@ -155,8 +155,7 @@ async function main() {
   const cards0 = cardsOnDisk(), tags0 = tagsOnDisk();
   await P.ACTS["do-card-new"]();
   const dlg = home.node("#edw-card").innerHTML;
-  /* MOVED (the language named): was "in en", the code; now the word the language's tab shows. */
-  const refusal = /A reply needs a title in English,/.test(dlg); /* the new card's own refusal, a bubble under its title */
+  const refusal = />Required in the primary language</.test(dlg); /* the new card's own refusal, a bubble under its title */
   const stays = !!P.__get("ceNew")();
   check(api.calls.length === 1 && /^addCard:\["","",""\]$/.test(api.calls[0]) && stays && refusal
       && cardsOnDisk() === cards0 && tagsOnDisk() === tags0,

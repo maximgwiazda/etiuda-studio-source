@@ -109,7 +109,7 @@ const WORDS = [
   ["A91", "Morning from", "Ranek od"], ["A92", "Afternoon from", "Popołudnie od"], ["A93", "Evening from", "Wieczór od"],
   ["A94", "first name, vocative", "imię w wołaczu"], ["A95", "first name", "imię"], ["A96", "surname", "nazwisko"],
   ["A97", "the chosen scenario, worded for a sentence", "wybrana sytuacja, w formie do zdania"], ["A98", "the chosen scenarios, worded for a sentence and joined with “and”", "wybrane sytuacje, w formie do zdania, połączone słowem „oraz”"],
-  ["A99", "Where it is used", "Gdzie jest używana"], ["A100", "A variable needs a name.", "Zmienna musi mieć nazwę."],
+  ["A99", "Where it is used", "Gdzie jest używana"], ["A100", "Required", "Wymagane"],
   ["A101", "This variable has been deleted. Create adds it as a new one.", "Ta zmienna została usunięta. Utwórz doda ją jako nową."],
   ["E1", "Insert variable", "Wstaw zmienną"], ["E2", "or type { in the text", "lub wpisz { w tekście"],
   ["E3", "words by gender", "słowa według płci"], ["E4", "words by the hour", "słowa według pory dnia"],
@@ -246,7 +246,7 @@ async function main(argv) {
     w.staged.name = "GREET"; const refused = refusals(P, w);
     await save(P, w);
     check(!file().variables && bad === "Capital letters and digits, starting with a letter." && taken === "{GREET} is already a variable here."
-          && refused.indexOf(taken) >= 0 && none.join("|") === "Say what it fills in.|A variable needs a name.|A variable needs words to write.",
+          && refused.indexOf(taken) >= 0 && none.join("|") === "Required|Required|Required",
       "5a a name that will not do or is taken, no name, nothing said and no words are refused, and nothing is written: " + JSON.stringify({ none, refused }));
     const wnode = { childNodes: [{ nodeType: 3, nodeValue: "jutro, " },
       { nodeType: 1, nodeName: "SPAN", getAttribute: (k) => (k === "data-w" ? "first-voc" : null), childNodes: [] }] };
@@ -891,7 +891,7 @@ async function main(argv) {
       "17b one Undo takes back the name and every replacement");
     const c = win(P, "SHIFT"), got = [];
     for (const v of ["LINE", "shift", ""]) { c.staged.name = v; c.staged.about = "Said"; await save(P, c); got.push(refusals(P, c)[0]); }
-    check(JSON.stringify(read()) === JSON.stringify(before) && got.join("|") === "{LINE} is already a variable here.|Capital letters and digits, starting with a letter.|A variable needs a name.",
+    check(JSON.stringify(read()) === JSON.stringify(before) && got.join("|") === "{LINE} is already a variable here.|Capital letters and digits, starting with a letter.|Required",
       "17c a name already taken, not allowed or empty changes nothing: " + JSON.stringify(got));
     const no = await P.__get("vnDelete")("SHIFT"), kw = Object.assign(win(P, "SHIFT"), { sec: "where", kept: true });
     const said = text(winHtml(P, kw)), rows = (winHtml(P, kw).match(/data-act="jump" data-id=/g) || []).length;

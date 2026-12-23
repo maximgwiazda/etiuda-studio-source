@@ -503,7 +503,7 @@ async function main(argv) {
   await wr.press("tw-create");
   /* the refusal for an empty required field is the red line under it, in the designer's sentence */
   const said2 = unesc((/<div class="edp-missing" role="alert" id="twMiss">([^<]*)<\/div>/.exec(wr.h.node("#edw-intent").innerHTML) || [])[1] || "");
-  check(said2 === "Fill in the name or the wording for a sentence." && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
+  check(said2 === "Required here or in the next field" && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
     "twb12c neither form in the primary language, whatever the other language holds, is refused and kept: " + J(said2));
 
   /* ---- twb13: Delete refuses where cards use the tag ------------------------------------------------- */
@@ -619,7 +619,7 @@ async function main(argv) {
   const html18 = wq.h.node("#edw-intent").innerHTML, marked18 = html18.match(/aria-invalid="true"/g) || [];
   check(lang18a === "pl" && wq.P.S.tagWin.lang === "en" && J(tabsOf(html18)) === J(["en:English*", "pl:Polish"])
         && /<input class="field" id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(html18) && marked18.length === 1
-        && /^Fill in the name or the wording for a sentence\.$/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
+        && /^Required here or in the next field$/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
     "twb18a Create with the primary clause empty and the other language's typed opens the primary tab, marks that field and no other, holds"
     + " the caret there, and leaves the file as it was: " + J({ from: lang18a, now: wq.P.S.tagWin.lang, marked: marked18.length, focus: asked18 }));
   wq.type(null, "#tw-text-en", "en", "text", "changing your route");
@@ -634,7 +634,7 @@ async function main(argv) {
   await wrq.press("tw-save");
   const html18c = wrq.h.node("#edw-intent").innerHTML;
   check(!!wrq.P.S.tagWin && wrq.P.S.tagWin.lang === "en" && /<input class="field" id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(html18c)
-        && /^Fill in the name or the wording for a sentence\.$/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
+        && /^Required here or in the next field$/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
     "twb18c Save on a saved intent whose primary clause was emptied keeps the window, marks the field and says what is wanted, the file unchanged: "
     + J({ win: !!wrq.P.S.tagWin, lang: wrq.P.S.tagWin && wrq.P.S.tagWin.lang, marked: /aria-invalid="true"/.test(html18c), said: wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin), same: sha(wrq.bytes()) === was18c }));
   const wkq = await world(2, "Required shelf");
@@ -706,7 +706,7 @@ async function main(argv) {
   const html24 = wbb.h.node("#edw-intent").innerHTML, said24 = unesc(wbb.P.__get("tagWinSaid")(wbb.P.S.tagWin));
   const lineOf = (h) => (/<div class="edp-missing" role="alert" id="twMiss">([^<]*)<\/div>/.exec(h) || [])[1];
   const line24 = lineOf(html24), field24 = (/<input class="field" id="tw-topic-en"[^>]*>/.exec(html24) || [""])[0];
-  check(!!line24 && unesc(line24) === said24 && said24 === "Fill in the name or the wording for a sentence." && /aria-describedby="twMiss"/.test(field24)
+  check(!!line24 && unesc(line24) === said24 && said24 === "Required here or in the next field" && /aria-describedby="twMiss"/.test(field24)
         && html24.indexOf(field24) < html24.indexOf('id="twMiss"') && html24.indexOf('id="twMiss"') < html24.indexOf('for="tw-text-en"'),
     "twb24a an empty scenario carries, under its nominative and before the next field, a line saying what to fill in, and the field is described by it: "
     + J({ line24, said24, field24 }));
@@ -730,9 +730,9 @@ async function main(argv) {
     "twb24e a category's empty name has the same line under its Name field, with the shell's sentence for a category: " + J(lineOf(html24e)));
 
   /* ---- twb25: what the eye sees of the required field and of the margin's mark ---------------------------------------------------- */
-  /* The sheet's values: the margin's wave and tint are Studio's violet in both themes (#7c4ddb light, #a78bfa dark), and an empty
-     required field has a full violet edge (1.5px all round and the 2px foot, --mark) on a faint violet ground. A mark is read
-     against its ground at 4.5:1, the ground being the field's (--field) in each theme. */
+  /* The sheet's values: the margin's wave and tint are Studio's violet in both themes (#7c4ddb light, #a78bfa dark), each read
+     against its ground at 4.5:1, the ground being the field's (--field) in each theme. An empty required field is the editors' red
+     (1.5px all round and the 2px foot), violet standing for the hand alone. */
   const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -744,9 +744,11 @@ async function main(argv) {
     "twb25a the margin's wave and tint are Studio's violet in both themes, each at 4.5:1 or more against the field: "
     + J({ waveL, waveD, light: ratio("#" + (waveL[1] || "000000"), fieldL || "#ffffff").toFixed(2), dark: ratio("#" + (waveD[1] || "000000"), fieldD || "#23262c").toFixed(2) }));
   const edgeRule = (/^input\.field\[aria-invalid=true\],[^{]*\{([^}]*)\}/m.exec(pageCss) || [])[1] || "";
-  check(/box-shadow:inset 0 0 0 1\.5px var\(--mark\),inset 0 -2px 0 0 var\(--mark\)/.test(edgeRule) && /background:color-mix\(in srgb,var\(--mark\) 6%,var\(--field\)\)/.test(edgeRule)
-        && /^input\.field\[aria-invalid=true\],input\.field\[aria-invalid=true\]:focus,input\.field\[aria-invalid=true\]:focus-visible\{/m.test(pageCss),
-    "twb25b an empty required field has a full violet edge and a faint violet ground, kept in focus: " + J({ edgeRule }));
+  const handRule = (/^input\.field\[aria-invalid=true\]:focus,[^{]*\{([^}]*)\}/m.exec(pageCss) || [])[1] || "";
+  const red = "var\\(--edp-rd,#b42318\\)";
+  check(new RegExp("box-shadow:inset 0 0 0 1\\.5px " + red + ",inset 0 -2px 0 0 " + red).test(edgeRule) && new RegExp("background:color-mix\\(in srgb," + red + " 6%,var\\(--field\\)\\)").test(edgeRule)
+        && new RegExp("^box-shadow:inset 0 0 0 1\\.5px " + red + ",inset 0 -2px 0 0 var\\(--mark\\)$").test(handRule.trim()),
+    "twb25b an empty required field has a full red edge and a faint red ground, and only its foot turns violet under the hand: " + J({ edgeRule, handRule }));
 
   /* ---- twb26: a refusal names the language in the interface's language ---------------------------------------------------------- */
   /* Three primaries (en, pl, and tx, a code nothing has a name for), two pages (English and Polish), and the card's title refusal beside
@@ -805,8 +807,8 @@ async function main(argv) {
   const said27 = () => { try { return wp.P.__get("tagWinSaid")(wp.P.S.tagWin); } catch (e) { return "absent"; } };
   const en27 = said27();
   wp.h.sandbox.STUDIO_T.set("pl"); const pl27 = said27(); wp.h.sandbox.STUDIO_T.set("en");
-  check(errP === null && [intentP, plP, enP].every((h) => /id="twMiss"/.test(h) && !/data-err/.test(h)) && !/data-err|twMiss|Fill in/.test(catP)
-        && en27 === "Fill in the name or the wording for a sentence." && pl27 === "Należy wpisać nazwę albo formę używaną w\u00a0zdaniu.",
+  check(errP === null && [intentP, plP, enP].every((h) => /id="twMiss"/.test(h) && !/data-err/.test(h)) && !/data-err|twMiss|Required here/.test(catP)
+        && en27 === "Required here or in the next field" && pl27 === "Wymagane tu lub w\u00a0następnym polu",
     "twb27 an empty scenario's refusal belongs to its window: the page holds none, the category window beside it shows none, and the line stands"
     + " under its field on either tab, in the screen's language: " + J({ errP, cat: /data-err|twMiss/.test(catP), en27, pl27 }));
 
@@ -814,7 +816,7 @@ async function main(argv) {
   /* The window not in hand has nobody at its field, so its refusal is said; the window in hand reads it with the field's description, so the
      page's live line does not say it too. */
   const said28 = () => unesc(String(wtw.h.node("#said").textContent || ""));
-  check(said28() === "Fill in the name or the wording for a sentence." && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
+  check(said28() === "Required here or in the next field" && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
     "twb28a the refusal of a window that is not in hand is said once and is not the page's: it is not left in the other window: " + J({ said: said28(), err: wtw.P.S.err }));
   wrq.h.node("#said").textContent = "";
   wrq.type(null, "#tw-text-en", "en", "text", "");

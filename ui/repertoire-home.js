@@ -487,7 +487,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const notAll = !counting && all.some(ovReviewFailed);
       const needs = counting ? T("catalogs needing you: still counting") : notAll ? T("catalogs needing you: not all counted")
         : needN ? T("catalogs needing you: {N}", { N: needN }) : "";
-      const count = needs ? '<span class="hn"><i class="st-dot' + (needN && !counting && !notAll ? " look" : "") + '" aria-hidden="true"></i>' + esc(needs) + "</span>" : "";
+      const count = needs ? '<span class="hn"><i class="st-dot ' + (counting || notAll ? "wait" : "look") + '" aria-hidden="true"></i>' + esc(needs) + "</span>" : "";
       const sep = " · ";
       const totals = '<span class="tot">' + ovNumHtml(T("catalogs: {N}", { N: "\u0001" }), "catalogs", all.length) /* plant:ov-total */
         + sep + ovNumHtml(T("replies: {N}", { N: "\u0001" }), "cards", totalCards)
@@ -513,8 +513,9 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     /* NO NEW CATALOG CARD: the + tab makes one. While no catalog is open, the column says so beside the teams' own line, and
        offers the same act. */
     const leftHtml = left.map(({ p, team }) => ovCardHtml(p, team, tabbed(p), samePath(p.dir, cur), faces)).join("")
-      + (all.some(tabbed) ? "" : '<div class="cv vacant" data-ov-vacant="catalogs"><p>' + esc(T("No catalog is open")) + '</p><button class="btn sm" data-act="new">'
-        + I("add") + esc(T("Make a catalog")) + "</button></div>");
+      + (all.some(tabbed) ? "" : '<div class="cv vacant" data-ov-vacant="catalogs"><p>' + esc(T("No catalog is open")) + '</p><div class="ov-acts">'
+        + (all.length ? '<button class="btn sm" data-act="home" data-v="library">' + I("open-project") + esc(T("Open a catalog")) + "</button>" : "")
+        + '<button class="btn sm" data-act="new">' + I("add") + esc(T("Make a catalog")) + "</button></div></div>");
     const rightHtml = led.length
       ? teamsShown.map((t) => ovTeamHtml(t, led.indexOf(t), all.filter((p) => teamCarries(t, p)))).join("")
       : '<div class="cv team vacant" data-ov-vacant="teams"><p>' + esc(T("This Studio leads no team yet.")) + '</p><button class="btn sm" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>";

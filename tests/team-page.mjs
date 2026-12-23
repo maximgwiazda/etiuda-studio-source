@@ -155,6 +155,7 @@ function world(o) {
   /* Invitations as the service says their email went: sent, held back, the day's ceiling, failed. */
   const mailed = [["sent", "sent"], ["held", "held"], ["listed", "listed"], ["limit", "limit"], ["failed", "failed"], ["off", "off"], ["unsure", "unsure"]].map(([id, mail]) => ({ invite: id, address: id + "@example.test", at: NOW - 8 * H, mail, mailAt: NOW - 8 * H }))
     .concat({ invite: "declined", address: "declined@example.test", at: NOW - 8 * H, mail: "failed", mailAt: NOW - 8 * H, declined: true });
+  if (o && o.again) confirms.splice(2, 3, { ask: "c3", person: person("8"), name: "Iga Moss", address: "iga@example.test", at: NOW - H, again: true });
   if (o && o.pictures) Object.assign(confirms[0], { name: "Cara Voss", person: person("7") });
   return { pictures: (o && o.pictures) || null, catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), mailFrom: o && o.from, invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
@@ -559,8 +560,11 @@ const LEGS = {
        moved with no invitation: his order goes through the book the shell keeps (src/people-orders.mjs), so what it hands the page is what is read here. */
     const T1 = "t-00000000000000a1", notice = T1 + ":5", at = NOW;
     const O = await import("../src/people-orders.mjs"), own = "0".repeat(31) + "5", WHO = { person: person("5"), name: "Piers Holt" };
-    const book = O.noteAnswer(O.noteSent({}, [Object.assign({ order: own, kind: "off", team: T1, by: "", at, moved: true }, WHO)], 5), own, "done", at);
-    const self = { due: O.dueOf(book), rows: O.rowsOf(book, T1, { [WHO.person]: { removed: at } }, at) };
+    /* And one who left the team on her desk two days before this Studio heard it: the day is hers. */
+    const went = "0".repeat(31) + "4", LEFT = { person: person("4"), name: "Vera Quin" }, day = at - 2 * 86400000;
+    const heard = O.noteSent({}, [Object.assign({ order: own, kind: "off", team: T1, by: "", at, moved: true }, WHO), Object.assign({ order: went, kind: "off", team: T1, by: "", at, left: day }, LEFT)], 5);
+    const book = O.noteAnswer(O.noteAnswer(heard, own, "done", at), went, "done", at);
+    const self = { due: O.dueOf(book), rows: O.rowsOf(book, T1, { [WHO.person]: { removed: at }, [LEFT.person]: { removed: at } }, at) };
     const seenBy = {};
     for (const pl of [false, true]) {
       const row = (c, name, to, by) => ({ person: person(c), name, kind: "off", by, at, notice, open: true, invited: true, to });
@@ -578,13 +582,13 @@ const LEGS = {
       seenBy[pl ? "pl" : "en"] = Object.assign(got, { errors: errors.length });
     }
     const en = seenBy.en, pl = seenBy.pl, dE = (en.rows[0] || "").match(/^Moved (.+?) \u00b7/), dP = (pl.rows[0] || "").match(/^Przeniesiono (.+?) \u00b7/);
-    const f = { bubble: JSON.stringify(en.bubble) === JSON.stringify(["Ola Finch moved to Quay desk, invited by Nia Urban.", "Rob Tarn moved to Nia Urban's team by invitation.", "Uma Reed moved to another team by invitation.", "Iva Moss moved to Quay desk by invitation.", "Piers Holt moved to another team."]),
-      bubblePl: JSON.stringify(pl.bubble) === JSON.stringify(["Ola Finch: przejście do zespołu Quay desk na zaproszenie (prowadzi: Nia Urban).", "Rob Tarn: przejście na zaproszenie do zespołu, który prowadzi Nia Urban.", "Uma Reed: przejście na zaproszenie do innego zespołu.", "Iva Moss: przejście na zaproszenie do zespołu Quay desk.", "Piers Holt: przejście do innego zespołu."]),
-      own: self.due.length === 1 && self.due[0].id === notice && self.rows.length === 1 && Object.keys(self.due[0].moved[0]).sort().join() === "moved,name",
-      rows: !!dE && JSON.stringify(en.rows) === JSON.stringify(["Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to Nia Urban's team", "Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to another team", "Moved " + dE[1]]),
-      rowsPl: !!dP && JSON.stringify(pl.rows) === JSON.stringify(["Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do zespołu, który prowadzi Nia Urban", "Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do innego zespołu", "Przeniesiono " + dP[1]]),
+    const f = { bubble: JSON.stringify(en.bubble) === JSON.stringify(["Ola Finch moved to Quay desk, invited by Nia Urban.", "Rob Tarn moved to Nia Urban's team by invitation.", "Uma Reed moved to another team by invitation.", "Iva Moss moved to Quay desk by invitation.", "Piers Holt moved to another team.", "Vera Quin left the team."]),
+      bubblePl: JSON.stringify(pl.bubble) === JSON.stringify(["Ola Finch: przejście do zespołu Quay desk na zaproszenie (prowadzi: Nia Urban).", "Rob Tarn: przejście na zaproszenie do zespołu, który prowadzi Nia Urban.", "Uma Reed: przejście na zaproszenie do innego zespołu.", "Iva Moss: przejście na zaproszenie do zespołu Quay desk.", "Piers Holt: przejście do innego zespołu.", "Vera Quin: odejście z zespołu."]),
+      own: self.due.length === 1 && self.due[0].id === notice && self.rows.length === 2 && self.rows[1].at === day && Object.keys(self.due[0].moved[0]).sort().join() === "moved,name",
+      rows: !!dE && JSON.stringify(en.rows) === JSON.stringify(["Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to Nia Urban's team", "Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to another team", en.rows[4], "Moved " + dE[1]]) && /^Left \S+ \S+/.test(en.rows[4]) && en.rows[4] !== "Left " + dE[1],
+      rowsPl: !!dP && JSON.stringify(pl.rows) === JSON.stringify(["Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do zespołu, który prowadzi Nia Urban", "Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do innego zespołu", pl.rows[4], "Przeniesiono " + dP[1]]) && /^Odejście: \S+ \S+/.test(pl.rows[4]),
       waits: en.waits.length === 1 && /· On another team until they join\.$/.test(en.waits[0]) && /· Do czasu dołączenia w innym zespole\.$/.test(pl.waits[0]), errors: en.errors + pl.errors === 0 };
-    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; someone who moved with no invitation, only that they moved to another team; and an invitation to someone on another team says only that, after the day it was sent", { f, said });
+    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; someone who moved with no invitation, only that they moved to another team; someone who left the team themselves, that they left and the day they did; and an invitation to someone on another team says only that, after the day it was sent", { f, seenBy });
   },
   async tp16(browser) {
     const { page, errors } = await boot(browser, { lapsed: true });
@@ -940,6 +944,21 @@ const LEGS = {
       nameless: faces.nameless === null, data: faces.img, errors: errors.length === 0 };
     await page.close();
     check(Object.values(f).every(Boolean), "tp33 a person the shell hands a picture for shows it, round and the size the initials have, in their row and on a pending join that names them; anyone else, and an address handed in its place, keeps the initials; and a JPEG the page's engine encodes at 96 by 96 is one the service takes", { f, faces: JSON.stringify(faces).slice(0, 600), errors });
+  },
+  async tp34(browser) {
+    /* Someone who left the team and asks to join it again: a group of their own, with the same two acts and no word on an address. */
+    const f = {}, seen = {};
+    for (const pl of [false, true]) {
+      const { page, errors } = await boot(browser, { pl, waiting: true, again: true }), k = pl ? "pl" : "en";
+      seen[k] = await page.evaluate(() => ["again", "confirms"].map((g) => { const rows = Array.from(document.querySelectorAll("#main .tm-w")).filter((r) => (g === "again") === (r.getAttribute("data-v") === "c3" || r.getAttribute("data-id") === "c3") && r.querySelector('[data-act="person-confirm"], .cbx') && r.hasAttribute("data-person-confirm"));
+        const box = rows.length ? rows[0].closest("[data-tm]") || rows[0].parentElement.parentElement : null; return { rows: rows.length, text: box ? box.textContent.replace(/\s+/g, " ").trim() : "" }; }));
+      const [again, unverified] = seen[k];
+      f[k] = again.rows === 1 && unverified.rows === 2 && again.text.includes(pl ? "1 osoba, która opuściła zespół, prosi o ponowne dołączenie." : "1 person who left the team has asked to join again.") && !/not verified|niepotwierdzon/.test(again.text) && /iga@example\.test/.test(again.text)
+        && !/iga@example\.test/.test(unverified.text) && errors.length === 0;
+      if (!pl) { await pressKey(page, "c3", "", "waiting"); seen.acts = await page.evaluate(() => Array.from(document.querySelectorAll('[data-act="person-confirm"], [data-act="person-decline"]')).filter((b) => b.getAttribute("data-v") === "c3").map((b) => b.textContent.trim())); f.acts = seen.acts.join() === "Admit,Decline"; }
+      await page.close();
+    }
+    check(Object.values(f).every(Boolean), "tp34 someone who left the team and asks to join it again waits in a group of their own, with Admit and Decline and nothing about their address", { f, seen });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

@@ -128,6 +128,7 @@ export async function checkWaiting(opts) {
     lang = "en",
     leadName = "",
     genitive = null,
+    hidden = null,
   } = opts || {};
 
   const counts = await countWaiting({ projects, listProposals, desksFor, licencePaused });
@@ -217,6 +218,8 @@ export async function checkWaiting(opts) {
       const normDir = String(dir || "").split(path.sep).join("/");
       const rid = normDir + ":" + (req.id || "");
       if (!req.id) continue;
+      /* `hidden(team, desk)`: a request the shell may yet let in with nobody acting; it is told of once it is left standing. */
+      if (typeof hidden === "function" && team && hidden(team, String(req.id))) continue;
       if (!toldSet.has(rid)) {
         if (canToast && notifyRequestsOn) {
           const deskName = personName(req.name) || formatWaitingWord("requestNameless", lang, {});

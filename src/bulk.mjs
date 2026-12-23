@@ -83,7 +83,10 @@ function placesOf(text, re, marker, sealed) {
 
 const flat = (s) => s.replace(/\s+/g, " ");
 function context(text, p) {
-  const from = Math.max(0, p.start - CONTEXT), to = Math.min(text.length, p.end + CONTEXT);
+  let from = Math.max(0, p.start - CONTEXT), to = Math.min(text.length, p.end + CONTEXT);
+  /* a cut falls between words, so that no word and no variable is shown in part */
+  if (from > 0 && /\S/.test(text[from - 1])) { const m = /\s/.exec(text.slice(from, p.start)); if (m) from += m.index + 1; }
+  if (to < text.length && /\S/.test(text[to])) { const at = text.slice(p.end, to).search(/\s\S*$/); if (at >= 0) to = p.end + at; }
   return { pre: flat(text.slice(from, p.start)), preCut: from > 0,
            hit: text.slice(p.start, p.end),
            post: flat(text.slice(p.end, to)), postCut: to < text.length };

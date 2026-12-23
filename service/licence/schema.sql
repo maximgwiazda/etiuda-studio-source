@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS licences (
   -- When it turned "entra" (ms, migrations/0014_seat_source.sql): a licence bought on a person's own before then stays theirs (core.mjs ownBefore).
   entra_at INTEGER,
   -- The owner's other domains an invitation may be emailed to, comma-joined (migrations/0069_invite_mail.sql; core.mjs inviteMail).
-  mail_domains TEXT
+  mail_domains TEXT,
+  seats_held INTEGER NOT NULL DEFAULT 0 -- seats not freed (seen_at above 0), kept by the triggers beside seats (core.mjs heldRoom)
 );
 CREATE INDEX IF NOT EXISTS licences_by_email ON licences (email_hash);
 CREATE UNIQUE INDEX IF NOT EXISTS licences_one_trial ON licences (trial_unit) WHERE trial_unit IS NOT NULL;
@@ -169,6 +170,17 @@ CREATE TABLE IF NOT EXISTS seats (
 CREATE INDEX IF NOT EXISTS seats_by_licence ON seats (licence, seen_at);
 CREATE INDEX IF NOT EXISTS seats_by_licence_person ON seats (licence, person);
 CREATE UNIQUE INDEX IF NOT EXISTS seats_one_code ON seats (code) WHERE code IS NOT NULL;
+-- licences.seats_held's only writers. A trigger's writes are counted in D1's `changes`, so a write to seats is read as "some row", never "one row".
+CREATE TRIGGER IF NOT EXISTS seats_held_in AFTER INSERT ON seats WHEN NEW.seen_at > 0
+BEGIN UPDATE licences SET seats_held = seats_held + 1 WHERE id = NEW.licence; END;
+CREATE TRIGGER IF NOT EXISTS seats_held_out AFTER DELETE ON seats WHEN OLD.seen_at > 0
+BEGIN UPDATE licences SET seats_held = seats_held - 1 WHERE id = OLD.licence; END;
+CREATE TRIGGER IF NOT EXISTS seats_held_moved AFTER UPDATE OF licence, seen_at ON seats
+WHEN OLD.licence <> NEW.licence OR (OLD.seen_at > 0) <> (NEW.seen_at > 0)
+BEGIN
+  UPDATE licences SET seats_held = seats_held - (OLD.seen_at > 0) WHERE id = OLD.licence;
+  UPDATE licences SET seats_held = seats_held + (NEW.seen_at > 0) WHERE id = NEW.licence;
+END;
 
 -- An invoice the admin script attached (scripts/attach-seats.mjs; migrations/0004_hardening.sql), by its tag, with the run
 -- that attached it: every statement of an attach acts only where its own run recorded the tag, so an order run twice
@@ -552,6 +564,7 @@ CREATE TABLE IF NOT EXISTS team_ties (
   PRIMARY KEY (licence, person, lead)
 );
 CREATE INDEX IF NOT EXISTS team_ties_by_lead ON team_ties (licence, lead);
+CREATE INDEX IF NOT EXISTS team_ties_unstamped ON team_ties (licence) WHERE ended < 0;
 CREATE TRIGGER IF NOT EXISTS team_ties_admitted AFTER INSERT ON admitted_by
 BEGIN INSERT INTO team_ties (licence, person, lead) VALUES (NEW.licence, NEW.person, NEW.lead) ON CONFLICT (licence, person, lead) DO UPDATE SET ended = 0; END;
 CREATE TRIGGER IF NOT EXISTS team_ties_admitted_lead AFTER UPDATE OF lead ON admitted_by
@@ -937,7 +950,7 @@ CREATE TABLE IF NOT EXISTS team_names (
 );
 CREATE TRIGGER IF NOT EXISTS team_names_team_gone AFTER UPDATE OF ended_at, licence ON teams WHEN NEW.ended_at > 0 OR NEW.licence IS NULL
 BEGIN DELETE FROM team_names WHERE team = NEW.team; END;
--- An administrator's orders on the members of another leader's team (migrations/0066_people_orders.sql, whose header says what each column holds, and invited 0067's;
+-- An administrator's orders on the members of another leader's team (migrations/0066_people_orders.sql, whose header says what each column holds, invited 0067's and left_at 0076's;
 -- core.mjs team/people, people/done).
 -- One UTC day's sends of invitation emails, by team, licence and address (migrations/0069_invite_mail.sql).
 CREATE TABLE IF NOT EXISTS mail_counts (
@@ -962,7 +975,8 @@ CREATE TABLE IF NOT EXISTS people_orders (
   why TEXT,
   move TEXT,
   was TEXT,
-  invited INTEGER NOT NULL DEFAULT 0 CHECK (invited IN (0, 1))
+  invited INTEGER NOT NULL DEFAULT 0 CHECK (invited IN (0, 1)),
+  left_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS people_orders_one ON people_orders (team, person);
 CREATE INDEX IF NOT EXISTS people_orders_by_person ON people_orders (person);

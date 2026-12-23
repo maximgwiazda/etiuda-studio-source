@@ -665,7 +665,9 @@ function people(w) {
     async signIn() {
       await this.press('[data-e-open="signin"][data-e-provider="microsoft"]');
       await this.page.waitForSelector("#signinBtn", { visible: true, timeout: 15000 });
-      if (await this.page.$("#tourSkip")) await this.press("#tourSkip");
+      /* On the next computer of a person on a team the tour is drawn only once the team's catalog has come; account() skips it then. */
+      const up = () => { const b = document.querySelector("#tourSkip"); return !!b && b.getClientRects().length > 0; };
+      if (await this.page.$("#tourSkip") && await this.page.waitForFunction(up, { timeout: 10000 }).then(() => true, () => false)) await this.press("#tourSkip");
       await w.settle();
       return this;
     }

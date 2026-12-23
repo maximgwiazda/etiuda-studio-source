@@ -1,6 +1,6 @@
 # Icon index
 
-One line per icon: name, its use, and any compromise. 121 icons.
+One line per icon: name, its use, and any compromise. 122 icons.
 
 Two tones: a part with `class="ic-a"` takes the accent (`ic-g` gold, `ic-f` filled), stroked at 1.2 times the ink, and the rest stays ink. A file's parts are listed in the order they are painted, a part behind first, at the coordinates drawn: no tool reorders, merges, re-splits or rounds them.
 
@@ -116,6 +116,7 @@ Two tones: a part with `class="ic-a"` takes the accent (`ic-g` gold, `ic-f` fill
 - `period`: the span a count covers. Compromise: no arrow heads, too small at 16 px.
 - `calendar`: a date.
 - `clock`: a time.
+- `bell`: a notice; Settings' row for the notice at the first close. Compromise: no crown loop, too small at 16 px.
 - `download`: save a copy to disk.
 - `upload`: send a file up.
 - `eject`: unload the catalog.

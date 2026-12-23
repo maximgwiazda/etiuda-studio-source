@@ -283,7 +283,7 @@ const KEPT = {
     "Settings…": "the key", "Ustawienia…": "its Polish",
     "Add seats…": "the key (board 1020)", "Dodaj miejsca…": "its Polish",
     "Show tour…": "the key", "Pokaż przewodnik…": "its Polish",
-    "Press keys…": "the key", "Naciśnij klawisze…": "its Polish",
+    "Press keys…": "the key", "Czeka na klawisze…": "its Polish",
     "Replace the keys…": "the key", "Wymień klucze…": "its Polish",
     "Replacing the keys… Teams and this computer go on working meanwhile.": "the key", "Trwa wymiana kluczy… Zespoły i ten komputer działają w tym czasie bez zmian.": "its Polish",
     "Sending rev {N}… ##publish": "the key", "Wysyłanie wersji {N}…": "its Polish",

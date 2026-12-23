@@ -869,6 +869,8 @@ await leg("si135", async () => {
     api: { licenceSignIn: () => new Promise((r) => { release = () => r(answered); }) } });
   s.P.__set("tourPlace", () => Promise.resolve());
   s.P.S.projects = [{ dir: "C:/studio/Alpha", name: "Alpha" }];
+  /* the invitation stands beside the Show tour row, and the stand-in lays nothing out, so the row is given its size */
+  s.home.node('#rail [data-act="tour-show"]').getBoundingClientRect = () => ({ top: 700, left: 12, width: 200, height: 30 });
   s.P.paint();
   const invite = s.home.node("#tourInvite");
   const parts = { door: /data-signin-door/.test(s.main()), heldOnDoor: invite.hidden === true };
@@ -880,8 +882,10 @@ await leg("si135", async () => {
   await pressed;
   s.P.paint();
   parts.offeredAfter = !/data-signin-door/.test(s.main()) && invite.hidden === false;
+  const home = s.P.S.home, at = (h) => { s.P.S.home = h; s.P.__get("tourInvitePaint")(); return invite.hidden === true; };
+  parts.overviewOnly = at("library") && at("team") && !at(home);
   check(Object.values(parts).every(Boolean),
-    "si135 the tour is offered unasked only once the sign-in is complete: never on the door or while the browser is waited for, and at once after: "
+    "si135 the tour is offered unasked only once the sign-in is complete: never on the door or while the browser is waited for, and at once after, on Overview and not on Catalogs or Team: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -5527,10 +5531,10 @@ await leg("si109", async () => {
   const out = await run109(ROOT);
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
   if (!planted.off) for (const [name, from, to, part] of [
-    /* The filter reads `x.source === "unconfirmed" && !!relayId && x.team === relayId`; the plant drops the source test. */
-    ["nba-shell-unvouched", "x.source === \"unconfirmed\" && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */", "!!relayId && x.team === relayId)", "list"],
+    /* The filter reads `(x.source === "unconfirmed" || x.again === true) && !!relayId && x.team === relayId`; the plant drops the source test. */
+    ["nba-shell-unvouched", "(x.source === \"unconfirmed\" || x.again === true) && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */", "!!relayId && x.team === relayId)", "list"],
     /* One seat: an ask carries no kind, so the filter reads none; the mutant puts the kind test back and no ask is shown. */
-    ["confirm-shell-asks", "x.source === \"unconfirmed\" && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */",
+    ["confirm-shell-asks", "(x.source === \"unconfirmed\" || x.again === true) && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */",
       "x.source === \"unconfirmed\" && x.kind === \"desk\" && !!relayId && x.team === relayId)", "list"],
 
     ["nba-shell-ask-days", "const ASK_SHOWN_MS = 30 * 86400000;", "const ASK_SHOWN_MS = 7 * 86400000;", "list"],
@@ -5597,7 +5601,7 @@ await leg("si112", async () => {
     ["nba-relay-row", "return K.relayTeams(await teamsAt()).some((t) => t.team === teamId) ? teamId : null;", "return teamId;", "relayFlag"],
     ["nba-people-place", "  const tp = await teamPlaceOf(home); /* a team with no catalog is named by its own id */\n  if (tp) return tp.team;\n", "", "byTeamId"],
     /* One seat: an ask carries no kind, so the filter reads none; the mutant puts the kind test back and no ask is shown. */
-    ["confirm-shell-asks", "x.source === \"unconfirmed\" && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */",
+    ["confirm-shell-asks", "(x.source === \"unconfirmed\" || x.again === true) && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */",
       "x.source === \"unconfirmed\" && x.kind === \"desk\" && !!relayId && x.team === relayId)", "relayOwn"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
@@ -7839,13 +7843,13 @@ await leg("si162", async () => {
     + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si163: a queued withdrawal the service refuses "administrator" is settled, the next owed one is sent after it, and the lead is told by the
-   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat", "slow-down") stays owed, and the one owed
+   name the removed desk had; one refused "malformed", or "not-yours" as nothing the asker leads any more, is settled too; one the service may take later ("no-seat", "slow-down") stays owed, and the one owed
    after it is still sent and settled; a service not reached ends the pass, the one after it owed and not sent. */
-const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32), PERSON_A7 = "a7".repeat(32), PERSON_B8 = "b8".repeat(32), PERSON_C9 = "c9".repeat(32);
+const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32), PERSON_A7 = "a7".repeat(32), PERSON_B8 = "b8".repeat(32), PERSON_C9 = "c9".repeat(32), PERSON_D0 = "d0".repeat(32);
 const run163 = async (root, ack, newer) => {
   const owedEntry = { via: "admit", at: 1, removed: 1, withdraw: true };
-  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_C9]: owedEntry, [PERSON_F6]: owedEntry, [PERSON_A7]: owedEntry, [PERSON_B8]: owedEntry } });
-  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat", [PERSON_C9]: "slow-down", [PERSON_A7]: "unreached" }, name: "Kit", ack, newer };
+  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_D0]: owedEntry, [PERSON_C9]: owedEntry, [PERSON_F6]: owedEntry, [PERSON_A7]: owedEntry, [PERSON_B8]: owedEntry } });
+  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat", [PERSON_D0]: "not-yours", [PERSON_C9]: "slow-down", [PERSON_A7]: "unreached" }, name: "Kit", ack, newer };
   const r = await removeKit(root, people, o);
   const at = (p) => r.sent.findIndex((x) => x.team === undefined && x.person === p);
   const entry = (p) => (o.people && o.people[p]) || null;
@@ -7856,6 +7860,7 @@ const run163 = async (root, ack, newer) => {
     nextGoes: at(PERSON_ADA) > at(PERSON_KIT) && settledOf(PERSON_ADA),
     malformed: at(PERSON_D4) > at(PERSON_ADA) && settledOf(PERSON_D4),
     retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && !Number.isFinite(entry(PERSON_E5).ackAt),
+    notYours: at(PERSON_D0) > at(PERSON_E5) && settledOf(PERSON_D0),
     nextAfterStuck: at(PERSON_F6) > at(PERSON_E5) && settledOf(PERSON_F6),
     slowAlone: at(PERSON_C9) > at(PERSON_E5) && at(PERSON_F6) > at(PERSON_C9) && !!entry(PERSON_C9) && entry(PERSON_C9).withdraw === true && settledOf(PERSON_F6),
     unreachedStops: at(PERSON_A7) > at(PERSON_F6) && !!entry(PERSON_A7) && entry(PERSON_A7).withdraw === true && at(PERSON_B8) < 0
@@ -7871,7 +7876,8 @@ await leg("si163", async () => {
     ["withdraw-never-taken", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
       'const settled = (a) => !!a && (a.ok === true || a.reason === "managed");', "settled"],
     ["withdraw-admin-told", 'if (a.reason === "administrator") { adminRefusedTell(p); above.add(p); } /* plant:withdraw-admin-told */', "", "told"],
-    ["withdraw-malformed-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);', 'const NEVER_TAKEN = Object.freeze(["administrator"]);', "malformed"],
+    ["withdraw-malformed-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed", "not-yours"]);', 'const NEVER_TAKEN = Object.freeze(["administrator", "not-yours"]);', "malformed"],
+    ["withdraw-not-yours-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed", "not-yours"]);', 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);', "notYours"],
     ["withdraw-retry-owed", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
       "const settled = (a) => !!a;", "retryHolds"],
     ["withdraw-skip", 'if (!a || a.reason === "unreached") return true; /* plant:withdraw-skip */', "return true;", "nextAfterStuck"],
@@ -7886,7 +7892,7 @@ await leg("si163", async () => {
   delete out.o;
   check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
     "si163 a queued withdrawal refused \"administrator\" is settled, the next owed one is sent after it, and the lead is told by the person's"
-    + " name; \"malformed\" is settled too; \"no-seat\" stays owed and the one after it is sent; a service not reached ends the pass: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " name; \"malformed\" and \"not-yours\" are settled too; \"no-seat\" stays owed and the one after it is sent; a service not reached ends the pass: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si163b: one person's acts land in the order the lead made them, though a refused withdrawal no longer holds other people's. X's withdrawal
    refused ("no-seat") stays owed while Y's goes; the lead then admits X again: the admission is sent, it ends X's owed withdrawal, and no

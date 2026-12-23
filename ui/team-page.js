@@ -375,7 +375,7 @@
     if (P.unread) return tmRow("unread", esc(T("Who is waiting could not be read just now.")), tpBtn("sync", T("Try again"), "people-again", P.reading ? " disabled" : ""), "", " data-people-unread"); /* plant:tp-waiting-unread */
     const run = waitDoneHere(), gone = new Set(run ? run.rows.filter((r) => r.state === "done").map((r) => r.key) : []), off = waitRunning ? " disabled" : "", none = tmNone();
     const said = (k) => (P.said && P.said[k] ? '<small class="tm-no" data-person-refused>' + esc(saidText(P.said[k])) + "</small>" : "");
-    const confirms = (P.confirms || []).filter((c) => !gone.has(c.ask)), out = [];
+    const asked = (P.confirms || []).filter((c) => !gone.has(c.ask)), confirms = asked.filter((c) => c.again !== true), again = asked.filter((c) => c.again === true), out = [];
     /* Those whose email did not go stand first. */
     const invites = (P.invites || []).filter((x) => !gone.has(x.invite)).sort((a, b) => tmUnsent(b) - tmUnsent(a));
     if (none && led) {
@@ -384,16 +384,23 @@
       out.push(tmRow("seats", say, S.lic && S.lic.buy && S.lic.buy.pays && S.lic.buy.pays.portal ? tpBtn("external-link", T("Add seats…"), "buy-open", " data-buy-open")
         : ownerOn() ? tpBtn("licence", T("Licence…"), "licence", "") : '<p class="tm-dim">' + esc(T("The licence's owner can add seats.")) + "</p>"));
     }
+    const askRow = (c) => tmWaitRow(c.ask,
+      esc([Number.isFinite(c.at) ? tpDay(c.at) : "", tmAccount(c)].filter(Boolean).join(" · ")), /* plant:tp-unverified */
+      tpBtn("accept", T("Admit ##person"), "person-confirm", ' data-v="' + esc(c.ask) + '"' + off) + tpBtn("close", T("Decline"), "person-decline", ' data-v="' + esc(c.ask) + '"' + off, "quiet"),
+      ' data-person-confirm="' + esc(c.ask) + '"', (Number(c.claimants) > 1 ? '<small class="tm-no" data-person-several>' + esc(T("More than one person accepted this invitation, so confirm only the person you invited.")) + "</small>" : "") + said(c.ask),
+      c.address || c.name || "", c.name ? tpFace(c.name, "nosign", c.person) : ""); /* plant:faces-join-named */
     if (confirms.length) {
       const n = confirms.length, v = { K: num(n) }, form = window.STUDIO_T.form(n);
       const say = n === 1 ? T("<b>{K}</b> person has accepted an invitation, but the address is not verified. Admit the person if you know them.", v)
         : form === "few" ? T("<b>{K}</b> people have accepted an invitation, but the address is not verified. Admit each person you know. ##few", v)
         : T("<b>{K}</b> people have accepted an invitation, but the address is not verified. Admit each person you know.", v);
-      out.push(tmRow("confirms", say, tmFew("confirms", confirms, (c) => tmWaitRow(c.ask,
-        esc([Number.isFinite(c.at) ? tpDay(c.at) : "", tmAccount(c)].filter(Boolean).join(" · ")), /* plant:tp-unverified */
-        tpBtn("accept", T("Admit ##person"), "person-confirm", ' data-v="' + esc(c.ask) + '"' + off) + tpBtn("close", T("Decline"), "person-decline", ' data-v="' + esc(c.ask) + '"' + off, "quiet"),
-        ' data-person-confirm="' + esc(c.ask) + '"', (Number(c.claimants) > 1 ? '<small class="tm-no" data-person-several>' + esc(T("More than one person accepted this invitation, so confirm only the person you invited.")) + "</small>" : "") + said(c.ask),
-        c.address || c.name || "", c.name ? tpFace(c.name, "nosign", c.person) : ""), FEW))); /* plant:faces-join-named */
+      out.push(tmRow("confirms", say, tmFew("confirms", confirms, askRow, FEW)));
+    }
+    if (again.length) {
+      const n = again.length, v = { K: num(n) };
+      out.push(tmRow("again", n === 1 ? T("<b>{K}</b> person who left the team has asked to join again.", v)
+        : window.STUDIO_T.form(n) === "few" ? T("<b>{K}</b> people who left the team have asked to join again. ##few", v)
+        : T("<b>{K}</b> people who left the team have asked to join again.", v), tmFew("again", again, askRow, FEW)));
     }
     if (invites.length) {
       const n = invites.length, v = { K: num(n) };
@@ -854,16 +861,16 @@
   const ordName = (r) => r.name || T("Name not known");
   const ordNew = (r) => (S.ordDue || []).some((n) => n.id === r.notice) || (S.ordTint || []).some((n) => n.id === r.notice);
   /** Someone who joined another team: the bubble's sentence, and their row's second half; on its leader's invitation, the team's name, its leader's, or
-     neither, as the service gave them; `moved`, that they moved and no more. */
+     neither, as the service gave them; `moved`, that they moved and no more; `left`, that they left the team themselves. */
   const ordMoved = (m) => { const PERSON = m.name || T("Name not known"), NEW = m.to, NEWLEAD = m.by;
-    return m.moved ? T("{PERSON} moved to another team.", { PERSON }) : NEW && NEWLEAD ? T("{PERSON} moved to {NEW}, invited by {NEWLEAD}.", { PERSON, NEW, NEWLEAD }) : NEW ? T("{PERSON} moved to {NEW} by invitation.", { PERSON, NEW })
+    return m.left ? T("{PERSON} left the team.", { PERSON }) : m.moved ? T("{PERSON} moved to another team.", { PERSON }) : NEW && NEWLEAD ? T("{PERSON} moved to {NEW}, invited by {NEWLEAD}.", { PERSON, NEW, NEWLEAD }) : NEW ? T("{PERSON} moved to {NEW} by invitation.", { PERSON, NEW })
       : NEWLEAD ? T("{PERSON} moved to {NEWLEAD}'s team by invitation.", { PERSON, NEWLEAD }) : T("{PERSON} moved to another team by invitation.", { PERSON }); };
   const ordInto = (r) => (r.moved ? T("to another team") : r.to ? T("to {NEW}", { NEW: r.to }) : r.by ? T("to {NEWLEAD}'s team", { NEWLEAD: r.by }) : "");
   /** A changed person's state: what was done, and who asked it where the service gave a name. */
   function ordState(r) {
     const seat = r.kind === "seat", DATE = tpDay(r.at);
     if (r.invited || r.moved) return '<span class="pstate po-state"><span><b>' + esc(T("Moved {DATE}", { DATE })) + "</b>" + (ordInto(r) ? " \u00b7 " + esc(ordInto(r)) : "") + "</span></span>";
-    const what = seat ? T("Not admitted: no seat is free") : r.kind === "on" ? T("Admitted {DATE}", { DATE }) : T("Taken off {DATE}", { DATE });
+    const what = seat ? T("Not admitted: no seat is free") : r.kind === "on" ? T("Admitted {DATE}", { DATE }) : r.left ? T("Left {DATE}", { DATE }) : T("Taken off {DATE}", { DATE });
     const by = !r.by ? "" : r.kind === "off" ? T("by {ADMIN}", { ADMIN: r.by }) : T("added by {ADMIN}", { ADMIN: r.by });
     return '<span class="pstate po-state' + (seat ? " po-seat" : r.kind === "on" ? " po-on" : "") + '"><span><b>' + esc(what) + "</b>" + (by ? " \u00b7 " + esc(by) : "") + "</span></span>";
   }
@@ -1380,6 +1387,7 @@
   /* A background sync the relay refused (board 932, condition 6), said under the team's relay on the Desks screen.
      `kind` is the shell's syncNote. The words are the copywriter's, character for character. */
   function syncNoteSaid(kind) {
+    if (kind === "team-full") return T("This team has more than 1,000 computers, the most a team can have. Those added last cannot sync until others are removed.");
     if (kind === "team-size") return T("Sync did not complete: the team's storage is full (4096 files). Write to us through etiuda.dev.");
     if (kind === "out-of-step") return T("This computer's latest upload did not match the team's current state. Studio sends it again within a few minutes.");
     if (kind === "out-of-step-3") return T("This computer's uploads were refused three times in a row as not matching the team's current state, so the team does not yet have its latest changes. A newer version of Studio may resolve this. See etiuda.dev, and write to us there if it continues.");
