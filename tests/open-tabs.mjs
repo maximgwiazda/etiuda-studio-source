@@ -127,7 +127,7 @@ function pageOver(root, uiLang) {
   const panes = [{ scrollTop: 0 }, { scrollTop: 0 }];
   const main = home.node("#main");
   const allIn = main.querySelectorAll;
-  main.querySelectorAll = (sel) => (sel === ".sc, .pane, .pm-scroll" ? panes : allIn ? allIn.call(main, sel) : []);
+  main.querySelectorAll = (sel) => (sel === ".sc, .pane" ? panes : allIn ? allIn.call(main, sel) : []);
   const origQuery = home.doc.querySelector.bind(home.doc);
   home.doc.querySelector = (sel) => {
     if (sel === "#fileNameSet") {

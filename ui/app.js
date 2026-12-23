@@ -150,7 +150,7 @@
    * its content box (.is-cut in index.html fades it); a box of lines that runs out is cut at its foot
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
-  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.reg.pt-archive .cf-n,.pt-archive .w-b del,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
+  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.reg.pt-archive .cf-n,.pt-archive .w-b del,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.cn-idea .tt,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
     + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.edp-says,"
@@ -159,7 +159,7 @@
     + ".cchip>span,.ofoot>.n," /* the Team page: a catalog chip's name, an opened row's address. A person's name wraps whole */
     + ".im-t,.im-r:not(.open) .im-tb,.im-out .im-tb,.im-cat,.im-col small,.im-ob,.tf-q .seg [data-v=lines],"
     + ".reg .cat-n,.reg .vn-code,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
-  const CUT_FOOT = ".pm-node .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
+  const CUT_FOOT = ".nrn-w,.nrn-h .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
   const CUT_EPS = 0.01;
   let cutRange = null, cutT = 0;
   function cutSides(el) {
@@ -252,7 +252,7 @@
     const ground = root.closest ? root.closest(DG_GROUND) : null;
     if (!ground) return 0;
     for (let p = root; p && p !== ground; p = p.parentElement) {
-      if (p.classList.contains("dg-hug") || dgSolid(getComputedStyle(p))) return 0;
+      if (p.classList.contains("dg-hug") || p.hasAttribute("data-dg-skip") || dgSolid(getComputedStyle(p))) return 0;
     }
     const wraps = [], icons = [], ctrls = [], inlines = [], tints = [], skipped = [];
     const visit = (el) => {
@@ -1190,7 +1190,7 @@
    * Into a catalog from its face (pressed, or Enter on its card) is the same backwards: the face's still grows to the window while
    * the catalog opens behind it, and the Overview, held as a still, fades out under it. A catalog with no large card has no face and
    * changes tab plainly. Under reduced motion each is a short cross-fade in place. Nothing animates the wires.
-   * S.places is the travel in flight ({ layer, anims, into }); a drop, F8, the paths map and the editors' stack hold their keys while
+   * S.places is the travel in flight ({ layer, anims, into }); a drop, F8, the diagram of next replies and the editors' stack hold their keys while
    * it is up, as they did under the places' overlay. Any press, a second chord or a new travel takes it down at once (travelStop). */
   const TRAVEL = { ms: 280, ease: "cubic-bezier(.2, 0, 0, 1)", still: 120, fade: 0.6 }; /* plant:ovm-ease */
   /* How long past the travel the grown window waits for a slow open (a share far away) before it goes and the open lands as an
@@ -1573,9 +1573,8 @@
       /* ONE ROW FOR THE REPLIES AND THEIR CATEGORIES: the list is the replies, shaped by their categories (the designer's values). */
       + railRow("cards", T("Replies"), c.cards, S.section === "cards", I("cards"), regInCats(c.cards, c.cats))
       + railRow("intents", T("Scenarios"), c.intents, S.section === "intents", I("intents"))
-      /* THE PATHS MAP (S3c). The number is how many paths start in this catalog, pathsStarts()'s count: each live card
-         that links on and that no live card links to, and one card for a loop nothing leads into; empty at nought. */
-      + railRow("paths", T("Next replies"), pathsStarts().length || "", S.section === "paths", I("paths"))
+      /* The number is how many first replies there are (nextStarts); empty at nought. */
+      + railRow("paths", T("Next replies"), nextStarts().length || "", S.section === "paths", I("paths"))
       /* THE CATALOG'S OWN QUICK FACTS, the text the engine paints in its facts panel on every
          desk that loads this catalog. It carries no number because it is one text and not a
          list of anything, which is what the canvas does for Import. */
@@ -3052,7 +3051,7 @@
       .map((f) => ({ at: [f.at, f.end], cur: !!at && mlSame(f, at) }));
   }
   /** A part of the window that shows card `id`, read inside that window, on whichever screen it stands over; the document's own only
-   *  where the card has no window. Another window's part, and the Paths panel's, which draws the same ids, are never returned. */
+   *  where the card has no window. Another window's part is never returned. */
   function mlQ(id, sel) {
     const k = ceKeyOf(id), root = k ? $("#edw-" + k) : null; /* plant:ml-q-gate */
     if (!k) return document.querySelector(sel);
@@ -3292,21 +3291,19 @@
   }
 
   /* THE TEAM'S CANDIDATES IN THE EDITOR (S3c carve A, the designer's frame C1): the team's "B after A" totals that are not
-     links yet, with Adopt and Dismiss, the same list and the same acts as the Paths map's, which shows this field in its
-     panel. The totals come from the statistics answer; opening a project reads none, and the first editor that needs
+     links yet, with Adopt and Dismiss, the same list the diagram draws dotted. The totals come from the statistics answer; opening a project reads none, and the first editor that needs
      them reads the team's files in the background (teamRead), never holding the open or the paint, and a team that
      cannot be read shows nothing here (the chief of staff's choice, the second wave). */
   function teamHtml(c) {
-    /* the map reads the statistics itself on the way in (pathsLoad), so its panel asks for no second read */
-    if (!S.stats) { if (S.section !== "paths") teamRead(); return ""; }
-    const list = pathsTeam().of(c.id);
+    if (!S.stats) { teamRead(); return ""; }
+    const list = nextTeam().of(c.id);
     if (!list.length) return "";
-    return '<div class="cn-team" id="cardTeam"><span class="k">' + esc(T("The team also copied")) + '</span><ul class="pm-teams">'
-      + list.map((q) => '<li class="pm-team"><span class="tt">' + esc(titleShown(cardById(q.to)))
+    return '<div class="cn-team" id="cardTeam"><span class="k">' + esc(T("The team also copied")) + '</span><ul class="cn-ideas">'
+      + list.map((q) => '<li class="cn-idea"><span class="tt">' + esc(titleShown(cardById(q.to)))
         + '</span><span class="n">' + esc(C(q.n, "{N} time", "{N} times")) + "</span>"
-        + '<button class="btn sm" data-act="paths-adopt" data-from="' + esc(c.id) + '" data-to="' + esc(q.to) + '">'
+        + '<button class="btn sm" data-act="next-adopt" data-from="' + esc(c.id) + '" data-to="' + esc(q.to) + '">'
         + esc(T("Link them")) + "</button>"
-        + '<button class="btn sm" data-act="paths-dismiss" data-from="' + esc(c.id) + '" data-to="' + esc(q.to) + '">'
+        + '<button class="btn sm" data-act="next-dismiss" data-from="' + esc(c.id) + '" data-to="' + esc(q.to) + '">'
         + esc(T("Dismiss")) + "</button></li>").join("")
       + "</ul></div>";
   }
@@ -3318,7 +3315,7 @@
       if (!S.open || S.open.dir !== dir || S.screen !== "project" || S.stats || !r || r.error) return;
       S.stats = r; S.statsAll = {};
       const c = S.sel ? cardById(S.sel) : null;
-      if (c && S.section === "cards") nextPaint(c);
+      if (c) nextPaint(c);
     }, () => {});
   }
 
@@ -3338,11 +3335,9 @@
         + '" aria-label="' + esc(T("Take it off this list")) + '">' + I("close") + "</button></li>";
     }).join("");
     const p = S.nextPick && S.open && S.nextPick.dir === S.open.dir && S.nextPick.id === c.id ? S.nextPick : null;
-    /* THE DOOR TO THE PATHS MAP (S3c: something to click within the Next field that brings you to
-       the Paths map): it opens the map at this card, and on the map's own panel it opens the chosen card's map. */
-    const mapHere = S.section === "paths" && !!S.paths && S.paths.root === c.id;
+    /* the door to the diagram, at this reply */
     return '<div class="kv" id="cardNext">' + edHeadHtml(T("Next replies"), T("After this reply, every desk offers these in this order. Drag to reorder."),
-      mapHere ? "" : '<button class="btn sm cn-door" data-act="paths-show" data-id="' + esc(c.id) + '">' + I("paths")
+      '<button class="btn sm cn-door" data-act="nr-show" data-id="' + esc(c.id) + '">' + I("paths")
         + esc(T("Show on the map")) + "</button>")
       + (rows ? '<ol class="cn-list">' + rows + "</ol>" : "")
       + teamHtml(c)
@@ -3352,7 +3347,7 @@
           + '" value="' + esc(p.q) + '"><button class="btn sm icon" data-act="next-pick-close" title="' + esc(T("Close"))
           + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button></div>"
           + '<div class="cn-found" id="nextFound" role="listbox">' + nextFoundHtml(c) + "</div>"
-          + (S.section === "paths" ? '<span class="n">' + esc(T("Shift+Enter adds the reply and carries the path on from it.")) + "</span>" : "") + "</div>"
+          + "</div>"
         : '<div class="cn-foot"><button class="btn sm" data-act="next-pick">' + I("add") + esc(T("Add a reply"))
           + "</button></div>")
       + "</div>";
@@ -3445,20 +3440,14 @@
       + "</span>").join("") + ckHeadHtml(c);
 
   /** The list as ids, written to the page's copy at once and to the file through the card's own save. */
-  /** `c` the reply's window holds is held to that window's Save; the saved reply (the map, the figures) is written at once and the
+  /** `c` the reply's window holds is held to that window's Save; the saved reply (the figures) is written at once and the
    *  open window takes it in. */
   function setNext(c, ids) {
     const had = new Map((Array.isArray(c.next) ? c.next : []).filter((e) => e && e.to).map((e) => [e.to, e]));
     if (ids.length) c.next = ids.map((to) => had.get(to) || { to }); else delete c.next;
     queueSave(c.id, { next: ids.slice() }, ceHeld(c.id) !== c); /* plant:es-next-page */
-    pathsCanvasPaint();
   }
   /** Moves the entry at `from` to `to`; the place it lands is the place it is shown. */
-  /** The reply a Next field acts on: on the Paths map, outside a window, the panel's, which is the saved reply. */
-  function nextCardAt(el) {
-    if (!S.sel) return null;
-    return S.section === "paths" && !(el && el.closest && el.closest(".edw")) ? savedCard(S.sel) : cardById(S.sel);
-  }
   function nextMove(c, from, to) {
     const ids = nextIds(c);
     if (from < 0 || from >= ids.length || to < 0 || to >= ids.length || from === to) return false;
@@ -3471,24 +3460,7 @@
   /* THE KEYS OF THE LIST AND OF ITS PICKER, one named function so a leg can hand it an event: Alt with an arrow moves
      a focused row and Delete takes it off; in the picker the arrows walk the cards, Enter takes one, Escape closes. */
   function nextKey(e) {
-    const t = e.target, c = nextCardAt(t);
-    if (t && t.id === "pathsNewFind" && S.pathsNew) {
-      const hits = pathsNewFound(S.pathsNew.q), n = hits.length;
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        S.pathsNew.at = Math.max(0, Math.min(n - 1, S.pathsNew.at + (e.key === "ArrowDown" ? 1 : -1)));
-        const box = $("#pathsNewFound"); if (box) box.innerHTML = pathsNewFoundHtml(hits, S.pathsNew.at);
-        return "walk";
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const hit = hits[Math.min(S.pathsNew.at, n - 1)];
-        if (hit) pathsNewStart(hit.id);
-        return hit ? "start" : "";
-      }
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ACTS["paths-new-close"](); return "close"; }
-      return "";
-    }
+    const t = e.target, c = S.sel ? cardById(S.sel) : null;
     if (!c || !t || !t.closest) return "";
     if (t.id === "nextFind" && S.nextPick) {
       const n = nextFound(c, S.nextPick.q).length;
@@ -3502,8 +3474,6 @@
         e.preventDefault();
         const hit = nextFound(c, S.nextPick.q)[Math.min(S.nextPick.at, n - 1)];
         if (hit) nextAdd(c, hit.id);
-        /* SHIFT+ENTER WALKS ON on the Paths map (paths-next-hop): the card added becomes the card the map is drawn from. */
-        if (hit && e.shiftKey && S.section === "paths" && pm().root === c.id) { pathsStep(hit.id); return "walk-on"; }
         return hit ? "add" : "";
       }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ACTS["next-pick-close"](t); return "close"; }
@@ -3577,68 +3547,24 @@
     nextDrag = null;
     if (!d.on) return;
     d.rows.forEach((r) => { r.style.transform = ""; r.classList.remove("shift", "drag"); });
-    const c = nextCardAt(d.rows && d.rows[0]);
+    const c = S.sel ? cardById(S.sel) : null;
     if (c && e && e.type === "pointerup") nextMove(c, d.from, d.to);
   }
 
-  /* ---- THE PATHS MAP (board 814, step 11, S3c) -------------------------------------------------
-   * The chain from one card as a left-to-right map, the designer's frames C3 and C4: the card in the first
-   * column, the cards it leads to in the next, and so on. Solid arrows are the catalog's links (a card's `next`), dotted
-   * ones the team's "B after A" totals that are not links yet (src/stats.mjs, teamOf's `pairs`, through statsFor), and
-   * an arrow is as thick as the team's total along it. A card on a path that leads nowhere wears the lint's glyph, by
-   * the rule src/studio.mjs's suggestionsOf and the editor's nextHtml both apply, so the map and the Lint list name the
-   * same cards (tests/paths-map.mjs pm1c holds them to each other).
-   *
-   * IT STAYS READABLE AT ANY SIZE BY SHOWING LITTLE, which is the prior art's complaint ("super tedious to edit when you
-   * get tons of nodes") answered by never drawing the whole graph: PM.depth columns after the card, PM.col cards in a
-   * column and a "more" stub under it, PM.team of the team's arrows from one card. Every card on the map opens its own
-   * map, and the index finds any card by its title, so the rest of a big catalog is one press away rather than on the
-   * screen. Each card appears once: a link to a card already drawn is an arrow to it, which is how a loop shows.
-   *
-   * THE MAP IS WALKED (Walk the map, board 862; the designer's sheet):
-   * a press on a next card, or Enter on it, makes it the card the map is drawn from, and the card left goes into the
-   * trail above the map, whose crumbs and Backspace step back. So the map shows two columns ahead, which fit beside the
-   * panel at 1280, and the trail does the work the column of cards leading in used to do. The panel is asked for: the
-   * first card's press opens it, an arrow's press opens it on that arrow, Escape shuts it.
-   *
-   * AN ARROW BACK NEVER RUNS BEHIND A CARD (the chief of staff's proposal, on the hook the vendor marked on a
-   * screenshot): a link within one column, or back to an earlier one, leaves the card's dot into the gap at its right,
-   * runs below every card when it has columns to cross, and comes into its card from the right, just under the dot, as a
-   * bracket of straight runs with rounded corners. Each bracket has a lane of its own in a gap, so two never share a run.
-   *
-   * EVERY CHANGE IS THE CARD EDITOR'S OWN: a link made, taken off or adopted goes through setNext, the one writer of
-   * `next` on this page, and so through saveCard. The panel for a chosen card IS the editor's Next field (nextHtml),
-   * which is how the keyboard reorders, removes and adds here exactly as it does there. Only a dismissed team arrow is
-   * new, and it is the project's (src/studio.mjs, dismissPair), never the catalog's.
-   *
-   * Positions are arithmetic over PM, not measured, so a leg without a window can read them, and the canvas scrolls
-   * rather than zooms: nothing here pans or scales. */
-  /* lane: the step between two brackets' runs; inset: a bracket's first run, clear of the card's dot and its "+". */
-  const PM = { depth: 2, col: 6, team: 2, w: 216, h: 84, gx: 76, gy: 20, pad: 28, lane: 9, inset: 13 };
+  /* ---- NEXT REPLIES: what the page (ui/next-replies.js), the rail, the editors and the statistics read alike --------------------- */
 
-  /** The map's own state for the project on screen: its card, what is chosen on it, a link being made, the cards walked
-   *  through to reach it (oldest first) and whether the panel was asked for. */
-  function pm() {
-    if (!S.open) return { root: null, sel: null, link: null, trail: [], panel: false };
-    if (!S.paths || S.paths.dir !== S.open.dir) S.paths = { dir: S.open.dir, root: null, sel: null, link: null, trail: [], panel: false };
-    return S.paths;
-  }
-  const pmTitle = titleShown;
-
-  /** The team's totals as the statistics answered them, less the arrows the lead dismissed. */
-  function pathsTeam() {
+  /** The team's totals as the statistics answered them, less the suggestions the lead dismissed. */
+  function nextTeam() {
     const v = S.stats && S.stats.views;
     const list = v && v.team && Array.isArray(v.team.pairs) ? v.team.pairs : [];
     const key = (a, b) => a + "\n" + b;
     const off = new Set(((S.stats && S.stats.notPaths) || []).map((p) => key(p.from, p.to)));
-    const sum = new Map(), each = new Map();
-    list.forEach((p) => { sum.set(p.from, (sum.get(p.from) || 0) + p.n); each.set(key(p.from, p.to), p.n); });
+    const each = new Map();
+    list.forEach((p) => { each.set(key(p.from, p.to), p.n); });
     return {
-      any: list.length > 0,
-      win: v && v.window && v.window.from && v.window.to ? v.window : null,
+      list,
       n: (a, b) => each.get(key(a, b)) || 0,
-      share: (a, b) => (sum.get(a) ? Math.round((100 * (each.get(key(a, b)) || 0)) / sum.get(a)) : 0),
-      /** The team's arrows from a card that are not links yet: to a live card, not itself, not dismissed, most first. */
+      /** What the team copies after a reply that is no link yet: to a live card, not itself, not dismissed, most first. */
       of: (id) => {
         const c = cardById(id), have = nextIds(c);
         return list.filter((p) => p.from === id && p.to !== id && have.indexOf(p.to) < 0 && !off.has(key(p.from, p.to))
@@ -3647,394 +3573,54 @@
     };
   }
 
-  /** Where paths start, the index's rows and the rail's number: each live card that links to a card in the catalog
-   *  and that no live card links to, then, for a loop that nothing outside leads into, its first card in file order. */
-  function pathsStarts() {
-    const all = cards(), byId = new Map(all.map((c) => [c.id, c]));
-    const live = all.filter((c) => !c.retired);
-    const into = new Set();
-    live.forEach((c) => nextIds(c).forEach((t) => { if (t !== c.id) into.add(t); }));
-    const outs = live.filter((c) => nextIds(c).some((t) => t !== c.id && byId.has(t)));
-    const starts = outs.filter((c) => !into.has(c.id));
-    const seen = new Set();
-    const walk = (id) => {
-      const todo = [id];
+  /** The first replies: each that leads to another and that none leads to, then one for each loop that nothing outside leads into: the one
+   *  that stood among `was`, or its first in file order. A retired reply counts, and so does a link whose reply is gone: what the draft holds
+   *  is what is drawn. */
+  function nextStarts(was) {
+    const all = cards(), by = new Map(all.map((c) => [c.id, c])), from = new Map(), outs = all.filter((c) => nextIds(c).length), seen = new Set();
+    outs.forEach((c) => nextIds(c).forEach((t) => { if (t !== c.id && by.has(t)) { if (!from.has(t)) from.set(t, []); from.get(t).push(c.id); } }));
+    /* everything `id` comes to by `of`, itself with it, that is not in `met` yet */
+    const walk = (id, of, met) => {
+      const todo = [id], got = [];
       while (todo.length) {
         const x = todo.pop();
-        if (seen.has(x) || !byId.has(x)) continue;
-        seen.add(x);
-        nextIds(byId.get(x)).forEach((t) => todo.push(t));
+        if (met.has(x) || !by.has(x)) continue;
+        met.add(x); got.push(x);
+        of(x).forEach((t) => todo.push(t));
       }
+      return got;
     };
-    starts.forEach((c) => walk(c.id));
-    outs.forEach((c) => { if (!seen.has(c.id)) { starts.push(c); walk(c.id); } });
-    return starts;
-  }
-  /** How many other cards a path from `id` reaches by the catalog's links. */
-  function pathsReach(id) {
-    const seen = new Set([id]), todo = [id];
-    while (todo.length) {
-      nextIds(cardById(todo.pop())).forEach((t) => {
-        if (!seen.has(t) && cardById(t)) { seen.add(t); todo.push(t); }
-      });
+    const on = (x) => nextIds(by.get(x)), starts = outs.filter((c) => !from.has(c.id)), loops = new Set();
+    starts.forEach((c) => walk(c.id, on, seen));
+    /* of what is left, the last reply whose walk reaches new ground is in a loop nothing leads into, and all that leads to it is that loop */
+    let left = outs.filter((c) => !seen.has(c.id));
+    while (left.length) {
+      const met = new Set(seen);
+      let last = left[0].id;
+      left.forEach((c) => { if (!met.has(c.id)) { last = c.id; walk(c.id, on, met); } });
+      const loop = new Set(walk(last, (x) => from.get(x) || [], new Set(seen)));
+      const head = (was || []).find((x) => loop.has(x)) || left.find((c) => loop.has(c.id)).id;
+      loops.add(head); walk(head, on, seen);
+      left = left.filter((c) => !seen.has(c.id));
     }
-    return seen.size - 1;
+    return starts.concat(outs.filter((c) => loops.has(c.id)));
   }
-
-  /** The map from one card: its nodes with their places and the arrows between them. Null for a card not here. */
-  function pathsModel(rootId) {
-    const all = cards(), byId = new Map(all.map((c) => [c.id, c]));
-    if (!byId.has(rootId)) return null;
-    const team = pathsTeam();
-    const col = new Map([[rootId, 0]]);
-    const cols = { 0: [rootId] }, more = {};
-    const arrows = [];
-    for (let d = 0; d < PM.depth; d++) {
-      const here = cols[d] || [], next = [], cut = new Set();
-      const place = (to) => {
-        if (col.has(to)) return true;
-        if (next.length >= PM.col) { cut.add(to); return false; }
-        col.set(to, d + 1); next.push(to);
-        return true;
-      };
-      /* The catalog's links first, each card's in its own order, so a card's first link is the one nearest the top. */
-      here.forEach((id) => nextIds(byId.get(id)).forEach((to) => {
-        if (to === id || !byId.has(to)) return;
-        if (place(to)) arrows.push({ from: id, to, team: false, n: team.n(id, to) });
-      }));
-      here.forEach((id) => team.of(id).slice(0, PM.team).forEach((p) => {
-        if (place(p.to)) arrows.push({ from: id, to: p.to, team: true, n: p.n });
-      }));
-      if (!next.length && !cut.size) break;
-      cols[d + 1] = next;
-      if (cut.size) more[d + 1] = cut.size;
+  const samePair = (a, b) => !!a && !!b && a.from === b.from && a.to === b.to;
+  /** What one act of the diagram wrote, taken: each list as the file has it, unless a later act still waits for that reply (`waits`), then the
+   *  counts, the findings and every open window. `r` null where nothing was written and the page put its lists back. */
+  function linksTook(r, waits) {
+    if (r) {
+      diskMended();
+      (r.cards || []).forEach((x) => { const c = savedCard(x.id); if (!c || waits(x.id)) return; if (x.next) c.next = x.next; else delete c.next; });
+      ["counts", "lint", "awaiting"].forEach((k) => { if (r[k]) S.open[k] = r[k]; });
+      if (r.changes != null) S.open.changes = r.changes;
+      listedTook(r);
     }
-    /* THE LAST COLUMN'S LINKS TO CARDS ALREADY ON THE MAP are drawn too, so a loop back to the card the map is drawn
-       from shows as its arrow; a link from there to a card not drawn is the card's "+", a step further on. */
-    (cols[PM.depth] || []).forEach((id) => nextIds(byId.get(id)).forEach((to) => {
-      if (to !== id && col.has(to)) arrows.push({ from: id, to, team: false, n: team.n(id, to) });
-    }));
-    const keys = Object.keys(cols).map(Number).sort((a, b) => a - b);
-    const lo = keys[0];
-    const tall = Math.max(...keys.map((k) => cols[k].length + (more[k] ? 1 : 0)));
-    const step = PM.h + PM.gy;
-    const nodes = {};
-    keys.forEach((k) => {
-      const list = cols[k], rows = list.length + (more[k] ? 1 : 0);
-      const y0 = PM.pad + ((tall - rows) * step) / 2;
-      list.forEach((id, i) => {
-        const c = byId.get(id), drawn = arrows.filter((a) => a.from === id && !a.team).length;
-        const out = nextIds(c).filter((t) => t !== id && byId.has(t)).length;
-        nodes[id] = { id, col: k, row: i, x: PM.pad + (k - lo) * (PM.w + PM.gx), y: y0 + i * step,
-          retired: !!c.retired, commits: !!c.commits, hidden: Math.max(0, out - drawn) };
-      });
-    });
-    const stubs = keys.filter((k) => more[k]).map((k) => {
-      const rows = cols[k].length + 1, y0 = PM.pad + ((tall - rows) * step) / 2;
-      return { col: k, n: more[k], x: PM.pad + (k - lo) * (PM.w + PM.gx), y: y0 + cols[k].length * step };
-    });
-    const max = Math.max(0, ...arrows.map((a) => a.n));
-    let width = PM.pad * 2 + keys.length * PM.w + (keys.length - 1) * PM.gx;
-    let height = PM.pad * 2 + tall * PM.h + (tall - 1) * PM.gy;
-    /* THE BRACKETS' LANES: one per bracket in the gap right of its source column, one in the gap right of its target
-       column where it crosses columns, and one in the corridor under the lowest card. Taken in arrow order, so a map
-       is drawn the same way every time. */
-    const bottom = Math.max(...Object.values(nodes).map((n) => n.y + PM.h), ...stubs.map((s) => s.y + PM.h));
-    const gapUse = {};
-    let floors = 0;
-    /* A GAP'S STEP IS ITS OWN: at PM.lane a gap holds 8 lanes before the next column's cards, and a card with five next
-       cards that each lead back to it (and theirs too) asks 10 of one gap (the test architect's read). So
-       the brackets in each gap are counted first, and a crowded gap narrows its step until its last lane stays 2 px
-       clear of the cards beyond it. */
-    const gapCount = {};
-    arrows.forEach((a) => {
-      const f = nodes[a.from], t = nodes[a.to];
-      if (t.x > f.x) return;
-      gapCount[f.x + PM.w] = (gapCount[f.x + PM.w] || 0) + 1;
-      if (t.x !== f.x) gapCount[t.x + PM.w] = (gapCount[t.x + PM.w] || 0) + 1;
-    });
-    const laneIn = (x) => {
-      const k = gapUse[x] || 0, n = gapCount[x] || 1;
-      gapUse[x] = k + 1;
-      return x + PM.inset + k * (n > 1 ? Math.min(PM.lane, (PM.gx - PM.inset - 2) / (n - 1)) : PM.lane);
-    };
-    arrows.forEach((a) => {
-      const f = nodes[a.from], t = nodes[a.to];
-      a.back = t.x <= f.x;
-      a.w = a.n && max ? Math.round((1.5 + 4.5 * Math.sqrt(a.n / max)) * 10) / 10 : 2;
-      const sx = f.x + PM.w, sy = f.y + PM.h / 2, tx = t.x, ty = t.y + PM.h / 2;
-      if (!a.back) {
-        a.d = pmCurve(sx, sy, sx + PM.gx / 2, sy, tx - PM.gx / 2, ty, tx, ty);
-        a.mx = (sx + tx) / 2; a.my = (sy + ty) / 2;
-        return;
-      }
-      /* into the card's right edge under its dot, which is the card's own handle for making a link */
-      const ex = t.x + PM.w, ey = t.y + PM.h / 2 + PM.h / 4;
-      const x1 = laneIn(sx);
-      let pts;
-      if (t.x === f.x) {
-        pts = [[sx, sy], [x1, sy], [x1, ey], [ex, ey]];
-        a.mx = x1 - 4; a.my = (sy + ey) / 2;
-      } else {
-        const yc = bottom + PM.gy + floors * PM.lane;
-        floors += 1;
-        const x2 = laneIn(ex);
-        pts = [[sx, sy], [x1, sy], [x1, yc], [x2, yc], [x2, ey], [ex, ey]];
-        a.mx = (x1 + x2) / 2 + 10; a.my = yc - 6;
-        height = Math.max(height, yc + PM.pad);
-      }
-      a.d = pmRoute(pts, 8);
-      width = Math.max(width, ...pts.map((p) => p[0] + PM.pad));
-    });
-    /* A CARD WITH NOTHING AFTER IT gets the tile beside it that says so and how to give it a next card (W6), in the
-       column its next cards would take, so a walk that arrives at the end of a path does not arrive at an empty map. */
-    const end = arrows.some((a) => a.from === rootId) ? null : { x: PM.pad + PM.w + PM.gx, y: nodes[rootId].y };
-    if (end) width = Math.max(width, end.x + PM.w + PM.pad);
-    return { root: rootId, nodes, arrows, stubs, team, width, height, end };
+    regTick++;
+    ceKeys().forEach((k) => { const w = edsHere().win[k]; if (w && w.id && ceRebase(w)) { edDraw(k, true); edPlace(); } });
+    touchRail();
   }
 
-  /** A run of straight lines through `pts` with each corner rounded at radius `r` (or half the shorter side), as an SVG
-   *  path whose numbers are joined rather than written beside letters in a literal. */
-  function pmRoute(pts, r) {
-    const out = ["M", pts[0][0], pts[0][1]];
-    for (let i = 1; i < pts.length - 1; i++) {
-      const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
-      const lin = Math.hypot(cx - px, cy - py), lout = Math.hypot(nx - cx, ny - cy);
-      const k = Math.min(r, lin / 2, lout / 2);
-      const ax = cx + ((px - cx) * k) / (lin || 1), ay = cy + ((py - cy) * k) / (lin || 1);
-      const bx = cx + ((nx - cx) * k) / (lout || 1), by = cy + ((ny - cy) * k) / (lout || 1);
-      out.push("L", ax, ay, "Q", cx, cy, bx, by);
-    }
-    const last = pts[pts.length - 1];
-    out.push("L", last[0], last[1]);
-    return out.join(" ");
-  }
-
-  /** The card the arrow keys move to from `id`: the next one up or down its column, or the nearest in the column to
-   *  either side. An empty string where there is none. */
-  function pathsWalk(m, id, key) {
-    const at = m && m.nodes[id];
-    if (!at) return "";
-    const list = Object.values(m.nodes);
-    if (key === "ArrowUp" || key === "ArrowDown") {
-      const to = list.find((n) => n.col === at.col && n.row === at.row + (key === "ArrowUp" ? -1 : 1));
-      return to ? to.id : "";
-    }
-    if (key !== "ArrowLeft" && key !== "ArrowRight") return "";
-    const side = list.filter((n) => n.col === at.col + (key === "ArrowLeft" ? -1 : 1));
-    if (!side.length) return "";
-    return side.reduce((b, n) => (Math.abs(n.y - at.y) < Math.abs(b.y - at.y) ? n : b)).id;
-  }
-
-  /** One cubic curve as an SVG path, its numbers joined rather than written beside letters in a literal. */
-  const pmCurve = (x0, y0, x1, y1, x2, y2, x3, y3) => ["M", x0, y0, "C", x1, y1, x2, y2, x3, y3].join(" ");
-  const pmSame = (a, b) => !!a && !!b && a.from === b.from && a.to === b.to;
-
-  function pathsCanvasHtml(m) {
-    const p = pm(), sel = p.sel || {};
-    const arrows = m.arrows.map((a) => {
-      /* "sel" and not the chosen-state class: the drawing is hidden from a reader, and the panel says what is chosen.
-         "fresh" is the link just made from the team's arrow, which draws itself in solid (pmMotion). */
-      const on = pmSame(sel, a);
-      return '<path class="a' + (a.team ? " team" : "") + (on ? " sel" : "") + (!a.team && pmSame(p.fresh, a) ? " fresh" : "")
-        + (a.back ? " back" : "") + '" d="' + a.d + '" stroke-width="' + a.w
-        + '" marker-end="url(#' + (a.team ? "pmHeadTeam" : "pmHead") + ')"></path>'
-        + (a.team ? '<text class="x" x="' + (a.mx - 10) + '" y="' + (a.my + 4) + '">' + esc(a.n + "×") + "</text>" : "")
-        + '<path class="hit" d="' + a.d + '" data-act="paths-arrow" data-from="' + esc(a.from) + '" data-to="'
-        + esc(a.to) + '" data-team="' + (a.team ? "1" : "") + '"></path>';
-    }).join("");
-    const nodes = Object.values(m.nodes).map((n) => {
-      const c = cardById(n.id), on = sel.id === n.id, sh = shelves().find((t) => t.id === c.shelf);
-      return "<div" + saidOn("option", on, "pm-node" + (n.id === m.root ? " root" : "") + (n.retired ? " ret" : ""))
-        + ' data-ctx="card" data-where="node" data-act="paths-pick" data-id="' + esc(n.id) + '" tabindex="' /* plant:txom-om10 */
-        + (on || (!sel.id && n.id === m.root) ? "0" : "-1")
-        + '" style="left:' + n.x + "px;top:" + n.y + "px;width:" + PM.w + "px;height:" + PM.h + 'px">'
-        + (naming("node", n.id) ? cardNameField(c) : '<span class="tt">' + esc(pmTitle(c)) + "</span>")
-        + '<span class="n">' + esc(label(sh, shown().concat(langs()))) + (n.commits ? markOf() : "") + (n.retired ? retChip() : "") + "</span>"
-        + (n.hidden ? '<button class="pm-more" data-act="paths-show" data-id="' + esc(n.id) + '" tabindex="-1" title="'
-          + esc(T("Show the paths from this reply")) + '">+' + n.hidden + "</button>" : "")
-        + '<button class="pm-dot' + (p.link === n.id ? " armed" : "") + '" aria-pressed="' + (p.link === n.id ? "true" : "false")
-        + '" data-act="paths-link" data-id="' + esc(n.id) + '" tabindex="-1" title="' + esc(T("Drag from a reply's dot onto another reply to link them.")) + '" aria-label="'
-        + esc(T("Link this reply to another")) + '"></button></div>';
-    }).join("");
-    const stubs = m.stubs.map((s) => '<div class="pm-stub" style="left:' + s.x + "px;top:" + s.y + "px;width:" + PM.w
-      + "px;height:" + PM.h + 'px">' + esc(C(s.n, "{N} more reply", "{N} more replies")) + "</div>").join("");
-    return '<div class="pm-canvas" id="pmCanvas" style="width:' + m.width + "px;height:" + m.height + 'px">'
-      + '<svg class="pm-svg" width="' + m.width + '" height="' + m.height + '" aria-hidden="true"><defs>'
-      + '<marker id="pmHead" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">'
-      + '<path class="h" d="M0 0L10 5L0 10z"></path></marker>'
-      + '<marker id="pmHeadTeam" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">'
-      + '<path class="h team" d="M0 0L10 5L0 10z"></path></marker></defs>' + arrows
-      + '<path class="a drag" id="pmDragPath" d=""></path></svg>'
-      /* THE END TILE IS THE WAY ON (paths-next-hop): it opens the card's finder, where the next card is one choice away. */
-      + nodes + stubs + (m.end ? '<button class="pm-end" data-act="paths-add-next" data-id="' + esc(m.root) + '" tabindex="-1"'
-        + ' style="left:' + m.end.x + "px;top:" + m.end.y + "px;width:" + PM.w + "px;height:" + PM.h + 'px">' + I("add")
-        + esc(T("Add the next reply")) + "</button>" : "")
-      + '<span class="pm-hint" id="pmHint" hidden>' + esc(T("onto a reply to link")) + "</span></div>";
-  }
-
-  /** The panel, only where it was asked for (pm().panel); hidden and empty otherwise, so the canvas has the frame. */
-  function pathsPanelHtml(m) {
-    const p = pm(), sel = p.sel || { id: m.root };
-    if (!p.panel) return '<div class="pm-panel" id="pmPanel" hidden></div>';
-    if (sel.from) {
-      const a = m.arrows.find((x) => pmSame(x, sel)) || sel, f = cardById(sel.from), t = cardById(sel.to);
-      const n = m.team.n(sel.from, sel.to);
-      return '<div class="pm-panel" id="pmPanel"><span class="k">' + esc(T("Arrow")) + "</span>"
-        + '<b class="pm-t">' + esc(pmTitle(f)) + '</b><span class="pm-to">' + I("forward") + "</span>"
-        + '<b class="pm-t">' + esc(pmTitle(t)) + "</b>"
-        + (n ? '<span class="n">' + esc(T("The team: {TIMES}, {P}% of the copies after this reply.",
-          { TIMES: C(n, "{N} time", "{N} times"), P: m.team.share(sel.from, sel.to) })) + "</span>" : "")
-        /* the aftermath of Link them, said where the act was (W13) */
-        + (!a.team && pmSame(p.fresh, sel) ? '<span class="n pm-did">' + I("accept")
-          + esc(T("Linked in the draft; the desks have it from the next revision.")) + "</span>" : "")
-        + '<div class="row2">' + (a.team
-          ? '<button class="btn sm solid" data-act="paths-adopt" data-from="' + esc(sel.from) + '" data-to="' + esc(sel.to)
-            + '">' + I("accept") + esc(T("Link them")) + "</button>"
-            + '<button class="btn sm" data-act="paths-dismiss" data-from="' + esc(sel.from) + '" data-to="' + esc(sel.to)
-            + '">' + esc(T("Dismiss")) + "</button>"
-          : '<button class="btn sm" data-act="paths-unlink" data-from="' + esc(sel.from) + '" data-to="' + esc(sel.to)
-            + '">' + I("remove") + esc(T("Take the link off")) + "</button>")
-        + "</div></div>";
-    }
-    const c = cardById(sel.id);
-    if (!c) return '<div class="pm-panel" id="pmPanel" hidden></div>';
-    return '<div class="pm-panel" id="pmPanel"><span class="k">' + esc(T("Reply")) + "</span>"
-      + '<b class="pm-t">' + esc(pmTitle(c)) + "</b>"
-      + '<div class="row2"><button class="btn sm" data-act="paths-edit" data-id="' + esc(c.id) + '">' + I("edit")
-      + esc(T("Open in the editor")) + "</button></div>"
-      /* the team's arrows from this card are listed inside the Next field, as in the editor (teamHtml) */
-      + nextHtml(c)
-      + "</div>";
-  }
-
-  /** The index: where paths start, or, with words in the search box, every card whose title holds them. */
-  function pathsIndexHtml() {
-    const words = String(S.q || "").toLowerCase().split(/\s+/).filter(Boolean);
-    const rows = words.length
-      ? cards().filter((x) => !x.retired && words.every((w) => Object.keys(x.title || {})
-        .some((l) => text(x.title, l).toLowerCase().indexOf(w) >= 0)))
-      : pathsStarts();
-    const body = rows.map((c) => {
-      const n = pathsReach(c.id);
-      return '<tr data-act="paths-show" data-id="' + esc(c.id) + '" tabindex="0"><td class="t-title">' + esc(pmTitle(c))
-        + (c.commits ? markOf() : "") + "</td><td>" + esc(label(shelves().find((t) => t.id === c.shelf), shown().concat(langs()))) + "</td>"
-        + '<td style="text-align:right">' + esc(n ? C(n, "{N} reply", "{N} replies") : "") + "</td></tr>";
-    }).join("");
-    return '<div class="pad"><div class="pm-head"><h1>' + esc(T("Next replies")) + "</h1>"
-      + '<button class="btn sm" data-act="paths-new">' + I("add") + esc(T("New path")) + "</button></div>"
-      + pathsNewHtml()
-      + (body
-        ? '<div class="pane"><table><tr><th>' + esc(T("Starts at")) + "</th><th>" + esc(T("Category")) + "</th>"
-          + '<th style="text-align:right">' + esc(T("Leads to")) + "</th></tr>" + body + "</table></div>"
-        : '<div class="dashed">' + esc(words.length ? T("No reply's title holds that.")
-          : T("Paths appear here once a reply leads to another.")) + "</div>")
-      + "</div>";
-  }
-
-  /* NEW PATH (it must be possible to create different card
-     paths from within the Paths screen in Studio, even if no paths were set initially): the card a path starts from is
-     found here by its title, and its map then opens with the Next field's finder open, so the next card is one choice
-     away. With nothing typed it offers the live cards no path reaches yet, then the rest, in file order. */
-  function pathsNewFound(q) {
-    const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
-    const live = cards().filter((x) => !x.retired);
-    if (words.length) {
-      return live.filter((x) => words.every((w) => Object.keys(x.title || {})
-        .some((l) => text(x.title, l).toLowerCase().indexOf(w) >= 0))).slice(0, NEXT_FOUND);
-    }
-    const onPath = new Set();
-    live.forEach((c) => nextIds(c).forEach((t) => { onPath.add(c.id); onPath.add(t); }));
-    return live.filter((x) => !onPath.has(x.id)).concat(live.filter((x) => onPath.has(x.id))).slice(0, NEXT_FOUND);
-  }
-  function pathsNewHtml() {
-    const p = S.pathsNew && S.open && S.pathsNew.dir === S.open.dir ? S.pathsNew : null;
-    if (!p) return "";
-    const hits = pathsNewFound(p.q), at = Math.min(p.at, hits.length - 1);
-    return '<div class="cn-pick pm-new"><div class="row2"><input class="field" id="pathsNewFind" autocomplete="off"'
-      + ' role="combobox" aria-expanded="true" aria-controls="pathsNewFound" placeholder="'
-      + esc(T("Find the reply the path starts from")) + '" value="' + esc(p.q) + '"><button class="btn sm icon"'
-      + ' data-act="paths-new-close" title="' + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close")
-      + "</button></div>" + '<div class="cn-found" id="pathsNewFound" role="listbox">' + pathsNewFoundHtml(hits, at) + "</div></div>";
-  }
-  function pathsNewFoundHtml(hits, at) {
-    if (!hits.length) return '<div class="cn-end">' + esc(T("No reply's title holds that.")) + "</div>";
-    return hits.map((x, i) => "<button" + saidOn("option", i === at, "cn-hit") + ' data-act="paths-new-start" data-id="'
-      + esc(x.id) + '" tabindex="-1"><span class="tt">' + esc(titleShown(x)) + "</span>" + (x.commits ? markOf() : "")
-      + '<span class="n">' + esc(label(shelves().find((t) => t.id === x.shelf))) + "</span></button>").join("");
-  }
-  /** The map at the chosen card, its panel open on the Next field with the finder ready for the next card. */
-  function pathsNewStart(id) {
-    if (!cardById(id)) return null;
-    S.pathsNew = null;
-    const ready = () => { pathsAddNext(id); };
-    const r = pathsOpen(id);
-    return r && typeof r.then === "function" ? r.then(ready) : (ready(), null);
-  }
-
-  function paintPaths() {
-    onScreen("paths");
-    const p = pm();
-    /* WORDS IN THE SEARCH BOX ARE A SEARCH FOR ANOTHER CARD'S MAP: the index answers them, and the map comes back as it
-       was when the box is emptied. */
-    const typed = !!String(S.q || "").trim();
-    const m = p.root && !typed ? pathsModel(p.root) : null;
-    if (!m) {
-      if (!typed) { p.root = null; p.sel = null; p.link = null; p.trail = []; p.panel = false; }
-      $("#main").innerHTML = pathsIndexHtml();
-      return;
-    }
-    p.trail = (p.trail || []).filter((id) => cardById(id));
-    if (p.sel && p.sel.id && !m.nodes[p.sel.id]) p.sel = { id: m.root };
-    if (p.sel && p.sel.from && !m.arrows.some((a) => pmSame(a, p.sel))) { p.sel = { id: m.root }; p.panel = false; }
-    if (!p.sel || p.sel.id) S.sel = (p.sel && p.sel.id) || m.root;
-    const team = m.arrows.some((a) => a.team);
-    const win = m.team.win;
-    $("#main").innerHTML = '<div class="pad pm-pad"><div class="pm-head">'
-      + '<button class="btn sm icon" data-act="paths-index" title="' + esc(T("Next replies")) + '" aria-label="' + esc(T("Next replies"))
-      + '">' + I("back") + "</button>"
-      + "<h1>" + esc(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(m.root)) })) + "</h1>"
-      + '<span class="pm-keys"><span><i></i>' + esc(T("link in the catalog")) + "</span>"
-      + (team ? '<span><i class="team"></i>' + esc(T("the team's copies, not yet a link")) + "</span>" : "")
-      + "</span>"
-      + '<button class="btn sm" data-act="paths-new">' + I("add") + esc(T("New path")) + "</button></div>"
-      + pathsTrailHtml(m)
-      + '<p class="lede" id="pmLede">' + esc(pathsLede(m, win)) + "</p>"
-      + '<div class="pm-frame' + (p.link ? " linking" : "") + '" id="pmFrame"><div class="pm-scroll" id="pmScroll"'
-      + ' role="listbox" aria-label="' + esc(T("Next replies")) + '">' + pathsCanvasHtml(m) + "</div>"
-      + pathsPanelHtml(m) + "</div>"
-      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
-      + "</div>";
-  }
-  function pathsLede(m, win) {
-    if (pm().link) return T("Click the reply it should lead to. Esc cancels.");
-    const thick = !m.team.any ? ""
-      : win ? T("Thickness shows how often the team went this way, {FROM} to {TO}.", { FROM: win.from, TO: win.to })
-      : T("Thickness shows how often the team went this way.");
-    return (thick ? thick + " " : "") + T("The first reply opens its panel.");
-  }
-  /** The way walked to this card, each crumb a step back, the card the map is drawn from last and not a door; and the
-   *  two keys, said once at the right. Its words stay whole on one line; a crumb that runs out fades (CUT_SEL). */
-  function pathsTrailHtml(m) {
-    const p = pm();
-    const crumbs = p.trail.map((id, i) => '<button class="cr" data-act="paths-back" data-i="' + i + '" tabindex="-1">'
-      + esc(pmTitle(cardById(id))) + '</button><span class="sepr" aria-hidden="true">' + I("chevron-right") + "</span>").join("");
-    const keys = esc(T("Press a reply or Enter to continue, or Backspace to go back."))
-      .replace("Enter", "<kbd>Enter</kbd>").replace("Backspace", "<kbd>Backspace</kbd>");
-    return '<nav class="pm-trail" id="pmTrail" aria-label="' + esc(T("Path so far")) + '"><span class="k">'
-      + esc(T("Path so far")) + "</span>" + crumbs + '<span class="cr here" aria-current="step">'
-      + esc(pmTitle(cardById(m.root))) + '</span><span class="pm-walk">' + keys + "</span></nav>";
-  }
-
-  /* ---- THE WALK AND ITS MOTION (Walk the map, board 862) -----------------------------------------------------------
-   * One column on, or back to a crumb: the map's state moves first and the screen is painted whole, and the motion is
-   * drawn over the new paint from where things were (FLIP), so nothing waits on it. Cards that stay glide on the
-   * family's spring (travel); the card left shrinks into its crumb and, stepping back, grows out of it (travel); cards
-   * that go leave the way the map moves and new ones arrive from the other side in turn (move, 45 ms apart); the arrows
-   * draw only once the cards have landed (roll), so a line never points at empty space; a link made from a team's arrow
-   * draws itself in solid (celebrate); the panel slides from its edge (surface) and back (dismiss). A press or a key while
-   * any of it runs finishes it at once (pmFinish), and under the quiet switch or reduced motion nothing travels. */
-  let mAnims = [];
   const mStill = () => document.documentElement.classList.contains("e-still")
     || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   /** A tier's length in ms as the sheet declares it (ui/index.html :root), 0 when still. */
@@ -4045,311 +3631,11 @@
     return isFinite(n) ? (/ms$/.test(v) ? n : n * 1000) : 0;
   }
   const M_EASE = "cubic-bezier(.2,.7,.3,1)";
-  const mSpring = () => String(getComputedStyle(document.documentElement).getPropertyValue("--m-spring") || "").trim() || M_EASE;
-  /** One motion, kept so a press can finish it; `fill` backwards so a delayed one starts where it should. */
+  /** One motion; `fill` backwards so a delayed one starts where it should. */
   function mPlay(el, frames, ms, o) {
     if (!el || !ms || typeof el.animate !== "function") return null;
-    const a = el.animate(frames, { duration: ms, delay: (o && o.delay) || 0, easing: (o && o.easing) || M_EASE,
+    return el.animate(frames, { duration: ms, delay: (o && o.delay) || 0, easing: (o && o.easing) || M_EASE,
       fill: (o && o.fill) || "backwards" });
-    mAnims.push(a);
-    return a;
-  }
-  /** Every motion of the map ended where it was going, and every stand-in taken off the screen. */
-  function pmFinish() {
-    const was = mAnims;
-    mAnims = [];
-    was.forEach((a) => { try { a.finish(); } catch (_) { /* a cancelled one has nothing to finish */ } });
-    document.querySelectorAll(".pm-ghost").forEach((g) => g.remove());
-  }
-  /** Where the map's cards, the crumbs and the panel are, before a paint moves them. */
-  function pmSnap() {
-    const nodes = new Map();
-    document.querySelectorAll("#pmCanvas .pm-node").forEach((el) => nodes.set(el.getAttribute("data-id"),
-      { x: parseFloat(el.style.left), y: parseFloat(el.style.top), r: el.getBoundingClientRect(), el }));
-    const crumbs = Array.from(document.querySelectorAll("#pmTrail .cr[data-i]")).map((el) => el.getBoundingClientRect());
-    const panel = $("#pmPanel");
-    return { nodes, crumbs, panel: panel && !panel.hidden ? { el: panel, r: panel.getBoundingClientRect() } : null };
-  }
-  /** A copy of what was on screen, fixed where it was, for a motion the new paint has no element for. */
-  function pmGhost(el, r) {
-    const g = el.cloneNode(true);
-    g.removeAttribute("id");
-    g.classList.add("pm-ghost");
-    g.setAttribute("aria-hidden", "true");
-    g.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height
-      + "px;margin:0;z-index:40;transform-origin:0 0;pointer-events:none";
-    document.body.appendChild(g);
-    return g;
-  }
-  const pmInto = (from, to) => "translate(" + (to.left - from.left) + "px," + (to.top - from.top) + "px) scale("
-    + (to.width / (from.width || 1)) + "," + (to.height / (from.height || 1)) + ")";
-  /** The motion over a fresh paint of the map. `dir` 1 is a step on (from `left`), -1 a step back to crumb `crumb`. */
-  function pmMotion(was, dir, left, crumb) {
-    const travel = mTier("travel"), move = mTier("move");
-    if (!travel || !was) return;
-    const now = new Map();
-    document.querySelectorAll("#pmCanvas .pm-node").forEach((el) => now.set(el.getAttribute("data-id"), el));
-    let k = 0;
-    was.nodes.forEach((o, id) => {
-      if (now.has(id)) return;
-      const g = pmGhost(o.el, o.r);
-      if (dir > 0 && id === left) {
-        const c = $('#pmTrail .cr[data-i="' + (pm().trail.length - 1) + '"]');
-        if (c) {
-          const a = mPlay(g, [{ transform: "none", opacity: 1 }, { opacity: 0.85, offset: 0.6 },
-            { transform: pmInto(o.r, c.getBoundingClientRect()), opacity: 0 }], travel, { fill: "forwards" });
-          if (a) a.finished.then(() => g.remove(), () => g.remove());
-          mPlay(c, [{ opacity: 0 }, { opacity: 1 }], mTier("reveal"), { delay: travel * 0.55 });
-          return;
-        }
-      }
-      const a = mPlay(g, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + (dir < 0 ? 40 : -40) + "px)" }],
-        move, { fill: "forwards" });
-      if (a) a.finished.then(() => g.remove(), () => g.remove());
-    });
-    Array.from(now.values()).sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left)
-      || parseFloat(a.style.top) - parseFloat(b.style.top)).forEach((el) => {
-      const id = el.getAttribute("data-id"), o = was.nodes.get(id);
-      const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
-      if (o) {
-        if (o.x !== x || o.y !== y)
-          mPlay(el, [{ transform: "translate(" + (o.x - x) + "px," + (o.y - y) + "px)" }, { transform: "none" }], travel, { easing: mSpring() });
-        return;
-      }
-      if (dir < 0 && id === pm().root && was.crumbs[crumb]) {
-        const r = el.getBoundingClientRect(), c = was.crumbs[crumb];
-        el.style.transformOrigin = "0 0";
-        mPlay(el, [{ transform: pmInto(r, c), opacity: 0 }, { opacity: 0.85, offset: 0.4 }, { transform: "none", opacity: 1 }], travel);
-        return;
-      }
-      mPlay(el, [{ opacity: 0, transform: "translateX(" + (dir < 0 ? -32 : 32) + "px)" }, { opacity: 1, transform: "none" }], move,
-        { delay: travel * 0.55 + 45 * k++ });
-    });
-    pmArrowsIn(travel * 0.75);
-  }
-  /** The arrows draw once the cards have landed: a link from its dot to its card, the team's dotted ones fading in. */
-  function pmArrowsIn(delay) {
-    const roll = mTier("roll");
-    if (!roll) return;
-    document.querySelectorAll("#pmCanvas .pm-svg path.a:not(.drag)").forEach((p, i) => {
-      if (p.classList.contains("team")) { mPlay(p, [{ opacity: 0 }, { opacity: 1 }], mTier("move"), { delay: delay + roll * 0.6 }); return; }
-      pmDraw(p, roll, delay + 30 * i);
-    });
-    document.querySelectorAll("#pmCanvas .pm-svg text.x").forEach((t) => mPlay(t, [{ opacity: 0 }, { opacity: 1 }], mTier("move"),
-      { delay: delay + roll * 0.6 }));
-    mPlay($("#pmCanvas .pm-end"), [{ opacity: 0 }, { opacity: 1 }], mTier("reveal"), { delay });
-  }
-  /** One line drawn from its start, its head put on when it arrives. */
-  function pmDraw(p, ms, delay) {
-    const head = p.getAttribute("marker-end");
-    p.removeAttribute("marker-end");
-    p.setAttribute("pathLength", "1");
-    p.style.strokeDasharray = "1 1";
-    const a = mPlay(p, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], ms, { delay });
-    const done = () => { p.removeAttribute("pathLength"); p.style.strokeDasharray = ""; if (head) p.setAttribute("marker-end", head); };
-    if (a) a.finished.then(done, done); else done();
-  }
-  /** The panel slides in from its edge when it is newly asked for, and a copy of it slides back out when it is shut. */
-  function pmPanelMotion(was) {
-    const now = $("#pmPanel"), open = !!(now && !now.hidden);
-    if (open && !(was && was.panel)) mPlay(now, [{ opacity: 0, transform: "translateX(16px)" }, { opacity: 1, transform: "none" }],
-      mTier("surface"));
-    if (!open && was && was.panel && mTier("dismiss")) {
-      const g = pmGhost(was.panel.el, was.panel.r);
-      const a = mPlay(g, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(12px)" }], mTier("dismiss"), { fill: "forwards" });
-      if (a) a.finished.then(() => g.remove(), () => g.remove());
-    }
-  }
-  /** Says where the map now starts, once, for a reader (W16), in #said: the region announce() fills, outside #screen
-   *  so a cover never makes it inert. The status bar's #sbSaid stays the save's (tests/projects-screen.mjs 4c says so). */
-  function pmSay(line) {
-    const box = $("#said");
-    if (!box) return;
-    box.textContent = "";
-    box.textContent = line;
-  }
-  /** One column on: `id` becomes the card the map is drawn from and the card left goes into the trail. */
-  function pathsStep(id) {
-    const p = pm();
-    if (!id || id === p.root || !cardById(id)) return false;
-    pmFinish();
-    const was = pmSnap(), left = p.root;
-    if (left) p.trail.push(left);
-    /* A CARD WITH NOTHING AFTER IT OPENS ITS FINDER (paths-next-hop): the walk's next step is to add one. */
-    const open = !nextIds(cardById(id)).length && !cardById(id).retired;
-    p.root = id; p.sel = { id }; p.panel = open; p.link = null; p.fresh = null; S.sel = id;
-    S.nextPick = open ? { dir: S.open.dir, id, q: "", at: 0 } : null;
-    paintPaths();
-    pmMotion(was, 1, left, -1); pmPanelMotion(was);
-    const f = open ? $("#nextFind") : null;
-    if (f) f.focus({ preventScroll: true }); else pmFocus(id);
-    pmSay(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(id)) }));
-    return true;
-  }
-  /** The map's card with its panel open on the Next field and the finder ready: the end tile's press, and New path's. */
-  function pathsAddNext(id) {
-    const p = pm();
-    if (S.section !== "paths" || p.root !== id || !cardById(id)) return false;
-    p.sel = { id }; p.panel = true; S.sel = id;
-    S.nextPick = { dir: S.open.dir, id, q: "", at: 0 };
-    pathsPaintPanel();
-    const f = $("#nextFind"); if (f) f.focus({ preventScroll: true });
-    return true;
-  }
-  /** Back to the crumb at `i`: the cards after it come off the trail. */
-  function pathsBack(i) {
-    const p = pm();
-    if (!(i >= 0 && i < p.trail.length)) return false;
-    pmFinish();
-    const was = pmSnap(), id = p.trail[i];
-    p.trail = p.trail.slice(0, i);
-    p.root = id; p.sel = { id }; p.panel = false; p.link = null; p.fresh = null; S.sel = id; S.nextPick = null;
-    paintPaths();
-    pmMotion(was, -1, null, i); pmPanelMotion(was);
-    pmFocus(id);
-    pmSay(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(id)) }));
-    return true;
-  }
-  /** A paint of the map with only the panel's coming and going drawn over it, and, after Link them, the new link
-   *  drawing itself in solid over the dotted arrow it replaced. */
-  function pathsPaintPanel(linked) {
-    pmFinish();
-    const was = pmSnap();
-    paintPaths();
-    pmPanelMotion(was);
-    const a = linked ? document.querySelector("#pmCanvas .pm-svg path.a.fresh") : null;
-    if (a && mTier("celebrate")) pmDraw(a, mTier("celebrate"), 0);
-  }
-
-  /** The canvas alone, after a list changed under the panel: the panel keeps its caret and the canvas its scroll. */
-  function pathsCanvasPaint() {
-    if (S.screen !== "project" || S.section !== "paths" || !pm().root) return;
-    const was = $("#pmCanvas");
-    const m = pathsModel(pm().root);
-    if (!was || !m) return;
-    onScreen("paths");
-    const had = was.contains && was.contains(document.activeElement) ? document.activeElement.getAttribute("data-id") : "";
-    was.outerHTML = pathsCanvasHtml(m);
-    if (had) pmFocus(had);
-  }
-  function pmFocus(id) {
-    const el = document.querySelector('#pmCanvas .pm-node[data-id="' + CSS.escape(id) + '"]');
-    if (el) el.focus({ preventScroll: false });
-  }
-
-  /** Links `from` to `to` at the end of its list, as Add a card does; false where there is nothing to do. */
-  function pathsLink(from, to) {
-    const c = savedCard(from), t = savedCard(to);
-    if (!c || !t || t.retired || from === to || nextIds(c).indexOf(to) >= 0) return false;
-    setNext(c, nextIds(c).concat([to]));
-    nextPaint(c);
-    /* the link just made is the panel's, so it can be taken off at once */
-    pm().sel = { from, to }; pm().panel = true;
-    return true;
-  }
-  function pathsUnlink(from, to) {
-    const c = savedCard(from), ids = nextIds(c), at = ids.indexOf(to);
-    if (!c || at < 0) return false;
-    ids.splice(at, 1);
-    setNext(c, ids);
-    nextPaint(c);
-    pm().sel = { id: from };
-    return true;
-  }
-  /** Opens the map at a card: from the editor's door, a row of the index, a card's "+" or the panel's door. */
-  function pathsOpen(id) {
-    if (!cardById(id)) return null;
-    const p = pm();
-    S.section = "paths"; p.root = id; p.sel = { id }; p.link = null; p.trail = []; p.panel = false; p.fresh = null;
-    S.sel = id; S.nextPick = null; S.err = null;
-    S.q = ""; S.find = null;
-    return S.stats ? (paint(), null) : pathsLoad();
-  }
-  /* THE TEAM'S TOTALS ARE THE STATISTICS ANSWER'S, read once a visit as the Statistics section reads them; a share that
-     cannot be read leaves the map with the catalog's links alone, and says nothing about it here, because the
-     Statistics section is where a share's trouble is told. */
-  async function pathsLoad() {
-    const dir = S.open.dir;
-    const r = await API.stats(dir);
-    if (!onDir(dir)) return false;
-    if (r && !r.error) { S.stats = r; S.statsAll = {}; }
-    paint();
-    return true;
-  }
-
-  /* THE KEYS ON THE MAP: the arrows move from card to card, and the card they land on is the chosen one, so an open
-     panel follows; Enter and Space press the focused card as they press any act, which walks on to it (or, on the
-     first card, opens its panel). Backspace steps back one crumb, unless the hand is in a field. Escape stops a link
-     being made, and otherwise shuts the panel. */
-  function pathsKey(e) {
-    /* the places overlay (Projects as places) is over the map, so a key there is the places' and never steps the hidden
-       map back (the test architect's read of vision-beta, edit 2) */
-    if (S.screen !== "project" || S.section !== "paths" || S.cover || S.tour != null || S.places) return "";
-    const p = pm();
-    if (e.key === "Escape" && (p.link || pmDrag)) {
-      e.preventDefault();
-      p.link = null; pathsDragEnd(null); paintPaths();
-      return "stop";
-    }
-    if (e.key === "Escape" && p.panel && p.root) {
-      e.preventDefault();
-      p.panel = false; p.sel = { id: p.sel && p.sel.id ? p.sel.id : p.root };
-      pathsPaintPanel(); pmFocus(p.sel.id);
-      return "shut";
-    }
-    const typing = e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || "") || e.target.isContentEditable);
-    const isBack = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "pathsBack") : (e.key === "Backspace" && !e.altKey && !e.ctrlKey && !e.metaKey);
-    if (isBack && !typing && p.root && p.trail.length) {
-      e.preventDefault();
-      pathsBack(p.trail.length - 1);
-      return "back";
-    }
-    const node = e.target && e.target.closest ? e.target.closest(".pm-node") : null;
-    if (!node || e.target !== node || e.altKey || e.ctrlKey || e.metaKey) return "";
-    const to = pathsWalk(pathsModel(p.root), node.getAttribute("data-id"), e.key);
-    if (!to) return "";
-    e.preventDefault();
-    pmFinish();
-    p.sel = { id: to }; S.sel = to; S.nextPick = null;
-    paintPaths(); pmFocus(to);
-    return "walk";
-  }
-
-  /* THE DRAG FROM A CARD'S DOT: a dashed line follows the pointer and a card under it on release is linked to. A press
-     with no travel is a click, and the dot's own act then starts a link to be finished by clicking a card. */
-  let pmDrag = null, pmDragged = false;
-  function pathsDragStart(e) {
-    const dot = e.button === 0 && e.target.closest ? e.target.closest(".pm-dot") : null;
-    if (!dot || S.section !== "paths") return;
-    pmDrag = { from: dot.getAttribute("data-id"), x0: e.clientX, y0: e.clientY, on: false, id: e.pointerId, dot };
-  }
-  function pathsDragMove(e) {
-    const d = pmDrag, cv = $("#pmCanvas"), path = $("#pmDragPath"), hint = $("#pmHint");
-    if (!d || e.pointerId !== d.id || !cv || !path) return;
-    if (!d.on) {
-      if (Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0) < 4) return;
-      d.on = true;
-    }
-    const r = cv.getBoundingClientRect(), b = d.dot.getBoundingClientRect();
-    const sx = b.left + b.width / 2 - r.left, sy = b.top + b.height / 2 - r.top;
-    const tx = e.clientX - r.left, ty = e.clientY - r.top;
-    path.setAttribute("d", pmCurve(sx, sy, sx + PM.gx / 2, sy, tx - PM.gx / 2, ty, tx, ty));
-    if (hint) { hint.hidden = false; hint.style.left = (tx + 12) + "px"; hint.style.top = (ty - 24) + "px"; }
-  }
-  function pathsDragEnd(e) {
-    const d = pmDrag;
-    if (!d || (e && e.pointerId !== d.id)) return;
-    pmDrag = null;
-    const path = $("#pmDragPath"), hint = $("#pmHint");
-    if (path) path.setAttribute("d", "");
-    if (hint) hint.hidden = true;
-    if (!d.on) return;
-    pmDragged = true;
-    setTimeout(() => { pmDragged = false; }, 0);
-    if (!e || e.type !== "pointerup") return;
-    const under = document.elementFromPoint(e.clientX, e.clientY);
-    const node = under && under.closest ? under.closest(".pm-node") : null;
-    if (node && pathsLink(d.from, node.getAttribute("data-id"))) paintPaths();
   }
 
   /* ---- THE REPLIES BLOCK (author-alternatives-and-steps-not-authorable, the Studio batch of 2026-10-12) ----------------
@@ -4364,7 +3650,7 @@
   function cv2Ready() {
     if (CV2 || cv2Asked) return CV2;
     cv2Asked = true;
-    Promise.resolve().then(cv2Module).then((m) => { CV2 = m; veSeeAll(); if (S.screen === "project" && ((S.sel && S.section === "cards") || stkShown())) paintMain(); })
+    Promise.resolve().then(cv2Module).then((m) => { CV2 = m; veSeeAll(); if (S.screen === "project" && ((S.sel && S.section === "cards") || stkShown())) paintMain(); nrFollow(true); })
       .catch(() => {});
     return null;
   }
@@ -4380,6 +3666,7 @@
         TXT = { fill: I.fill, greetTableOf: G.greetTableOf, cardLang: M.cardLang };
         veSeeAll();
         if (S.screen === "project" && ((S.sel && S.section === "cards") || stkShown())) paintMain();
+        nrFollow(true);
       }).catch(() => {});
     return null;
   }
@@ -5235,10 +4522,9 @@
     return e && k && e.win[k] && edKindOf(k) === "card" ? e.win[k] : ceWin();
   }
   /** A part of the card editor in the window that shows card `id` (the card in hand where none is named). Every card window draws
-   *  the same ids: the first window's part is the document's first (#edw-card stands first in #eds), another's is found under it.
-   *  Off the cards screen the parts are the document's, where the Paths panel draws them before #eds. */
+   *  the same ids: the first window's part is the document's first (#edw-card stands first in #eds), another's is found under it. */
   function ceQ(sel, id) {
-    const k = S.section === "cards" ? ceKeyOf(id === undefined ? S.sel : id) : null;
+    const k = ceKeyOf(id === undefined ? S.sel : id);
     return k && k !== "card" ? $("#edw-" + k + " " + sel) : $(sel);
   }
   /* The new card's fields, by id: what new mode stages, draws back and reads at Create. */
@@ -5386,8 +4672,23 @@
       });
     });
   }
+  /** Next replies changed in the window and in the file since `base`: what either added or took off is so in the one list, at its place beside
+   *  its neighbour. The file's order stands, unless the window put its own in another. */
+  function nextMerge(base, mine, file) {
+    const ids = (l) => (Array.isArray(l) ? l : []).map((e) => e && e.to).filter(Boolean), was = ids(base), own = ids(mine), now = ids(file);
+    const kept = own.filter((t) => was.indexOf(t) >= 0), ordered = kept.join() !== was.filter((t) => own.indexOf(t) >= 0).join(), lead = ordered ? own : now, other = ordered ? now : own;
+    const out = lead.filter((t) => was.indexOf(t) < 0 || other.indexOf(t) >= 0);
+    other.forEach((t, i) => {
+      if (was.indexOf(t) >= 0 || out.indexOf(t) >= 0) return;
+      const before = other.slice(0, i).reverse().find((x) => out.indexOf(x) >= 0);
+      out.splice(before ? out.indexOf(before) + 1 : 0, 0, t);
+    });
+    const whole = new Map([].concat(mine || [], file || []).map((e) => [e.to, e]));
+    return out.map((t) => ceCopy(whole.get(t)));
+  }
   /** Another writer's change taken into a window, field by field: where the window left a field alone it takes the file's, base and
-   *  copy; where the window changed it, the window's stays and its base does not move, so Save sees both changes (ceClash). The
+   *  copy; where the window changed it, the window's stays and its base does not move, so Save sees both changes (ceClash), but for its next
+   *  replies, which hold both (nextMerge). The
    *  reply's other parts (its marks, its retirement) always follow the file. True where the window's copy changed. */
   function ceRebase(w) {
     const h = w && w.hold, now = h ? savedCard(w.id) : null;
@@ -5413,6 +4714,13 @@
       }
       if (ceSame(now[f], h.base[f]) || (f === "bodyShape" && h.patch.replies)) return;
       if (ceSame(h.card[f], now[f])) { if (now[f] === undefined) delete h.base[f]; else h.base[f] = ceCopy({ v: now[f] }).v; return; }
+      if (f === "next" && !ceSame(h.card.next, h.base.next)) { /* plant:nr-merge */
+        const both = nextMerge(h.base.next, h.card.next, now.next);
+        if (both.length) h.card.next = both; else delete h.card.next;
+        if (now.next === undefined) delete h.base.next; else h.base.next = ceCopy(now.next);
+        h.merged = true; moved = true;
+        return;
+      }
       if (!ceSame(h.card[f], h.base[f])) return;
       if (now[f] === undefined) { delete h.card[f]; delete h.base[f]; }
       else { h.card[f] = ceCopy({ v: now[f] }).v; h.base[f] = ceCopy({ v: now[f] }).v; }
@@ -5635,7 +4943,7 @@
       const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"'
         + (at < 0 || !list[at + d] ? " disabled" : "") + edStepSays(d, word) + ">" + I(icon) + "</button>";
       nav = step(-1, "chevron-up", T("Previous reply")) + step(1, "chevron-down", T("Next reply"));
-      body = edNoteHtml("reply", !!w.hold && (ceClash(w).length > 0 || (!!w.hold.merged && !!w.hold.patch.replies))) + editorHtml(c);
+      body = edNoteHtml("reply", !!w.hold && (ceClash(w).length > 0 || (!!w.hold.merged && (!!w.hold.patch.replies || !ceSame(w.hold.card.next, w.hold.base.next))))) + editorHtml(c);
       foot = cardActs(c) + '<span class="spacer"></span>' + edErrHtml() + '<span class="edp-status tw-saved" role="status">' + esc(ceSaveWord(w)) + "</span>"
         + '<button class="btn" data-act="ce-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="ce-save">'
         + esc(T("Save")) + "</button>"; /* plant:es-foot */
@@ -5716,7 +5024,7 @@
       || (at && at.closest && at.closest(".ai-job")));
   }
   /* WHAT IS DONE IN THE CARD'S WINDOW IS DONE TO THE CARD IT SHOWS. Every act and field of the editor reads S.sel, which other
-     screens set too (the Paths map sets it on every paint): before any handler hears a press, a key or a field inside the card's
+     screens set too (the diagram of next replies does): before any handler hears a press, a key or a field inside the card's
      window, the card in hand is the window's own. */
   function ceRebind(ev) {
     const t = ev && ev.target, e = edsHere();
@@ -5732,7 +5040,7 @@
   }
   ["pointerdown", "click", "keydown", "input", "change", "focusin"].forEach((type) => document.addEventListener(type, ceRebind, true));
   /** Where the pane was rebuilt (a paint of the cards screen), EVERY card window that stands drawn is drawn again, each on ITS OWN
-   *  card: S.sel may name another (the Paths map and a Jump leave it there), and a paint for that card left the others showing the
+   *  card: S.sel may name another (the diagram and a Jump leave it there), and a paint for that card left the others showing the
    *  customer before Another customer. `c` is the card the paint was for and no longer decides which windows are drawn. */
   function ceRepaint(c) {
     const e = edsHere();
@@ -6317,7 +5625,7 @@
   function histPaint() {
     onScreen("cards");
     const c = S.sel ? cardById(S.sel) : null;
-    if (!c || S.section !== "cards") return;
+    if (!c) return;
     const was = ceQ("#cardHist"), html = histHtml(c);
     if (was) was.outerHTML = html;
     else if (html) { const box = ceQ("#cardHistBox"); if (box) box.innerHTML = html; }
@@ -6458,6 +5766,11 @@
     while (held.nextSibling) held.nextSibling.remove();
     pad.insertAdjacentHTML("beforeend", cardRefusal());
     /* a row's mark is what is chosen (chosenOf), not the card in hand */
+    cardOver(id);
+    return true;
+  }
+  /** A reply's editor raised over the page as it stands: nothing under it is painted. */
+  function cardOver(id) {
     const k = ceInto(id);
     ceSelWas = S.sel;
     edBind();
@@ -6466,7 +5779,6 @@
     edFocus(k || "card");
     histFor(id);
     requestAnimationFrame(() => mgSettleAll());
-    return true;
   }
 
   function paintCards() {
@@ -6806,7 +6118,7 @@
    * system's reduced motion a travel becomes a fade where it lands, at the reveal tier. */
   const still = () => document.documentElement.classList.contains("e-still")
     || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-  /* M_EASE is the one Walk the map declares above (the same curve); and this file's glide is Projects as places' (a
+  /* M_EASE is the one curve declared above; and this file's glide is Projects as places' (a
      tier's name, a promise), so this one, which answers the Animation itself, is glideAnim (the night's merge). */
   function tier(name, ms) {
     const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--m-" + name));
@@ -7063,7 +6375,7 @@
     /* a reply's place among its category's replies, in the catalog's order: greyed with the reason where it cannot move */
     acts.splice(4, 0, { label: T("Move up"), glyph: I("move-up"), run: () => regStep(id, -1), key: "Alt+Up", off: regStepOff(c, -1) },
       { label: T("Move down"), glyph: I("move-down"), run: () => regStep(id, 1), key: "Alt+Down", off: regStepOff(c, 1) });
-    acts.push({ label: T("Show on the map"), glyph: I("paths"), run: () => pathsOpen(id) });
+    acts.push({ label: T("Show on the map"), glyph: I("paths"), run: () => nextShow(id) });
     return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]], acts, rename };
   }
   /** The categories to move the replies to, as a menu in the place of the one whose Move was pressed. */
@@ -11130,7 +10442,7 @@
   }
   /** A part of the reply the menu was opened in: several replies' windows draw the same boxes, so it is found in that reply's own. */
   function vrInsQ(job, sel) {
-    const k = S.section === "cards" ? ceKeyOf(job.card) : null;
+    const k = ceKeyOf(job.card);
     return k ? $("#edw-" + k + " " + sel) : $(sel); /* plant:es-insert-own */
   }
   function vrInsPaint() {
@@ -11281,6 +10593,7 @@
         : T("{PLACES} in {N} replies", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
     if (d && d.kind === "move") { const t = tags().find((x) => x.id === d.shelf);
       return { line: T("Moved to “{CATEGORY}”: {CARDS}.", { CATEGORY: t ? label(t) : d.shelf, CARDS: cards(d.cards) }), size: "" }; }
+    if (d && d.kind === "links" && cs.length > 1) return { line: T("Changed next replies: {N}.", { N: cs.length }), size: "" };
     if (d && d.kind === "commit") return { line: T("Marked as commitments: {N}.", { N: d.cards }), size: "" };
     if (d && d.kind === "retire") return { line: T("Retired: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "delete") return { line: T("Deleted: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
@@ -11977,6 +11290,7 @@
   }
 
   function paintMain() {
+    if (!(S.screen === "project" && S.section === "paths")) nrLeave();
     paintMainOnly();
     paintBulk();   /* a search or a filter changes how many of the rows selected are shown */
     announce();
@@ -12014,7 +11328,7 @@
     if (S.section === "stats") return paintStats();
     if (S.section === "facts") return paintFacts();
     if (S.section === "variables") return paintVariables();
-    if (S.section === "paths") return paintPaths();
+    if (S.section === "paths") return paintNext();
     if (S.section === "proposals") return paintProposals();
     if (S.section === "settings") return paintProjectSettings();
     return paintCards();
@@ -12829,7 +12143,7 @@
   /* ---- THE STATISTICS, ON ONE PAGE ------------------------------------------------------------------------------
    * Sentences, each with its figure beside it, then what the figures leave out. Every number is one the answer carries
    * (src/stats.mjs viewsOf, through statsFor); nothing here counts anything of its own except which of the team's pairs
-   * are not links yet, which is the Paths map's own rule (pathsTeam). English spells one to ten in the sentences and Polish
+   * are not links yet, which is the diagram's own rule (nextTeam). English spells one to ten in the sentences and Polish
    * writes digits, so no numeral is declined; numbers group as en-GB and pl-PL do, and dates are STUDIO_T.D's. */
   const statsPl = () => window.STUDIO_T.lang() === "pl" && window.STUDIO_T.ready("stats");
   /** A count as a figure shows it: grouped. */
@@ -12871,9 +12185,9 @@
   }
   const smCard = (id) => authorOn() ? '<span class="sm-card">' + esc(titleShown(cardById(id))) + "</span>" : '<a class="sm-card" data-act="stats-card" data-id="' + esc(id) + '" tabindex="0">'
     + esc(titleShown(cardById(id)) || id) + "</a>";
-  /** The team's pairs that are not links yet, most travelled first: the Paths map's rule (pathsTeam().of) over every card. */
+  /** The team's pairs that are not links yet, most travelled first: the diagram's rule (nextTeam().of) over every reply. */
   function statsPaths() {
-    const v = S.stats && S.stats.views, team = pathsTeam();
+    const v = S.stats && S.stats.views, team = nextTeam();
     const list = v && v.team && Array.isArray(v.team.pairs) ? v.team.pairs : [];
     const from = Array.from(new Set(list.map((p) => p.from))).filter((id) => cardById(id) && !cardById(id).retired);
     return from.reduce((all, id) => all.concat(team.of(id)), []).sort((a, b) => b.n - a.n
@@ -12937,7 +12251,7 @@
           : T("After {A}, the team went on to {B} {TIMES}, and they are linked from the next revision.", { TIMES: times }))
         : (pr.n === 1 ? T("After {A}, the team went on to {B} {TIMES}, and the catalog does not link them yet. ##once", { TIMES: times })
           : T("After {A}, the team went on to {B} {TIMES}, and the catalog does not link them yet.", { TIMES: times }));
-      const more = paths.filter((p) => !pmSame(p, pr));
+      const more = paths.filter((p) => !samePair(p, pr));
       rows.push({ key: "path", act: true,
         s: smSay(said, { A: smCard(pr.from), B: smCard(pr.to) })
           + '<span class="sm-acts">' + (authorOn() ? "" : linked
@@ -12945,8 +12259,8 @@
               + I("undo") + esc(T("Undo")) + "</button>"
             : '<button class="btn sm" data-act="stats-link" data-from="' + esc(pr.from) + '" data-to="' + esc(pr.to) + '">'
               + I("accept") + esc(T("Link them")) + "</button>")
-          + (more.length && !authorOn() ? '<button class="btn sm" data-act="paths-show" data-id="' + esc(more[0].from) + '">'
-            + I("paths") + esc(C(more.length, "{N} more path on the map", "{N} more paths on the map")) + "</button>" : "")
+          + (more.length && !authorOn() ? '<button class="btn sm" data-act="nr-show" data-sug data-id="' + esc(more[0].from) + '">'
+            + I("paths") + esc(T("Show {N} more on the diagram", { N: more.length })) + "</button>" : "")
           + "</span>",
         f: '<span class="sm-twin" aria-hidden="true"><span class="nd">' + esc(titleShown(cardById(pr.from))) + "</span>"
           + '<svg viewBox="0 0 64 26"><path class="dots" d="M4 13H52"></path><path class="solid' + (linked ? " lit" : "")
@@ -13422,7 +12736,7 @@
     const btn = row.querySelector(".sm-acts .btn");
     if (btn) btn.focus({ preventScroll: true });
   }
-  /** Says one line once to a reader (M19, M20, M21), in #said, as the map's walk does (pmSay). */
+  /** Says one line once to a reader (M19, M20, M21), in #said. */
   function statsSay(line) {
     const box = $("#said");
     if (!box || box.textContent === line) return;
@@ -14532,6 +13846,7 @@
     if (!bubAsked) bubAsked = import("../engine/pinned/src/modules/bubble.js").then((m) => (bubMod = m), (e) => { bubAsked = null; throw e; });
     return bubAsked;
   }
+  bubbleModule().catch(() => {});   /* asked for at the start, so the first bubble is placed before it is painted */
   /** The caret in a new team's name, the name as it was written chosen whole, so what is typed takes its place; in Add people, in its field.
    *  A bubble not hung yet takes no caret. */
   function nameInHand() {
@@ -14775,13 +14090,13 @@
       if (del) acts.push(ctxBad(ctxRow(T("Remove"), I("delete"), del, "Delete")));
       return { copy: [[T("Copy the name"), name], [T("Copy the path"), dir]], place: dir, acts, rename, del, own: false };
     },
-    /* A CARD, on its row or its node on the Paths map. Its acts are the editor's, done to this card. */
+    /* A CARD, on its row. Its acts are the editor's, done to this card. */
     card(el) {
       const id = el.getAttribute("data-id") || "", c = cardById(id);
       if (!c) return null;
       const where = el.getAttribute("data-where") || "card", l = cardTitleLang(c);
       const rename = () => nameStart(where, id);
-      const acts = [ctxRow(T("Edit"), I("edit"), () => cardOpen(id), where === "node" ? "" : "Enter"),
+      const acts = [ctxRow(T("Edit"), I("edit"), () => cardOpen(id), "Enter"),
         ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2")),
         ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup"))];
       if (isCardPublished(c)) {
@@ -14791,9 +14106,9 @@
         if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
         acts.push(ctxBad(ctxRow(T("Delete reply"), I("delete"), () => cardDo(id, "card-del"))));
       }
-      if (S.section !== "paths") acts.push(ctxRow(T("Show on the map"), I("paths"), () => pathsOpen(id)));
+      acts.push(ctxRow(T("Show on the map"), I("paths"), () => nextShow(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
-        acts, rename, own: where === "node" };
+        acts, rename, own: false };
     },
     /* A DECLARED LANGUAGE on the project's Settings. */
     lang(el) { return { copy: [[T("Copy the code"), el.getAttribute("data-v") || ""]] }; },
@@ -15007,8 +14322,8 @@
   }
 
   /* ---- A TITLE RENAMED IN PLACE (board 901, the one pattern) -----------------------------------------------------
-   * From its menu or F2, where the name stands: a project's on its row or its tab, a card's on its row or its
-   * node, each a field over the name with the name chosen. Enter keeps it, Escape leaves it as it was, and leaving the
+   * From its menu or F2, where the name stands: a project's on its row or its tab, a card's on its row or on
+   * the diagram, each a field over the name with the name chosen. Enter keeps it, Escape leaves it as it was, and leaving the
    * field keeps it, as a project's name always has. A category's, an intent's and a team variable's names are fields
    * of their editors: Rename takes the hand there. A project's name goes the way it
    * always went (commitProjectName); a card's is one title in the language its row shows, saved as the editor saves it. */
@@ -15064,7 +14379,7 @@
     const c = cardById(was.key);
     if (!c) return "";
     const t = titleShown(c);
-    if (was.where === "node") return '<span class="tt">' + esc(pmTitle(c)) + "</span>";
+    if (was.where === "next") return '<span class="tt">' + esc(t) + "</span>";
     return esc(t);
   }
   /** The rename is over: the name is text again, put where the field stood so that the press which took the hand away
@@ -15224,7 +14539,7 @@
   async function removeGo(was) {
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
-    if (gone) { imForget(was.dir); pbForget(was.dir); }
+    if (gone) { imForget(was.dir); pbForget(was.dir); nrForget(was.dir); }
     const listed = await API.projects();
     if (listed && !listed.error) {
       S.projects = listed.projects || [];
@@ -15243,11 +14558,14 @@
     for (const t of S.tabs.map((x) => x.dir).filter((d) => d !== dir)) if (!(await closeTab(t))) return false;
     return true;
   }
-  /** A card opened in the editor: picked where cards are listed, and from the map the editor opens on it. */
+  /** A card opened in the editor: picked where cards are listed, over the diagram where it stands, and from any other page on the list. */
   function cardOpen(id) {
     if (!cardById(id)) return;
     if (S.section === "cards") return ACTS.pick(ctxStub({ "data-id": id }));
-    return ACTS["paths-edit"](ctxStub({ "data-id": id }));
+    S.err = null; S.nextPick = null;
+    if (S.section === "paths") return cardOver(id);
+    S.section = "cards"; S.sel = id; S.q = "";
+    paint();
   }
   /** One of the editor's acts done to this card: it is the card picked, as a press in its editor would find it. */
   function cardDo(id, act) {
@@ -17483,8 +16801,8 @@
   }
 
   /** The answers on their way, the pending save, then every one the disk refused. True when nothing is left unsaved. `waited`: the
-   *  answers have had their wait (sendAll). */
-  async function flush(waited) {
+   *  answers have had their wait (sendAll). `own` is the diagram's write asking for what was typed before it, which waits for no write of the diagram (nrWritten). */
+  async function flush(waited, own) {
     const job = pending; pending = null; /* taken before the first await, as its callers rely on */
     if (stkSending && !waited) await stkWritten(); /* plant:stk-flush */
     if (job && !(await saveJob(job))) return false;
@@ -17494,7 +16812,7 @@
       unsaved.delete(key);
       if (!(await saveJob(again))) return false;
     }
-    return true;
+    return own ? true : nrWritten(); /* plant:nr-flush */
   }
 
   async function saveJob(job) {
@@ -17545,7 +16863,7 @@
       if (r.changes != null) S.open.changes = r.changes;
       tookLinks(c, r, newer);
       regTick++;
-      touchRow(c); touchAwait(); touchRail();
+      touchRow(c); touchAwait(); touchRail(); nrFollow();
       /* the reply's open window takes what this save wrote where it left that alone */
       const hw = ceWinOf(job.id);
       if (hw && hw.hold && ceRebase(hw)) { edDraw(edKeyOfWin(edsHere(), hw), true); edPlace(); }
@@ -17559,11 +16877,11 @@
   function tookLinks(c, r, newer) {
     const was = { next: JSON.stringify(c.next || null), commits: !!c.commits,
       likely: JSON.stringify(likelyFor(c)) };
-    if (!(newer && "next" in newer)) { if (r.card.next) c.next = r.card.next; else delete c.next; }
+    if (!(newer && "next" in newer) && !nrWaits(c.id)) { if (r.card.next) c.next = r.card.next; else delete c.next; }
     if (!(newer && "commits" in newer)) { if (r.card.commits) c.commits = true; else delete c.commits; }
     if (!S.open.likely) S.open.likely = {};
     if (r.likely) S.open.likely[c.id] = r.likely; else delete S.open.likely[c.id];
-    if (JSON.stringify(c.next || null) !== was.next) { nextPaint(c); pathsCanvasPaint(); }
+    if (JSON.stringify(c.next || null) !== was.next) nextPaint(c);
     if (!!c.commits !== was.commits || JSON.stringify(likelyFor(c)) !== was.likely) {
       commitPaint(c);
       mgPaint(c);
@@ -18055,7 +17373,7 @@
        the walks below (nameEnd, openDir) go round the two names for ever and the window stops answering. */
     movedDirs.delete(to);
     movedDirs.set(from, to);
-    imMoved(from, to); pbMoved(from, to);
+    imMoved(from, to); pbMoved(from, to); nrMoved(from, to);
     if (listMissed[from]) { delete listMissed[from]; listMissed[to] = true; }
     S.projects.forEach((x) => { if (x.dir === from) x.dir = to; });
     S.tabs.forEach((x) => { if (x.dir === from) x.dir = to; });
@@ -18545,8 +17863,8 @@
     /* Read on the way in, like the archive and the inbox: a desk answers while Studio is
        open, and a table that was right when the project was opened is the failure. */
     if (v === "stats") return statsLoad();
-    /* The map's team arrows are the statistics answer's, read once a visit (pathsLoad); the map keeps its card. */
-    if (v === "paths") return S.stats ? null : pathsLoad();
+    /* The suggested next replies are the statistics answer's, read once a visit. */
+    if (v === "paths") return S.stats ? null : nextLoad();
     return null;
   }
 
@@ -18587,7 +17905,7 @@
   }
   /* The main pane and every pane inside it that can scroll, by their order on the screen: the same
      section with the same card picked paints the same panes. */
-  const scrollPanes = () => { const m = $("#main"); return m && m.querySelectorAll ? Array.from(m.querySelectorAll(".sc, .pane, .pm-scroll")) : []; };
+  const scrollPanes = () => { const m = $("#main"); return m && m.querySelectorAll ? Array.from(m.querySelectorAll(".sc, .pane")) : []; };
   function scrollOf() {
     return { main: ($("#main") || {}).scrollTop | 0,
       panes: scrollPanes().map((e) => [e.scrollTop | 0, e.scrollLeft | 0]) };
@@ -18656,6 +17974,7 @@
     if (at < 0) return false;
     const here = tabOn() === dir, closing = S.tabs[at];
     tabsDrop((t) => t === closing);
+    nrForget(dir);
     const gone = await API.discardUntouched(dir);
     const removed = !!(gone && !gone.error && gone.removed);
     if (!here) {
@@ -18774,8 +18093,8 @@
 
   /** Retire or Restore the picked card: the one verb, told which. */
   async function cardFlag(verb) {
-    /* THE CARD AND THE PROJECT ARE THE PRESS'S, taken before the first await: a paint while the save goes first (the Paths map
-       writes S.sel at every paint) must not turn the act on another card (board 1018, piece H). */
+    /* THE CARD AND THE PROJECT ARE THE PRESS'S, taken before the first await: a press while the save goes first (the diagram
+       of next replies writes S.sel) must not turn the act on another card. */
     const id = S.sel, dir = S.open && S.open.dir;
     if (!id || !dir) return;
     await flush();
@@ -19014,74 +18333,23 @@
       S.err = null;
       if (r.lint) { S.open.lint = r.lint; touchRail(); }
     },
-    /* ---- the Paths map (board 814, step 11, S3c) ---- */
-    /* a card's "+" on the map walks on to it, as a press of the card does; from anywhere else it opens the map there */
-    "paths-show": (el) => (S.section === "paths" && pm().root && el.closest && el.closest("#pmCanvas")
-      ? (pathsStep(el.getAttribute("data-id")), null) : pathsOpen(el.getAttribute("data-id"))),
-    "paths-add-next": (el) => { pathsAddNext(el.getAttribute("data-id")); },
-    "paths-new": () => {
-      if (!S.open) return;
-      const p = pm(); pmFinish(); p.root = null; p.sel = null; p.link = null; p.trail = []; p.panel = false;
-      S.pathsNew = { dir: S.open.dir, q: "", at: 0 };
-      paint();
-      const f = $("#pathsNewFind"); if (f) f.focus({ preventScroll: true });
+    /* LINK THEM, in an editor's Next replies: what the team copies next becomes a link the window holds until Save. */
+    "next-adopt": (el) => {
+      const c = cardById(el.getAttribute("data-from")), to = el.getAttribute("data-to");
+      if (!c || !savedCard(to) || nextIds(c).indexOf(to) >= 0) return;
+      setNext(c, nextIds(c).concat([to]));
+      nextPaint(c);
     },
-    "paths-new-close": () => {
-      S.pathsNew = null;
-      paint();
-      const b = document.querySelector('#main [data-act="paths-new"]'); if (b) b.focus({ preventScroll: true });
-    },
-    "paths-new-start": (el) => pathsNewStart(el.getAttribute("data-id")),
-    "paths-index": () => { const p = pm(); pmFinish(); p.root = null; p.sel = null; p.link = null; p.trail = []; p.panel = false; S.err = null; paint(); },
-    "paths-back": (el) => { pathsBack(Number(el.getAttribute("data-i"))); },
-    /* WALK THE MAP: a press on a next card walks on to it; on the first card it opens or shuts its panel; while a link
-       is being made it finishes the link. */
-    "paths-pick": (el) => {
-      if (pmDragged) return;
-      const id = el.getAttribute("data-id"), p = pm();
-      if (p.link) { const from = p.link; p.link = null; pathsLink(from, id); pathsPaintPanel(); return; }
-      if (id !== p.root) { pathsStep(id); return; }
-      const open = !(p.panel && p.sel && p.sel.id === id);
-      p.sel = { id }; p.panel = open; S.sel = id; S.nextPick = null;
-      pathsPaintPanel(); pmFocus(id);
-    },
-    "paths-link": (el) => {
-      if (pmDragged) return;
-      const id = el.getAttribute("data-id"), p = pm();
-      if (p.link && p.link !== id) { const from = p.link; p.link = null; pathsLink(from, id); paintPaths(); return; }
-      p.link = p.link === id ? null : id;
-      paintPaths();
-    },
-    "paths-arrow": (el) => {
-      pm().sel = { from: el.getAttribute("data-from"), to: el.getAttribute("data-to") }; pm().panel = true;
-      pathsPaintPanel();
-    },
-    "paths-unlink": (el) => { pathsUnlink(el.getAttribute("data-from"), el.getAttribute("data-to")); pm().fresh = null; pathsPaintPanel(); },
-    /* LINK THEM (W12): the team's arrow becomes a link in the draft and draws itself in solid where it was dotted. */
-    "paths-adopt": (el) => {
-      const from = el.getAttribute("data-from"), to = el.getAttribute("data-to");
-      if (!pathsLink(from, to)) return;
-      if (S.section !== "paths") return;
-      pm().fresh = { from, to };
-      pathsPaintPanel(true);
-      pmSay(T("Linked in the draft; the desks have it from the next revision."));
-    },
-    "paths-dismiss": async (el) => {
+    "next-dismiss": async (el) => {
       const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), dir = S.open.dir;
       const r = await API.dismissPair(dir, from, to);
       if (!onDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
       S.err = null;
       if (S.stats) S.stats.notPaths = r.notPaths;
-      if (pmSame(pm().sel, { from, to })) { pm().sel = { id: from }; pm().panel = false; }
-      if (S.section === "paths") pathsPaintPanel();
-      else { const c = cardById(from); if (c) nextPaint(c); }
-    },
-    "paths-edit": (el) => {
-      const id = el.getAttribute("data-id");
-      if (!cardById(id)) return;
-      S.section = "cards"; S.sel = id; S.q = ""; S.err = null; S.nextPick = null;
-      paint();
+      const c = cardById(from);
+      if (c) nextPaint(c);
+      nrFollow();
     },
     "rp-shape": (el) => {
       const c = cardById(S.sel), r = c ? repliesOf(c) : null, v = el.getAttribute("data-v");
@@ -19149,22 +18417,22 @@
       repliesPaint(c, '[data-act="rp-' + (d < 0 ? "up" : "down") + '"][data-i="' + j + '"]');
     },
     "next-remove": (el) => {
-      const c = nextCardAt(el); if (!c) return;
+      const c = cardById(S.sel); if (!c) return;
       nextRemove(c, Number(el.getAttribute("data-i")));
     },
     "next-pick": (el) => {
-      const c = nextCardAt(el); if (!c) return;
+      const c = cardById(S.sel); if (!c) return;
       S.nextPick = { dir: S.open.dir, id: c.id, q: "", at: 0 };
       nextPaint(c);
       const f = ceQ("#nextFind"); if (f) f.focus({ preventScroll: true });
     },
     "next-pick-close": (el) => {
-      const c = nextCardAt(el);
+      const c = cardById(S.sel);
       S.nextPick = null;
       if (c) { nextPaint(c); const b = ceQ('#cardNext [data-act="next-pick"]'); if (b) b.focus({ preventScroll: true }); }
     },
     "next-add": (el) => {
-      const c = nextCardAt(el); if (!c || !S.nextPick) return;
+      const c = cardById(S.sel); if (!c || !S.nextPick) return;
       nextAdd(c, el.getAttribute("data-id"));
     },
     /* NEW CARD IS THE CARD'S WINDOW IN NEW MODE (board 1018, piece H): one already open comes forward with what was typed in it;
@@ -19271,6 +18539,7 @@
       const u = S.undo;
       if (!u || u.out) return; /* plant:es-undo-once */
       if (u.im) return imUndo();   /* an import sent or closed: back on its page as it was left */
+      if (u.links) return nrUndo();   /* an act on the diagram of next replies: every reply it touched, at once */
       if (u.review) { stkUndo(u.dir, u.act); return; }   /* a Review answer: the one the line names */
       if (u.eds) { edUndo(); return; }   /* editors closed with typing in them come back as they were */
       if (u.n) { u.out = true; try { if ((await undoRestore(u)) && S.undo === u) { S.undo = null; paintUndo(); } } finally { delete u.out; } return; }
@@ -20112,7 +19381,6 @@
       const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), c = savedCard(from);
       const all = statsPaths(), at = all.findIndex((p) => p.from === from && p.to === to), pr = all[at];
       if (!c || !pr || !cardById(to) || nextIds(c).indexOf(to) >= 0) return;
-      pmFinish();
       setNext(c, nextIds(c).concat([to]));
       S.statsLinked = { dir: S.open.dir, from, to, n: pr.n };
       statsRowAgain("path", true);
@@ -20120,7 +19388,6 @@
     "stats-unlink": (el) => {
       const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), c = savedCard(from);
       if (!c) return;
-      pmFinish();
       const ids = nextIds(c), at = ids.indexOf(to);
       if (at >= 0) { ids.splice(at, 1); setNext(c, ids); }
       S.statsLinked = null;
@@ -20831,7 +20098,7 @@
      arrows, Home and End walk the rows, Enter and a double click do the row's main act, and the right click, the Menu key and Shift+F10
      offer the acts the row already has. A row whose one click already does its act (`opens`) takes no second press of a double click.
      The Library keeps its own object menu (CTX_KINDS), as Variables, Languages, the Team page's members and the
-     Proposals table do; Paths and the Team page's waiting rows gain one from their own words. */
+     Proposals table do; the Team page's waiting rows gain one from their own words. */
   const rowRun = (r) => () => run(r);
   const rowIn = (sel) => (r) => r.closest(sel);
   const WAITING_REMOVALS = '[data-act="person-decline"], [data-act="person-invite-withdraw"]';
@@ -20839,13 +20106,6 @@
     { rows: "#main .lib-pane tr.pick", box: rowIn("table"),
       spec: { name: "library", rows: "#main .lib-pane tr.pick", key: (r) => r.getAttribute("data-dir"), many: true, choose: rowWalked("library"),
         main: (r) => () => run(ctxStub({ "data-act": "open", "data-dir": r.getAttribute("data-dir") })) } },
-    { rows: '#main tr[data-act="paths-show"]', box: rowIn("table"),
-      spec: { name: "paths", rows: '#main tr[data-act="paths-show"]', key: (r) => r.getAttribute("data-id"), opens: () => true, main: rowRun,
-        menu: (r) => {
-          const c = cardById(r.getAttribute("data-id") || "");
-          return c ? { copy: [[T("Copy the title"), text(c.title, cardTitleLang(c))]],
-            acts: [{ label: T("Show on the map"), glyph: I("paths"), run: () => run(r), main: true }] } : null;
-        } } },
     { rows: '#main .ls > [data-ctx="lang"]', box: rowIn(".ls"),
       spec: { name: "languages", rows: '#main .ls > [data-ctx="lang"]', key: (r) => r.getAttribute("data-v"), main: () => null } },
     { rows: "#main [data-tp-members] .prow", box: rowIn("[data-tp-members]"),
@@ -20898,11 +20158,6 @@
   document.addEventListener("keydown", tabKey);
   /* Capture, so the picker's Escape closes the picker and not the find strip or a cover behind it. */
   document.addEventListener("keydown", nextKey, true);
-  document.addEventListener("keydown", pathsKey);
-  document.addEventListener("pointerdown", pathsDragStart);
-  document.addEventListener("pointermove", pathsDragMove);
-  document.addEventListener("pointerup", pathsDragEnd);
-  document.addEventListener("pointercancel", pathsDragEnd);
   document.addEventListener("pointerdown", nextDragStart);
   document.addEventListener("pointermove", nextDragMove);
   document.addEventListener("pointerup", nextDragEnd);
@@ -20998,7 +20253,7 @@
     if (t.closest && t.closest("button")) return "";
     const attr = (n) => t.getAttribute && t.getAttribute(n);
     if (attr("data-proj") != null || attr("data-f") || attr("data-facts") || (tag === "SELECT" && attr("data-vr"))) return "";
-    if (t.id === "intentFind" || t.id === "nextFind" || t.id === "pathsNewFind" || t.id === "placeName" || t.id === "q" || t.id === "findTo") return "";
+    if (t.id === "intentFind" || t.id === "nextFind" || t.id === "nrFind" || t.id === "placeName" || t.id === "q" || t.id === "findTo") return "";
     /* THE NEW CATALOG TAB ANSWERS ENTER AS ITS COVER DID (board 1019 (12)): in a language row's field the row's own press,
        in the name the page's New catalog. */
     const pg = !S.cover && S.screen === "new" && t.closest ? t.closest(".newcat") : null;
@@ -21290,13 +20545,7 @@
        table took up to a fifth of a second to build, once per key. */
     if (el.id === "q") { barSet(el.value); return; }
     if (el.id === "findTo" && S.find) { S.find.to = el.value; findBodyPaint(); if (S.find.asked !== findKey()) findRun(findKey()); return; }
-    /* The picker's list follows the typing in place; the field itself is never rebuilt under the caret. */
-    if (el.id === "pathsNewFind" && S.pathsNew) {
-      S.pathsNew.q = el.value; S.pathsNew.at = 0;
-      const box = $("#pathsNewFound");
-      if (box) box.innerHTML = pathsNewFoundHtml(pathsNewFound(S.pathsNew.q), 0);
-      return;
-    }
+    /* A picker's list follows the typing in place; the field itself is never rebuilt under the caret. */
     if (el.id === "intentFind" && S.sel) {
       const c = cardById(S.sel);
       if (c) {
@@ -21554,7 +20803,9 @@
     updateSeeHtml, CUT_EPS,
     EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
-    prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen
+    prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
+    CTX_KINDS, cardNameField, catalogMoving: () => renaming, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,
+    paintStatus, repliesOf, seeHtml, shaped, testNow: vrTest, touchRail, unUndo
   };
   /* The table of the catalog's pages (ui/page-table.js). */
   const {
@@ -21565,9 +20816,14 @@
   ptMoves("request", SC_MOVES);
   /* The Archive (ui/archive-page.js). */
   const {
-    AR_ACTS, arBare, arEscape, archLoad, arReply, arSelects, paintArchive, restoreWording, undoAskHtml, undoRestore
+    AR_ACTS, arBare, arEscape, archLoad, arReply, arSelects, paintArchive, restoreWording, tookTheirs, undoAskHtml, undoRestore
   } = Object.assign(CORE, window.STUDIO_SCREENS.archive(CORE));
   Object.assign(ACTS, AR_ACTS);
+  /* The diagram of next replies (ui/next-replies.js). */
+  const {
+    NR_ACTS, nextLoad, nextShow, nrFollow, nrForget, nrLeave, nrMoved, nrUndo, nrWaits, nrWritten, paintNext
+  } = Object.assign(CORE, window.STUDIO_SCREENS.nextReplies(CORE));
+  Object.assign(ACTS, NR_ACTS);
   /* LET, so that a leg standing the page in may put its own in place of a name (tests/page-stand-in.mjs). */
   let {
     TOUR, TOUR_ACTS, tourAway, tourClose, tourInvitePaint, tourRepaint, tourResume, tourState

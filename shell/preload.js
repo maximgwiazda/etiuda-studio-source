@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   open: (dir) => ipcRenderer.invoke("studio:open", dir), /* plant:txic-preload */
   lostRead: (dir) => ipcRenderer.invoke("studio:lost-read", dir),
   saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
+  saveLinks: (dir, changes) => ipcRenderer.invoke("studio:links-save", dir, changes),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
   /* The field's text, where its replies begin, and the name of the text file it came from. No
      argument is turned into a string here, so a value keeps its shape until the shell reads it
@@ -266,6 +267,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   undoDelete: (dir) => ipcRenderer.invoke("studio:card-undo", dir),
   dismissLikely: (dir, id, phrase) => ipcRenderer.invoke("studio:card-not-promise", dir, id, phrase),
   dismissPair: (dir, from, to) => ipcRenderer.invoke("studio:pair-not-path", dir, from, to),
+  returnPair: (dir, from, to) => ipcRenderer.invoke("studio:pair-back", dir, from, to),
   leaveFinding: (dir, id, why, reason) => ipcRenderer.invoke("studio:finding-left", dir, id, why, reason),
   dismissChangedNumber: (dir, id, key, from) => ipcRenderer.invoke("studio:number-dismiss", dir, id, key, from),
   cardHistory: (dir, id) => ipcRenderer.invoke("studio:card-history", dir, id),

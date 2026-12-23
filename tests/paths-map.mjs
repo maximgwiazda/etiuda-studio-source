@@ -1,637 +1,334 @@
-/* THE PATHS MAP (board 814, step 11, S3c).
+/* NEXT REPLIES AS A DIAGRAM EDITED WHERE IT STANDS (ui/next-replies.js), and the one write behind every act of it (src/studio.mjs
+ * saveLinks), over a scratch catalog of invented words: node tests/paths-map.mjs [--keep]
  *
- *     node tests/paths-map.mjs [--keep]
+ * gate-kind: node
  *
- * The map from one card as ui/app.js lays it out (pathsModel: columns, arrows, places, caps),
- * where paths start (the index and the rail's number), the team's arrows read from a real statistics answer through
- * statsFor, and the acts: the editor's door, a link made from a card's dot, an arrow taken off, a team arrow adopted or
- * dismissed, the arrow keys. Every link change is read back from the draft on disk; a dismissal from project.json, with
- * the draft's bytes untouched. Markup and arithmetic only, on tests/page-stand-in.mjs: how it looks, the drag itself and
- * the scroll are the vendor's to judge.
+ *   nr1  all or none: a list that is no longer the one read, a reply gone and a write that fails each leave the draft byte for byte;
+ *        the act that lands writes every list once, one line on the list of changes, with keys it does not know and links that have
+ *        no reply kept
+ *   nr2  the same verb backwards gives back the very links and leaves no line; over a later change it is refused whole
+ *   nr3  a loop, a shared end, a retired reply, one of a removed category, one that is gone and one that leads to itself are drawn, and stay
+ *        in the lists whatever is carried past them or changed beside them
+ *   nr4  an act refused, by a write that fails or by another's change, leaves the diagram and the view as before the press and says so
+ *   nr5  Undo gives back lists, order, places and view; over a later change it is refused whole and says so
+ *   nr6  an open editor keeps its unsaved words; its Next replies show what the diagram did, joined with what is unsaved there, and say so
+ *   nr8  a tree closed into a loop stays one tree under the reply that headed it, and opened anew it is one tree still, headed from the loop
+ *   nr7  every act by the keys, the search's Enter and Shift+Enter, the empty page, and Show on the map from Replies
+ *
+ * NR_ONLY=<leg> runs one leg.
  */
-import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
+import "./licensed-env.mjs";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
-import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import * as S from "../src/studio.mjs";
-import * as Engine from "../src/engine.mjs";
-import { makeKeyFile } from "../src/sign.mjs";
-import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
-import { jsonText } from "../src/plain-json.mjs";
-import { DRAFT_FILE } from "../src/publish.mjs";
+import puppeteer from "puppeteer-core";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage } from "./page-stand-in.mjs";
-import { uiCode, UI_TABLE } from "./ui-code.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
+const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "paths-map");
-const EXPECTED = 49;
-
-let asserted = 0, failed = 0;
-function check(cond, line) {
-  asserted++;
-  if (cond) process.stdout.write("  ok   " + line + "\n");
-  else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
+const ONLY = process.env.NR_ONLY || "", KEEP = process.argv.includes("--keep");
+let checks = 0, fails = 0;
+function check(id, ok, line, detail) {
+  checks++;
+  if (!ok) fails++;
+  process.stdout.write((ok ? "  ok   " : "  FAIL ") + id + " " + line + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail).slice(0, 3000)) + "\n");
 }
-const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
-const sha = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
-const wire = (p) => Promise.resolve(p)
-  .then(v => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
-  .catch(e => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
-const refusalOf = async (p) => { try { await p; return null; } catch (e) { return e; } };
-const fold = (s) => String(s).replace(/ /g, " ");
-const PLAIN = "Thank you for writing. Have a lovely day.";
-
-async function main(argv) {
-  clearScratch(SCRATCH);
-  const root = path.join(SCRATCH, "projects"), share = path.join(SCRATCH, "share");
-  fs.mkdirSync(root, { recursive: true });
-  const made = await S.newProject(root, "Paths map", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
-  const dir = made.dir;
-  const draftAt = path.join(dir, DRAFT_FILE), projAt = path.join(dir, "project.json");
-  const onDisk = (id) => JSON.parse(fs.readFileSync(draftAt, "utf8")).cards.find(c => c.id === id);
-  const diskNext = (id) => ((onDisk(id) || {}).next || []).map(e => e.to);
-  const shelf = ((await S.addTag(dir, "shelf", { en: "General", pl: "Ogolne" })).tag).id;
-  const id = {};
-  const names = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "z"].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => "y" + n))
-    .concat(["p", "q", "r", "s"]);
-  for (const k of names) id[k] = (await S.addCard(dir, shelf, "Card " + k.toUpperCase(), PLAIN)).card.id;
-  await S.saveCard(dir, id.a, { title: { pl: "Karta A po polsku" } });
-  const links = { a: ["b", "c", "d"], b: ["e"], c: ["e", "f"], e: ["g"], g: ["h"], f: ["a"], i: ["a"],
-    z: ["y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9"], p: ["q"], q: ["p"] };
-  for (const k of Object.keys(links)) await S.saveCard(dir, id[k], { next: links[k].map(x => id[x]) });
-  const edDir = path.join(dir, "archive", "2026-10-01-a");
-  fs.mkdirSync(edDir, { recursive: true });
-  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: id.r }] }), "utf8");
-  await S.retireCard(dir, id.r);
-  const back = {};
-  Object.keys(id).forEach(k => { back[id[k]] = k; });
-  const ks = (list) => list.map(x => back[x] || x).join(",");
-
-  const calls = [];
-  const api = {};
-  for (const k of ["saveCard", "dismissPair", "statsFor"])
-    api[k] = (...a) => { calls.push([k, a.slice(1)]); return wire(S[k](...a)); };
-  api.stats = (d) => api.statsFor(d);
-  const home = loadPage({ api, uiLang: "en" });
-  const P = home.page;
-  const open = await wire(S.openProject(dir));
-  Object.assign(P.S, { open, screen: "project", section: "cards", lang: "en", sel: id.a, stats: null });
-  const PM = P.PM;
-
-  try {
-    /* ---- 1. THE MAP FROM ONE CARD ------------------------------------------------------------------ */
-
-    let m = P.pathsModel(id.a);
-    const colOf = (n) => ks(Object.values(m.nodes).filter(x => x.col === n).sort((u, v) => u.row - v.row).map(x => x.id));
-    /* WALK THE MAP (board 862): two columns on, and no column of the cards that lead in, whose work the trail does. */
-    check(colOf(0) === "a" && colOf(1) === "b,c,d" && colOf(2) === "e,f" && colOf(3) === "" && colOf(-1) === ""
-          && !m.nodes[id.g] && !m.nodes[id.i] && m.nodes[id.e].hidden === 1,
-      "pm1a the map runs left to right from the card, each card's links in its own order, two columns on; the third step"
-      + " is a + on the card it starts from, and the cards that lead in are not drawn: "
-      + JSON.stringify([colOf(-1), colOf(0), colOf(1), colOf(2), colOf(3), m.nodes[id.e].hidden]));
-    const arr = m.arrows.map(a => back[a.from] + ">" + back[a.to] + (a.back ? "^" : "")).sort().join(" ");
-    check(arr === "a>b a>c a>d b>e c>e c>f f>a^" && Object.keys(m.nodes).length === 6,
-      "pm1b each card is drawn once: two links to one card are two arrows to it, and a link back to the start is an"
-      + " arrow back, which is how a loop shows: " + arr);
-    const mz = P.pathsModel(id.z);
-    check(Object.values(mz.nodes).filter(x => x.col === 1).length === PM.col && mz.stubs.length === 1
-          && mz.stubs[0].n === 9 - PM.col && mz.nodes[id.z].hidden === 9 - PM.col
-          && /3 more replies/.test(fold(P.pathsCanvasHtml(mz))),
-      "pm1d a column holds " + PM.col + " cards and says how many more there are, and the card they come from carries the"
-      + " same number as its +: " + JSON.stringify(mz.stubs));
-    const same = Object.values(m.nodes);
-    const overlap = same.some(u => same.some(v => u !== v && Math.abs(u.x - v.x) < PM.w + PM.gx
-      && Math.abs(u.y - v.y) < PM.h + PM.gy));
-    const lowest = PM.pad + 3 * PM.h + 2 * PM.gy;
-    check(!overlap && m.nodes[id.a].x === PM.pad && m.nodes[id.b].x === PM.pad + PM.w + PM.gx
-          && m.width === PM.pad * 2 + 3 * PM.w + 2 * PM.gx + PM.inset && m.height === lowest + PM.gy + PM.pad
-          && Math.abs((m.nodes[id.a].y + PM.h / 2) - (m.nodes[id.c].y + PM.h / 2)) < 1e-9,
-      "pm1e no two cards overlap, a column is one card and one gap wide, the canvas is as big as its columns and"
-      + " tallest column, and room for the arrow back's lane and corridor, and a column is centred on the tallest, so"
-      + " the card sits level with the middle of its next: " + JSON.stringify([m.width, m.height]));
-    /* AN ARROW BACK NEVER RUNS BEHIND A CARD (the chief of staff's proposal, on the hook the vendor marked): the
-       route's every point, sampled along its runs and corners, lies outside every card, and it comes into its card at
-       the right edge under the middle. The same-column case is planted on the page's copy alone (B linked on to C, both
-       in the second column), never written. CONTROL: the curve the map drew before, for the same two arrows, passes
-       behind a card, so the sampling can see the fault it rules out. */
-    const pathPts = (d) => {
-      const t = d.trim().split(/\s+/), pts = [];
-      let i = 0, cur = null;
-      while (i < t.length) {
-        const c = t[i++];
-        if (c === "M" || c === "L") { const p = [+t[i++], +t[i++]]; if (cur && c === "L") for (let s = 1; s <= 20; s++) pts.push([cur[0] + (p[0] - cur[0]) * s / 20, cur[1] + (p[1] - cur[1]) * s / 20]); else pts.push(p); cur = p; }
-        else if (c === "Q") { const q = [+t[i++], +t[i++]], p = [+t[i++], +t[i++]]; for (let s = 1; s <= 10; s++) { const u = s / 10; pts.push([(1 - u) * (1 - u) * cur[0] + 2 * (1 - u) * u * q[0] + u * u * p[0], (1 - u) * (1 - u) * cur[1] + 2 * (1 - u) * u * q[1] + u * u * p[1]]); } cur = p; }
-        else if (c === "C") { const a1 = [+t[i++], +t[i++]], a2 = [+t[i++], +t[i++]], p = [+t[i++], +t[i++]]; for (let s = 1; s <= 40; s++) { const u = s / 40, v = 1 - u; pts.push([v * v * v * cur[0] + 3 * v * v * u * a1[0] + 3 * v * u * u * a2[0] + u * u * u * p[0], v * v * v * cur[1] + 3 * v * v * u * a1[1] + 3 * v * u * u * a2[1] + u * u * u * p[1]]); } cur = p; }
-        else throw new Error("path word " + c);
-      }
-      return pts;
-    };
-    const behind = (mm, d) => pathPts(d).some(([x, y]) => Object.values(mm.nodes).some(n => x > n.x + 1 && x < n.x + PM.w - 1
-      && y > n.y + 1 && y < n.y + PM.h - 1));
-    const oldCurve = (mm, a) => { const f = mm.nodes[a.from], t = mm.nodes[a.to], sx = f.x + PM.w, sy = f.y + PM.h / 2;
-      return ["M", sx, sy, "C", sx + PM.gx, sy + PM.h, t.x - PM.gx, t.y + PM.h * 1.5, t.x, t.y + PM.h / 2].join(" "); };
-    const bWas = P.cardById(id.b).next;
-    P.cardById(id.b).next = [{ to: id.e }, { to: id.c }];
-    const ms = P.pathsModel(id.a);
-    P.cardById(id.b).next = bWas;
-    const backs = [m.arrows.find(a => a.from === id.f && a.to === id.a), ms.arrows.find(a => a.from === id.b && a.to === id.c)];
-    const clear = backs.map((a, k) => { const mm = k ? ms : m, t = mm.nodes[a.to], end = pathPts(a.d).pop();
-      return !!a && a.back && !behind(mm, a.d) && end[0] === t.x + PM.w && end[1] > t.y + PM.h / 2 && end[1] < t.y + PM.h; });
-    const oldBehind = backs.map((a, k) => behind(k ? ms : m, oldCurve(k ? ms : m, a)));
-    /* A DENSE GAP, planted on the page's copy alone (the test architect's read): a card (Y1) with five next
-       cards, each leading on to one more card and back to Y1, and that card back to Y1 too, asks ten lanes of the gap
-       right of Y1. At a fixed 9 px step two of the ten ran behind a next card. */
-    const fanX = ["y2", "y3", "y4", "y5", "y6"], fanY = ["y7", "y8", "y9", "s", "d"];
-    const fanWas = ["y1"].concat(fanX, fanY).map(k => [k, P.cardById(id[k]).next]);
-    P.cardById(id.y1).next = fanX.map(k => ({ to: id[k] }));
-    fanX.forEach((k, i) => { P.cardById(id[k]).next = [{ to: id[fanY[i]] }, { to: id.y1 }]; });
-    fanY.forEach((k) => { P.cardById(id[k]).next = [{ to: id.y1 }]; });
-    const mh = P.pathsModel(id.y1);
-    fanWas.forEach(([k, was]) => { P.cardById(id[k]).next = was; });
-    const fanBacks = mh.arrows.filter(a => a.back);
-    const fanBehind = fanBacks.filter(a => behind(mh, a.d)).length;
-    check(clear.every(Boolean) && oldBehind.every(Boolean) && ms.nodes[id.b].col === ms.nodes[id.c].col
-          && fanBacks.length === 10 && fanBehind === 0,
-      "pm1g an arrow back, across columns (F to A) and within one (B to C, planted), runs beside and under the cards and"
-      + " never behind one, into its card's right edge under the dot, and so do all ten of a fan of five next cards"
-      + " (planted); the curve it replaced ran behind a card both times: "
-      + JSON.stringify({ clear, oldBehind, fan: [fanBacks.length, fanBehind] }));
-    const lone = P.pathsModel(id.s);
-    check(lone && Object.keys(lone.nodes).length === 1 && lone.arrows.length === 0 && P.pathsModel("c-nowhere") === null,
-      "pm1f CONTROL: a card with no links and none to it is a map of one card and no arrow; a card not here is no map");
-
-    /* ---- 2. WHERE PATHS START ---------------------------------------------------------------------- */
-
-    check(ks(P.pathsStarts().map(c => c.id)) === "i,z,p" && P.pathsReach(id.i) === 8,
-      "pm2a paths start at each card that links on and that nothing links to, then at the first card of a loop nothing"
-      + " leads into, and a path from I reaches eight cards: " + ks(P.pathsStarts().map(c => c.id)) + ", " + P.pathsReach(id.i));
-    P.paintRail();
-    const rail = home.node("#rail").innerHTML;
-    const paths = (/<a[^>]*data-v="paths"[^]*?<\/a>/.exec(rail) || [""])[0];
-    check(/<span class="num">3<\/span>/.test(paths), "pm2b the rail has a Paths row, counting the three paths: " + paths);
-    P.S.section = "paths";
-    P.paintMain();
-    const index = home.node("#main").innerHTML;
-    const listed = [...index.matchAll(/<tr data-act="paths-show" data-id="([^"]+)"/g)].map(x => x[1]);
-    P.S.q = "card y";
-    P.paintMain();
-    const found = [...home.node("#main").innerHTML.matchAll(/<tr data-act="paths-show" data-id="([^"]+)"/g)].map(x => x[1]);
-    P.S.q = "";
-    check(ks(listed) === "i,z,p" && /8 replies/.test(fold(index)) && found.length === 9,
-      "pm2c with no card chosen the section is the index of where paths start, each with how many cards it leads to;"
-      + " words in the search box find any card by its title: " + ks(listed) + "; " + found.length + " for card y");
-
-    /* ---- 3. THE TEAM'S ARROWS, FROM A STATISTICS ANSWER ------------------------------------------- */
-
-    fs.mkdirSync(share, { recursive: true });
-    const PASS = "paths-map-gate";
-    const keyAt = path.join(SCRATCH, "lead-key.json");
-    const keyFile = await makeKeyFile({ passphrase: PASS });
-    fs.writeFileSync(keyAt, JSON.stringify(keyFile, null, 1) + "\n");
-    /* A real Ed25519 desk key from a fixed seed, its id the one it makes, so the answer is signed inside the seal as a
-       desk signs it and the lead's Studio counts it (board 891's C1). */
-    const PKCS8_ED25519 = Buffer.from("302e020100300506032b657004220420", "hex");
-    const deskPriv = crypto.createPrivateKey({ key: Buffer.concat([PKCS8_ED25519, Buffer.alloc(32, 0x5e)]), format: "der", type: "pkcs8" });
-    const deskKey = crypto.createPublicKey(deskPriv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
-    const deskId = "k-" + crypto.createHash("sha256").update(Buffer.from(deskKey, "hex")).digest("hex").slice(0, 16);
-    let rosterTeam = withChannel(newTeam({ catalogs: [made.draft.id], lead: { keyId: keyFile.keyId, public: keyFile.public } }), ON_RELAY, EMPTY_RING);
-    rosterTeam = withDesk(rosterTeam, {
-      id: deskId, key: deskKey, box: crypto.randomBytes(32).toString("hex"),
-    }, "Lamp desk");
-    const wrote = await writeTeam(share, rosterTeam, { key: keyAt, passphrase: PASS });
-    const pairs = [[id.a, id.h, 40], [id.a, id.b, 10], [id.a, id.c, 2], [id.b, id.e, 1], [id.a, id.y1, 5], [id.a, id.y2, 3]];
-    const inner = {
-      format: 1, kind: "etiuda-statistics", desk: "dtest-one", engine: "2.0.0-dev",
-      period: { from: "2026-09-01", to: "2026-09-30" }, sync: "2026-09-30 13:00",
-      cards: [{ id: id.a, n: 3 }], intents: [], misses: 0, langs: { en: 3 },
-      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: made.draft.id, rev: 1 }, hash: "djb2:0" };
-    inner.sig = { alg: "Ed25519", keyId: deskId };
-    inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), deskPriv).toString("hex");
-    const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, deskId, JSON.stringify(inner));
-    fs.mkdirSync(path.join(share, "desks", deskId), { recursive: true });
-    fs.writeFileSync(path.join(share, "desks", deskId, "stats.estat"), jsonText(env));
-    const proj = JSON.parse(fs.readFileSync(projAt, "utf8"));
-    proj.folder = share;
-    fs.writeFileSync(projAt, JSON.stringify(proj, null, 2) + "\n");
-    /* rolling-30 of 30 September 2026 is this answer's declared period, so the span counts it. */
-    const spanNow = new Date(2026, 8, 30, 12, 0, 0);
-    api.statsFor = (d) => wire(S.statsFor(d, { key: keyAt, passphrase: PASS, now: spanNow }));
-    api.stats = (d) => api.statsFor(d);
-    P.S.stats = await api.statsFor(dir);
-    m = P.pathsModel(id.a);
-    const team = m.arrows.filter(a => a.team).map(a => back[a.to] + ":" + a.n).join(",");
-    const w = (f, t) => (m.arrows.find(a => a.from === id[f] && a.to === id[t]) || {}).w;
-    check(team === "h:40,y1:5" && m.arrows.filter(a => a.team && a.from === id.a).length === PM.team,
-      "pm3a the team's totals that are not links are dotted arrows, the " + PM.team + " most travelled from a card, read"
-      + " through statsFor from a desk's answer: " + team);
-    check(w("a", "h") === 6 && w("a", "b") === 3.8 && w("a", "c") === 2.5 && w("b", "e") === 2.2 && w("a", "d") === 2,
-      "pm3b an arrow is as thick as the team's total along it, the most travelled on the map at 6, and a link the team"
-      + " never took at 2: " + JSON.stringify([w("a", "h"), w("a", "b"), w("a", "c"), w("b", "e"), w("a", "d")]));
-    P.pm().root = id.a; P.pm().sel = { from: id.a, to: id.h }; P.pm().panel = true;
-    let panel = fold(P.pathsPanelHtml(m));
-    const teamPanel = /The team: 40 times, 67% of the copies after this reply\./.test(panel)
-      && /data-act="paths-adopt"/.test(panel) && /data-act="paths-dismiss"/.test(panel) && !/paths-unlink/.test(panel);
-    P.pm().sel = { from: id.a, to: id.b };
-    panel = fold(P.pathsPanelHtml(m));
-    check(teamPanel && /The team: 10 times, 17% of the copies after this reply\./.test(panel) && /data-act="paths-unlink"/.test(panel)
-          && !/paths-adopt/.test(panel),
-      "pm3c a chosen team arrow offers Link them and Dismiss with the team's share, a chosen link offers Take the link off");
-    P.paintPaths();
-    const withTeam = fold(home.node("#main").innerHTML);
-    check(/Thickness shows how often the team went this way, 2026-09-01 to 2026-09-30\./.test(withTeam)
-          && /the team&#39;s copies, not yet a link/.test(withTeam) && /40×/.test(withTeam),
-      "pm3d the map says what thickness means over the period the desks declared, and keys the dotted arrow");
-    const statsWas = P.S.stats;
-    P.S.stats = null;
-    const bare = P.pathsModel(id.a);
-    P.paintPaths();
-    const noTeam = fold(home.node("#main").innerHTML);
-    P.S.stats = statsWas;
-    check(bare.arrows.every(a => !a.team && a.w === 2) && !/Thickness/.test(noTeam) && !/not yet a link/.test(noTeam)
-          && /The first reply opens its panel\./.test(noTeam),
-      "pm3e CONTROL: with no statistics read the map is the catalog's links alone, all one weight, and says nothing about"
-      + " thickness");
-
-    /* ---- 4. THE ACTS ------------------------------------------------------------------------------- */
-
-    P.pm().root = id.a; P.pm().sel = { id: id.a }; P.S.q = "card z";
-    P.paintPaths();
-    const searched = home.node("#main").innerHTML;
-    P.S.q = "";
-    P.paintPaths();
-    check(/<tr data-act="paths-show" data-id="/.test(searched) && searched.indexOf(id.z) > 0 && P.pm().root === id.a
-          && /Paths from the reply: Karta A po polsku|Paths from the reply: Card A/.test(home.node("#main").innerHTML),
-      "pm2d words typed on a map search for another card's map, and the map comes back as it was when the box is emptied");
-    const el = (attrs) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null) });
-    P.S.section = "cards";
-    const door = /<button class="btn sm cn-door"([^>]*)>/.exec(P.nextHtml(P.cardById(id.c)));
-    check(door && /data-act="paths-show"/.test(door[1]) && /data-id="([^"]+)"/.exec(door[1])[1] === id.c
-          && !/disabled/.test(door[1]),
-      "pm4a the editor's door to the Paths map is open and names its card");
-    await P.ACTS["paths-show"](el({ "data-id": id.c }));
-    check(P.S.section === "paths" && P.pm().root === id.c && P.S.sel === id.c && P.pm().sel.id === id.c
-          && /Paths from the reply: Card C/.test(home.node("#main").innerHTML),
-      "pm4b pressed, it opens the map at that card with the card chosen");
-    P.ACTS["paths-link"](el({ "data-id": id.d }));
-    const linking = P.pm().link;
-    P.ACTS["paths-pick"](el({ "data-id": id.g }));
-    await P.flush();
-    check(linking === id.d && P.pm().link === null && ks(diskNext(id.d)) === "g" && ks(P.cardById(id.d).next.map(e => e.to)) === "g",
-      "pm4c a card's dot pressed and then another card links the first to the second, on the page and in the file");
-    const cannot = [P.pathsLink(id.d, id.d), P.pathsLink(id.d, id.g), P.pathsLink(id.d, id.r), P.pathsLink(id.d, "c-nowhere")];
-    await P.flush();
-    check(cannot.every(x => x === false) && ks(diskNext(id.d)) === "g",
-      "pm4d CONTROL: no link to the card itself, to one already linked, to a retired card or to one not here");
-    P.ACTS["paths-arrow"](el({ "data-from": id.c, "data-to": id.e }));
-    P.ACTS["paths-unlink"](el({ "data-from": id.c, "data-to": id.e }));
-    await P.flush();
-    check(ks(diskNext(id.c)) === "f" && P.pm().sel.id === id.c,
-      "pm4e a chosen arrow taken off leaves the card's other links as they were: " + ks(diskNext(id.c)));
-    P.ACTS["paths-adopt"](el({ "data-from": id.a, "data-to": id.h }));
-    await P.flush();
-    check(ks(diskNext(id.a)) === "b,c,d,h" && !P.pathsModel(id.a).arrows.some(a => a.team && a.to === id.h),
-      "pm4f a team arrow adopted is a link at the end of the card's list, and is no longer dotted: " + ks(diskNext(id.a)));
-    const draftSha = sha(draftAt);
-    await P.ACTS["paths-dismiss"](el({ "data-from": id.a, "data-to": id.y1 }));
-    const kept = JSON.parse(fs.readFileSync(projAt, "utf8")).notPaths;
-    const again = await api.statsFor(dir);
-    check(JSON.stringify(kept) === JSON.stringify([{ from: id.a, to: id.y1 }]) && sha(draftAt) === draftSha
-          && JSON.stringify(again.notPaths) === JSON.stringify(kept)
-          && P.pathsModel(id.a).arrows.filter(a => a.team).map(a => back[a.to]).join(",") === "y2",
-      "pm4g Dismiss is kept in project.json and the draft's bytes are untouched; the statistics answer carries it, and"
-      + " the next most travelled arrow takes its place: " + JSON.stringify(kept && kept.map(x => ks([x.from, x.to]))));
-    const noCard = await refusalOf(S.dismissPair(dir, id.a, "c-nowhere"));
-    check(noCard && /no reply "c-nowhere" in this catalog/.test(noCard.message)
-          && JSON.stringify(JSON.parse(fs.readFileSync(projAt, "utf8")).notPaths) === JSON.stringify(kept),
-      "pm4h CONTROL: a dismissal naming a card not here is refused with the catalog's own sentence, and nothing is kept");
-    m = P.pathsModel(id.a);
-    const walk = [["a", "ArrowRight"], ["a", "ArrowLeft"], ["b", "ArrowDown"], ["b", "ArrowUp"], ["e", "ArrowLeft"],
-      ["a", "Enter"]].map(([k, key]) => back[P.pathsWalk(m, id[k], key)] || "-").join(",");
-    check(walk === "d,-,c,-,c,-",
-      "pm4i the arrow keys move to the nearest card in the next column, the one below, the nearest in the column before;"
-      + " nothing past an edge: " + walk);
-    P.pm().root = id.a; P.pm().sel = { id: id.a };
-    const node = { getAttribute: (k) => (k === "data-id" ? id.a : null) };
-    node.closest = (s) => (s === ".pm-node" ? node : null);
-    const key = (target, k) => ({ target, key: k, altKey: false, ctrlKey: false, metaKey: false,
-      preventDefault() { this.prevented = true; } });
-    const moved = P.pathsKey(key(node, "ArrowRight"));
-    P.ACTS["paths-link"](el({ "data-id": id.b }));
-    const esc = key(node, "Escape");
-    const stopped = P.pathsKey(esc);
-    check(moved === "walk" && P.pm().sel.id === id.d && P.S.sel === id.d && stopped === "stop" && esc.prevented
-          && P.pm().link === null,
-      "pm4j a walk chooses the card it lands on, and Escape stops a link being made");
-    P.pm().root = id.a; P.pm().sel = { id: id.a }; P.S.sel = id.a;
-    P.paintPaths();
-    P.ACTS["next-remove"](el({ "data-i": String(P.cardById(id.a).next.map(e => e.to).indexOf(id.h)) }));
-    const canvas = home.node("#pmCanvas").outerHTML;
-    await P.flush();
-    check(ks(diskNext(id.a)) === "b,c,d"
-          && canvas.indexOf('data-from="' + id.a + '" data-to="' + id.h + '" data-team="1"') >= 0
-          && canvas.indexOf('data-from="' + id.a + '" data-to="' + id.b + '" data-team=""') >= 0,
-      "pm4l a link taken off in the panel's Next list is redrawn on the canvas at once, here as the team's dotted arrow"
-      + " it was before it was adopted");
-    P.ACTS["paths-edit"](el({ "data-id": id.f }));
-    check(P.S.section === "cards" && P.S.sel === id.f,
-      "pm4k Open in the editor goes to the cards with that card open");
-    /* THE PANEL'S NEXT LIST EDITS THE CARD IT SHOWS. The panel paints the editor's Next field for the map's chosen card,
-       and every act of that field finds its card through S.sel; two ways of changing the chosen card left S.sel behind
-       (the read of S3c). Each clause presses the panel's row-0 remove and reads both cards back from the disk. */
-    const panelNow = () => { const h = home.node("#main").innerHTML, at = h.indexOf('id="pmPanel"'); return at < 0 ? "" : h.slice(at); };
-    const shows = (c) => panelNow().indexOf('data-act="paths-edit" data-id="' + c + '"') >= 0;
-    const row0 = () => /data-act="next-remove" data-i="0"/.test(panelNow());
-    P.pathsLink(id.c, id.e);
-    await P.flush();
-    await P.ACTS["paths-show"](el({ "data-id": id.a }));
-    P.ACTS["paths-arrow"](el({ "data-from": id.c, "data-to": id.e }));
-    P.ACTS["paths-unlink"](el({ "data-from": id.c, "data-to": id.e }));
-    await P.flush();
-    const shown1 = shows(id.c) && row0();
-    const a1 = ks(diskNext(id.a));
-    P.ACTS["next-remove"](el({ "data-i": "0" }));
-    await P.flush();
-    const one = [a1, ks(diskNext(id.a)), ks(diskNext(id.c))];
-    const unlinked = shown1 && one[0] === "b,c,d" && one[1] === "b,c,d" && one[2] === "";
-    await P.ACTS["paths-show"](el({ "data-id": id.a }));
-    P.ACTS.section(el({ "data-v": "cards" }));
-    P.ACTS.pick(el({ "data-id": id.z }));
-    P.pm().panel = true;   /* the panel as asked for before the trip to Cards (Walk the map: it opens on demand) */
-    P.ACTS.section(el({ "data-v": "paths" }));
-    const shown2 = P.S.section === "paths" && shows(id.a) && row0();
-    const a2 = ks(diskNext(id.a));
-    P.ACTS["next-remove"](el({ "data-i": "0" }));
-    await P.flush();
-    const two = [a2, ks(diskNext(id.a)), ks(diskNext(id.z))];
-    const returned = shown2 && two[0] === "b,c,d" && two[1] === "c,d" && two[2] === "y1,y2,y3,y4,y5,y6,y7,y8,y9";
-    check(unlinked && returned,
-      "pm4m the panel's Next list edits the card it shows: after an arrow taken off, the row-0 remove takes F off C and"
-      + " leaves A whole (" + (unlinked ? "ok" : "FAIL") + " " + JSON.stringify(one) + "); after Cards, Z chosen and the"
-      + " rail back, it takes B off A and leaves Z whole (" + (returned ? "ok" : "FAIL") + " " + JSON.stringify(two) + ")");
-
-
-    /* ---- 6. WALK THE MAP (board 862) ------------------------------------------------------------------
-       A press on a next card walks on to it; the card left goes into the trail, whose crumbs and Backspace step back;
-       the first card's press opens and shuts its panel; Escape shuts it; a link being made still takes the press. Read
-       from the page's state and markup; a press is the act on a card's element, as the page's one handler hands it. */
-    const mainNow = () => fold(home.node("#main").innerHTML);
-    const trailNow = () => { const h = mainNow(), at = h.indexOf('id="pmTrail"'); return at < 0 ? "" : h.slice(at, h.indexOf("</nav>", at)); };
-    const panelShown = () => /id="pmPanel"(?! hidden)/.test(mainNow()) && !/id="pmPanel" hidden/.test(mainNow());
-    const nodeEl = (k) => { const n = { getAttribute: (a) => (a === "data-id" ? id[k] : null) }; n.closest = (s) => (s === ".pm-node" ? n : null); return n; };
-    await P.ACTS["paths-show"](el({ "data-id": id.a }));
-    const opened = [P.pm().root === id.a, P.pm().trail.length === 0, !panelShown()];
-    P.ACTS["paths-pick"](el({ "data-id": id.c }));
-    const w1 = [P.pm().root, P.pm().trail.slice(), P.S.sel, panelShown()];
-    const crumb = /<button class="cr" data-act="paths-back" data-i="0"[^>]*>Card A<\/button>/.test(trailNow())
-      && /<span class="cr here" aria-current="step">Card C<\/span>/.test(trailNow());
-    /* the panel opens on a card with nothing after it (paths-next-hop, pm8a): C has nothing after it, which pm4m proves,
-       so the expectation is fixed here rather than read back from the card; pm6b holds the shut panel on F, which has */
-    check(opened.every(Boolean) && w1[0] === id.c && ks(w1[1]) === "a" && w1[2] === id.c && w1[3] === true && crumb
-          && /Paths from the reply: Card C/.test(mainNow()),
-      "pm6a a map opens with no trail and its panel shut; a press on a next card walks on to it, the card left becomes a"
-      + " crumb that steps back, and the panel stays shut unless the card has nothing after it (pm8a): " + JSON.stringify([opened, ks([w1[0]]), ks(w1[1])]));
-    P.ACTS["paths-pick"](el({ "data-id": id.f }));
-    const w2 = ks(P.pm().trail) + ">" + ks([P.pm().root]), fShut = !panelShown();
-    const kd = (target, k) => ({ target, key: k, altKey: false, ctrlKey: false, metaKey: false, preventDefault() { this.prevented = true; } });
-    const field = { tagName: "INPUT", closest: () => null };
-    const typed = P.pathsKey(kd(field, "Backspace"));
-    const typedStill = ks(P.pm().trail) + ">" + ks([P.pm().root]);
-    const placesWere = P.S.places;
-    P.S.places = { list: [] };
-    const under = P.pathsKey(kd(nodeEl("f"), "Backspace"));
-    const underStill = ks(P.pm().trail) + ">" + ks([P.pm().root]);
-    P.S.places = placesWere;
-    const bs = kd(nodeEl("f"), "Backspace");
-    const stepped = P.pathsKey(bs);
-    const afterBs = ks(P.pm().trail) + ">" + ks([P.pm().root]);
-    check(w2 === "a,c>f" && fShut && typed === "" && typedStill === "a,c>f" && under === "" && underStill === "a,c>f" && stepped === "back"
-          && bs.prevented && afterBs === "a>c",
-      "pm6b a walk on to F, which has cards after it, leaves the panel shut though C's was open; Backspace steps back one"
-      + " crumb; CONTROL: in a field it is the field's, and under the places overlay the places', and the walk stays where it"
-      + " was: " + JSON.stringify([w2, fShut, typed, typedStill, under, underStill, stepped, afterBs]));
-    P.ACTS["paths-pick"](el({ "data-id": id.f }));
-    P.ACTS["paths-back"](el({ "data-i": "0" }));
-    check(P.pm().root === id.a && P.pm().trail.length === 0 && P.S.sel === id.a && /Paths from the reply: Card A/.test(mainNow()),
-      "pm6c a crumb pressed goes back to its card, and the crumbs after it come off the trail");
-    P.ACTS["paths-pick"](el({ "data-id": id.a }));
-    const rootOpen = panelShown() && /data-act="paths-edit" data-id="/.test(mainNow());
-    P.ACTS["paths-pick"](el({ "data-id": id.a }));
-    const rootShut = !panelShown();
-    P.ACTS["paths-pick"](el({ "data-id": id.a }));
-    const esc2 = kd(nodeEl("a"), "Escape");
-    const shut = P.pathsKey(esc2);
-    const escShut = shut === "shut" && esc2.prevented && !panelShown() && P.pm().root === id.a;
-    P.ACTS["paths-arrow"](el({ "data-from": id.a, "data-to": id.c }));
-    const arrowOpen = panelShown() && /data-act="paths-unlink"/.test(mainNow());
-    check(rootOpen && rootShut && escShut && arrowOpen,
-      "pm6d the first card's press opens its panel and a second press shuts it, Escape shuts it, an arrow's press opens"
-      + " it on that arrow: " + JSON.stringify([rootOpen, rootShut, escShut, arrowOpen]));
-    const plus = el({ "data-id": id.f });
-    plus.closest = (s) => (s === "#pmCanvas" ? {} : null);
-    P.ACTS["paths-pick"](el({ "data-id": id.c }));
-    P.ACTS["paths-show"](plus);
-    const byPlus = ks(P.pm().trail) + ">" + ks([P.pm().root]);
-    P.ACTS["paths-index"]();
-    await P.ACTS["paths-show"](el({ "data-id": id.c }));
-    const byRow = ks(P.pm().trail) + ">" + ks([P.pm().root]);
-    check(byPlus === "a,c>f" && byRow === ">c",
-      "pm6e a card's + on the map walks on to it like a press; a row of the index opens a fresh map with no trail: "
-      + JSON.stringify([byPlus, byRow]));
-    P.ACTS["paths-link"](el({ "data-id": id.c }));
-    P.ACTS["paths-pick"](el({ "data-id": id.d }));
-    await P.flush();
-    check(P.pm().root === id.c && P.pm().trail.length === 0 && ks(diskNext(id.c)).split(",").indexOf("d") >= 0
-          && P.pm().sel.from === id.c && P.pm().sel.to === id.d && panelShown(),
-      "pm6f CONTROL: while a link is being made a press on a card links to it and does not walk, and the panel opens on"
-      + " the new link: " + ks(diskNext(id.c)));
-
-    const lone6 = P.pathsModel(id.s), withNext = P.pathsModel(id.a);
-    const tile6 = fold(P.pathsCanvasHtml(lone6));
-    check(lone6.end && lone6.end.x === PM.pad + PM.w + PM.gx && lone6.end.y === lone6.nodes[id.s].y
-          && lone6.width === lone6.end.x + PM.w + PM.pad
-          && /<button class="pm-end" data-act="paths-add-next" data-id="[^"]+"[^>]*>[^]*?Add the next reply<\/button>/.test(tile6)
-          && !withNext.end && !/class="pm-end"/.test(fold(P.pathsCanvasHtml(withNext))),
-      "pm6g a card with nothing after it has the tile beside it, the press that adds its next card (paths-next-hop), in the column its"
-      + " next cards would take; CONTROL: a card with next cards has none");
-
-    /* ---- 7. A NEW PATH, FROM A PROJECT WITH NONE ------------------------------------------------------------------
-       it must be possible to create different card paths from
-       within the Paths screen in Studio, even if no paths were set initially. A second project of four cards and no link is
-       opened on the page; every link is read back from its draft on disk. */
-    {
-      const made2 = await S.newProject(root, "No paths", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
-      const dir2 = made2.dir;
-      const shelf2 = ((await S.addTag(dir2, "shelf", { en: "General", pl: "Ogolne" })).tag).id;
-      const n2 = {};
-      for (const k of ["k", "l", "m", "n"]) n2[k] = (await S.addCard(dir2, shelf2, "Fresh " + k.toUpperCase(), PLAIN)).card.id;
-      const disk2 = (k) => ((JSON.parse(fs.readFileSync(path.join(dir2, DRAFT_FILE), "utf8")).cards.find(c => c.id === n2[k]) || {}).next || [])
-        .map(e => e.to).join(",");
-      const offeredNow = () => [...fold(home.node("#main").innerHTML).matchAll(/data-act="paths-new-start" data-id="([^"]+)"/g)].map(x => x[1]).join(",");
-      const keep = { open: P.S.open, section: P.S.section, sel: P.S.sel, paths: P.S.paths, q: P.S.q, nextPick: P.S.nextPick };
-      Object.assign(P.S, { open: await wire(S.openProject(dir2)), section: "paths", paths: null, q: "", nextPick: null });
-      P.paint();
-      const noPaths = fold(home.node("#main").innerHTML);
-      check(P.pathsStarts().length === 0 && /<h1>Next replies<\/h1><button class="btn sm" data-act="paths-new">[^]*?New path<\/button>/.test(noPaths)
-            && /Paths appear here once a reply leads to another\./.test(noPaths),
-        "pm7a a project with no path shows New path beside the screen's title, above the line saying where paths appear");
-      await P.ACTS["paths-new"]();
-      /* THE SECOND CARD OFFERED IS PRESSED each time (the test architect's read), so the map that opens is
-         shown to be the pressed card's and not the first row's. */
-      const offered = offeredNow(), pressed = offered.split(",")[1];
-      await P.ACTS["paths-new-start"](el({ "data-id": pressed }));
-      const opened = P.S.section === "paths" && P.pm().root === n2.l && P.pm().panel === true && !!P.S.nextPick
-        && P.S.nextPick.id === n2.l && /id="nextFind"/.test(fold(home.node("#main").innerHTML)) && !P.S.pathsNew;
-      await P.ACTS["next-add"](el({ "data-id": n2.k }));
-      await P.flush();
-      check(offered === [n2.k, n2.l, n2.m, n2.n].join(",") && pressed === n2.l && opened && disk2("l") === n2.k && disk2("k") === "",
-        "pm7b New path offers the cards, and the one chosen opens its map with the panel open and the Next field's finder"
-        + " ready; the card chosen there is written to the draft as the path's first link: "
-        + JSON.stringify({ offered: offered.split(",").length, opened, link: disk2("l") === n2.k }));
-      P.ACTS["paths-index"]();
-      await P.ACTS["paths-new"]();
-      const offered2 = offeredNow(), pressed2 = offered2.split(",")[1];
-      await P.ACTS["paths-new-start"](el({ "data-id": pressed2 }));
-      await P.ACTS["next-add"](el({ "data-id": n2.m }));
-      await P.flush();
-      P.ACTS["paths-index"]();
-      const starts2 = P.pathsStarts().map(c => c.id).join(",");
-      check(offered2 === [n2.m, n2.n, n2.k, n2.l].join(",") && pressed2 === n2.n && starts2 === [n2.l, n2.n].join(",")
-            && disk2("n") === n2.m && disk2("m") === ""
-            && /data-act="paths-new"/.test(fold(home.node("#main").innerHTML)),
-        "pm7c a second, different path is made the same way, and the index lists both and keeps New path; with nothing"
-        + " typed the finder offers the cards on no path first: " + JSON.stringify({ starts: starts2.split(",").length }));
-      Object.assign(P.S, keep);
-    }
-
-    /* ---- 8. THE NEXT HOP (paths-next-hop) -------------------------------------------------------------------------------
-       A third project: U links to V, and W and X link to nothing. Every link is read back from its draft on disk. */
-    {
-      const made3 = await S.newProject(root, "Hops", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
-      const dir3 = made3.dir;
-      const shelf3 = ((await S.addTag(dir3, "shelf", { en: "General", pl: "Ogolne" })).tag).id;
-      const n3 = {};
-      for (const k of ["u", "v", "w", "x"]) n3[k] = (await S.addCard(dir3, shelf3, "Hop " + k.toUpperCase(), PLAIN)).card.id;
-      await S.saveCard(dir3, n3.u, { next: [n3.v] });
-      const disk3 = (k) => ((JSON.parse(fs.readFileSync(path.join(dir3, DRAFT_FILE), "utf8")).cards.find(c => c.id === n3[k]) || {}).next || [])
-        .map(e => e.to).join(",");
-      const keep = { open: P.S.open, section: P.S.section, sel: P.S.sel, paths: P.S.paths, q: P.S.q, nextPick: P.S.nextPick };
-      Object.assign(P.S, { open: await wire(S.openProject(dir3)), section: "cards", paths: null, q: "", nextPick: null });
-      await P.ACTS["paths-show"](el({ "data-id": n3.u }));
-      P.ACTS["paths-pick"](el({ "data-id": n3.v }));
-      check(P.pm().root === n3.v && P.pm().panel === true && !!P.S.nextPick && P.S.nextPick.id === n3.v
-            && /id="nextFind"/.test(fold(home.node("#main").innerHTML)) && /Shift\+Enter adds the reply and carries the path on from it\./.test(fold(home.node("#main").innerHTML)),
-        "pm8a walking on to a card with nothing after it opens its panel with the Next field's finder ready, which says Shift+Enter adds the card and carries the path on");
-      P.S.nextPick = null; P.pm().panel = false; P.paintPaths();
-      const tileV = fold(P.pathsCanvasHtml(P.pathsModel(n3.v)));
-      P.ACTS["paths-add-next"](el({ "data-id": n3.v }));
-      check(/<button class="pm-end" data-act="paths-add-next" data-id="/.test(tileV) && !!P.S.nextPick && P.S.nextPick.id === n3.v
-            && P.pm().panel === true,
-        "pm8b the end tile beside a card with nothing after it is a press that opens that card's finder");
-      const offeredV = P.__get("nextFound")(P.cardById(n3.v), "").map(c => c.id);
-      P.S.nextPick.at = 1;
-      const said = P.__get("nextKey")({ target: { id: "nextFind", closest: () => null }, key: "Enter", shiftKey: true, preventDefault() {} });
-      await P.flush();
-      check(offeredV[1] === n3.w && said === "walk-on" && disk3("v") === n3.w && P.pm().root === n3.w
-            && P.pm().trail.slice(-1)[0] === n3.v && P.S.nextPick && P.S.nextPick.id === n3.w,
-        "pm8c Shift+Enter in the finder adds the card it stands on and walks on to it, whose own finder then opens: "
-        + JSON.stringify({ said, link: disk3("v") === n3.w, root: P.pm().root === n3.w }));
-      P.ACTS["paths-back"](el({ "data-i": "0" }));
-      const hadNew = /data-act="paths-new"/.test(fold(home.node("#main").innerHTML));
-      await P.ACTS["paths-new"]();
-      check(hadNew && P.pm().root === null && !!P.S.pathsNew && /id="pathsNewFind"/.test(fold(home.node("#main").innerHTML)),
-        "pm8f New path stands on the map's head too, and opens the index with its finder");
-      Object.assign(P.S, keep);
-    }
-
-    /* ---- 5. WIRING AND WORDS ------------------------------------------------------------------------ */
-
-    const main = read("shell", "main.js"), preload = read("shell", "preload.js"), app = uiCode(ROOT, { except: [UI_TABLE] }), lang = read("ui", "lang.js");
-    const handler = /answer\("studio:pair-not-path"[^]*?thread\.call\("dismissPair"[,)]/.test(main);
-    const offered = /dismissPair:\s*\([^)]*\)\s*=>\s*ipcRenderer\.invoke\("studio:pair-not-path"/.test(preload);
-    check(typeof S.dismissPair === "function" && handler && offered && app.indexOf("API.dismissPair(") >= 0
-          && main.split('answer("studio:pair-not-path"').length === 2,
-      "pm5a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Next replies", "Paths from the reply: {TITLE}", "the team's copies, not yet a link",
-      "Drag from a reply's dot onto another reply to link them.", "onto a reply to link", "Arrow", "The team also copied",
-      "link in the catalog", "Link them", "The team: {TIMES}, {P}% of the copies after this reply.",
-      "Path so far", "Press a reply or Enter to continue, or Backspace to go back.", "The first reply opens its panel.",
-      "Linked in the draft; the desks have it from the next revision.",
-      "Thickness shows how often the team went this way.",
-      "Thickness shows how often the team went this way, {FROM} to {TO}.", "Click the reply it should lead to. Esc cancels.",
-      "Link this reply to another", "Show the paths from this reply", "Take the link off", "Open in the editor", "Starts at",
-      "Leads to", "Paths appear here once a reply leads to another.", "{N} more reply", "{N} more replies", "New path",
-      "Find the reply the path starts from", "Add the next reply", "Shift+Enter adds the reply and carries the path on from it."];
-    const missing = WORDS.filter(x => lang.indexOf(JSON.stringify(x) + ":") < 0 || app.indexOf(JSON.stringify(x)) < 0);
-    check(missing.length === 0 && /\n {4}paths: \[\],/.test(lang) && /function paintPaths\(\) \{\n {4}onScreen\("paths"\);/.test(app)
-          && lang.indexOf('"The Paths map is still being built."') < 0,
-      "pm5b every word the map paints is asked for by the page and has its Polish, the map is a screen of its own that"
-      + " can turn Polish, and the held door's reason is gone: " + JSON.stringify(missing));
-    const pl = loadPage({ api, uiLang: "pl" });
-    /* set and not the stand-in's force, which skips the per-screen readiness this leg is about */
-    pl.sandbox.STUDIO_T.set("pl");
-    Object.assign(pl.page.S, { open: P.S.open, screen: "project", section: "paths", lang: "en", sel: id.a, uiLang: "pl",
-      stats: P.S.stats });
-    pl.page.pm().root = id.a; pl.page.pm().sel = { id: id.a }; pl.page.pm().panel = true; pl.page.pm().trail = [id.f];
-    pl.page.paintPaths();
-    const plMain = fold(pl.node("#main").innerHTML);
-    check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Kolejne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
-          && /Przebyta droga/.test(plMain) && /<kbd>Backspace<\/kbd> cofa o krok/.test(plMain)
-          && !/Paths from|Next cards|The team also|Drag from|Path so far|walk on/.test(plMain),
-      "pm5c the map and its panel turn Polish whole with the screen");
-
-    /* THE MAP WRITES AT ONCE, AS THE PAGE'S OTHER WRITERS DO, while a window holds the card: its panel's Next list writes the saved
-       reply, and the card's open window takes the new list into what it holds, its own typing still held and not written. */
-    P.ACTS.section(el({ "data-v": "cards" }));
-    P.ACTS.pick(el({ "data-id": id.a }));
-    const titleWas = (onDisk(id.a).title || {}).en, hc = P.__get("ceHeld")(id.a);
-    /* a key in the window's title, as its input handler writes the window's copy and queues it */
-    if (hc) hc.title = Object.assign({}, hc.title, { en: "Typed in the window" });
-    P.__get("queueSave")(id.a, { title: { en: "Typed in the window" } });
-    P.pm().panel = true;
-    await P.ACTS["paths-show"](el({ "data-id": id.a }));
-    P.ACTS.section(el({ "data-v": "paths" }));
-    const a3 = ks(diskNext(id.a));
-    P.ACTS["next-remove"](el({ "data-i": "0" }));
-    await P.flush();
-    const held = P.__get("ceHeld")(id.a);
-    const three = { was: a3, disk: ks(diskNext(id.a)), held: held ? ks((held.next || []).map((e) => e.to)) : null,
-      typed: held && held.title ? held.title.en : null, title: (onDisk(id.a).title || {}).en };
-    check(!!three.was && three.disk === three.was.split(",").slice(1).join(",") && three.held === three.disk && three.typed === "Typed in the window" && three.title === titleWas,
-      "pm4n the map's Next list writes the saved reply at once while its window holds other typing, and the window takes the new list in,"
-      + " its typing still held: " + JSON.stringify(three));
-
-    /* INSIDE THE WINDOW the same Next list is the window's: a remove there is held until the window's Save, which writes it. */
-    P.pathsLink(id.a, id.e);
-    await P.flush();
-    const inWin = (attrs) => Object.assign(el(attrs), { closest: (sel) => {
-      const w = P.__get("edsHere")().win, k = Object.keys(w).find((v) => w[v].id === id.a);
-      return sel === ".edw" && k ? { getAttribute: (a) => (a === "data-wk" ? k : null) } : null; } });
-    const a4 = ks(diskNext(id.a));
-    P.ACTS["next-remove"](inWin({ "data-i": String(diskNext(id.a).length - 1) }));
-    await P.flush();
-    const heldNow = P.__get("ceHeld")(id.a), held4 = { disk: ks(diskNext(id.a)), held: heldNow ? ks((heldNow.next || []).map((e) => e.to)) : null };
-    await P.ACTS["ce-save"](inWin({}));
-    await P.flush();
-    const four = { was: a4, held4, saved: ks(diskNext(id.a)), title: (onDisk(id.a).title || {}).en };
-    check(/e$/.test(four.was) && four.held4.disk === four.was && four.held4.held === four.was.split(",").slice(0, -1).join(",")
-          && four.saved === four.held4.held && four.title === "Typed in the window",
-      "pm4o inside the reply's window its Next list is held until the window's Save, which writes it with the window's typing: " + JSON.stringify(four));
-  } catch (e) {
-    check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));
-  }
-
-  if (!argv.includes("--keep")) dropScratch(SCRATCH, "paths-map");
-  /* the map's write on Paths, made the window's in a scratch copy, turns pm4n red */
-  copyPlants({ root: ROOT, self: fileURLToPath(import.meta.url), label: "paths-map", onlyVar: "PATHS_MAP_ONLY", check,
-    skip: (line) => { asserted++; process.stdout.write("  skip " + line + "\n"); },
-    plants: [{ mark: "es-next-page", leg: "pm4n", rel: "ui/app.js", line: "    queueSave(c.id, { next: ids.slice() });" }] });
-  const ok = failed === 0 && asserted === EXPECTED;
-  console.log("RESULT: " + (ok ? "ok" : "FAIL") + " checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);
-  process.exit(ok ? 0 : 1);
+const held = (f) => Object.keys(f).length > 0 && Object.values(f).every((v) => v === true);
+const wrong = (f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== true));
+async function leg(id, line, fn) {
+  if (ONLY && ONLY !== id) return;
+  const f = {};
+  try { await fn(f); } catch (e) { f.threw = String((e && e.stack) || e).slice(0, 900); }
+  check(id, held(f), line, wrong(f));
 }
 
-main(process.argv.slice(2)).catch((e) => { console.error(e && e.stack || e); process.exit(2); });
+/* ---- the catalog ------------------------------------------------------------------------------------------------------------------ */
+clearScratch(SCRATCH);
+const S = await import("../src/studio.mjs");
+const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
+  .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
+let made = 0;
+/** A catalog of its own: replies named by letter, `links` between them, in one category and one other. */
+async function catalog(names, links) {
+  const root = path.join(SCRATCH, "p" + (++made));
+  const dir = (await S.newProject(root, "Harbour", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
+  const shelf = (await S.addTag(dir, "shelf", { en: "Deliveries", pl: "Dostawy" })).tag.id, other = (await S.addTag(dir, "shelf", { en: "Payments", pl: "Platnosci" })).tag.id;
+  const id = {}, name = {};
+  for (const k of names) { id[k] = (await S.addCard(dir, names.indexOf(k) % 3 === 2 ? other : shelf, "Reply " + k.toUpperCase(), "The words of " + k + ", as they are sent.")).card.id; name[id[k]] = k; }
+  for (const k of Object.keys(links || {})) await S.saveCard(dir, id[k], { next: links[k].split("").map((x) => id[x]) });
+  const file = path.join(dir, "draft.json"), C = { root, dir, file, id, name };
+  C.bytes = () => fs.readFileSync(file);
+  C.doc = () => JSON.parse(fs.readFileSync(file, "utf8"));
+  C.list = (k) => (C.doc().cards.find((c) => c.id === id[k]) || {}).next || [];
+  C.next = (k) => C.list(k).map((e) => name[e.to] || e.to).join("");
+  C.all = () => names.map((k) => k + ":" + C.next(k)).join(" ");
+  /** What the page sends: each list as the draft has it now and as it is to stand. */
+  C.ask = (to) => Object.keys(to).map((k) => ({ id: id[k], was: C.list(k), next: to[k].split("").map((x) => C.list(k).find((e) => e.to === id[x]) || { to: id[x] }) }));
+  C.write = (change) => { const d = C.doc(); change(d); fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n"); };
+  C.lines = async () => (await S.changesSince(dir)).list;
+  return C;
+}
+const same = (a, b) => Buffer.compare(a, b) === 0;
+
+await leg("nr1", "an act over several replies is written whole or not at all", async (f) => {
+  const C = await catalog(["a", "b", "c", "d", "e"], { a: "bc", b: "d", c: "e" });
+  /* a key a later engine adds, and a link whose reply is gone */
+  C.write((d) => { const a = d.cards.find((c) => c.id === C.id.a); a.next[0].later = 7; a.next.push({ to: "r-gone" }); });
+  const move = (o) => { const l = C.ask({ b: "", c: "ed" }); l.push({ id: C.id.a, was: C.list("a"), next: [C.list("a")[1], C.list("a")[0], C.list("a")[2]] }); return Object.assign(l, o); };
+  const was = C.bytes(), lines = (await C.lines()).length;
+  /* the last of the three was read before somebody else changed it */
+  const stale = move(); stale[2].was = stale[2].was.slice(0, 2);
+  const r1 = await wire(S.saveLinks(C.dir, stale));
+  f.staleRefused = r1.refused === "changed" && !!r1.draft && Array.isArray(r1.draft.cards) || r1;
+  f.staleBytes = same(was, C.bytes());
+  const r2 = await wire(S.saveLinks(C.dir, move().concat([{ id: "r-none", was: [], next: [{ to: C.id.a }] }])));
+  f.goneRefused = r2.refused === "changed" || r2;
+  const r3 = await wire(S.saveLinks(C.dir, C.ask({ b: "" }).concat([{ id: C.id.d, was: [], next: [{ to: "r-never" }] }])));
+  f.newGoneRefused = r3.refused === "changed" || r3;
+  f.goneBytes = same(was, C.bytes());
+  /* the disk fails while the draft is being put in place */
+  const real = fs.renameSync, swap = (from, to) => { if (path.basename(String(to)) === "draft.json") throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" }); return real(from, to); };
+  fs.renameSync = swap;
+  let r4 = null;
+  try { r4 = await wire(S.saveLinks(C.dir, move())); } finally { fs.renameSync = real; }
+  f.failSaid = !!r4.error || r4;
+  f.failBytes = same(was, C.bytes());
+  f.failLines = (await C.lines()).length === lines || await C.lines();
+  const r5 = await wire(S.saveLinks(C.dir, move()));
+  f.landed = !r5.error && !r5.refused && r5.cards.length === 3 || r5;
+  f.lists = C.all() === "a:cbr-gone b: c:ed d: e:" || C.all();
+  f.whole = JSON.stringify(C.list("a")) === JSON.stringify([{ to: C.id.c }, { to: C.id.b, later: 7 }, { to: "r-gone" }]) || C.list("a");
+  const now = await C.lines();
+  f.oneLine = now.length === lines + 1 && now[0].did.kind === "links" && now[0].cards.length === 3 || now.slice(0, 2);
+  /* an ordinary save of the reply neither loses the link that has no reply nor is stopped by it */
+  const r6 = await wire(S.saveCard(C.dir, C.id.a, { next: [C.id.b, "r-gone", C.id.c] }));
+  f.savedBeside = !r6.error && C.next("a") === "br-gonec" || [r6.error, C.next("a")];
+});
+
+await leg("nr2", "the Undo gives back the very links and leaves no line, and is refused whole over a later change", async (f) => {
+  const C = await catalog(["a", "b", "c", "d"], { a: "bcd", b: "d" });
+  const hash = C.doc().hash, was = C.all(), lines = (await C.lines()).length, ask = C.ask({ a: "db", b: "cd" });
+  await S.saveLinks(C.dir, ask);
+  f.done = C.all() === "a:db b:cd c: d:" || C.all();
+  const undo = ask.map((x) => ({ id: x.id, was: x.next, next: x.was }));
+  const r = await wire(S.saveLinks(C.dir, undo));
+  f.back = !r.error && !r.refused && C.all() === was && C.doc().hash === hash || [r.error, r.refused, C.all()];
+  f.noLine = (await C.lines()).length === lines && r.changes === lines || [r.changes, (await C.lines()).length, lines];
+  await S.saveLinks(C.dir, ask);
+  await S.saveCard(C.dir, C.id.b, { next: [C.id.d] });
+  const then = C.bytes(), r2 = await wire(S.saveLinks(C.dir, undo));
+  f.later = r2.refused === "changed" && same(then, C.bytes()) || [r2.error, r2.refused, C.all()];
+  /* a link that had no reply comes back where the act took it off, and one whose reply went since does not */
+  C.write((d) => { d.cards.find((c) => c.id === C.id.c).next = [{ to: "r-gone" }]; });
+  await S.saveLinks(C.dir, [{ id: C.id.c, was: [{ to: "r-gone" }], next: [] }]);
+  const r3 = await wire(S.saveLinks(C.dir, [{ id: C.id.c, was: [], next: [{ to: "r-gone" }] }]));
+  const r4 = await wire(S.saveLinks(C.dir, [{ id: C.id.c, was: [], next: [{ to: "r-gone" }], gone: ["r-gone"] }]));
+  f.dangling = r3.refused === "changed" && !r4.refused && !r4.error && C.next("c") === "r-gone" || [r3, r4.refused, r4.error];
+  await S.dismissPair(C.dir, C.id.a, C.id.b); await S.dismissPair(C.dir, C.id.a, C.id.c);
+  const r5 = await wire(S.returnPair(C.dir, C.id.a, C.id.b));
+  f.suggested = !r5.error && JSON.stringify(r5.notPaths) === JSON.stringify([{ from: C.id.a, to: C.id.c }]) || r5;
+});
+
+/* ---- the page, in Chrome, over the program's own verbs ---------------------------------------------------------------------------- */
+const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
+if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".svg": "image/svg+xml",
+  ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+const server = http.createServer((req, res) => {
+  const file = path.resolve(ROOT, decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, ""));
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end(); return; }
+  res.setHeader("content-type", TYPES[path.extname(file)] || "application/octet-stream");
+  res.end(fs.readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-first-run"] });
+
+/** The page over a catalog, on the diagram: `sent` is every write it asked for, `fail` the answer the next saveLinks gets instead. */
+async function open(C, pairs) {
+  const page = await browser.newPage(), ON = { dir: C.dir, name: "Harbour" };
+  page.errs = []; page.sent = []; page.fail = null;
+  page.on("pageerror", (e) => page.errs.push(e.message));
+  const H = {
+    prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }), projects: async () => ({ root: C.root, made: true, projects: [ON] }),
+    open: async (d) => { const o = await wire(S.openProject(d)); return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] }); },
+    tabs: async () => [], host: async () => ({ version: "0.1.0", theme: "light", lang: "en", prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
+      langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON], on: C.dir } }),
+    licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }), teams: async () => ({ ok: true, teams: [] }),
+    proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}), tour: async () => ({ offered: true, taken: true }), seatNames: async () => [],
+    lintProject: async () => [], shortcuts: async () => ({}),
+    stats: async () => ({ error: null, notPaths: [], views: { team: { pairs: (pairs || []).map(([a, b, n]) => ({ from: C.id[a], to: C.id[b], n })), uses: 0 } } }),
+  };
+  ["archiveStory", "changesSince", "changedSince", "cardHistory", "saveCard", "saveLinks", "dismissPair", "returnPair", "undoBulk", "undoChange"].forEach((k) => {
+    H[k] = async (...a) => { page.sent.push(k); if (k === "saveLinks" && page.fail) { const r = page.fail; page.fail = null; return r; } return wire(S[k](...a)); };
+  });
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+  await page.exposeFunction("__studio", async (k, args) => (H[k] ? H[k](...(args || [])).catch((e) => ({ error: String((e && e.message) || e) })) : { ok: true }));
+  await page.evaluateOnNewDocument(() => {
+    window.STUDIO = new Proxy({}, { get(_t, k) {
+      if (typeof k !== "string") return undefined;
+      if (/^on[A-Z]/.test(k)) return () => {};
+      return (...a) => window.__studio(k, JSON.parse(JSON.stringify(a.map((x) => (x === undefined ? null : x)))));
+    } });
+  });
+  await page.goto("http://127.0.0.1:" + server.address().port + "/ui/index.html", { waitUntil: "load" });
+  await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch") && !document.body.classList.contains("e-launch-out"), { timeout: 20000 }).catch(() => {});
+  await sleep(300);
+  page.rest = () => sleep(450);
+  page.go = async (v) => { await page.evaluate((v) => document.querySelector('#rail [data-act="section"][data-v="' + v + '"]').click(), v); await sleep(700); };
+  /** The ground as it is drawn: each reply with the one it stands after, its place, and the view. */
+  page.map = () => page.evaluate((name) => ({ view: document.querySelector("#nrWorld").style.transform, hand: name[(document.querySelector("#nrWorld .hand") || { dataset: {} }).dataset.id] || "",
+    at: [...document.querySelectorAll("#nrWorld .nrn[data-id]")].map((e) => (name[e.dataset.id] || e.dataset.id) + e.style.transform.replace("translate", "")).join(" "), lines: document.querySelectorAll("#nrLines .nrl").length }), C.name);
+  page.said = () => page.evaluate(() => { const u = document.querySelector("#undo"), t = (e) => (e ? e.textContent.replace(/\s+/g, " ").trim() : ""); return { undo: u && !u.hidden ? t(u.querySelector("span")) : "", err: t(document.querySelector(".nr-err")) }; });
+  page.box = async (k, more) => {
+    const r = await page.evaluate((id, more) => { const e = document.querySelector('#nrWorld .nrn[data-id="' + id + '"]' + (more || "")); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }, C.id[k] || k, more || "");
+    if (!r) throw new Error("no " + k + (more || "") + " on the ground");
+    return r;
+  };
+  page.press = async (k, more, o) => { const b = await page.box(k, more); await page.mouse.click(b[0] + b[2] / 2, b[1] + b[3] / 2, o || {}); await page.rest(); };
+  page.carry = async (k, x, y, hold) => { const b = await page.box(k); await page.mouse.move(b[0] + 60, b[1] + 44); await page.mouse.down(); await page.mouse.move(b[0] + 80, b[1] + 50, { steps: 3 }); await page.mouse.move(x, y, { steps: 6 }); await sleep(120);
+    const tag = await page.evaluate(() => { const t = document.querySelector(".nrg-t"); return t && !t.hidden ? t.textContent.replace(/\s+/g, " ") : ""; }); if (!hold) { await page.mouse.up(); await page.rest(); } return tag; };
+  page.keys = async (...ks) => { for (const k of ks) { const p = k.split("+"); for (const m of p.slice(0, -1)) await page.keyboard.down(m); await page.keyboard.press(p[p.length - 1]); for (const m of p.slice(0, -1).reverse()) await page.keyboard.up(m); await page.rest(); } };
+  await page.go("paths");
+  return page;
+}
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b) || { is: a, was: b };
+
+await leg("nr3", "a loop, a shared end, a retired reply, one of a removed category, one that is gone and one that leads to itself are drawn, and no act beside them drops one", async (f) => {
+  const C = await catalog(["a", "b", "c", "d", "e", "f", "g"], { a: "bc", b: "da", c: "de", e: "f" });
+  C.write((d) => { const a = (k) => d.cards.find((c) => c.id === C.id[k]); a("e").retired = true; a("d").shelf = "removed"; a("a").next.push({ to: "r-gone", later: 1 }); a("f").next = [{ to: C.id.f }]; });
+  const was = C.all(), p = await open(C), m = await p.map();
+  f.drawn = ["a", "b", "c", "d", "e", "f", "r-gone"].every((k) => m.at.indexOf(k + "(") >= 0) && m.lines === 9 || m;
+  f.quiet = await p.evaluate((id) => /Retired, so agents/.test(document.querySelector('.nrn[data-id="' + id + '"]').textContent) && /A deleted reply/.test(document.querySelector('.nrn[data-id="r-gone"]').textContent), C.id.e);
+  /* carried past everything and let go where it came from, then given up with Escape: nothing is written */
+  const v = (await p.map()).view, d = await p.box("d"), e = await p.box("e");
+  await p.carry("d", e[0] + 100, e[1] + 40, true); await p.mouse.move(d[0] + 62, d[1] + 46, { steps: 4 }); await p.mouse.up(); await p.rest();
+  await p.carry("d", e[0] + 100, e[1] + 40, true); await p.keys("Escape"); await p.mouse.up(); await p.rest();
+  f.past = p.sent.indexOf("saveLinks") < 0 && C.all() === was && (await p.map()).view === v || [p.sent, C.all(), was, v, (await p.map()).view];
+  /* c is put first after a: b, the reply that is gone and every other list stay */
+  const b = await p.box("b"); f.tag = eq(await p.carry("c", b[0] + 100, b[1] - 8), "Place 1 of 3 after “Reply A”");
+  f.kept = eq(C.all(), was.replace("a:bcr-gone", "a:cbr-gone")); f.key = C.list("a")[2].later === 1;
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
+
+await leg("nr4", "a refused act leaves the diagram, its places and the view as they were before the press, and says so", async (f) => {
+  const C = await catalog(["a", "b", "c", "d", "e"], { a: "bc", d: "e" }), p = await open(C), m = await p.map(), was = C.bytes();
+  /* the write fails: e, carried between a and b, goes back */
+  const line = await p.evaluate(() => { const r = document.querySelectorAll("#nrLines .nrl .mid")[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  p.fail = { error: "the disk is full" };
+  f.between = eq(await p.carry("e", line[0], line[1]), "Between “Reply A” and “Reply B”");
+  await p.rest();
+  f.failed = eq(await p.map(), Object.assign({}, m, { hand: "" })); f.failedSaid = /disk is full/.test((await p.said()).err) && (await p.said()).undo === "" || await p.said(); f.failedDraft = same(was, C.bytes());
+  /* another computer changes one of the replies meanwhile: refused, and the ground shows what the draft holds */
+  C.write((d) => { d.cards.find((c) => c.id === C.id.a).next.reverse(); });
+  const theirs = C.bytes(), l2 = await p.box("b");
+  await p.carry("e", l2[0] + 120, l2[1] + 40);   /* e after b */
+  f.passes = C.next("b") === "e" && C.next("d") === "" && C.next("a") === "cb" || C.all();
+  await p.keys("Control+z");
+  f.back = eq(C.all(), "a:cb b: c: d:e e:"); void theirs;
+  C.write((d) => { d.cards.find((c) => c.id === C.id.d).title.en = "Reply D, told anew"; d.cards.find((c) => c.id === C.id.a).next = [{ to: C.id.b }]; });
+  const now = C.bytes(), v = (await p.map()).view, c = await p.box("c");
+  await p.carry("c", c[0] + 60, c[1] + 300);
+  f.changed = same(now, C.bytes()); f.changedSaid = /changed elsewhere in the meantime/.test((await p.said()).err) || await p.said(); f.view = eq((await p.map()).view, v);
+  f.theirs = await p.evaluate((id) => /told anew/.test(document.querySelector('.nrn[data-id="' + id + '"]').textContent), C.id.d);
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
+
+await leg("nr5", "Undo gives back the lists, their order, the places and the view; over a later change nothing is given back", async (f) => {
+  const C = await catalog(["a", "b", "c", "d", "e", "f"], { a: "bcd", d: "e" }), p = await open(C), was = C.all(), lists = ["a", "b", "c", "d", "e"].map((k) => C.list(k));
+  await p.press("a"); await p.mouse.move(700, 780); await p.mouse.wheel({ deltaY: 60 }); await p.rest();
+  const m = await p.map(), c = await p.box("c");
+  await p.carry("d", c[0] + 100, c[1] + 44);
+  f.act = eq(C.all(), "a:bc b: c:d d:e e: f:"); f.said = eq((await p.said()).undo, "“Reply D” now follows “Reply C”, with the 1 reply after it.");
+  await p.carry("b", 700, 700); f.second = eq(C.all(), "a:c b: c:d d:e e: f:");
+  await p.keys("Control+z", "Control+z");
+  f.lists = eq(["a", "b", "c", "d", "e"].map((k) => C.list(k)), lists); f.map = eq(await p.map(), m); f.all = eq(C.all(), was);
+  /* the Undo of an act over a list changed since, on another computer, and then in this page's own editor */
+  await p.press("c"); await p.keys("Alt+ArrowUp"); f.up = eq(C.next("a"), "cbd");
+  C.write((d) => { d.cards.find((x) => x.id === C.id.a).next.pop(); });
+  const now = C.bytes();
+  await p.keys("Control+z"); await p.rest();
+  f.over = same(now, C.bytes()); f.overSaid = /not undone/.test((await p.said()).err) || await p.said();
+  await p.keys("Alt+ArrowDown"); f.down = eq(C.next("a"), "bc");
+  await S.saveCard(C.dir, C.id.a, { next: [C.id.c] }); const then = C.bytes();
+  await p.evaluate(() => document.querySelector('#undo [data-act="card-undo"]').click()); await p.rest(); await p.rest();
+  f.later = same(then, C.bytes()) && /not undone/.test((await p.said()).err) || await p.said();
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
+
+await leg("nr6", "a reply open in its editor keeps its unsaved words, and its Next replies show what the diagram did beside what is unsaved there", async (f) => {
+  const C = await catalog(["a", "b", "c", "d", "e"], { a: "bc" }), p = await open(C);
+  const next = () => p.evaluate((name) => [...document.querySelectorAll("#eds #cardNext .cn-row")].map((e) => name[e.dataset.id]).join(""), C.name), title = () => p.evaluate(() => (document.querySelector("#edw-card input.field") || {}).value);
+  await p.press("a"); await p.keys("Enter"); await p.rest();
+  f.over = await p.evaluate(() => !!document.querySelector("#edw-card input.field") && !!document.querySelector("#nrWorld")); f.shown = eq(await next(), "bc");
+  await p.evaluate(() => { const t = document.querySelector("#edw-card input.field"); t.focus(); t.value = "Reply A, half told"; t.dispatchEvent(new InputEvent("input", { bubbles: true })); }); await p.rest();
+  /* the act comes from the diagram while the window stands: the reply's own list is put in another order */
+  const set = (min) => p.evaluate((min) => document.querySelector(min ? '#eds [data-act="ed-min"]' : "#discEds").click(), min).then(() => p.rest());
+  const act = (k, chord) => p.evaluate((id, chord) => { const e = document.querySelector('#nrWorld .nrn[data-id="' + id + '"]'); e.focus(); e.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true }, chord))); }, C.id[k], chord).then(() => p.rest()).then(() => p.rest());
+  await set(true); await act("c", { key: "ArrowUp", code: "ArrowUp", altKey: true });
+  await set(false); f.draft = eq(C.next("a"), "cb"); f.next = eq(await next(), "cb"); f.words = eq(await title(), "Reply A, half told");
+  f.unsaved = C.doc().cards.find((x) => x.id === C.id.a).title.en === "Reply A";
+  /* now the window's own Next replies hold an unsaved addition, d, and the diagram takes b off */
+  await p.evaluate(() => [...document.querySelectorAll("#edw-card .edp-s")].find((x) => /^\s*Next replies/.test(x.textContent)).click()); await p.rest();
+  await p.evaluate(() => { const b = document.querySelector('#eds [data-act="next-pick"]'); if (b) b.click(); }); await p.rest();
+  await p.evaluate((id) => { const f = document.querySelector("#eds #nextFind"); f.focus(); f.value = "Reply D"; f.dispatchEvent(new InputEvent("input", { bubbles: true })); }, C.id.d); await p.rest();
+  await p.keys("Enter"); f.added = eq(await next(), "cbd"); f.held = eq(C.next("a"), "cb");
+  await set(true); await act("b", { key: "Delete", code: "Delete" });
+  await set(false); f.off = eq(C.next("a"), "c"); f.both = eq(await next(), "cd"); f.still = eq(await title(), "Reply A, half told");
+  f.note = await p.evaluate(() => /changed elsewhere while it was open/.test(document.querySelector("#eds").textContent));
+  await p.evaluate(() => [...document.querySelectorAll("#eds button")].find((b) => b.textContent.trim() === "Save").click()); await p.rest(); await p.rest();
+  f.saved = eq([C.next("a"), C.doc().cards.find((x) => x.id === C.id.a).title.en], ["cd", "Reply A, half told"]);
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
+
+await leg("nr8", "a tree closed into a loop stays one tree, headed by the reply that headed it", async (f) => {
+  /* in the file the replies further down stand first, so the file's order alone would head the tree with one of them */
+  const C = await catalog(["a", "b", "c", "d", "e"], { d: "c", c: "ab", a: "e", b: "e" });
+  const heads = (p) => p.evaluate((name) => [...document.querySelectorAll('#nrWorld .nrn[aria-level="1"]')].map((e) => name[e.dataset.id]).join(""), C.name);
+  const p = await open(C); f.before = eq(await heads(p), "d");
+  await p.press("c"); await p.keys("Insert"); await p.keyboard.type("Reply D"); await p.rest(); await p.keys("Enter"); await p.rest();
+  f.linked = eq(C.next("c"), "abd"); f.one = eq(await heads(p), "d");
+  await p.keys("Control+z"); await p.rest(); f.back = eq([C.next("c"), await heads(p)], ["ab", "d"]);
+  await p.close();
+  await S.saveCard(C.dir, C.id.c, { next: ["a", "b", "d"].map((k) => C.id[k]) });
+  const q = await open(C); f.anew = eq(await heads(q), "c"); f.quietly = eq(q.errs, []);
+  await q.close();
+});
+
+await leg("nr7", "every act has its key, the search adds and goes on, and a reply's Show on the map takes the view to it", async (f) => {
+  const C = await catalog(["a", "b", "c", "d", "e", "f"], {}), p = await open(C);
+  f.empty = await p.evaluate(() => /No next replies yet/.test(document.querySelector("#nrNone").textContent) && document.querySelectorAll("#nrWorld .slot").length === 1);
+  await p.evaluate(() => document.querySelector("#nrWorld .slot").focus()); await p.keys("Enter");
+  await p.keyboard.type("Reply A"); await p.keys("Enter"); await p.keyboard.type("Reply B"); await p.keys("Shift+Enter"); await p.keyboard.type("Reply C"); await p.keys("Enter");
+  f.chain = eq(C.all(), "a:b b:c c: d: e: f:");
+  await p.keys("ArrowLeft", "Insert"); await p.keyboard.type("Reply D"); await p.keys("Enter"); f.branch = eq(C.next("b"), "cd");
+  await p.keys("Alt+ArrowUp"); f.up = eq(C.next("b"), "dc");
+  await p.keys("Shift+Insert"); await p.keyboard.type("Reply E"); await p.keys("Enter"); f.before = eq(C.next("b") + C.next("e"), "ecd");
+  await p.keys("Control+x", "Home", "Control+v"); f.moved = eq(C.all(), "a:be b:c c: d: e:d f:");
+  await p.keys("Delete"); f.off = eq(C.all(), "a:b b:c c: d: e:d f:");
+  await p.keys("Control+z"); f.undone = eq(C.all(), "a:be b:c c: d: e:d f:");
+  await p.keys("0"); const far = (await p.map()).view; await p.keys("0"); f.size = /scale\(1\)/.test((await p.map()).view) && !!far;
+  await p.go("cards");
+  f.left = await p.evaluate(() => !document.querySelector("#main").classList.contains("nr-on") && !document.querySelector(".nr-bub"));
+  await p.evaluate((id) => { const r = document.querySelector('#main .reg tr[data-id="' + id + '"]'), b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left + 60, clientY: b.top + 8 })); }, C.id.d); await p.rest();
+  await p.evaluate(() => [...document.querySelectorAll("#ctxMenu .mi")].find((x) => /Show on the map/.test(x.textContent)).click()); await p.rest();
+  const b = await p.box("d"); f.way = (await p.map()).hand === "d" && b[0] > 232 && b[0] + b[2] < 1440 && b[1] > 96 && b[1] + b[3] < 900 || [b, await p.map()];
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
+await browser.close();
+server.close();
+
+if (!KEEP) dropScratch(SCRATCH);
+process.stdout.write(fails ? "FAIL " + fails + " of " + checks + "\n" : checks + " checks, all held\n");
+process.exit(fails ? 1 : 0);

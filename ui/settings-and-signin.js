@@ -333,6 +333,8 @@ let doorButtonsWere = false;
     const cap = StudioKeys.captureState ? StudioKeys.captureState() : { id: null };
     /* Administration's key is listed only for one who may open Administration. */
     return StudioKeys.SHORTCUTS.filter((d) => d.id !== "administration" || (typeof core.adminOn === "function" && core.adminOn())).map((d) => {
+      /* a key that cannot be changed stands as text, with no button to press */
+      if (d.fixed) return sxRow(d.id, d.glyph, T(d.label), T(d.hint), '<span class="mono sc-fixed">' + esc(d.display) + "</span>");
       const listening = cap.id === d.id;
       const c = StudioKeys.scChord ? StudioKeys.scChord(d.id) : d.def;
       const empty = !c || (!c.code && !c.key);

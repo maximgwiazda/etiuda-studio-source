@@ -4,7 +4,7 @@
  *
  * Headless Chrome on ui/index.html with window.STUDIO stubbed, no Electron window.
  * What the eye sees:
- *   sb1  every scroll container in Studio (at least .sx-page, .dlg .body, .va .main, .pm-panel, #tourBody,
+ *   sb1  every scroll container in Studio (at least .sx-page, .dlg .body, .va .main, .nr-found, #tourBody,
  *        .vr-menu) shows a thin scrollbar whose width is at most what the
  *        desk's own rule gives in the same Chrome and strictly narrower than the platform's wide bar, with
  *        scrollbarWidth "thin" and scrollbarColor matching --scroll-thumb in both light and dark themes;
@@ -49,7 +49,7 @@ const CONTAINERS = [
   ".sx-page",
   ".dlg .body",
   ".va .main",
-  ".pm-panel",
+  ".nr-found",
   "#tourBody",
   ".vr-menu",
 ];
@@ -131,7 +131,7 @@ const CHECKS = {
           '<div class="sxp" style="height:140px"><div class="sx-page" data-sb=".sx-page"><div style="height:400px">sx</div></div></div>',
           '<div class="dlg" style="height:140px"><div class="body" data-sb=".dlg .body"><div style="height:400px">dlg</div></div></div>',
           '<div class="va" style="height:140px;display:flex"><div class="main" data-sb=".va .main" style="flex:1;height:140px"><div style="height:400px">va</div></div></div>',
-          '<div class="pm-frame" style="height:140px;min-height:140px"><div class="pm-panel" data-sb=".pm-panel" style="max-height:110px"><div style="height:400px">pm</div></div></div>',
+          '<div style="height:140px"><div class="nr-found" data-sb=".nr-found" style="max-height:110px"><div style="height:400px">nr</div></div></div>',
           '<div class="tour-card" style="height:160px"><div id="tourBody" data-sb="#tourBody" style="max-height:110px"><div style="height:400px">tour</div></div></div>',
           '<div style="position:relative;height:140px"><div class="vr-menu" data-sb=".vr-menu" style="position:static;max-height:110px"><div style="height:400px">vr</div></div></div>',
           '<div class="tabs" style="width:200px"><div class="tabs-bar" id="__sbTabs" style="width:200px;height:36px"><span style="flex:0 0 600px;height:20px">tabs</span></div></div>',

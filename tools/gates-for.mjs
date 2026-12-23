@@ -236,7 +236,7 @@ export const SCANS = {
   "tests/studio-key.mjs": ["ui/index.html", "tools/icons/backup.svg"],
   "tests/studio-about.mjs": ["ui/index.html", "shell/main.js", "shell/preload.js", "src/**/*.{mjs,js,cjs,html}"],
   "tests/import-sense.mjs": ["src/review.mjs", "shell/main.js"],
-  "tests/paths-map.mjs": ["shell/main.js", "shell/preload.js", "ui/app.js", "ui/lang.js"],
+  "tests/paths-map.mjs": ["shell/main.js", "shell/preload.js", "ui/app.js", "ui/next-replies.js", "ui/index.html", "ui/keys.js", "ui/lang.js", "src/studio.mjs"],
   "tests/replies-boxes.mjs": ["ui/app.js"],
   "tests/release.mjs": ["tools/release.mjs", "src/licence.mjs", "packaging/license_en.txt", "tools/sellable.mjs", "tools/test-service.cjs", "electron-builder.js"],
   "tests/test-service.mjs": ["tools/test-service.cjs", "src/signin-lab.cjs", "electron-builder.js", "tools/package.mjs", "tools/sellable.mjs", "shell/main.js", "ui/app.js", "ui/index.html", "ui/lang.js"],

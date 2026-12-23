@@ -1147,8 +1147,7 @@
       "Po odpowiedzi {A} zespół przechodził dalej do odpowiedzi {B} {TIMES}; od następnej wersji katalog je łączy.",
     "After {A}, the team went on to {B} {TIMES}, and they are linked from the next revision. ##once":
       "Po odpowiedzi {A} zespół raz przeszedł dalej do odpowiedzi {B}; od następnej wersji katalog je łączy.",
-    "{N} more path on the map": "{N} kolejna ścieżka na mapie",
-    "{N} more paths on the map": "{N} kolejnych ścieżek na mapie",
+    "Show {N} more on the diagram": "Pokaż kolejne na diagramie: {N}",
     "neither of the two computers counted": "na żadnym z 2 policzonych komputerów",
     "none of the {N} computers counted": "na żadnym z {N} policzonych komputerów",
     "One reply was not used by the one computer counted, though it was published before the period began.":
@@ -1495,10 +1494,10 @@
       "Sytuacja to sprawa, z którą przychodzi klient. Gdy członek zespołu ją wybierze, na początek trafiają pasujące odpowiedzi. <b>Kategorie</b>, tuż poniżej, porządkują odpowiedzi w katalogu. Proszę kliknąć <b>Sytuacje</b>.",
     "Which reply usually follows which. Once a reply is sent, the desk offers the next ones. Click <b>Next replies</b>.":
       "Pokazują, która odpowiedź zwykle następuje po której. Po wysłaniu jednej Etiuda Desk proponuje kolejne. Proszę kliknąć <b>Kolejne odpowiedzi</b>.",
-    "A path":
-      "Jedna ścieżka",
-    "Each row is a reply that leads to others. Click this one to see its path as a map.":
-      "Każdy wiersz to odpowiedź, która prowadzi do innych. Proszę kliknąć ten wiersz, aby zobaczyć ścieżkę na mapie.",
+    "The diagram":
+      "Diagram",
+    "A reply stands at the left, and what can follow it at its right. The plus sign on a reply adds the next one. Click this reply.":
+      "Po lewej stoi odpowiedź, a\u00a0po jej prawej to, co może po niej nastąpić. Znak plus przy odpowiedzi dodaje kolejną. Proszę kliknąć tę odpowiedź.",
     "One page the whole team has to hand: opening hours, prices, deadlines, who does what. Click <b>Quick facts</b>.":
       "Jedna strona z tym, co cały zespół chce mieć pod ręką: godziny otwarcia, ceny, terminy, kto czym się zajmuje. Proszę kliknąć <b>Szybkie fakty</b>.",
     "The team's own variables":
@@ -1628,8 +1627,20 @@
     "Move the focused one of Next replies down the list": "Przesuwa zaznaczoną odpowiedź niżej na liście kolejnych odpowiedzi",
     "Remove next reply": "Usuń kolejną odpowiedź",
     "Take the focused reply off Next replies; the reply itself stays": "Zdejmuje zaznaczoną odpowiedź z listy kolejnych odpowiedzi; sama odpowiedź zostaje",
-    "Back along the path": "Wstecz po ścieżce",
-    "Step back on the map of next replies": "Cofa o krok na mapie kolejnych odpowiedzi",
+    "Add a next reply after": "Dodaj odpowiedź po wybranej",
+    "In Next replies: choose the reply that comes after the one in hand": "W\u00a0kolejnych odpowiedziach: wybór odpowiedzi, która nastąpi po wybranej",
+    "Add a next reply before": "Dodaj odpowiedź przed wybraną",
+    "In Next replies: choose the reply that comes before the one in hand": "W\u00a0kolejnych odpowiedziach: wybór odpowiedzi, która nastąpi przed wybraną",
+    "Lift a reply": "Podnieś odpowiedź",
+    "In Next replies: take the reply in hand with what follows it": "W\u00a0kolejnych odpowiedziach: podnosi wybraną odpowiedź z\u00a0dalszym ciągiem",
+    "Put the lifted reply": "Wstaw podniesioną odpowiedź",
+    "In Next replies: put it after the reply in hand": "W\u00a0kolejnych odpowiedziach: wstawia ją po wybranej odpowiedzi",
+    "Whole map or full size": "Cała mapa albo pełny rozmiar",
+    "In Next replies: show the whole map, and again to return to full size": "W\u00a0kolejnych odpowiedziach: pokazuje całą mapę, a\u00a0naciśnięty ponownie przywraca pełny rozmiar",
+    "Nearer on the map": "Przybliż mapę",
+    "In Next replies: bring the map nearer": "W\u00a0kolejnych odpowiedziach: przybliża mapę",
+    "Further on the map": "Oddal mapę",
+    "In Next replies: take the map further away": "W\u00a0kolejnych odpowiedziach: oddala mapę",
     "Zoom in": "Powiększ",
     "Ctrl with the mouse wheel also changes the size.": "Rozmiar zmienia też Ctrl z kółkiem myszy.",
     "Zoom out": "Pomniejsz",
@@ -3130,34 +3141,85 @@
     "Reads after “help with”. It fills {SCENARIO_INSTRUMENTAL}.": "Czyta się po słowach „pomoc z”. Wypełnia {SCENARIO_INSTRUMENTAL}.",
     "What was done, for an internal comment. It fills {ACTION}.": "Co zrobiono, do komentarza wewnętrznego. Wypełnia {ACTION}.",
 
-    /* The Paths map (board 814, S3c). The first eight are the designer's, from the glossary of her frames C3 and C4 of
-       2026-09-29; the next four are hers adapted: "(signed)" dropped, because a
-       draft is not signed until it is published, and the statistics' own period in place of thirty days. The rest are
-       the engineer seat's, written with the screen, for the copywriter to replace. */
-    "Paths from the reply: {TITLE}": "Ścieżki od odpowiedzi: {TITLE}",
-    "the team's copies, not yet a link": "kopie zespołu, jeszcze bez połączenia",
-    "Drag from a reply's dot onto another reply to link them.": "Przeciągnięcie kropki odpowiedzi na inną odpowiedź tworzy połączenie.",
-    "onto a reply to link": "na odpowiedź, żeby połączyć",
-    "Arrow": "Strzałka",
+    /* NEXT REPLIES (ui/next-replies.js), the designer's words. */
+    "Add a first reply": "Dodaj pierwszą odpowiedź",
+    "No next replies yet": "Nie ma jeszcze kolejnych odpowiedzi",
+    "Choose which reply can follow another. Etiuda Desk offers it as soon as the first is copied.": "Tutaj wybiera się, która odpowiedź może nastąpić po innej. Etiuda Desk proponuje ją zaraz po skopiowaniu pierwszej.",
+    "Choose the first reply": "Wybierz pierwszą odpowiedź",
+    "The reply you choose": "Wybrana odpowiedź",
+    "This catalog has no replies yet.": "W\u00a0tym katalogu nie ma jeszcze odpowiedzi.",
+    "Take off the diagram": "Usuń z\u00a0diagramu",
+    "Drag the background to move the view.": "Przeciągnięcie tła przesuwa widok.",
+    "Suggested ##next": "Propozycje",
+    "Replies the team already copies one after the other": "Odpowiedzi, które zespół już kopiuje jedna po drugiej",
+    "The team already copies these one after the other": "Zespół już kopiuje je jedna po drugiej",
+    "Not on the diagram yet": "Jeszcze nie na diagramie",
+    "Previous match": "Poprzedni wynik",
+    "Next match": "Następny wynik",
+    "Back to full size": "Przywróć pełny rozmiar",
+    "Full size": "Pełny rozmiar",
+    "Show the whole map": "Pokaż całą mapę",
+    "A deleted reply": "Usunięta odpowiedź",
+    "Deleted, so agents do not see it": "Usunięta, więc konsultanci jej nie widzą",
+    "Retired, so agents do not see it": "Wycofana, więc konsultanci jej nie widzą",
+    "What follows is drawn in full further up. Show it here too.": "Dalszy ciąg jest narysowany w\u00a0całości wyżej. Pokaż go także tutaj.",
+    "Show what follows here": "Pokaż tutaj dalszy ciąg",
+    "Fold what follows": "Zwiń dalszy ciąg",
+    "Add a branch, or drag to a reply": "Dodaj odgałęzienie albo przeciągnij do odpowiedzi",
+    "Add the next reply, or drag to one": "Dodaj następną odpowiedź albo przeciągnij do istniejącej",
+    "Add a reply after it": "Dodaj odpowiedź po niej",
+    "Add a reply before it": "Dodaj odpowiedź przed nią",
+    "Add a reply between": "Dodaj odpowiedź pomiędzy",
+    "Add a reply between ##button": "Dodaj pomiędzy",
+    "Move with what follows it": "Przenieś z\u00a0dalszym ciągiem",
+    "Move ##reply": "Przenieś",
+    "Put “{REPLY}” after it": "Wstaw po niej „{REPLY}”",
+    "“{REPLY}” is lifted. Ctrl+V puts it after the reply in hand.": "„{REPLY}” jest podniesiona. Ctrl+V wstawia ją po wybranej odpowiedzi.",
+    /* What the drop will do, said by the hand and over the search. */
+    "Place {N} of {TOTAL} after “{AFTER}”": "Miejsce {N} z\u00a0{TOTAL} po „{AFTER}”",
+    "A branch after “{AFTER}”": "Odgałęzienie po „{AFTER}”",
+    "After “{AFTER}”": "Po „{AFTER}”",
+    "Before “{REPLY}”": "Przed „{REPLY}”",
+    "Between “{FIRST}” and “{SECOND}”": "Między „{FIRST}” a\u00a0„{SECOND}”",
+    "Move here": "Przenieś tutaj",
+    "A first reply": "Pierwsza odpowiedź",
+    "A new first reply": "Nowa pierwsza odpowiedź",
+    "Off “{AFTER}”, still after “{OTHER}”": "Już nie po „{AFTER}”, nadal po „{OTHER}”",
+    "Back to “{REPLY}”": "Z\u00a0powrotem do „{REPLY}”",
+    "On to “{REPLY}”": "Dalej do „{REPLY}”",
+    /* What an act did, with its Undo. */
+    "“{REPLY}” now follows “{AFTER}”.": "„{REPLY}” następuje teraz po „{AFTER}”.",
+    "“{REPLY}” now follows “{AFTER}”, with the {REPLIES} after it.": "„{REPLY}” następuje teraz po „{AFTER}” razem z\u00a0dalszym ciągiem ({REPLIES}).",
+    "The order after “{AFTER}” has changed.": "Kolejność po „{AFTER}” jest zmieniona.",
+    "“{REPLY}” now stands between “{FIRST}” and “{SECOND}”.": "„{REPLY}” stoi teraz między „{FIRST}” a\u00a0„{SECOND}”.",
+    "“{REPLY}” is moved.": "Przeniesiono „{REPLY}”.",
+    "“{REPLY}” is now a first reply.": "„{REPLY}” jest teraz pierwszą odpowiedzią.",
+    "“{REPLY}” is now a first reply, with the {REPLIES} after it.": "„{REPLY}” jest teraz pierwszą odpowiedzią razem z\u00a0dalszym ciągiem ({REPLIES}).",
+    "“{REPLY}” is off the diagram.": "„{REPLY}” nie jest już na diagramie.",
+    "“{REPLY}” is off the diagram. What followed it stays.": "„{REPLY}” nie jest już na diagramie. Jej dalszy ciąg zostaje.",
+    "“{REPLY}” no longer follows “{AFTER}”.": "„{REPLY}” nie następuje już po „{AFTER}”.",
+    "“{REPLY}” no longer follows “{AFTER}”, and still follows “{OTHER}”.": "„{REPLY}” nie następuje już po „{AFTER}”, nadal po „{OTHER}”.",
+    "“{REPLY}” no longer follows “{AFTER}”. It is now a first reply, with what comes after it.": "„{REPLY}” nie następuje już po „{AFTER}”. Jest teraz pierwszą odpowiedzią, z\u00a0dalszym ciągiem.",
+    "“{REPLY}” is no longer suggested after “{AFTER}”.": "„{REPLY}” nie jest już proponowana po „{AFTER}”.",
+    /* The search and a line's own bubble. */
+    "Find a reply": "Szukaj odpowiedzi",
+    "adds it and goes on to the next": "dodaje ją i\u00a0przechodzi do następnej",
+    "the team copied it next {TIMES}": "zespół skopiował ją jako następną {TIMES}",
+    "already comes before, so it leads back": "już występuje wcześniej, więc prowadzi z\u00a0powrotem",
+    "already on the diagram": "już na diagramie",
+    "already on the diagram, {REPLIES} after it": "już na diagramie, po niej {REPLIES}",
+    "“{REPLY}” follows “{AFTER}”.": "„{REPLY}” następuje po „{AFTER}”.",
+    "The team copied “{REPLY}” next after “{AFTER}” {TIMES}.": "Zespół skopiował „{REPLY}” jako następną po „{AFTER}” {TIMES}.",
+    "The team copied it next {TIMES}.": "Zespół skopiował ją jako następną {TIMES}.",
+    /* A write or an Undo refused whole. */
+    "Nothing was changed, because one of these replies was changed elsewhere in the meantime. The diagram now shows what the draft holds.": "Niczego nie zmieniono, ponieważ jedna z\u00a0tych odpowiedzi została w\u00a0międzyczasie zmieniona gdzie indziej. Diagram pokazuje teraz to, co jest w\u00a0szkicu.",
+    "This was not undone, because one of these replies has changed since.": "Nie cofnięto tego, ponieważ jedna z\u00a0tych odpowiedzi zmieniła się od tamtej pory.",
+    "Changed next replies: {N}.": "Zmieniono kolejne odpowiedzi: {N}.",
+    /* The team's suggestions in a reply's editor. */
     "The team also copied": "Zespół kopiował też",
-    "link in the catalog": "połączenie w katalogu",
     /* W14 of the copywriter's vision words: one verb for the act wherever
        it appears, in place of the old adopt wording, whose Polish was the one place "link" crept in. */
     "Link them": "Połącz te odpowiedzi",
-    "The team: {TIMES}, {P}% of the copies after this reply.": "Zespół: {TIMES}, {P}% kopii po tej odpowiedzi.",
-    "Thickness shows how often the team went this way.": "Grubość strzałki pokazuje, jak często zespół chodził tą drogą.",
-    "Thickness shows how often the team went this way, {FROM} to {TO}.": "Grubość strzałki pokazuje, jak często zespół chodził tą drogą od {FROM} do {TO}.",
-    "Click the reply it should lead to. Esc cancels.": "Należy kliknąć odpowiedź, do której ma prowadzić. Esc przerywa łączenie.",
-    "Link this reply to another": "Połącz tę odpowiedź z inną",
-    "Show the paths from this reply": "Pokaż ścieżki od tej odpowiedzi",
-    "Take the link off": "Usuń połączenie",
-    "Open in the editor": "Otwórz w edytorze",
-    "Starts at": "Początek ścieżki",
-    "Leads to": "Prowadzi do",
-    "Paths appear here once a reply leads to another.": "Ścieżki pojawią się tutaj, gdy któraś odpowiedź poprowadzi do innej.",
-    "New path": "Nowa ścieżka",
-    "Add the next reply": "Dodaj kolejną odpowiedź",
-    "Shift+Enter adds the reply and carries the path on from it.": "Shift+Enter dodaje odpowiedź i od niej prowadzi ścieżkę dalej.",
     "Import replies": "Importuj odpowiedzi",
     "Import replies…": "Importuj odpowiedzi…",
     /* Where Export replies from a catalog's menu wrote the sheet: the designer's words. */
@@ -3191,14 +3253,6 @@
     "First alternative": "Pierwszy wariant",
     "{DIR} is a file, not a folder.": "{DIR} to plik, a nie folder.",
     "Studio cannot write to {DIR}, so it cannot publish a revision there.": "Studio nie może zapisywać w folderze {DIR}, więc nie opublikuje tam wersji.",
-    "Find the reply the path starts from": "Wyszukiwanie odpowiedzi, od której zacznie się ścieżka",
-    "{N} more reply": "{N} kolejna odpowiedź",
-    "{N} more replies": "{N} kolejnych odpowiedzi",
-    /* Walk the map (board 862), the copywriter's W2, W3, W5, W13, as written. */
-    "Path so far": "Przebyta droga",
-    "Press a reply or Enter to continue, or Backspace to go back.": "Kliknięcie odpowiedzi lub Enter prowadzi dalej, Backspace cofa o krok.",
-    "The first reply opens its panel.": "Pierwsza odpowiedź otwiera swój panel.",
-    "Linked in the draft; the desks have it from the next revision.": "Połączone w szkicu; stanowiska dostaną to z następną wersją.",
 
     /* The lint list's fourth kind, a suggestion (board 814, S3e). The first twelve are the copywriter's
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
@@ -5507,7 +5561,6 @@
     "{N} unexpected differences": "{N} nieoczekiwane różnice",
     "{N} cells": "{N} komórki",
     "{N} times": "{N} razy",
-    "{N} more replies": "{N} kolejne odpowiedzi",
     /* The text import's own two (602). */
     "{N} asks": "{N} zapytania",
     "{N} characters": "{N} znaki",
@@ -5522,7 +5575,6 @@
     "{N} fields": "{N} pola",
     "{N} names": "{N} nazwy",
     /* The month, in sentences (board 862), the copywriter's few form of M13; M5's is a frame of its own (" ##few"). */
-    "{N} more paths on the map": "{N} kolejne ścieżki na mapie",
     /* By kind (board 862). */
     "{N} findings": "{N} uwagi",
     /* Since the last edition (board 862). */
@@ -5562,7 +5614,7 @@
     /* The Administration tab. */
     admin: [],
 
-    /* The Paths map (board 814, S3c). */
+    /* The diagram of next replies. */
     paths: [],
 
     /* The cards table and the card's fields. */

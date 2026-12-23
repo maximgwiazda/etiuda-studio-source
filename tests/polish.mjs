@@ -503,7 +503,7 @@ function screensHeld(plScreens, enScreens) {
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
 /* No date is said as so long ago, so no count of days stands here (tests/date-style.mjs ds7). */
-const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} rows","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} rows","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} cells","{N} times","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} findings","{N} words","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);

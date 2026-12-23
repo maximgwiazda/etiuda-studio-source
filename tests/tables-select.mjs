@@ -16,7 +16,7 @@
  *   ts2 Replies: a double click opens the row's editor; the row's edit glyph opens its editor; Down walks to the next row and chooses it,
  *       and Enter opens that row's editor
  *   ts3 Replies: the right-click menu over one row offers Edit and no Open; over two rows selected it is headed by their count
- *       (the designer's words), leaves out Rename, the copies and Show on the Paths map, and puts the delete last under a line; its Edit
+ *       (the designer's words), leaves out Rename, the copies and Show on the map, and puts the delete last under a line; its Edit
  *       opens an editor for each of the two, and its Delete takes both out of the draft on disk
  *   ts4 a ticked box keeps its ground and draws a tick inside, in the light and the dark theme; the head of
  *       Replies and of Scenarios holds no box

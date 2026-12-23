@@ -66,7 +66,10 @@ function subjectOf(sel) {
 const EDITABLE_SUBJECT = (s) => (/^(input|textarea)(?![-\w])/.test(s) || /\[contenteditable/.test(s))
   && !/type=["']?(checkbox|radio|range|file|color|button|submit|hidden)/.test(s);
 
-/** Every fault in a stylesheet's text: a cursor other than the arrow, or a caret off a field. */
+/* the one hand there is: over the diagram of next replies, only while its ground is being pulled */
+const PULLED = ["body.pt-pan", "body.pt-pan *"];
+
+/** Every fault in a stylesheet's text: a cursor other than the arrow, a caret off a field, a hand anywhere but there. */
 export function sheetFaults(css) {
   const out = [];
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -80,6 +83,7 @@ export function sheetFaults(css) {
       const v = d[1].replace(/!important/, "").trim();
       if (v === "default") continue;
       if (v === "text" && sels.every((s) => EDITABLE_SUBJECT(subjectOf(s)))) continue;
+      if (v === "grabbing" && sels.every((s) => PULLED.indexOf(s) >= 0)) continue;
       out.push("cursor:" + v + " on " + sels.join(","));
     }
   }
@@ -104,12 +108,12 @@ function textHalf() {
   check(css.length > 20000, "1a the sheet was read out of ui/index.html: " + css.length + " characters");
   const planted = sheetFaults("h2{cursor:text}.x:hover{cursor:pointer}"
     + "@media (min-width:1px){.y{cursor:url(a.cur),auto}}.z{cursor:auto}"
-    + "input.field,textarea{cursor:text}.ok{cursor:default}input[type=checkbox]{cursor:text}");
-  check(planted.length === 5, "1b the reading catches what it looks for: 5 planted faults, found "
+    + "input.field,textarea{cursor:text}.ok{cursor:default}input[type=checkbox]{cursor:text}.w{cursor:grabbing}body.pt-pan *{cursor:grabbing!important}");
+  check(planted.length === 6, "1b the reading catches what it looks for: 6 planted faults, found "
     + planted.length + " (" + planted.join("; ") + ")");
   const faults = sheetFaults(css);
-  check(faults.length === 0, "1c the sheet sets no cursor but the arrow, and the caret only on a"
-    + " field" + (faults.length ? ": " + faults.join("; ") : ""));
+  check(faults.length === 0, "1c the sheet sets no cursor but the arrow, the caret only on a"
+    + " field, and the hand only while the diagram's ground is pulled" + (faults.length ? ": " + faults.join("; ") : ""));
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
   check(ARROW_ON_HTML.test(bare) && !ARROW_ON_HTML.test("body{cursor:default}"),
     "1d the arrow is declared once for the whole page, on html, so a surface nobody has written"

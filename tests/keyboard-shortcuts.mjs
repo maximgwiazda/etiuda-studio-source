@@ -429,15 +429,15 @@ async function run() {
   check(uiBox.StudioKeys.scChord("rename").code === "KeyK" && uiBox.StudioKeys.scChord("rename").ctrl === 1 && uiBox.StudioKeys.scChord("rename").shift === 1 && savedApiChords && savedApiChords.rename,
     "ks14c free chord Ctrl+Shift+K is taken and stored");
 
-  // Reset shortcuts restores defaults, and defaults using Delete and Backspace still fire
+  // Reset shortcuts restores defaults, and defaults using Delete and Insert still fire
   await uiPage.ACTS["reset-shortcuts"]();
   check(uiBox.StudioKeys.scChord("rename").code === "F2", "ks15a rename reset to F2");
-  check(uiBox.StudioKeys.scChord("pathsBack").code === "Backspace", "ks15b pathsBack default is Backspace");
+  check(uiBox.StudioKeys.scChord("nextAfter").code === "Insert", "ks15b nextAfter default is Insert");
   check(uiBox.StudioKeys.scChord("nextRemove").code === "Delete", "ks15c nextRemove default is Delete");
 
-  const bsEv = keyEv("Backspace", { code: "Backspace" });
+  const insEv = keyEv("Insert", { code: "Insert" });
   const delEv = keyEv("Delete", { code: "Delete" });
-  check(uiBox.StudioKeys.matchKey(bsEv, "pathsBack"), "ks15d default Backspace fires pathsBack after reset");
+  check(uiBox.StudioKeys.matchKey(insEv, "nextAfter"), "ks15d default Insert fires nextAfter after reset");
   check(uiBox.StudioKeys.matchKey(delEv, "nextRemove"), "ks15e default Delete fires nextRemove after reset");
 
   // ks15f, ks15g: one rule with the desk (board 967). Unmodified Backspace and Delete are typing keys, refused with
@@ -445,7 +445,7 @@ async function run() {
   const press = (btn, ev) => { uiPage.ACTS["sc-bind"](btn); uiDoc.heard.forEach((h) => { if (h.type === "keydown") h.fn(ev); }); };
   const F3 = { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 };
   const plainDel = keyEv("Delete", { code: "Delete" });
-  for (const [name, ev] of [["Backspace", bsEv], ["Delete", plainDel]]) {
+  for (const [name, ev] of [["Backspace", keyEv("Backspace", { code: "Backspace" })], ["Delete", plainDel]]) {
     uiBox.StudioKeys.scTake("rename", F3);
     press(bindBtn, ev);
     const s1 = uiBox.StudioKeys.scChord("rename").code;

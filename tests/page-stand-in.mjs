@@ -79,9 +79,8 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the team's candidates in the editor and titles in the shown language (S3c carves) */
   "teamHtml", "teamRead", "titleShown",
   /* (the unconnected Overview map's noneHtml, noneGeom, noneLay, fitNone, famGuess and famFit went with the map, board 994) */
-  /* the Paths map (board 814, step 11, S3c) */
-  "PM", "pm", "pathsModel", "pathsStarts", "pathsReach", "pathsTeam", "pathsCanvasHtml", "pathsPanelHtml",
-  "paintPaths", "pathsWalk", "pathsKey", "pathsLink",
+  /* the diagram of next replies: what the rail and the statistics read of it */
+  "nextStarts", "nextTeam", "paintNext",
   "ruleSaid",
   /* the Menu's list, the About and the status bar (2026-10-06, tests/studio-about.mjs) */
   "run", "menuHtml", "paintMenu", "menuShow", "saveState",
@@ -161,7 +160,8 @@ export function loadPage({ api, uiLang, source, sources, vars } = {}) {
   const nodes = new Map();
   const doc = {
     body: element("body"), documentElement: element("html"),
-    querySelector(sel) { if (doc.absent && doc.absent.has(sel)) return null; if (!nodes.has(sel)) nodes.set(sel, element(sel, doc)); return nodes.get(sel); },
+    /* no layout here, so no ground of next replies: a page opened there draws nothing (tests/paths-map.mjs draws it) */
+    querySelector(sel) { if (sel === "#nrWorld" || (doc.absent && doc.absent.has(sel))) return null; if (!nodes.has(sel)) nodes.set(sel, element(sel, doc)); return nodes.get(sel); },
     querySelectorAll() { return []; },
     createElement(tag) { const e = element(tag, doc); e.tagName = tag.toUpperCase(); return e; },
     /* What the page puts on the document is kept, so a leg can dispatch to it, in capture order where the page asked for

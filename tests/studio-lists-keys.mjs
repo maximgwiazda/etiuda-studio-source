@@ -394,28 +394,6 @@ try {
     check("ar.d", after.length === 3 && calls("restoreEdition").length === 0, "Archive: a double click on a row restores nothing", { after });
   });
 
-  /* ---- Paths: one row a path; a click shows its map ---- */
-  await leg("pa", async () => {
-    const page = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "paths"));
-    const rows = '#main tr[data-act="paths-show"]';
-    const a = await walk(page, rows);
-    check("pa.a", held(a), "Paths: the rows are one Tab stop and the arrows, Home and End walk them", a);
-    await focusRow(page, rows, 1);
-    await page.keyboard.press("Enter"); await sleep(500);
-    const map = await page.evaluate(() => !!document.querySelector("#pmCanvas"));
-    check("pa.e", map, "Paths: Enter shows that path's map, as a click does", { map });
-    await page.close();
-    const p2 = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "paths"));
-    const m = await menus(p2, rows, 1, null, "Show on the map");
-    check("pa.m", held(m.f), "Paths: a right click, the Menu key and Shift+F10 offer the same acts", m);
-    await p2.close();
-    const p3 = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "paths"));
-    await rowMouse(p3, rows, 1, { count: 2, dx: 8 });
-    const map2 = await p3.evaluate(() => !!document.querySelector("#pmCanvas"));
-    await p3.close();
-    check("pa.d", map2, "Paths: a double click on a row shows its map and nothing else", { map2 });
-  });
-
   /* ---- Variables: one row a variable; a click opens it ---- */
   await leg("va", async () => {
     const page = await boot(browser, { dir, name: "Quayside" }, (p) => section(p, "variables"));

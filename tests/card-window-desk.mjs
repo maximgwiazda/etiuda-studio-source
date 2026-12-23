@@ -302,7 +302,7 @@ async function main(argv) {
   const kV = keyNow(), cardV = () => node("#edw-" + kV).innerHTML;   /* the window of Two.c1, read by its key, not by S.sel */
   await preview("en");
   const turnedFrom = bubbles(cardV()).join("|");
-  P.S.sel = Two.clean;   /* the Paths map and a Jump leave S.sel on another card; the window keeps its own */
+  P.S.sel = Two.clean;   /* the diagram of next replies and a Jump leave S.sel on another card; the window keeps its own */
   const rootV = node("#edw-" + kV), qV = rootV.querySelector;
   let seeV = null;
   rootV.querySelector = (sel) => { const e = qV.call(rootV, sel); if (sel === ".ed-see") { e.getAttribute = (k) => (k === "data-see" ? "en" : null); seeV = e; } return e; };

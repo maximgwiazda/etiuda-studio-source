@@ -313,10 +313,11 @@
       el = invEl = document.createElement("div");
       el.id = "invBub"; el.className = "bub adm-bub";
       el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "false"); el.setAttribute("aria-labelledby", "invH"); el.setAttribute("data-side", "none");
+      el.style.visibility = "hidden";   /* until it hangs in its place */
       document.body.appendChild(el);
     }
     if (el.__said !== html) { el.innerHTML = html; el.__said = html; if (invUnhang) { invUnhang(); invUnhang = null; } }
-    if (!invUnhang) bubbleModule().then((m) => { if (el.isConnected && !invUnhang) invUnhang = m.hangBubble(el, () => $("#btnMenu"), { width: 340, prefer: "below" }); }, () => {});
+    if (!invUnhang) bubbleModule().then((m) => { if (el.isConnected && !invUnhang) { invUnhang = m.hangBubble(el, () => $("#btnMenu"), { width: 340, prefer: "below" }); el.style.visibility = ""; } }, () => { el.style.visibility = ""; });
   }
   /** Every team on the licence an administrator can offer a catalog to, by name with its leader. */
   const ctEvery = () => ((S.offers && S.offers.teams) || []).map((t) => ({ id: t.team, other: true, name: ctElseName({ name: t.label, leader: t.leader }), leader: t.leader || "" }))

@@ -87,7 +87,7 @@ Two tones: a part with `class="ic-a"` takes the accent (`ic-g` gold, `ic-f` fill
 - `alternative`: one of several wordings. Compromise: a fork.
 - `note`: a note on a card or edition.
 - `commitment`: the mark on a card that commits the firm. Compromise: a rubber stamp; at 16 px a seal read as a target, a cog or the licence glyph.
-- `paths`: the Paths map, the cards that follow one another. Compromise: one card forking to two.
+- `paths`: the diagram of next replies, one after another. Compromise: one card forking to two.
 ## Import and review
 
 - `import`: Import a file, Import catalog.

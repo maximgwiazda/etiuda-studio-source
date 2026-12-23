@@ -444,9 +444,9 @@ async function main(argv) {
   const bBefore = titleOf(A.c2);
   await press("ed-min", { "data-k": "card" });
   P.S.section = "paths";
-  P.S.sel = A.c2;                                 /* the map's pick of another card, as paintPaths writes it */
+  P.S.sel = A.c2;                                 /* another reply taken in hand on the diagram */
   await press("eds-fab");                          /* A's window back, in hand */
-  P.S.sel = A.c2;                                 /* a full paint on the map writes the map's card again */
+  P.S.sel = A.c2;                                 /* and again after a paint */
   const field20 = node('[data-f="title"][data-l="en"]');
   field20.closest = (sel) => (sel === "#edw-card" ? node("#edw-card") : null);
   field20.attrs["data-f"] = "title"; field20.attrs["data-l"] = "en"; field20.value = "Berths at the quay";
@@ -456,7 +456,7 @@ async function main(argv) {
   await saveIn("card");
   const r20 = { held: held20, a: titleOf(A.c1), b: titleOf(A.c2), sel: P.S.sel === A.c1 };
   check(r20.held !== "Berths at the quay" && r20.a === "Berths at the quay" && r20.b === bBefore && r20.sel,
-    "ckw20 a key in the card window's title is held for the card the window shows, and Save writes that card, though the map set S.sel to"
+    "ckw20 a key in the card window's title is held for the card the window shows, and Save writes that card, though the diagram set S.sel to"
     + " another: " + J(r20));
 
   /* ---- ckw20b: a deferred save, a paint inside its pause ----------------------------------------------------------------- */
@@ -468,8 +468,8 @@ async function main(argv) {
   P.S.sel = A.c1;
   field20.value = "Berths at the far quay";
   for (const capture of [true, false]) h.doc.heard.filter((x) => x.type === "input" && x.capture === capture).forEach((x) => x.fn({ target: field20 }));
-  P.S.section = "paths"; P.S.sel = A.c2;          /* the map's paint, inside the 350 ms pause */
-  try { P.paint(); } catch (e) { /* the stand-in's map may not paint; S.sel is what the map leaves */ }
+  P.S.section = "paths"; P.S.sel = A.c2;          /* the diagram's reply in hand, inside the 350 ms pause */
+  try { P.paint(); } catch (e) { /* the stand-in's diagram may not paint; S.sel is what it leaves */ }
   P.S.sel = A.c2;
   await sleep(450); await get("flush")(); await sleep(0);
   const held20b = titleOf(A.c1);
@@ -482,7 +482,7 @@ async function main(argv) {
   /* the window's own typing is held, so the save going first is a page writer's */
   get("queueSave")(A.c1, { title: { en: "Berths, retired" } }, true);
   const saveWas = known.saveCard;
-  known.saveCard = async (...a) => { const r = await saveWas(...a); P.S.sel = A.c2; return r; };   /* a map paint while the save is out */
+  known.saveCard = async (...a) => { const r = await saveWas(...a); P.S.sel = A.c2; return r; };   /* another reply taken in hand while the save is out */
   P.S.sel = A.c1;                                  /* the press in A's window, as ceRebind leaves it */
   await press("card-retire"); await sleep(10);
   known.saveCard = saveWas;
@@ -1172,8 +1172,8 @@ async function main(argv) {
 
   /* ---- ckw50 to ckw56: TWO CARD WINDOWS AND THE LIVE NOTE ---------------------------------------------------------------------- */
   /* Every part of the note is read and written in the window of the card it is for. Each window here answers its own queries with
-     elements that record what is done to them, and the document answers the same queries with a decoy (the first window's, or the Paths
-     panel's: whatever the document finds first), so a part read from the document instead of the window is seen to be the decoy. */
+     elements that record what is done to them, and the document answers the same queries with a decoy (the first window's, or a page's
+     own: whatever the document finds first), so a part read from the document instead of the window is seen to be the decoy. */
   const TW = await project("Twin", [EN]);
   await S.saveCard(TW.dir, TW.c1, { body: { en: "Hello {NAME} one." } });
   await S.saveCard(TW.dir, TW.c2, { body: { en: "Hello {NAME} two." } });
@@ -1221,8 +1221,8 @@ async function main(argv) {
     return { root, ta, slot, bub, tip, word, mirror, commit };
   };
   const tw = { "card": tfake("card", "Hello {NAME} one."), "card-2": tfake("card-2", "Hello {NAME} two."), "card-3": tfake("card-3", "Hello {NAME} three.") };
-  /* What the document finds first: a bubble and a word of some other window, and the Paths panel's box. */
-  const decoy = { tip: { style: {} }, quiet: false, ta: trec({ value: "the Paths panel's box" }), word: trec({ textContent: "{NMAE}" }) };
+  /* What the document finds first: a bubble and a word of some other window, and a box of no window's. */
+  const decoy = { tip: { style: {} }, quiet: false, ta: trec({ value: "a box of no window's" }), word: trec({ textContent: "{NMAE}" }) };
   decoy.bub = trec({ querySelector: (s) => (s === ".bub-tip" ? decoy.tip : null) });
   decoy.bub.classList = { contains: (c) => c === "mg-bub" && !decoy.quiet, add() {}, remove() {}, toggle() {} };
   const dq = th.doc.querySelector;
@@ -1300,7 +1300,7 @@ async function main(argv) {
     "ckw50d the settle that follows a key, and the one that follows a paint, move the tip in the window of the card typed in, whichever card is in hand: " + " The drawn mark is kept by catalog and card: " + J({ key50, all50, drawn50 }));
   tType("card-2", "Hello {NAME} two."); await sleep(100);
 
-  /* ckw51: a window restored over Paths is still its own window */
+  /* ckw51: a window restored over the diagram is still its own window */
   TP.S.section = "paths";
   await tpress("ed-min", { "data-k": "card-2" });
   await tpress("eds-fab");
@@ -1311,7 +1311,7 @@ async function main(argv) {
   await tpress("ml-fix");
   const fix51 = { panel: decoy.ta.value, window: tw["card-2"].ta.value, saved: tcard(TW.c2).body.en };
   check(back51 === 3 && fix51.panel === panel51 && fix51.window === "Hello {NAME} two." && fix51.saved === "Hello {NAME} two.",
-    "ckw51 a card window put back over Paths takes Change it in its own box, never the panel's editor, which draws the same ids: " + J({ back51, fix51 }));
+    "ckw51 a card window put back over the diagram takes Change it in its own box, never the first box the document finds: " + J({ back51, fix51 }));
   TP.S.section = "cards";
 
   /* ckw52: one pause per window, and none for a window that is gone from the screen */
@@ -1593,7 +1593,7 @@ async function main(argv) {
         && /^Odpowiedź musi mieć tytuł w\u00a0głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A reply needs a title in English/.test(pl64[1]),
     "ckw64b the first key in the title ends the mark and the bubble in place, and the refusal is kept as the shell gave it, so a Polish screen says it in Polish: " + J({ gone64, attrs: edge64.attrs, pl64 }));
 
-  /* ckw65: Mark as a commitment on Paths ticks the window's own box */
+  /* ckw65: Mark as a commitment over the diagram ticks the window's own box */
   TP.S.section = "paths";
   const k65 = tkey(TW.c2) || "card-2";
   tIn(k65);
@@ -1603,7 +1603,7 @@ async function main(argv) {
   try { TP.ACTS["mg-mark"](); } catch (e) { ticks65.push("threw " + e.message); }
   TP.ACTS.commits = commits65; c65.commits = had65; TP.S.section = "cards";
   check(ticks65.length === 1 && ticks65[0] === tw[k65].commit,
-    "ckw65 Mark as a commitment pressed over Paths ticks the box in the card's own window, not the Paths panel's, which draws the same ids: " + J({ n: ticks65.length, own: ticks65[0] === tw[k65].commit }));
+    "ckw65 Mark as a commitment pressed over the diagram ticks the box in the card's own window, not the first the document finds: " + J({ n: ticks65.length, own: ticks65[0] === tw[k65].commit }));
 
   /* ckw66: a quiet line an answer left in one window stays when another window answers */
   const f66 = (bl) => ({ kind: "field", raw: "{Z}", nth: 1, bl, i: null, at: 0, end: 3 });

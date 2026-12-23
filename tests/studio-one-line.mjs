@@ -1,6 +1,6 @@
-/* ONE-LINE GLASS RIM ON THE FOUR DARK SURFACES + NATIVE COLOR-SCHEME
+/* ONE-LINE GLASS RIM ON THE THREE DARK SURFACES + NATIVE COLOR-SCHEME
  * Refuses:
- *   1. Missing or double-line top edge / 45-deg corner on .dlg (non-.bub, non-.press), .menu-list, .vr-menu, .pm-panel at 1x and 2x in dark theme
+ *   1. Missing or double-line top edge / 45-deg corner on .dlg (non-.bub, non-.press), .menu-list, .vr-menu at 1x and 2x in dark theme
  *      (was: .si-pop too; the account button's panel is the blue bubble now, and carries no rim, like every .bub).
  *   2. Missing 1/5 bottom fade (footRatio > 0.25) or wrong ground colour (must be rgb(29, 31, 36)).
  *   3. Any change to bounding box size, overflow-x/y, resize, scrolling, or light-theme borders/grounds/shadows compared with main.
@@ -55,14 +55,12 @@ const MAIN_DARK = {
   /* MOVED (About in Settings): the plain cover measured is the new language's, 520 by 281.25 (was the About's, 620 by 470.25). */
   dlg: { width: 520, height: 281.25, overflowX: "hidden", overflowY: "hidden", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "12px" },
   vrmenu: { width: 330, height: 290, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
-  pmpanel: { width: 360, height: 283.75, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(15, 23, 42, 0.14) 0px 8px 28px 0px", radius: "12px" },
 };
 
 const MAIN_LIGHT = {
   menu: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(207, 214, 224)", borderRadius: "8px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.24) 0px 12px 32px 0px", overflowX: "visible", overflowY: "visible", resize: "none" },
   dlg: { borderTopWidth: "0px", borderTopStyle: "none", borderTopColor: "rgb(15, 23, 42)", borderRadius: "12px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", overflowX: "hidden", overflowY: "hidden", resize: "none" },
   vrmenu: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(207, 214, 224)", borderRadius: "8px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.16) 0px 8px 24px 0px", overflowX: "auto", overflowY: "auto", resize: "none" },
-  pmpanel: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(228, 232, 238)", borderRadius: "12px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(15, 23, 42, 0.14) 0px 8px 28px 0px", overflowX: "auto", overflowY: "auto", resize: "none" },
 };
 
 /* ---- minimal PNG decoder (8-bit RGB/RGBA) ---- */
@@ -306,7 +304,7 @@ function checkDarkEdge(name, { info, img, ox, oy }, dpr, extra = {}, fails = [])
   rec(info.backgroundColor === "rgb(29, 31, 36)", `${name} (${dpr}x): backgroundColor ${info.backgroundColor} != rgb(29, 31, 36)`);
 
   // Sample interior ground pixel well inside padding, clear of corner curves and text
-  const gxOff = name === "pmpanel" ? info.box.width - 8 : name === "menu" ? 25 : info.box.width * 0.5;
+  const gxOff = name === "menu" ? 25 : info.box.width * 0.5;
   const gyOff = name === "menu" ? 2.5 : name === "vrmenu" ? 3 : 8;
   const gx = (ox + gxOff) * dpr;
   const gy = (oy + gyOff) * dpr;
@@ -374,10 +372,6 @@ function checkDarkEdge(name, { info, img, ox, oy }, dpr, extra = {}, fails = [])
   rec(footRatio <= 0.25, `${name} (${dpr}x): foot ratio ${footRatio.toFixed(3)} > 0.25 (footPeak=${footPeak.toFixed(1)}, topPeak=${Math.max(topPeak, cornerPeak).toFixed(1)}, gLum=${gLum.toFixed(1)})`);
 
   // Extra visual checks from designer spec
-  if (extra.dotBackdropMaxLum != null) {
-    rec(topPeak > extra.dotBackdropMaxLum + 8,
-      `${name} (${dpr}x): top ring peak ${topPeak.toFixed(1)} does not clear Paths dot backdrop ${extra.dotBackdropMaxLum.toFixed(1)}`);
-  }
   if (extra.scrimCheck) {
     const scrimOutL = lumAt(img, xFoot, Math.min(img.h - 1, Math.round((oy + info.box.height + 5) * dpr)));
     rec(footPeak > scrimOutL + 4 && footPeak > gLum + 4,
@@ -658,37 +652,6 @@ async function runSuiteOnPage(browser, url, dpr) {
     if (!(vrScrolled > 0)) fails.push(`.vr-menu (${dpr}x) failed to scroll`);
     await page.click('#edw-variable [data-act="ve-cancel"]');
 
-    // 5. .pm-panel (+ Paths dotted backdrop contrast + scroll check at compact height)
-    await page.click('a[data-act="section"][data-v="paths"]');
-    await page.waitForSelector('tr[data-act="paths-show"][data-id="c1"]');
-    await page.click('tr[data-act="paths-show"][data-id="c1"]');
-    await page.waitForSelector("#pmCanvas .pm-node");
-    await page.click("#pmCanvas .pm-node");
-    await page.waitForSelector("#pmPanel:not([hidden])");
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const pmCap = await captureSurface(page, "pmpanel", "#pmPanel", "dark", dpr);
-    let dotMax = 0;
-    for (let y = 0; y < Math.max(2, Math.floor((pmCap.oy - 4) * dpr)); y++) {
-      for (let x = Math.round(pmCap.ox * dpr); x < Math.min(pmCap.img.w, Math.round((pmCap.ox + 80) * dpr)); x++) {
-        const l = lumAt(pmCap.img, x, y);
-        if (l > dotMax) dotMax = l;
-      }
-    }
-    checkDarkEdge("pmpanel", pmCap, dpr, { dotBackdropMaxLum: dotMax }, fails);
-    if (dpr === 1) {
-      const pmScrolled = await page.evaluate(() => {
-        const el = document.querySelector("#pmPanel");
-        const filler = document.createElement("div");
-        filler.style.height = "600px";
-        el.appendChild(filler);
-        const can = el.scrollHeight > el.clientHeight;
-        el.scrollTop = 40;
-        const scrolled = el.scrollTop;
-        filler.remove();
-        return { can, scrolled };
-      });
-      if (!(pmScrolled.can && pmScrolled.scrolled > 0)) fails.push(`.pm-panel failed to scroll when overflowing`);
-    }
   } finally {
     await page.close();
   }
@@ -735,14 +698,6 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.waitForSelector(".vr-menu");
       await checkLight("vrmenu", ".vr-menu");
       await lpage.click('#edw-variable [data-act="ve-cancel"]');
-
-      await lpage.click('a[data-act="section"][data-v="paths"]');
-      await lpage.waitForSelector('tr[data-act="paths-show"][data-id="c1"]');
-      await lpage.click('tr[data-act="paths-show"][data-id="c1"]');
-      await lpage.waitForSelector("#pmCanvas .pm-node");
-      await lpage.click("#pmCanvas .pm-node");
-      await lpage.waitForSelector("#pmPanel:not([hidden])");
-      await checkLight("pmpanel", "#pmPanel");
       groupFails(await groupReads(browser, url, "light"), "light", dpr, fails);   // the group borders, light
       paneFails(await paneReads(browser, url, "light"), "light", dpr, fails);   // the panes and the other group surfaces, light
       fieldFails(await fieldReads(browser, url, "light"), "light", dpr, fails);   // the field style, light
@@ -779,24 +734,23 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new"
 try {
   for (const dpr of [1, 2]) {
     await runSuiteOnPage(browser, url, dpr);
-    console.log(`studio-one-line: ${dpr}x dark (4 surfaces) + light checks passed`);
+    console.log(`studio-one-line: ${dpr}x dark (3 surfaces) + light checks passed`);
   }
   if (PLANTS_OFF) {
     console.log("plants: NOT RUN (ETIUDA_PLANTS=off)");
   } else {
-    await runPlant(browser, url, "remove-rim-pm-panel", /pmpanel [(]1x[)]: top rim highlight too dim/, (h) => overrideHtml = h, (html) =>
-      html.replaceAll(":root[data-theme=dark] .pm-panel", ":root[data-theme=dark] .never-pm-panel"));
-    await runPlant(browser, url, "overflow-clip", /pmpanel [(]1x[)]: overflowX clip != auto/, (h) => overrideHtml = h, (html) =>
-      html.replace(".pm-panel{position:absolute;right:14px;bottom:14px;width:360px;max-height:calc(100% - 28px);overflow:auto;",
-        ".pm-panel{position:absolute;right:14px;bottom:14px;width:360px;max-height:calc(100% - 28px);overflow:clip;"));
+    await runPlant(browser, url, "remove-rim-vr-menu", /vrmenu [(]1x[)]: top rim highlight too dim/, (h) => overrideHtml = h, (html) =>
+      html.replace("  :root[data-theme=dark] .menu-list,\n  :root[data-theme=dark] .vr-menu{", "  :root[data-theme=dark] .menu-list{"));
+    await runPlant(browser, url, "overflow-clip", /vrmenu [(]1x[)]: overflowX clip != auto/, (h) => overrideHtml = h, (html) =>
+      html.replace("z-index:5;min-width:280px;max-height:420px;overflow:auto;", "z-index:5;min-width:280px;max-height:420px;overflow:clip;"));
     /* The likely slip: the surface's own border left opaque under the ring, so the old line shows where the ring should. */
-    await runPlant(browser, url, "second-line-border", /menu [(]1x[)]: top rim highlight too dim[^]*pmpanel [(]1x[)]: top rim highlight too dim/, (h) => overrideHtml = h, (html) =>
+    await runPlant(browser, url, "second-line-border", /menu [(]1x[)]: top rim highlight too dim[^]*vrmenu [(]1x[)]: top rim highlight too dim/, (h) => overrideHtml = h, (html) =>
       html.replace("    border-color:transparent;\n    background-image:linear-gradient(var(--win-raised),var(--win-raised)),var(--rim),",
         "    background-image:linear-gradient(var(--win-raised),var(--win-raised)),var(--rim),"));
     /* A second line inside the corner: a one-pixel arc 2 px in from the border, over the top-left corner only (12 px square, so the top-middle
        scan, 18 px along, never meets it). The corner's runs must split into two, and the corner check must name it. */
-    await runPlant(browser, url, "corner-second-line", /pmpanel [(]1x[)]: 45-deg corner lit runs = 2.*/, (h) => overrideHtml = h, (html) =>
-      html.replace("</head>", "<style>:root[data-theme=dark] .pm-panel::before{content:\"\";position:absolute;top:2px;left:2px;width:12px;height:12px;"
+    await runPlant(browser, url, "corner-second-line", /vrmenu [(]1x[)]: 45-deg corner lit runs = 2.*/, (h) => overrideHtml = h, (html) =>
+      html.replace("</head>", "<style>:root[data-theme=dark] .vr-menu::before{content:\"\";position:absolute;top:2px;left:2px;width:12px;height:12px;"
         + "border-top:1px solid rgba(255,255,255,.45);border-left:1px solid rgba(255,255,255,.45);border-top-left-radius:10px;pointer-events:none}</style></head>"));
     /* The group borders: the Maintenance tile's dark rule and its light rule, each given a selector that matches nothing. */
     await runPlant(browser, url, "group-rim-removed", /dark groups [(]1x[)]: \d+ of \d+ mt-h do not carry the rim/, (h) => overrideHtml = h, (html) =>

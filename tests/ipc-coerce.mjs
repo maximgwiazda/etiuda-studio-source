@@ -80,6 +80,7 @@ const SENT = [
   ["studio:import-send", "choices", "the same choices, when the replies are sent"],
   ["studio:import-paste", "cut", "where the replies begin; writeCut keeps only whole numbers from three lists (src/studio.mjs)"],
   ["studio:save-card", "patch", "the card's edited fields; saveCard reads only the fields it knows, each by its type"],
+  ["studio:links-save", "changes", "each reply's next replies as read and as they are to stand, once seen to be an array; saveLinks keeps only entries whose `to` is a string and refuses a list the draft no longer holds"],
   ["studio:proposal-decide", "decisions", "the verdicts by pattern; decideProposal keeps only the values accept and reject"],
   ["studio:proposal-revert", "reverts", "the marks to put back, once seen to be an array; revertProposalMarks keeps only entries whose marks are an array"],
   ["studio:tag-add", "text", "the tag's name by language; textFor makes each a string and refuses a missing primary"],

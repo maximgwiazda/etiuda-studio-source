@@ -157,9 +157,9 @@ async function main(argv) {
           && /data-act="stats-card" data-id="[^"]+"[^>]*>Card A</.test(h) && figOf("top") === "Card A 12,030 Card B 42 Card C 4",
       "sw1d the two cards the team leans on, each a door to its card, and the ranking beside them: "
       + JSON.stringify([rowOf("top"), figOf("top")]));
-    check(rowOf("path") === "After Card A, the team went on to Card C 13 times, and the catalog does not link them yet. | Link them | 1 more path on the map"
-          && new RegExp('data-act="paths-show" data-id="' + id.c + '"').test(h),
-      "sw1e the team's habit the catalog lacks, Link them, and the other path like it, which opens the map at its card: "
+    check(rowOf("path") === "After Card A, the team went on to Card C 13 times, and the catalog does not link them yet. | Link them | Show 1 more on the diagram"
+          && new RegExp('data-act="nr-show" data-sug data-id="' + id.c + '"').test(h),
+      "sw1e the team's habit the catalog lacks, Link them, and the other pair like it, which opens the diagram at its reply: "
       + JSON.stringify(rowOf("path")));
     check(rowOf("rot") === "Five replies were used by none of the three computers counted, each published before the period began. | Show them in Replies"
           && /^(Card [D-H] ){3}and 2 more$/.test(figOf("rot"))
@@ -185,7 +185,7 @@ async function main(argv) {
     const plRow = (k) => rowOf(k, ph);
     const want = {
       use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 odpowiedzi.",
-      path: "Po odpowiedzi Card A zespół przechodził dalej do odpowiedzi Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te odpowiedzi | 1 kolejna ścieżka na mapie",
+      path: "Po odpowiedzi Card A zespół przechodził dalej do odpowiedzi Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te odpowiedzi | Pokaż kolejne na diagramie: 1",
       rot: "Nieużywane na żadnym z 3 policzonych komputerów: 5 odpowiedzi, każda opublikowana przed początkiem okresu. | Pokaż je w Odpowiedziach",
       edition: "Komputery z najnowszą wersją, wer. 1 (" + edWords(pub.edition, true) + "): 2 z 3, które przysłały dane.",
     };
@@ -350,7 +350,7 @@ async function main(argv) {
     const linkedOnDisk = diskNext(id.a).join(",") === [id.b, id.c].join(",");
     P.ACTS["stats-unlink"](el({ "data-from": id.a, "data-to": id.c }));
     await P.flush();
-    check(linkedOnDisk && linkedRow === "After Card A, the team went on to Card C 13 times, and they are linked from the next revision. | Undo | 1 more path on the map"
+    check(linkedOnDisk && linkedRow === "After Card A, the team went on to Card C 13 times, and they are linked from the next revision. | Undo | Show 1 more on the diagram"
           && diskNext(id.a).join(",") === id.b && /does not link them yet/.test(rowOf("path")),
       "sw3a Link them writes the link into the draft and the sentence says the desks have it from the next edition, with"
       + " Undo; Undo takes it off again and the sentence is as it was: " + JSON.stringify(linkedRow));

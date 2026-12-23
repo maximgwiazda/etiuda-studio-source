@@ -25,7 +25,7 @@ import { uiCode, UI_TABLE } from "./ui-code.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-next");
-const EXPECTED = 54;
+const EXPECTED = 53;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -207,10 +207,10 @@ async function main(argv) {
     check(rows.filter(m => /class="cn-mark"/.test(m[0])).map(m => m[2]).join(",") === id.e,
       "cn4c the mark is shown beside the one listed card that carries it, and no other");
     const door = /<button class="btn sm cn-door"([^>]*)>/.exec(ed);
-    /* Held until S3c built the map; since then it opens the map at the card (tests/paths-map.mjs pm4a and pm4b). */
-    check(door && !/disabled/.test(door[1]) && /data-act="paths-show"/.test(door[1])
+    /* it opens the diagram at the reply (tests/paths-map.mjs nr7) */
+    check(door && !/disabled/.test(door[1]) && /data-act="nr-show"/.test(door[1])
           && door[1].indexOf('data-id="' + id.a + '"') >= 0 && /Show on the map/.test(ed),
-      "cn4d the door to the Paths map is drawn, open, and names the card it opens the map at");
+      "cn4d the door to the diagram is drawn, open, and names the reply it opens the diagram at");
     const C = P.cardById(id.c), Q = P.cardById(id.q), Pc = P.cardById(id.p);
     check(!/Terminus|cn-end/.test(P.nextHtml(C)) && !/cn-end/.test(P.nextHtml(Q))
           && !/cn-row/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(Q)),
@@ -391,15 +391,15 @@ async function main(argv) {
     const readsAtPaint = reads();
     await settle();
     const field8 = home8.node("#cardNext").outerHTML;
-    const teamRows = (h) => [...String(h).matchAll(/<li class="pm-team"><span class="tt">([^<]*)<\/span>/g)].map(m => m[1]);
+    const teamRows = (h) => [...String(h).matchAll(/<li class="cn-idea"><span class="tt">([^<]*)<\/span>/g)].map(m => m[1]);
     check(!/id="cardTeam"/.test(first) && readsAtPaint === 0 && reads() === 1 && T8.S.stats && !T8.S.err
           && /The team also copied/.test(field8) && teamRows(field8).join(",") === "Card Q,Card D",
       "cn8a the editor paints at once without the team, reads the statistics once in the background, then puts its"
       + " Next field back with the team's candidates, most copied first: " + JSON.stringify([readsAtPaint, reads(), !!T8.S.stats, teamRows(field8)]));
     const nextA = T8.nextHtml(A8());
-    const qRow = (/<li class="pm-team">(?:(?!<\/li>).)*Card Q(?:(?!<\/li>).)*<\/li>/.exec(nextA) || [""])[0];
-    check(/7 times/.test(qRow.replace(/\u00a0/g, " ")) && qRow.indexOf('data-act="paths-adopt" data-from="' + id.a + '" data-to="' + id.q + '"') > 0
-          && qRow.indexOf('data-act="paths-dismiss" data-from="' + id.a + '" data-to="' + id.q + '"') > 0
+    const qRow = (/<li class="cn-idea">(?:(?!<\/li>).)*Card Q(?:(?!<\/li>).)*<\/li>/.exec(nextA) || [""])[0];
+    check(/7 times/.test(qRow.replace(/\u00a0/g, " ")) && qRow.indexOf('data-act="next-adopt" data-from="' + id.a + '" data-to="' + id.q + '"') > 0
+          && qRow.indexOf('data-act="next-dismiss" data-from="' + id.a + '" data-to="' + id.q + '"') > 0
           && /Link them/.test(qRow) && /Dismiss/.test(qRow),
       "cn8b a candidate's row says how often the team copied it, with Link them (W14 of the vision words) and Dismiss for that pair");
     T8.editorHtml(T8.cardById(id.e)); T8.editorHtml(A8());
@@ -407,23 +407,18 @@ async function main(argv) {
     check(!/cardTeam/.test(T8.nextHtml(T8.cardById(id.e))) && !/cardTeam/.test(T8.nextHtml(T8.cardById(id.q)))
           && reads() === 1,
       "cn8c CONTROL: a card the team copied nothing after shows no list, and later paints read nothing more");
-    await T8.ACTS["paths-dismiss"]({ getAttribute: (k) => ({ "data-from": id.a, "data-to": id.d })[k] || null });
+    await T8.ACTS["next-dismiss"]({ getAttribute: (k) => ({ "data-from": id.a, "data-to": id.d })[k] || null });
     const afterDis = home8.node("#cardNext").outerHTML;
     check(teamRows(afterDis).join(",") === "Card Q" && teamRows(T8.nextHtml(A8())).join(",") === "Card Q"
           && T8.S.section === "cards"
           && JSON.stringify(JSON.parse(fs.readFileSync(projAt, "utf8")).notPaths) === JSON.stringify([{ from: id.a, to: id.d }]),
       "cn8d CONTROL: a dismissed pair is shown no more, the project keeps it, and the editor stays where it was: "
       + teamRows(afterDis).join(","));
-    T8.pm().root = id.a; T8.pm().sel = { id: id.a }; T8.pm().panel = true;   /* asked for: Walk the map opens it on demand */
-    const panel = T8.pathsPanelHtml(T8.pathsModel(id.a));
-    check(panel.split("The team also copied").length === 2 && panel.split('id="cardNext"').length === 2
-          && panel.indexOf('id="cardNext"') < panel.indexOf("The team also copied"),
-      "cn8f the map's panel shows the team's list once, inside the Next field it shares with the editor");
-    T8.ACTS["paths-adopt"]({ getAttribute: (k) => ({ "data-from": id.a, "data-to": id.q })[k] || null });
+    T8.ACTS["next-adopt"]({ getAttribute: (k) => ({ "data-from": id.a, "data-to": id.q })[k] || null });
     await T8.flush();
     check(ids8(onDisk(id.a)) === [id.b, id.c, id.q].join(",") && !/cardTeam/.test(T8.nextHtml(A8()))
           && /data-id="[^"]+"[^>]*>(?:(?!<\/li>).)*Card Q/.test(home8.node("#cardNext").outerHTML) && T8.S.section === "cards"
-          && !/pm-canvas|pmPanel/.test(home8.node("#main").innerHTML),
+          && !/id="nrWorld"/.test(home8.node("#main").innerHTML),
       "cn8e Adopt in the editor puts the card at the end of the list, on the page and in the file, and its candidate"
       + " row goes: " + ids8(onDisk(id.a)));
     /* a folder that cannot be read: the answer carries a refusal and no views, and a statistics door that throws */

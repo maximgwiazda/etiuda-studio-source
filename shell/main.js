@@ -1275,11 +1275,11 @@ const CLOSED_STOPPED = new Set([
   /* A move's newer hand-up, kept: landed as a separate catalog by the road above, or its line dismissed from the team's row. */
   "studio:move-copy", "studio:move-dismiss",
   /* Editing a draft. */
-  "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tags-delete",
+  "studio:save-card", "studio:links-save", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tags-delete",
   "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts",
   "studio:variable-put", "studio:variable-delete", "studio:variable-mend", "studio:tag-link",
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
-  "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:number-dismiss",
+  "studio:card-not-promise", "studio:pair-not-path", "studio:pair-back", "studio:finding-left", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:find-places", "studio:replace-places",
   "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name",
@@ -10231,9 +10231,17 @@ answer("studio:card-not-promise", async (e, dir, id, phrase) => guard(async () =
   return thread.call("dismissLikely", projectDir(dir), String(id || ""), String(phrase || ""));
 }));
 
-/* A team's arrow on the Paths map turned down: the project keeps it (src/studio.mjs, dismissPair), never the catalog. */
+/* A suggested next reply turned down: the project keeps it (src/studio.mjs, dismissPair), never the catalog. */
 answer("studio:pair-not-path", async (e, dir, from, to) => guard(async () => {
   return thread.call("dismissPair", projectDir(dir), String(from || ""), String(to || ""));
+}));
+answer("studio:pair-back", async (e, dir, from, to) => guard(async () => {
+  return thread.call("returnPair", projectDir(dir), String(from || ""), String(to || ""));
+}));
+
+/* The next replies of every reply one act touched, all written or none (src/studio.mjs, saveLinks). */
+answer("studio:links-save", async (e, dir, changes) => guard(async () => {
+  return thread.call("saveLinks", projectDir(dir), Array.isArray(changes) ? changes : []);
 }));
 
 /* A finding about a card left as it is: the project keeps it (src/studio.mjs, leaveFinding), never the catalog. */

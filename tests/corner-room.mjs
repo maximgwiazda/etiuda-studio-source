@@ -16,7 +16,7 @@
  *       languages have scrolled out at the top by the end of the scroll), so a page that shows no button cannot pass
  * The plant cr-archive-rows empties the Archive's rows in a scratch copy and turns cr1 red (tests/plant-copy.mjs).
  *     CORNER_ROOM_ONLY=<id> reports one check (the plants use it)
- * Paths, Audit and Statistics are not here: their rows carry no button (ui/app.js paintPaths, paintAudit, paintStats).
+ * Next replies, Audit and Statistics are not here: the first is a ground with no rows, the others' rows carry no button.
  *
  * Node only, headless Chrome via puppeteer-core, no Electron window. Plants stay off.
  */

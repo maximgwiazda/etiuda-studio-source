@@ -823,5 +823,5 @@
     },
   };
 
-  return { AR_ACTS, arBare, arEscape, archLoad, arReply, arSelects, paintArchive, restoreWording, undoAskHtml, undoRestore };
+  return { AR_ACTS, arBare, arEscape, archLoad, arReply, arSelects, paintArchive, restoreWording, tookTheirs, undoAskHtml, undoRestore };
 };

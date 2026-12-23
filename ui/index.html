@@ -375,7 +375,6 @@ label.row2:has(>.cbx):active{
 /* A NAME RENAMED IN PLACE: the field takes the name's own room, on a row, a tab or a node. */
 input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .tab input.field.naming{height:24px;width:auto;min-width:96px;max-width:200px;font-size:13px}
-.pm-node input.field.naming{height:26px;font-size:13.5px}
 #main .projects .pn{display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;vertical-align:bottom}
 #main .projects tr[data-ctx]{cursor:default}
 /* THE ABOUT IS A PAGE OF SETTINGS' ABOUT SECTION, the desk's: the mark and the name, the version large with its lines beside it,
@@ -1728,87 +1727,167 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
   border-radius:var(--radius-xs);background:transparent;color:var(--ink);font:inherit}
 .cn-hit.on,.cn-hit:hover{background:var(--line)}
 .cn-hit .n{font-size:12.5px;color:var(--dim);white-space:nowrap}
-/* THE PATHS MAP (board 814, S3c), the designer's frames C3 and C4: the catalog's links in the marker's violet, the team's
-   totals dotted in the dim ink, cards as the editor's panes on a dotted ground, the chosen thing's panel floating at the
-   foot of the frame. Positions are the page's arithmetic (PM in ui/app.js), so nothing here sets a card's place. */
-.pm-pad{display:flex;flex-direction:column;min-height:100%}
-.pm-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pm-head h1{flex:1 1 auto;margin:0;min-width:0}
-.pm-keys{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--dim);align-items:center}
-.pm-keys>span{display:inline-flex;align-items:center;gap:7px}
-.pm-keys i{display:inline-block;width:24px;border-top:2.5px solid var(--mark)}
-.pm-keys i.team{border-top:2.5px dotted var(--dim)}
-.pm-frame{position:relative;flex:1 1 auto;min-height:420px;margin-top:10px;border:1px solid var(--line);
-  border-radius:var(--radius);background:var(--panel);overflow:hidden}
-.pm-scroll{position:absolute;inset:0;overflow:auto;scrollbar-width:thin;
-  background-image:radial-gradient(var(--line-strong) 1px,transparent 1.4px);background-size:18px 18px}
-.pm-canvas{position:relative;margin:0 0 220px}
-.pm-svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.pm-svg .a{fill:none;stroke:var(--mark);stroke-linecap:round}
-.pm-svg .a.team{stroke:var(--dim);stroke-dasharray:1 6}
-.pm-svg .a.sel{filter:drop-shadow(0 0 3px var(--mark))}
-.pm-svg .a.drag{stroke-width:2;stroke-dasharray:6 6}
-.pm-svg .h{fill:var(--mark)}
-.pm-svg .h.team{fill:var(--dim)}
-.pm-svg .x{font:13px var(--sans);fill:var(--dim);text-anchor:end}
-.pm-svg .hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
-.pm-node{position:absolute;display:grid;align-content:center;gap:3px;padding:8px 30px 8px 13px;
-  border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--panel);
-  box-shadow:0 1px 2px rgba(15,23,42,.06)}
-.pm-node.root{border:2px solid var(--mark)}
-.pm-node.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--mark) 30%,transparent)}
-.pm-node.ret{opacity:.6}
-.pm-node .tt{font-size:14.5px;line-height:1.3;max-height:2.6em;overflow:hidden}
-.pm-node .n{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
-.pm-node .n .cn-mark{margin-left:6px}
-.pm-dot{position:absolute;right:-7px;top:50%;width:14px;height:14px;margin-top:-7px;padding:0;border-radius:50%;
-  border:1.5px solid var(--dim);background:var(--panel)}
-.pm-dot:hover,.pm-dot:focus-visible,.pm-dot.armed{background:var(--mark);border-color:var(--mark)}
-.pm-more{position:absolute;right:-50px;top:50%;margin-top:-11px;height:22px;padding:0 7px;border:1px solid var(--line-strong);
-  border-radius:11px;background:var(--panel);color:var(--dim);font:600 11.5px var(--mono)}
-.pm-more:hover,.pm-more:focus-visible{color:var(--ink);border-color:var(--dim)}
-.pm-stub{position:absolute;display:grid;place-items:center;border:1px dashed var(--line-strong);
-  border-radius:var(--radius-sm);color:var(--dim);font-size:13px}
-.pm-hint{position:absolute;font-size:13px;color:var(--mark);white-space:nowrap;pointer-events:none}
-.pm-frame.linking .pm-node{border-style:dashed}
-.pm-panel{position:absolute;right:14px;bottom:14px;width:360px;max-height:calc(100% - 28px);overflow:auto;
-  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);
-  background:var(--panel-raised);box-shadow:0 8px 28px rgba(15,23,42,.14)}
-/* The editor's Next field inside the panel: its rows are one line each, so their tracks may shrink below the titles. */
-.pm-panel .kv,.pm-panel .cn-list,.pm-panel .cn-found{grid-template-columns:minmax(0,1fr)}
-.pm-panel>.k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.pm-panel .pm-t{font-weight:600;font-size:14.5px}
-.pm-panel .pm-to{color:var(--dim);display:grid}
-.pm-panel .n{font-size:13px;color:var(--dim)}
-.pm-teams{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
-.pm-team{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px}
-.pm-team .tt{grid-column:1/-1;white-space:nowrap;overflow:hidden;font-size:14px}
-.pm-team .n{white-space:nowrap}
-/* WALK THE MAP (board 862), the designer's sheet: the trail of the cards walked through, a crumb a step
-   back, the card the map is drawn from last and bold, the two keys at the right. A crumb that runs out fades (CUT_SEL);
-   the trail never wraps, so the map does not jump as it grows. */
-.pm-trail{display:flex;align-items:center;flex-wrap:nowrap;gap:2px;min-width:0;margin:8px 0 0;min-height:28px;
-  font-size:13.5px;color:var(--dim)}
-.pm-trail>.k{flex:0 0 auto;margin-right:6px;font:600 11px var(--sans);letter-spacing:.07em;text-transform:uppercase}
-.pm-trail .cr{flex:0 1 auto;min-width:0;max-width:240px;padding:3px 7px;border:0;border-radius:6px;background:transparent;
-  color:var(--dim);font:inherit;white-space:nowrap;overflow:hidden}
-.pm-trail button.cr:hover,.pm-trail button.cr:focus-visible{color:var(--ink);background:var(--line)}
-.pm-trail .cr.here{color:var(--ink);font-weight:600}
-.pm-trail .sepr{flex:0 0 auto;display:inline-flex;color:var(--line-strong)}
-.pm-trail .sepr .ic{width:14px;height:14px}
-.pm-walk{margin-left:auto;padding-left:16px;flex:0 0 auto;font-size:12.5px;white-space:nowrap}
-.pm-walk kbd{font:11.5px var(--mono);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px;
-  padding:0 5px;background:var(--panel);color:var(--ink)}
-@media (max-width:1099px){ .pm-walk{display:none} }
-.pm-node:not(.root):hover{border-color:var(--mark)}
-/* the tile beside a card with nothing after it (W6): the stub's dashed edge, its words wrapping inside it */
-button.pm-end{font:inherit;background:transparent;cursor:default;grid-auto-flow:column;gap:6px}
-.pm-end{position:absolute;display:grid;place-items:center;padding:0 14px;border:1px dashed var(--line-strong);
-  border-radius:var(--radius-sm);color:var(--dim);font-size:13px;line-height:1.35;text-align:center}
-.pm-panel .pm-did{display:flex;align-items:center;gap:6px;color:var(--ink)}
-.pm-panel .pm-did .ic{color:var(--mark);flex:0 0 auto}
-/* a copy of what moved, flown over the screen while the new paint is already in place (pmGhost) */
-.pm-ghost{will-change:transform,opacity}
+/* What the team copies after a reply, in its editor's Next replies. */
+.cn-ideas{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.cn-idea{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px}
+.cn-idea .tt{grid-column:1/-1;white-space:nowrap;overflow:hidden;font-size:14px}
+.cn-idea .n{white-space:nowrap}
+
+/* NEXT REPLIES (ui/next-replies.js), the designer's values: one ground on the page's own dots, which stay where they are while the replies
+   move over them; the replies, lines, dots and arrowheads are the desk's timeline in Studio's violet. Places are the page's arithmetic,
+   so nothing here sets one. */
+#main.nr-on{position:relative;overflow:hidden;padding:0;background-image:none}
+.nr{position:absolute;inset:0;overflow:hidden}
+.nr-view{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;background-image:radial-gradient(circle at center,var(--dots-ink) 0 .7px,transparent 1.2px);background-size:16px 16px}
+/* The hand only while the ground itself is pulled. */
+body.pt-pan,body.pt-pan *{cursor:grabbing!important}
+.nr-world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.nr-view.glide .nr-world{transition:transform var(--m-travel) var(--m-ease)}
+.nr-top{position:absolute;inset:0;padding:12px 10px 0 24px;pointer-events:none;isolation:isolate}
+/* the last button's soft edge reaches 14px past it: kept inside the heading, or the heading reads as out of room */
+.nr-top .rc-head{margin:0;padding-right:14px;overflow:visible}
+.nr-top .rc-head>*{pointer-events:auto}
+.nr-top .rc-acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.nr-top .rc-acts .btn.sm.icon{padding:0;width:30px;justify-content:center}
+.nr-top .rc-head .nr-err{flex:0 1 auto;min-width:0;font:13.5px/18px var(--sans);color:var(--wait-ink,var(--ink));padding:2px 8px}
+/* A REPLY AS THE DESK DRAWS IT: the title on the ground, the words in a box, the category down its edge */
+.nrn{position:absolute;left:0;top:0;width:340px;box-sizing:border-box;outline:0;color:var(--ink)}
+.nrn:hover,.nrn:focus-within{z-index:3}
+.nrn.hand{z-index:2}
+.nrn-h{display:flex;align-items:flex-start;gap:7px;min-height:24px;padding:2px 3px 5px;min-width:0}
+.nrn-h .cat-dot{flex:none;box-sizing:border-box;width:18px;height:18px;margin:3px -1px 0;padding:0;border-radius:3px;background:var(--bg);box-shadow:0 0 0 3px var(--bg);color:var(--ecat)}
+.nrn-h .tt{flex:0 1 auto;min-width:0;font:600 16.5px/24px var(--sans);letter-spacing:-.01em;overflow-wrap:anywhere;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px}
+.nrn-h .cn-mark{flex:none;margin-top:4px;background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:3px}
+.nrn-h input.field.naming{height:26px;width:100%;min-width:0;box-sizing:border-box;font-size:15px}
+.nrk{flex:none;margin-top:4px;padding:1px 6px;border-radius:6px;font:600 10.5px/15px var(--sans);background:color-mix(in srgb,var(--ink) 9%,var(--bg));color:var(--ink);white-space:nowrap}
+.nrk[hidden]{display:none}
+.nrn-b{position:relative;box-sizing:border-box;padding:10px 16px;border:1px solid var(--line-strong);border-radius:12px;background:var(--panel)}
+.nrn-b::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;background:var(--ecat,var(--line-strong));border-radius:0 2px 2px 0}
+.nrn-w{font:14px/21px var(--sans);max-height:63px;overflow:hidden}
+.nrn-w u{text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent)}
+.nrn-w.said{color:var(--wait-ink,var(--dim))}
+.nrn-p{float:right;margin:-1px -5px 0 8px;padding:1px 8px;border-radius:7px;background:color-mix(in srgb,var(--ink) 9%,var(--panel));font:12px/18px var(--sans)}
+.nrn:hover .nrn-b{border-color:var(--mark)}
+.nrn.hand .nrn-b{border-color:transparent;box-shadow:0 0 0 1.5px var(--mark)}
+.nrn:focus-visible .nrn-b{box-shadow:0 0 0 2.5px var(--mark);border-color:transparent}
+.nrn.ret .tt{color:var(--dim);font-weight:400}
+.nrn.loose .nrn-b,.nrn.sug .nrn-b{border-style:dashed}
+.nrn.sug .nrn-b,.nrn.idea .nrn-b{background:var(--bg)}
+.nrn.sug .tt{font-weight:400}
+.nrn.sug .nrn-w,.nrn.idea .nrn-w{color:var(--dim)}
+.nrn.loose.hand .nrn-b{border-color:var(--mark);box-shadow:none}
+.nrn.dim{opacity:.42}
+.nrn.lift .nrn-b{border:1.5px dashed var(--mark);box-shadow:none;background:var(--bg)}
+.nrn.lift .nrn-h,.nrn.lift .nrn-w{opacity:.55}
+.nrn.going{opacity:.28}
+.nrn.aim .nrn-b{box-shadow:0 0 0 2px var(--mark);border-color:transparent;background:color-mix(in srgb,var(--mark) 7%,var(--panel))}
+.nrn.slot{display:grid;place-items:center;height:100px;border-radius:12px;border:1.5px dashed var(--mark);background:color-mix(in srgb,var(--mark) 6%,var(--bg));color:var(--mark);font:600 14px var(--sans)}
+.nrn.slot[role=button]:hover{background:color-mix(in srgb,var(--mark) 13%,var(--bg))}
+/* What is done to it stands on the box's edges, never on the title or the words */
+.nrn-tools{position:absolute;right:18px;bottom:-17px;display:none;padding:1px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);transform:scale(var(--k,1));transform-origin:100% 40%;z-index:2}
+.nrn:hover .nrn-tools,.nrn.hand .nrn-tools,.nrn.sug .nrn-tools{display:flex}
+.nrn.hand .nrn-tools{border:1.5px solid var(--mark)}
+.nr-held .nrn-tools,.nr-held .nrn-add{display:none!important}
+.nrn-t{all:unset;box-sizing:border-box;width:25px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--dim)}
+.nrn-t:hover{background:color-mix(in srgb,var(--mark) 12%,var(--panel));color:var(--ink)}
+.nrn-t .ic{width:15px;height:15px}
+.nrn.sug .nrn-t:first-child{color:var(--mark)}
+.nrn-add{all:unset;box-sizing:border-box;position:absolute;right:-12px;width:22px;height:22px;display:none;place-items:center;border-radius:50%;background:var(--panel);border:1.5px solid var(--mark);color:var(--mark);z-index:2;transform:scale(var(--k,1))}
+.nrn-add::before{content:"";position:absolute;inset:-6px}
+.nrn-add.pre{right:auto;left:-26px;top:3px}
+.nrn:hover>.nrn-add,.nrn.hand>.nrn-add{display:grid}
+.nrn-add:hover{background:var(--mark);color:var(--panel)}
+.nrn-add .ic{width:13px;height:13px}
+.nrn-more{all:unset;box-sizing:border-box;position:absolute;right:-16px;top:43px;min-width:32px;height:23px;padding:0 7px;border-radius:12px;text-align:center;font:600 12px/20px var(--sans);background:var(--panel);border:1.5px solid var(--mark);color:var(--mark);transform:scale(var(--k,1))}
+.nrn-more:hover{background:var(--mark);color:var(--panel)}
+/* FROM FAR: what could not be read is not drawn, and the title takes the room */
+.far .nrn-w,.far .nrn-p,.far .nrk,.far .cat-dot,.far .cn-mark,.far.nrn .nrn-w{visibility:hidden}
+.far .nrn:not(.slot) .nrn-h,.nrn.far .nrn-h{position:absolute;inset:0;z-index:1;padding:6px 14px 4px 18px;border:2px solid var(--line-strong);border-radius:14px;background:var(--panel)}
+.far .nrn-h::before,.nrn.far .nrn-h::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:7px;background:var(--ecat,var(--line-strong));border-radius:0 3px 3px 0}
+.far .nrn-b,.nrn.far .nrn-b{visibility:hidden;margin-top:29px}
+.far .nrn-h .cat-dot,.far .nrn-h .nrk,.far .nrn-h .cn-mark,.nrn.far .nrn-h>:not(.tt){display:none}
+.far .nrn-h .tt{font-size:27px;line-height:30px;max-height:calc(30px*var(--fl,2));background:none;box-shadow:none;overflow:hidden}
+.far .nrn:hover .nrn-h{border-color:var(--mark)}
+.far .nrn.hand .nrn-h{border-color:var(--mark);border-width:4px;padding:4px 12px 2px 16px}
+.far .nrn.loose .nrn-h,.far .nrn.sug .nrn-h{border-style:dashed}
+.far .nrn.sug .nrn-h,.far .nrn.idea .nrn-h{background:var(--bg)}
+.far .nrn.aim .nrn-h{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel))}
+.far .nrn.hand:not(:hover) .nrn-tools,.far .nrn.hand:not(:hover)>.nrn-add{display:none}
+.far .nrn.slot{font-size:26px}
+.far .nr-note{font-size:26px;line-height:28px}
+.nr-note{position:absolute;left:0;top:0;margin:0;font:13px/20px var(--sans);color:var(--dim);white-space:nowrap;background:var(--bg);box-shadow:0 0 0 3px var(--bg)}
+/* The lines. */
+.nr-svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.nr-svg.up{z-index:4}
+.nrl .a,#nrAim .a{fill:none;stroke:var(--mark);stroke-width:calc(1.7px*var(--k,1))}
+.nrl .h,#nrAim .h{fill:var(--mark)}
+.nrl .hit{fill:none;stroke:transparent;stroke-width:calc(18px*var(--k,1));pointer-events:stroke}
+.nrl.sug .a{stroke:var(--dim);stroke-dasharray:2 4}
+.nrl.sug .h{fill:var(--dim)}
+.nrl.new .a{stroke-dasharray:5 4}
+.nrl:hover .a,.nrl.on .a,.nrl.aim .a{stroke-width:calc(3px*var(--k,1))}
+.mg{transform:scale(var(--k,1))}
+.nrl.going{opacity:.25}
+.nr-svg .p{fill:var(--mark);stroke:var(--bg);stroke-width:2.5}
+.nr-svg .p.sug{fill:var(--dim)}
+.nrl .mid{opacity:0;pointer-events:none}
+.nrl .mid circle{fill:var(--panel);stroke:var(--mark);stroke-width:1.5}
+.nrl .mid .big{fill:transparent;stroke:none}
+.nrl .mid path{stroke:var(--mark);stroke-width:1.7;fill:none}
+.nrl:hover .mid,.nrl.aim .mid{opacity:1;pointer-events:all}
+.nrl .mid:hover circle:not(.big),.nrl.aim .mid circle:not(.big){fill:var(--mark)}
+.nrl .mid:hover path,.nrl.aim .mid path{stroke:var(--panel)}
+.nr-held .nrl:not(.aim):hover .mid{opacity:0}
+#nrAim .a{stroke-width:calc(2.2px*var(--k,1));stroke-dasharray:5 4}
+#nrAim .box{fill:color-mix(in srgb,var(--mark) 8%,transparent);stroke:var(--mark);stroke-width:1.5;stroke-dasharray:5 4}
+#nrAim .bar{stroke:var(--mark);stroke-width:4;stroke-linecap:round;fill:none}
+/* A reply in the hand. */
+.nrn.ghost{position:fixed;z-index:70;pointer-events:none;opacity:.94;transform-origin:0 0}
+.nrn.ghost .nrn-h{background:var(--bg);border-radius:8px 8px 0 0}
+.nrn.ghost .nrn-b{border-color:var(--mark);box-shadow:0 14px 30px -8px rgba(15,23,42,.38)}
+.nrn.ghost.many .nrn-b::after{content:"";position:absolute;z-index:-1;inset:6px -7px -7px 6px;border:1px solid var(--mark);border-radius:12px;opacity:.55}
+.nrn.ghost.no{opacity:.6}
+.nrn.ghost.no .nrn-b{border-color:var(--line-strong)}
+.nrn.ghost.far .nrn-h{border-color:var(--mark);border-radius:14px;background:var(--panel)}
+.nrg-n{position:absolute;z-index:2;right:-10px;top:18px;min-width:24px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:var(--bub);color:#fff;font:600 12px/22px var(--sans);text-align:center;transform:scale(var(--u,1))}
+.nrg-t{position:absolute;left:0;top:calc(100% + 12px);width:max-content;max-width:300px;padding:5px 10px;border-radius:9px;background:var(--bub);color:#fff;font:600 12.5px/18px var(--sans);transform:scale(var(--u,1));transform-origin:0 0}
+.nrg-t[hidden]{display:none}
+.nrg-t.free{position:fixed;left:0;top:0;z-index:71;pointer-events:none}
+/* The one bubble. */
+.nr-bub{z-index:46;width:max-content;max-width:min(330px,calc(100vw - 40px));box-sizing:border-box}
+.nr-bub.ask{width:min(370px,calc(100vw - 40px));max-width:none}
+.nr-bub p{margin:0 0 6px;font:13.5px/20px var(--sans);color:var(--bub-ink);max-width:none}
+.nr-bub p.b,.nr-bub #nrAsk{font-weight:600}
+.nr-bub .field{width:100%;box-sizing:border-box}
+.nr-found{margin:8px 0 0;padding:4px;max-height:236px;overflow:auto;border-radius:9px;background:var(--panel);scrollbar-width:thin}
+.nr-hit{all:unset;box-sizing:border-box;display:flex;gap:8px;width:100%;padding:6px 9px;border-radius:7px;color:var(--ink)}
+.nr-hit .cat-dot{flex:none;width:16px;height:16px;margin-top:2px}
+.nr-hit .tx{min-width:0}
+.nr-hit .tt{display:block;font:14px/20px var(--sans)}
+.nr-hit .n{display:block;font:12.5px/17px var(--sans);color:var(--dim)}
+.nr-hit.on,.nr-hit:hover{background:color-mix(in srgb,var(--mark) 11%,var(--panel))}
+.nr-bub .nr-nohit{margin:0;padding:8px 9px;color:var(--dim)}
+.nr-bub .nr-hint{margin:9px 0 0;font-size:12.5px;color:var(--bub-dim)}
+.nr-hint kbd{font:11.5px/1 var(--mono);padding:3px 6px;border-radius:5px;background:rgba(0,0,0,.2);color:#fff}
+.nr-bacts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.nr-bacts .btn,.nr-bacts .btn:hover{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
+.nr-bacts .btn:hover,.nr-bacts .btn:focus-visible{background:rgba(0,0,0,.28)}
+.nr-bacts .btn.nr-main,.nr-bacts .btn.nr-main:hover,.nr-bacts .btn.nr-main:focus-visible{background:#fff;color:#5729a6}
+.nr-bacts .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* Nothing yet. */
+.nr-none{position:absolute;left:24px;top:74px;max-width:640px;pointer-events:none}
+.nr-none>*{pointer-events:auto}
+#main .nr-none h2{margin:0 0 4px;font:600 17px/26px var(--sans-display,var(--sans));color:var(--ink)}
+#main .nr-none p{margin:0;font:14px/21px var(--sans);color:var(--dim);max-width:none}
+.nr-none .btn{margin-top:10px}
+.nr-none.on{left:0;top:auto;bottom:16px;width:max-content}
+.nr-none>:not(.btn){background:var(--bg);box-shadow:0 0 0 3px var(--bg);width:fit-content}
+/* WHAT STANDS OVER THE DIAGRAM: close to it the diagram is blurred and faded, as the desk's replies are under an open deck; no edge, never a band. */
+.nr-top h1,.nr-top .fchip,.nr-top .rc-acts>*,.nr-how{position:relative}
+.nr-top h1::before,.nr-top .fchip::before,.nr-top .rc-acts>*::before,.nr-how::before{content:"";position:absolute;z-index:-1;inset:-8px -14px;pointer-events:none;background:color-mix(in srgb,var(--bg) 50%,transparent);-webkit-backdrop-filter:blur(2.2px);backdrop-filter:blur(2.2px);-webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 4px,rgba(0,0,0,.75) 9px,#000 13px,#000 calc(100% - 13px),rgba(0,0,0,.75) calc(100% - 9px),rgba(0,0,0,.25) calc(100% - 4px),transparent),linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 6px,#000 9px,#000 calc(100% - 9px),rgba(0,0,0,.75) calc(100% - 6px),rgba(0,0,0,.25) calc(100% - 3px),transparent);mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 4px,rgba(0,0,0,.75) 9px,#000 13px,#000 calc(100% - 13px),rgba(0,0,0,.75) calc(100% - 9px),rgba(0,0,0,.25) calc(100% - 4px),transparent),linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 6px,#000 9px,#000 calc(100% - 9px),rgba(0,0,0,.75) calc(100% - 6px),rgba(0,0,0,.25) calc(100% - 3px),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+.nr-top .rc-head>h1{pointer-events:none}
+/* How the view is moved: the lower left corner, on the round buttons' line, in the header's font. */
+.nr-top>.rc-head>.nr-how{position:absolute;left:24px;bottom:calc(var(--disc-inset,22px) + (var(--disc,44px) - 26px)/2);margin:0;font:300 20px/26px var(--sans-display);letter-spacing:-.005em;color:var(--ink);white-space:nowrap;pointer-events:none}
 
 /* ---- THE TOUR (board 720) ------------------------------------------------------------------
    when it was ruled that Studio's tour is visually the desk's, read strictly, so what
@@ -3158,6 +3237,7 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .sx-row[data-row="root"] .sx-val{max-width:100%}
 .sc-binds{display:flex;align-items:center;gap:6px}
 .sc-bind{min-width:64px;justify-content:center}
+.sc-fixed{min-width:64px;padding:0 10px;text-align:center;color:var(--dim)}
 .sc-bind.sc-empty{color:var(--dim);border-style:dashed}
 .sc-bind.listening{border-color:var(--mark);color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,transparent);font-weight:600}
 .sx-none{color:var(--dim);margin:18px 2px}
@@ -3666,13 +3746,11 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root[data-theme=dark] .vr-menu{border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,.28)}
 :root[data-theme=dark] .dlg:not(.bub),
 :root[data-theme=dark] .menu-list,
-:root[data-theme=dark] .vr-menu,
-:root[data-theme=dark] .pm-panel{border-color:var(--line);background-color:var(--win-raised)}
+:root[data-theme=dark] .vr-menu{border-color:var(--line);background-color:var(--win-raised)}
 @supports (background-clip:border-area){
   :root[data-theme=dark] .dlg:not(.bub),
   :root[data-theme=dark] .menu-list,
-  :root[data-theme=dark] .vr-menu,
-  :root[data-theme=dark] .pm-panel{
+  :root[data-theme=dark] .vr-menu{
     border-color:transparent;
     background-image:linear-gradient(var(--win-raised),var(--win-raised)),var(--rim),linear-gradient(var(--line),var(--line));
     background-origin:padding-box,border-box,border-box,border-box,border-box,border-box;
@@ -4511,6 +4589,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="import-page.js"></script>
 <script src="page-table.js"></script>
 <script src="archive-page.js"></script>
+<script src="next-replies.js"></script>
 <script src="publish-window.js"></script>
 <script src="app.js"></script>
 </body></html>

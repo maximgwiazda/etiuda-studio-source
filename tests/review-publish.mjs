@@ -22,7 +22,7 @@
  *        it is are no longer found, and their cards are gone. Ctrl Z walks all three back, one press an answer (rv5u)
  *   rv6  E on a commitment, and A on a number, open the reply's editor at the words in their language and leave the card waiting;
  *        the key E does what the button does
- *   rv7  a path's end is no longer a finding: no lint row, no count, no line in the editor, no mark or press on the Paths map
+ *   rv7  a reply nothing follows is no finding: no lint row, no count, no line in the editor, no words of one in the page
  *   rv8  the Checks, Changes and Spreadsheet pages are gone: no row in the catalog's list, no page painted for their sections, none
  *        of their painters left; Export replies and Import into this catalog are still acts
  *   rv9  the sentences that offered an undo from Changes name the publish window's list instead, in English and Polish
@@ -327,7 +327,7 @@ async function review(root) {
   return { dir, id };
 }
 
-/* ---- rv7: a path's end is no longer a finding ---- */
+/* ---- rv7: a reply nothing follows is no finding ---- */
 async function pathEnds(root) {
   const { dir, id } = await catalog(root, { publish: false, change: false });
   await S.saveCard(dir, id["Parcel delayed"], { next: [id["Courier costs"]] });
@@ -337,19 +337,11 @@ async function pathEnds(root) {
   const P = R.page;
   Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "paths", lang: "en", sel: id["Courier costs"] });
   const c = P.cardById(id["Courier costs"]);
-  const there = typeof P.nextHtml === "function" && typeof P.pathsModel === "function";
-  const next = there ? P.nextHtml(c) : "";
-  const model = P.pathsModel ? P.pathsModel(id["Parcel delayed"]) : null;
-  const ends = model && model.nodes ? Object.values(model.nodes).filter((n) => n.ends).length : 0;
-  let map = "";
-  /* the map from the path's first reply, not the index of maps */
-  try { if (there) get(P, "pm")().root = id["Parcel delayed"]; P.paint(); map = R.node("#main").innerHTML; } catch (e) { map = "threw " + e.message; }
-  const nodes = (map.match(/data-ctx="card" data-where="node"/g) || []).length;
-  const code = SOURCE !== undefined ? SOURCE : fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
-  check(there && nodes >= 2 && !rows.length && !("ends" in o.lint) && !/Terminus/i.test(next) && !/end-dismiss/.test(next) && !ends
-      && !/paths-ends-meant|pm-ends/.test(map) && !/Confirm these termini|Terminus: nothing comes next/.test(code),
-    "rv7 a path's end is no longer a finding: no row, no count, no line in the editor, no mark or press on the map",
-    { there, nodes, rows: rows.length, ends: o.lint.ends, next: /Terminus/i.test(next), model: ends, map: /pm-ends|paths-ends-meant/.test(map) });
+  const next = P.nextHtml(c), code = SOURCE !== undefined ? SOURCE : fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
+  check(P.nextStarts().map((x) => x.id).join() === id["Parcel delayed"] && !rows.length && !("ends" in o.lint) && !/Terminus/i.test(next) && !/end-dismiss/.test(next)
+      && !/Confirm these termini|Terminus: nothing comes next/.test(code),
+    "rv7 a reply nothing follows is no finding: no row, no count, no line in the editor, no words of one in the page",
+    { starts: P.nextStarts().length, rows: rows.length, ends: o.lint.ends, next: /Terminus/i.test(next) });
 }
 
 /* ---- rv8: the three pages are gone ---- */

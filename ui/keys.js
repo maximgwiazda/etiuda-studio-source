@@ -131,12 +131,72 @@
       display: "Delete"
     },
     {
-      id: "pathsBack",
-      glyph: "back",
-      label: "Back along the path",
-      hint: "Step back on the map of next replies",
-      def: { code: "Backspace", key: "Backspace", ctrl: 0, alt: 0, shift: 0, meta: 0 },
-      display: "Backspace"
+      id: "nextAfter",
+      scope: "next",
+      glyph: "add",
+      label: "Add a next reply after",
+      hint: "In Next replies: choose the reply that comes after the one in hand",
+      def: { code: "Insert", key: "Insert", ctrl: 0, alt: 0, shift: 0, meta: 0 },
+      display: "Insert"
+    },
+    {
+      id: "nextBefore",
+      scope: "next",
+      glyph: "add",
+      label: "Add a next reply before",
+      hint: "In Next replies: choose the reply that comes before the one in hand",
+      def: { code: "Insert", key: "Insert", ctrl: 0, alt: 0, shift: 1, meta: 0 },
+      display: "Shift+Insert"
+    },
+    {
+      id: "nextLift",
+      scope: "next",
+      fixed: true,
+      glyph: "cut",
+      label: "Lift a reply",
+      hint: "In Next replies: take the reply in hand with what follows it",
+      def: { code: "KeyX", key: "x", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      display: "Ctrl+X"
+    },
+    {
+      id: "nextDrop",
+      scope: "next",
+      fixed: true,
+      glyph: "paste",
+      label: "Put the lifted reply",
+      hint: "In Next replies: put it after the reply in hand",
+      def: { code: "KeyV", key: "v", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      display: "Ctrl+V"
+    },
+    {
+      id: "nextFit",
+      scope: "next",
+      fixed: true,
+      glyph: "zoom-reset",
+      label: "Whole map or full size",
+      hint: "In Next replies: show the whole map, and again to return to full size",
+      def: { code: "Digit0", key: "0", ctrl: 0, alt: 0, shift: 0, meta: 0 },
+      display: "0"
+    },
+    {
+      id: "nextNearer",
+      scope: "next",
+      fixed: true,
+      glyph: "zoom-in",
+      label: "Nearer on the map",
+      hint: "In Next replies: bring the map nearer",
+      def: { code: "Equal", key: "=", ctrl: 0, alt: 0, shift: 0, meta: 0 },
+      display: "+"
+    },
+    {
+      id: "nextFurther",
+      scope: "next",
+      fixed: true,
+      glyph: "zoom-out",
+      label: "Further on the map",
+      hint: "In Next replies: take the map further away",
+      def: { code: "Minus", key: "-", ctrl: 0, alt: 0, shift: 0, meta: 0 },
+      display: "-"
     },
     {
       id: "zoomIn",
@@ -328,7 +388,7 @@
     return d ? cloneChord(d.def) : emptyChord();
   }
 
-  /* A chord has one owner on the ground it works on: a shortcut that names a scope (the editor's windows, the Next cards list)
+  /* A chord has one owner on the ground it works on: a shortcut that names a scope (the editor's windows, Next replies)
      shares its chord with another scope's, and clashes only with its own scope's and with those that work everywhere. */
   function sameGround(a, b) {
     return !a.scope || !b.scope || a.scope === b.scope; /* plant:ech-ground */

@@ -389,8 +389,8 @@ const CHECKS = {
     const c = P.__get("cardById")(w.card.id);
     const tabs = w.pg.node("#tabs").innerHTML;
     const row = P.rowHtml(c);
-    let nodeHtml = "";
-    try { nodeHtml = P.pathsCanvasHtml(P.pathsModel(w.card.id)); } catch (e) { nodeHtml = "threw " + e.message; }
+    /* the diagram is laid out by the browser, so its marks are read in its own file; tests/paths-map.mjs draws it */
+    const nodeHtml = fs.readFileSync(path.join(ROOT, "ui", "next-replies.js"), "utf8");
     P.S.arch = { editions: [{ edition: "2026-10-15-quay", rev: 1, counts: { cards: 1 }, notes: "" }] };
     P.paintArchive();
     const arch = w.pg.node("#main").innerHTML;
@@ -421,7 +421,7 @@ const CHECKS = {
       /* a card's row, a category's and a variable's are rows of their lists since the owner's notes of 16 December, their menus the lists' own
          (ui/row-walk.js; tests/tables-select.mjs and tests/studio-lists-keys.mjs read them). Moved: were data-ctx="card" and data-ctx="tag". */
       "card rows": /data-ctx="row" data-where="card"/.test(row),
-      "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
+      "map nodes": /data-ctx="nrn" data-where="next"/.test(nodeHtml) && /data-ctx="nrg"/.test(nodeHtml) && /CTX_KINDS\.nrn = /.test(nodeHtml) && /CTX_KINDS\.nrg = /.test(nodeHtml),
       "categories": /<tr class="cat[^"]*"[^>]* data-ctx="row" data-act="cat-pick" data-k="c" data-id="/.test(tagsHtml),
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),
@@ -881,7 +881,7 @@ const PLANTS = [
   ["om7", "ui/app.js", ".map((c) => ctxRow(c[0], I(\"copy\"), () => ctxCopy(c[1])))", ".map((c) => ctxRow(c[0], I(\"copy\"), () => ctxCopy(own.copy[0][1])))"],
   ["om8", "ui/app.js", "      .concat(own.place ? [ctxRow(T(\"Show in folder\"), I(\"folder\"), () => ctxReveal(own.place))] : []);", "      .concat([]);"],
   ["om9", "ui/app.js", "const all = own.own === false ? acts : acts.concat(ctxHarvest(el, acts));", "const all = acts;"],
-  ["om10", "ui/app.js", "' data-ctx=\"card\" data-where=\"node\" data-act=\"paths-pick\"", "' data-act=\"paths-pick\""],
+  ["om10", "ui/next-replies.js", "data-ctx=\"nrn\" data-where=\"next\" ", ""],
   ["om11", "ui/app.js", "libBtn(\"project-remove\", p, \"delete\", T(\"Remove\")) + \"</td>\";",
     "libBtn(\"project-remove\", p, \"delete\", T(\"Remove\")) + '<button type=\"button\" class=\"btn sm\" data-act=\"row-more\" data-ctx-skip aria-label=\"x\">...</button></td>';"],
   ["om12", "ui/app.js", "      + ' data-dir=\"' + esc(p.dir) + '\" tabindex=\"0\">';", "      + ' data-dir=\"' + esc(p.dir) + '\">';"],

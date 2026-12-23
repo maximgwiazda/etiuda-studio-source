@@ -1081,8 +1081,8 @@ async function leaveFinding(dir, id, why, reason) {
 /* THE FOURTH KIND, A SUGGESTION (board 814, S3e), and it is Studio's own: the pinned engine's lint never writes one, so
    none of these comes through `one()` or the engine's sentences, and `errors` and `warnings` count exactly what they
    counted before. A likely commitment, src/commitment.mjs's reading through likelyOf(), so a ticked card and one dismissed
-   for the same words have none here either, as they have none in the editor. A path's end is no finding: most paths are
-   meant to end. A RETIRED CARD GETS NONE: no desk offers it, so nobody needs a decision about it.
+   for the same words have none here either, as they have none in the editor. A reply nothing follows is no finding: most
+   are meant to be the last. A RETIRED CARD GETS NONE: no desk offers it, so nobody needs a decision about it.
    A SUGGESTION NEVER HOLDS UP PUBLISHING: src/publish.mjs's verdict is the engine's alone and the cover's note is gated
    on `errors`. `what` and `why` are the English a command line prints; the page words its own card from `phrase` and
    `ruleKind`. */
@@ -1270,7 +1270,8 @@ async function saveCardOnce(dir, id, patch) {
     const had = new Map((Array.isArray(card.next) ? card.next : [])
       .filter(e => e && typeof e === "object" && typeof e.to === "string").map(e => [e.to, e]));
     const want = patch.next.map(String).filter((v, i, a) => v !== id && a.indexOf(v) === i);
-    for (const to of want) if (!ids.has(to)) throw refuse(NO_CARD, { ID: JSON.stringify(to) });
+    /* one the reply already names stays, though its reply is gone: another change to the list neither loses it nor is stopped by it */
+    for (const to of want) if (!ids.has(to) && !had.has(to)) throw refuse(NO_CARD, { ID: JSON.stringify(to) }); /* plant:nr-dangling */
     if (want.length) card.next = want.map(to => had.get(to) || { to }); else delete card.next;
   }
   /* The pinned reader takes the flag as true or absent, never false. */
@@ -1379,12 +1380,12 @@ async function dismissChangedNumber(dir, id, numberKey, fromId) {
            lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers) };
 }
 
-/* ---- a team's arrow turned down on the Paths map (board 814, S3c) ----
- * The team's "B after A" totals reach Studio through the statistics (src/stats.mjs, teamOf's `pairs`), and the map draws
- * each pair that is not yet a link as a dotted arrow the lead may adopt or dismiss. A dismissal is the project's, as a
+/* ---- a suggested next reply turned down ----
+ * The team's "B after A" totals reach Studio through the statistics (src/stats.mjs, teamOf's `pairs`), and Next replies draws
+ * each pair that is not yet a link as a dotted line the lead may add or dismiss. A dismissal is the project's, as a
  * likely commitment's is (`notPaths` in project.json, a list of {from, to}), never the catalog's: the catalog says which
  * cards follow which and has no way to say "not this one". Both cards must be in the draft. The list comes back whole, and
- * statsFor carries it, so the map that reads the totals reads the dismissals in the same answer. */
+ * statsFor carries it, so the page that reads the totals reads the dismissals in the same answer. */
 const pathKey = (p) => JSON.stringify([String(p && p.from), String(p && p.to)]);
 function notPathsOf(project) {
   return (Array.isArray(project && project.notPaths) ? project.notPaths : [])
@@ -1402,6 +1403,17 @@ async function dismissPair(dir, from, to) {
   if (!kept.some(p => pathKey(p) === pathKey(one))) kept.push(one);
   writeProject(home, Object.assign({}, found.project, { draft: found.draftName, notPaths: kept }));
   return { from: one.from, to: one.to, dismissed: true, notPaths: kept };
+}
+/** That dismissal taken back: the pair is suggested again. */
+async function returnPair(dir, from, to) {
+  const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const kept = notPathsOf(found.project).filter(p => pathKey(p) !== pathKey({ from, to }));
+  const project = Object.assign({}, found.project, { draft: found.draftName });
+  if (kept.length) project.notPaths = kept; else delete project.notPaths;
+  writeProject(home, project);
+  return { from: String(from), to: String(to), dismissed: false, notPaths: kept };
 }
 
 /* ---- the import wizard's three covers ---------------------------------------------------------
@@ -4601,6 +4613,54 @@ function placeAmong(draft, list, shelf, before) {
   return { cards: out, moved: out.some((c, i) => c !== cards[i]) };
 }
 
+/* ---- the next replies of several replies, written at once ----
+ * ONE ACT ON THE DIAGRAM IS ONE WRITE. `changes` is [{ id, was, next, gone }]: each reply's whole list as the page read it and as it
+ * is to stand. Every list is held against the draft first, under the write's own lock, and where one differs, a reply is gone or a new
+ * link names a reply that is not there, nothing is written and the answer is refused as "changed" with the draft as it stands.
+ * `gone` names the links that had no reply when the page read them, which an Undo puts back as they were. The entries go whole, so a
+ * key a later engine adds to one survives. */
+const linksOf = (c) => (Array.isArray(c && c.next) ? c.next : []);
+async function saveLinks(dir, changes) {
+  const home = path.resolve(dir), asked = (Array.isArray(changes) ? changes : []).filter(x => x && typeof x === "object");
+  const list = (v) => (Array.isArray(v) ? v : []).filter(e => e && typeof e === "object" && !Array.isArray(e) && typeof e.to === "string").map(copyOf);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let touched = [];
+  const out = await withDraft(dir, (draft) => {
+    const by = new Map((draft.cards || []).map(c => [c.id, c])), put = [];
+    for (const x of asked) {
+      const card = by.get(String(x.id)), next = list(x.next), gone = new Set((Array.isArray(x.gone) ? x.gone : []).map(String));
+      if (!card || put.some(p => p.card === card) || !same(linksOf(card), list(x.was))) return { refused: "changed" }; /* plant:nr-whole */
+      const had = new Set(linksOf(card).map(e => e.to)), seen = new Set();
+      for (const e of next) {
+        if ((e.to === card.id && !had.has(e.to)) || seen.has(e.to)) throw refuse(NO_CARD, { ID: JSON.stringify(e.to) });
+        seen.add(e.to);
+        if (!by.has(e.to) && !had.has(e.to) && !gone.has(e.to)) return { refused: "changed" };
+      }
+      if (!same(linksOf(card), next)) put.push({ card, next });
+    }
+    if (!put.length) return { refused: "no changes" };
+    put.forEach(({ card, next }) => { if (next.length) card.next = next; else delete card.next; });
+    touched = put.map(p => p.card);
+    return { did: { kind: "links", cards: put.length } };
+  });
+  if (out.refused === "changed") return changedSinceShown(home, out);
+  if (out.refused) return out;
+  linksUnlisted(home);
+  return Object.assign(out, { cards: touched.map(copyOf), changes: await changesCount(home) });
+}
+/** An act and the Undo right after it leave no line on the list of changes: the last entry where it gives back exactly what the one before took. */
+function linksUnlisted(home) {
+  changesEdit(home, (j) => {
+    const [a, b] = j.list.slice(-2);
+    if (!b || !a.did || !b.did || a.did.kind !== "links" || b.did.kind !== "links" || b.gap || a.cards.length !== b.cards.length) return false;
+    const back = b.cards.every((x) => { const y = a.cards.find((c) => c.id === x.id); return !!y && JSON.stringify([linksOf(y.was), linksOf(y.now)]) === JSON.stringify([linksOf(x.now), linksOf(x.was)]); });
+    if (!back) return false;
+    j.list.splice(-2);
+    /* a change not listed before the act is still not listed, and the draft named stays the one before it */
+    if (a.gap) j.draft = a.hash;
+  });
+}
+
 async function deleteCards(dir, ids) {
   const home = path.resolve(dir);
   const found = projectAt(home);
@@ -6499,7 +6559,7 @@ async function statsFor(dir, o) {
                  spanOmitTeam: [], awayTeam: [],
                  live: { n: 0, time: "-" }, span: "rolling-30", days: null, spanOmitDay: [], away: [], part: [],
                  refusal: null,
-                 /* the team's arrows the lead turned down on the Paths map (dismissPair), beside the totals they hide */
+                 /* the suggested next replies the lead turned down (dismissPair), beside the totals they hide */
                  notPaths: notPathsOf(found.project) };
   if (!shown) return bare;
   const read = opts.key ? readKeyFile(opts.key) : null;
@@ -8659,7 +8719,7 @@ export { listProjects, authoredCatalogs, openProject, lostRead, newProject, cata
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
-         findPlaces, replacePlaces, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
+         saveLinks, findPlaces, replacePlaces, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
          cardHistory, restoreText,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
          archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, othersHeard, othersOwed, othersSent, passedDue, passedKept, passedTook, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
@@ -8669,6 +8729,6 @@ export { listProjects, authoredCatalogs, openProject, lostRead, newProject, cata
          desksFor, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
          inviteTarget, watchAdmit, takeUpHandUps, seatProofs, keepNames, signTeamAgain, savePolicy, policyValues,
          storeCopy, storeOpen,
-         dismissLikely, dismissPair, answeredLeave as leaveFinding, answeredNumber as dismissChangedNumber, alsoOf,
+         dismissLikely, dismissPair, returnPair, answeredLeave as leaveFinding, answeredNumber as dismissChangedNumber, alsoOf,
          readAllTeams, takeBase, sendOwedTo, publishKept, setGiven, letGoRows, endLedTeam,
          modelJobParts, modelDrafts, modelDraftKeep, answeredDraftDiscard as modelDraftDiscard, answeredDraftAccept as modelDraftAccept, modelImportKeep };
