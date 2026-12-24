@@ -18,7 +18,7 @@
  *   bf6  where no side fits (a short window scrolled in steps, its phrase in view and no room above or below) the bubble is hidden, and
  *        at no step is it over the words; the window made tall again shows it
  *   bf7  the box scrolled out of the body's view hides it, and scrolled back shows it again
- *   bf8  hidden while its window is behind another in the stack, gone with the window minimised, and hidden in the showcase; shown again
+ *   bf8  hidden while its window is away for want of room, gone with the window minimised, and hidden in the showcase; shown again
  *        with its window in front
  *   bf9  it follows the box made taller and the window moved by a wider page: standing above the box, it stays above, clear of it, the
  *        same gap from it
@@ -394,13 +394,12 @@ const SCENES = {
         tall: placed(tall, tall.word) };
     } finally { await page.close(); }
   },
-  /* bf8: two card windows stacked at 900, each in front in turn; one minimised; both minimised and the showcase. */
+  /* bf8: two card windows at 900, where one stands, each brought back in turn; one minimised; both minimised and the showcase. */
   async states(browser, out) {
     const page = await boot(browser, 900, 760);
     let step = "open";
     try {
       const press = async (sel) => { step = sel; await page.click(sel); await sleep(300); await frames(page, 4); };
-      const headAt = async (w) => { step = "head of " + w; const r = await page.evaluate((x) => { const q = document.querySelector(x + " .edw-head").getBoundingClientRect(); return { x: q.left + 60, y: q.top + 6 }; }, w); await page.mouse.click(r.x, r.y); await sleep(300); await frames(page, 4); };
       await pick(page, c1);
       const w1 = await winOf(page, c1);
       await press(w1 + ' [data-act="ed-min"]');
@@ -408,10 +407,10 @@ const SCENES = {
       const w2 = await winOf(page, c2);
       await press("#discEds");
       const front = await measure(page, MARGIN(w1));
-      await headAt(w2);
-      const back = await page.evaluate((w) => document.querySelector(w).classList.contains("ed-back"), w1);
+      await press("#discEds");
+      const back = await page.evaluate((w) => document.querySelector(w).hidden, w1);
       const behind = await measure(page, MARGIN(w1));
-      await headAt(w1);
+      await press("#discEds");
       const again = await measure(page, MARGIN(w1));
       await press(w1 + ' [data-act="ed-min"]');
       const mini = await measure(page, MARGIN(w1));
@@ -421,7 +420,7 @@ const SCENES = {
       const inShow = await measure(page, MARGIN(w1));
       const shownIn = (m) => !!(m && m.bub && m.shown);
       out.bf8 = { ok: placed(front, front.word).ok && back && !shownIn(behind) && placed(again, again.word).ok && !shownIn(mini) && show && inShow.bub && !shownIn(inShow),
-        front: placed(front, front.word), behind: { back, shown: shownIn(behind) }, again: placed(again, again.word), minimised: shownIn(mini),
+        front: placed(front, front.word), away: { back, shown: shownIn(behind) }, again: placed(again, again.word), minimised: shownIn(mini),
         showcase: { on: show, bub: inShow.bub, shown: shownIn(inShow) } };
     } catch (e) { throw new Error(step + ": " + ((e && e.message) || e)); } finally { await page.close(); }
   },
@@ -557,7 +556,7 @@ const LEGS = {
   bf5: ["scroll", "the body scrolled from top to bottom: wherever the bubble shows it takes the first of below and above that the view holds, outside the box, in the view, its tip at the phrase; both sides are met"],
   bf6: ["short", "a short window scrolled in steps: wherever the phrase shows and neither side has room the bubble is hidden, at no step is it over the box, and the window made tall again shows it placed"],
   bf7: ["scroll", "the box and its phrase scrolled out of the body's view hide the bubble at every such step, and scrolled back the bubble is placed again"],
-  bf8: ["states", "the bubble is hidden while its window is behind another in the stack, shown placed with its window in front, gone with its window minimised, and hidden in the showcase"],
+  bf8: ["states", "the bubble is hidden while its window is away for want of room, shown placed with its window back, gone with its window minimised, and hidden in the showcase"],
   bf9: ["grow", "in a short window the bubble stands above the box; the box made 60 px taller and the window moved by a wider page, it stays above, clear of the box, in view, the same gap from it"],
   bf12: ["covers", "a press outside a hung confirmation (Reset Studio?, Disconnect from the team?) leaves what its Cancel leaves: the same page, nothing asked of the shell, the bubble gone"],
   bf13: ["covers", "a press inside the confirmation, on its own words, keeps it standing and changes nothing"],

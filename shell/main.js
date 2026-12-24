@@ -7163,9 +7163,14 @@ function switchAgain() {
   switchGoes();
   return true;
 }
+/* Whether `name` is the work of the account signed in, the copy kept of a damaged file of it too (src/whole-write.cjs setAside). */
+function isWorkName(name) {
+  const n = String(name).replace(/\.damaged-\d+$/, "");
+  return WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^(signing-key.*|lead-store-key\.unopened-\d+)\.json$/i.test(n);
+}
 function workMoverOf(userDataDir) {
   const ud = path.resolve(userDataDir), at = path.join(ud, "studio.json");
-  return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^(signing-key.*|lead-store-key\.unopened-\d+)\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
+  return Kept.workMover({ ud, names: isWorkName, fields: WORK_FIELDS, /* plant:kw-keys */
     state: [path.basename(serviceStateAt()), TOKEN_FILE],
     read: () => Saved.readWhole(at),
     write: (next) => { Saved.writeSaved(at, next, writeWhole, app.getVersion() || Saved.studioVersion()); },

@@ -647,6 +647,8 @@ await leg("ap15", "when another account signs in, the last account's picture is 
     const b = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
     /* Moved for work set aside by account (src/kept-work.cjs): old, B was seated at once and A's picture file deleted; new, the two change
        places at the start the sign-in ends in, and A's picture waits with the rest of A's. */
+    const torn = "teams.json.damaged-1766000000000", other = "notes.json.damaged-1766000000000";
+    for (const n of [torn, other]) fs.writeFileSync(sh.file(n), "{ torn");
     const ends = !!b.said && b.said.restarts === true, waits = (readJson(sh.file("licence-service.json")) || {}).signinPerson === (first || {}).person;
     sh.mod.workMoverOf(path.dirname(sh.file("x"))).settle();
     const st = readJson(sh.file("licence-service.json")) || {};
@@ -654,6 +656,7 @@ await leg("ap15", "when another account signs in, the last account's picture is 
     const said = await sh.ask("studio:licence"), shown = said.picture;
     const parts = { first: !!first, ends, waits, switched: said.by === "admin" && said.accountName === "Bea Harbourlamp",
       dropped: left === null && !fs.existsSync(sh.file("account-picture.json")), aside: !!first && !!readJson(sh.file(path.join("kept-work", first.person, "account-picture.json"))),
+      damaged: !!first && !fs.existsSync(sh.file(torn)) && fs.existsSync(sh.file(path.join("kept-work", first.person, torn))) && fs.existsSync(sh.file(other)),
       shown: shown === "", person: /^[0-9a-f]{32}$/.test(st.signinPerson || "") && (!first || st.signinPerson !== first.person) };
     return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + (b.said && b.said.threw ? " threw:" + b.said.threw : "") };
   } finally { sh.done(); }

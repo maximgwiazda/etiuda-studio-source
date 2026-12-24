@@ -239,13 +239,14 @@ try {
     await page.waitForFunction((x) => !!document.querySelector('.edw[data-card="' + x + '"]'), { timeout: 8000 }, ex);
     const w = '.edw[data-card="' + ex + '"]';
     await situation(page); await fill(page, "#newCardSituation", SHORT); await askLine(page, "situation");
-    /* the two editors stand one over the other: a press brings the reply's to the front, as a person's would */
-    await page.evaluate((q) => document.querySelector(q + " .edw-head").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), w);
-    await page.waitForFunction((q) => !document.querySelector(q).classList.contains("ed-back"), { timeout: 8000 }, w);
+    /* one of the two editors stands at this width: the editors' button changes them over */
+    const other = (q) => page.click("#discEds").then(() => page.waitForFunction((x) => !document.querySelector(x).hidden, { timeout: 8000 }, q));
+    await other(w);
     await page.evaluate((q) => { const f = document.querySelector(q + ' textarea[data-f="body"]'); f.focus(); f.select(); }, w);
     await page.keyboard.type("Open at nine.");
     await page.evaluate((q) => document.querySelector(q + ' [data-act="ce-save"]').click(), w);
     const gone = await page.waitForFunction((q) => !document.querySelector(q), { timeout: 8000 }, JOB("situation") + " [data-ai-send]").then(() => true, () => false);
+    if (gone) await other(".edw:has(#newCardSituation)");
     const next = gone ? await askLine(page, "situation") : [""];
     check("al7", gone && /Open at nine/.test(next[0]), "a reply the line shows as an example, saved in its own window, takes Send away, and the next line shows it as saved",
       { gone, disk: (await S.openProject(dir)).draft.cards.find((c) => c.id === ex).body.en });

@@ -244,8 +244,10 @@ function clockInit(freezeAt) {
   };
   const pump = () => {
     if (manual) return;
-    const n = rNow();
-    tick(n - lastReal);
+    /* Never past freezeAt: a machine that stalls in the flight would step over it, the landing too, and the first frame
+       photographed would already stand in the corner. A millisecond over, so the sum of the steps reaches it. */
+    const n = rNow(), was = window.__launchOpeningState && window.__launchOpeningState();
+    tick(Math.min(n - lastReal, Math.max(1, freezeAt + 1 - (was ? was.clockMs : 0))));
     lastReal = n;
     const st = window.__launchOpeningState && window.__launchOpeningState();
     if (st && st.clockMs >= freezeAt) { manual = true; hold(); window.__frozen = true; return; }
@@ -331,6 +333,9 @@ async function scenario(browser, name, theme, cut, hold, size) {
     if (!s.veil && ++afterVeil > 10) break;
   }
   await page.close();
+  /* A run that begins past the still has not seen the flight, and says so rather than reading green on what is left. */
+  if (!(frames[0].clock <= FREEZE_MS + 2 * STEP)) check(false, name + ": the first frame stands at " + Math.round(frames[0].clock)
+    + " ms, past the still at " + FREEZE_MS + " ms, so the flight was not seen");
   return { name, theme, box, frames, darkOn: box.dark };
 }
 
@@ -538,9 +543,8 @@ async function main() {
     check(lightWeakest >= FLOOR, "ls12 light: the mark stands at least " + FLOOR + " from what lies under it in every frame of the flight and the landing (weakest "
       + lightWeakest.toFixed(1) + ")");
     /* A key in the flight: the travelling mark goes with the veil; the corner's own mark, once at strength, keeps it. */
-    /* By the opening's clock, not by a count of steps: the freeze lands on the first real frame at or past FREEZE_MS, which a slow
-       machine reaches late (2213 ms on the hosted runner, its count's press then at 2805 ms, over the band), so the press is made at
-       the first frame at or past FLIGHT_AT, 2780 ms: within one 16 ms step of it, before the band (2795 ms on a desk frozen at 2203). */
+    /* By the opening's clock, not by a count of steps: the press is made at the first frame at or past FLIGHT_AT, 2780 ms, within one
+       16 ms step of it, before the band. */
     const flight = await scenario(browser, "light-flight-key", "light", { at: FLIGHT_AT, by: "key" }, true);
     keep(flight);
     const fin = flight.frames[flight.frames.length - 1].mark.strength;

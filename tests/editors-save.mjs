@@ -880,7 +880,7 @@ try {
     await tap(page, PW + ' .foot [data-act="ed-x"]');
     await settle(page, 500);
     const landed = { rev: (await S.openProject(q.dir)).project.rev, value: await valueOf(page, w + body), dirty: await dirty(page, w), disk: (replyIn(q.dir, q.a) || { body: {} }).body.en };
-    /* back in the window: its button brings the editor forward beside it */
+    /* back in the window: its button brings the editor in its place, where one window fits */
     await press("publish");
     const again = await lines();
     await tap(page, PW + ' [data-act="pr-eds"]'); await settle(page, 400);
@@ -892,7 +892,7 @@ try {
     check("es38", none.up && !has(none, "unsaved changes") && opened.up && has(opened, eds1)
       && back === "A spare rope is in the shed." && has(after, eds1)
       && held.on && held.said && held.value === words && landed.rev === 1 && landed.value === words && landed.dirty && landed.disk === "The lamp is lit at dusk."
-      && has(again, eds1) && shownNow.up && shownNow.beside && saved.disk === words && !saved.dirty && !saved.note && !saved.said,
+      && has(again, eds1) && shownNow.up && !shownNow.beside && saved.disk === words && !saved.dirty && !saved.note && !saved.said,
       "Publish opens over an unsaved editor after an answer in Review and counts the editor; the editor keeps its words through an Undo, the publish and the re-read, and saves after it",
       { none: none.up, opened: { up: opened.up, eds: has(opened, eds1) }, edit: edit && edit.n, add: add && add.n, back, after: { eds: has(after, eds1) }, held, landed, again: has(again, eds1), shownNow, saved });
     errs.push(...page.__errs); await page.close(); BOOT = HOME; PUB = "";
@@ -1594,6 +1594,7 @@ try {
     const asks = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e);
       return e.defaultPrevented || !!document.querySelector('#dlg [data-act="studio-close-go"]'); });
     if (asks) { await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300); }
+    await bringBack(page);   /* one window stands at this width: that reply's is back in the other's place */
     await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
     const then = { clean: !(await dirty(page, w)), disk: (await diskCard(c3)).body.en };
     check("es19b", held && asks && then.clean && then.disk === typed,
@@ -2011,7 +2012,7 @@ try {
     PROPOSALS = [{ ok: true, file: "waiting.json", name: "A colleague", pending: 2, flags: 0 }];
     const page = await boot(browser, "en");
     await page.waitForFunction(() => !!document.querySelector("#discReview.on"), { timeout: 8000 });
-    /* every round button that is wanted and every button of the foot of each window in front: drawn, answering at its middle, and
+    /* every round button that is wanted and every button of the foot of each window standing: drawn, answering at its middle, and
        clear of the other kind */
     const stands = () => page.evaluate(() => {
       const box = (e) => e.getBoundingClientRect();
@@ -2020,7 +2021,7 @@ try {
       const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       const discs = Array.from(document.querySelectorAll("#discs .disc")).filter((d) => d.offsetWidth && (!d.classList.contains("q") || d.classList.contains("on")));
       const wins = Array.from(document.querySelectorAll(".edw")).filter((w) => !w.hidden && w.getClientRects().length);
-      const feet = wins.filter((w) => !w.classList.contains("ed-back")).flatMap((w) => Array.from(w.querySelectorAll(".foot button")).filter((b) => b.getClientRects().length));
+      const feet = wins.flatMap((w) => Array.from(w.querySelectorAll(".foot button")).filter((b) => b.getClientRects().length));
       return { windows: wins.length, discs: discs.map((d) => d.id), mute: discs.filter((d) => !answers(d)).map((d) => d.id),
         under: discs.filter((d) => wins.some((w) => meet(box(d), box(w)))).map((d) => d.id),
         foot: feet.length, dead: feet.filter((b) => !answers(b)).map((b) => b.getAttribute("data-act")) };
@@ -2047,22 +2048,22 @@ try {
         await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 500);
       }
     }
-    /* two windows: side by side where there is room, else one over the other */
+    /* two windows: side by side where there is room, else one of them alone */
     const two = {};
-    await size(1300, 620);
-    const a = await openReply(page, q.a); await openReply(page, q.b); await settle(page, 600);
+    await size(1600, 620);
+    await openReply(page, q.a); await openReply(page, q.b); await settle(page, 600);
     two.row = await stands();
-    for (const [name, width, height, count] of [["stack", 900, 600, 2], ["rowTall", 1300, 900, 2], ["stackTall", 960, 760, 2]]) {
+    for (const [name, width, height] of [["one", 900, 600], ["rowTall", 1600, 900], ["oneTall", 960, 760]]) {
       await size(width, height);
-      two[name] = Object.assign(await stands(), { count });
+      two[name] = await stands();
     }
     /* one of them minimised: the editors' button joins the row, and the window left gives the longer row room */
     await size(900, 600);
     await minimise(page, await winOf(page, q.b)); await settle(page, 500);
     two.oneAway = await stands();
     PROPOSALS = [];
-    check("es43", Object.values(seen).every((r) => fine(r, 1) && r.saved) && fine(two.row, 2) && fine(two.rowTall, 2) && fine(two.stack, 2)
-        && fine(two.stackTall, 2) && fine(two.oneAway, 1) && two.oneAway.discs.indexOf("discEds") >= 0,
+    check("es43", Object.values(seen).every((r) => fine(r, 1) && r.saved) && fine(two.row, 2) && fine(two.rowTall, 2) && fine(two.one, 1)
+        && fine(two.oneTall, 1) && fine(two.oneAway, 1) && two.oneAway.discs.indexOf("discEds") >= 0,
       "every round button stays drawn and answers while an editor stands, and the editor leaves it room: its foot answers too and Save"
       + " saves, at 900, 930, 960 and 1600, in a low window, and with two editors", { seen, two });
     errs.push(...page.__errs);
@@ -2139,6 +2140,7 @@ try {
     await S.saveCard(q.dir, q.b, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First {SHIFT}." } }, { label: {}, text: { en: "Stop." } }] } });
     BOOT = [{ dir: q.dir, name: q.name }];
     const page = await boot(browser, "en");
+    await page.setViewport({ width: 1920, height: 900, deviceScaleFactor: 1 });   /* both replies stand */
     let one = await openReply(page, q.a);
     await more(page, one + ' textarea[data-f="body"][data-l="en"]', " Call us.");
     await minimise(page, one);
@@ -2156,7 +2158,7 @@ try {
       await tap(page, v + ' [data-act="ve-save"]'); await settle(page, 1200);
       await tap(page, v + ' [data-act="ve-cancel"]'); await settle(page, 300);
     };
-    /* every window back from the button: the showcase takes a digit, one alone comes straight back */
+    /* every window back from the button */
     const allUp = async () => {
       for (let i = 0; i < 4; i++) {
         if (await page.evaluate(() => document.querySelector("#eds").classList.contains("show"))) await page.keyboard.press("1");

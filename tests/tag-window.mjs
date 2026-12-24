@@ -2,7 +2,7 @@
  *
  *     node tests/tag-window.mjs [--keep]
  *
- * Studio's card, intent and category editors are windows in the desk's own stack, more capable than the table's fields, and nothing
+ * Studio's card, intent and category editors are windows in the desk's own manner, more capable than the table's fields, and nothing
  * in an editor assumes a catalog has two languages. This leg holds the two bodies as markup and
  * acts; they stand in the editors' host (tests/editor-host.mjs holds the host), which New scenario, New category and a row's pencil
  * open. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module, so what the window sends is
@@ -154,7 +154,7 @@ async function main(argv) {
       await S.saveCard(dir, w.ca, { requests: [w.r1] });
       await S.saveCard(dir, w.cb, { requests: [w.r1, w.r2] });
     }
-    const h = loadPage({ uiLang: "en", api }), P = h.page;
+    const h = loadPage({ uiLang: "en", api }), P = h.page; h.sandbox.innerWidth = 2400;
     w.h = h; w.P = P;
     w.open = async () => {
       const o = await wire(S.openProject(dir));

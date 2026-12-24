@@ -1305,7 +1305,7 @@
     /* Every editor's X: the designer's words. */
     "Close this editor": "Zamknij ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
-    "Choose a minimised editor": "Wybierz zminimalizowany edytor",
+    "Choose an editor": "Wybierz edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
     "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
     "Previous category": "Poprzednia kategoria",

@@ -2623,7 +2623,7 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .edw .foot .tw-why[hidden]{display:none}
 .edw .foot .tw-why:not([hidden])+.spacer{display:none}
 .edw .ce-name .chip{margin-left:6px}
-/* THE EDITORS' HOST (board 1018, piece G; ui/app.js paintEds): the desk's stack in violet. The windows stand on the host's own
+/* THE EDITORS' HOST (ui/app.js paintEds): the desk's editors in violet. The windows stand on the host's own
    coordinates, which ui/app.js works out with editor-stack.js and writes as left, top, width, max-height and a scale; nothing here
    places them. Over the table and under a cover's scrim (z 5), with the dim the cover's own tint and blur. Every editor
    minimised is the desk in front: the host takes no press and draws nothing but the button in the corner. */
@@ -2707,11 +2707,8 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 /* With more than one showing, the one in hand wears the violet line; the others' titles go quiet. */
 .eds.multi .edw.ed-front{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark),0 8px 20px rgba(0,0,0,.12),0 28px 68px rgba(0,0,0,.22)}
 .eds.multi .edw:not(.ed-front) .edw-t{color:var(--dim)}
-/* In a stack the ones behind show their heads, each a step smaller, the nearest highest (the desk's .ed-back). The cursor stays the arrow over them as everywhere
-   (tests/cursor.mjs 1c): the stack and the showcase's ringed outline are the sign, not a hand. */
-.edw.ed-back{border-color:var(--line-strong);box-shadow:0 8px 20px rgba(0,0,0,.12)}
-.edw.ed-back > :not(.edw-head){visibility:hidden}
-/* The showcase: the minimised ones side by side at half size, scaled from their top left, the last used ringed. */
+/* The showcase: every open editor side by side at half size, scaled from its top left, the last used of those away ringed. No hand
+   over them: the pointer stays the arrow (tests/cursor.mjs 1c). */
 .eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}

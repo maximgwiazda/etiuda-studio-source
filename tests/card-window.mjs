@@ -5,7 +5,7 @@
  *     node tests/card-window.mjs [--keep]
  *
  * The owner's rule for the editors: the card, intent and category editors are windows over the table, never docked, in the
- * desk's own stack (ui/editor-stack.js, hosted by ui/app.js; tests/editor-host.mjs holds the host); an editor more capable
+ * desk's own manner (ui/editor-stack.js, hosted by ui/app.js; tests/editor-host.mjs holds the host); an editor more capable
  * than the table's own fields; nothing assuming two languages. This leg holds the card's window on the page: that a pick opens
  * it over a table that keeps its whole width, that its body runs in the sheet's order, that its language tabs follow the one
  * rule the three windows share, that New card is the same window in new mode with nothing written until Create, and where the
@@ -13,7 +13,7 @@
  * the window saves and creates is written to a real draft and read back from the file.
  *
  *   ckw1   a row's pick opens the card's window in the host, not the cover: Edit card and the card's title in its head, the
- *          editor (#cardEditor) inside it, one window alone at 1280; the table is painted without the editor's column (no
+ *          editor (#cardEditor) inside it, one window alone at 2400; the table is painted without the editor's column (no
  *          .cols, no #cardEditor in the work area) and S.sel is the card in the window
  *   ckw2   the panel runs Content, Category, Scenarios, Next replies, Keywords, Layout and History, Content holding the language
  *          tabs, Title, Reply and Note, each row saying what it holds; the foot Duplicate, Retire, the save line, Cancel and Save
@@ -56,8 +56,8 @@
  *   ckw26  two card windows each write to their own card: a key in each window's title, then its Save, saves that window's card; a key in the
  *          second, a full paint inside the save's pause leaving S.sel at the first's card, still saves the second's; Retire
  *          pressed in the second window retires its card, not the first's
- *   ckw27  two card windows stand side by side at 1920 (188 and 972, one top) and stack at 1440 and
- *          900, the one in hand in front a head lower, the other's head above it a step smaller
+ *   ckw27  two card windows stand side by side at 1920 (188 and 972, one top); at 1440 and 900 the
+ *          one in hand stands alone, the other on the button until there is room again
  *   ckw28  minimise and the button per window: each window minimises alone, the button counts 1 then 2, the showcase holds both
  *          and a digit brings one back; the button says nothing of what waits for a publish;
  *          only the window holding a new card's typing is marked unsaved, and the button says it is kept
@@ -102,7 +102,7 @@
  *   ckw68  an F8 step puts the reached window back and in front; ckw69 F8 with the caret in a window walks on; ckw70 the walk leaves one
  *          window of its own at most; ckw71 a new card's first key ends its own bubble only; ckw72 a quiet line is its catalog's
  *   ckw73  an answer from the walk's bubble and a save in flight leave the walk's window the walk's, a picked card's window is the person's;
- *          ckw74 the stack's limit holds when the walk raises a window; ckw75 the keyboard goes where the walk goes
+ *          ckw74 no more windows stand than fit when the walk raises one; ckw75 the keyboard goes where the walk goes
  *   ckw80  Save pressed in another section opens the section and language of what is missing; ckw81 the rows marked unsaved;
  *          ckw82 section, language and caret survive minimising and a next start; ckw83 held blocks and another writer's both stay,
  *          ckw84 a new reply takes every language,
@@ -124,13 +124,15 @@ import { fileURLToPath } from "node:url";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+/* Three of the editor panel's 760 stand side by side; a leg about the room sets its own width. */
+const WIDE = 2400;
 import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9 + 2; /* and ckw31d, ckw80 to 85d, ckw55c, ckw55d */
+const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9; /* and ckw31d, ckw80 to 85d, ckw55c, ckw55d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -182,7 +184,7 @@ async function main(argv) {
     saveCard: (...a) => wire(S.saveCard(...a)), deleteCard: (...a) => wire(S.deleteCard(...a)), retireCard: (...a) => wire(S.retireCard(...a)), restoreCard: (...a) => wire(S.restoreCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   };
   const api = new Proxy(known, { get: (o, k) => (k in o ? o[k] : typeof k === "string" ? async () => ({ error: "not in this leg" }) : undefined) });
-  const h = loadPage({ uiLang: "en", api, source }), P = h.page, sb = h.sandbox;
+  const h = loadPage({ uiLang: "en", api, source }), P = h.page, sb = h.sandbox; h.sandbox.innerWidth = WIDE;
   /* the closed editors' offer the Undo bar would say for the catalog on screen */
   const offer = () => ((P.S.open && P.S.shut.get(P.S.open.dir)) || []).slice(-1)[0] || null;
   const node = (sel) => h.node(sel);
@@ -251,8 +253,8 @@ async function main(argv) {
   const main1 = node("#main").innerHTML, html1 = card();
   check(P.S.cover === null && !!win() && W().id === A.c1 && P.S.sel === A.c1 && /<h2 class="edw-t" id="edwT-card">Edit reply<\/h2>/.test(html1)
         && /Berths/.test((/<span class="edw-name[^"]*"[^>]*>([\s\S]*?)<\/span>/.exec(html1) || [])[1] || "") && /id="cardEditor"/.test(html1)
-        && lay().mode === "alone" && atLay() === "card 260 190" && modal(),
-    "ckw1 a row's pick opens the card's window in the host, Edit card and its title in the head, the editor inside, alone at 1280: "
+        && lay().mode === "alone" && atLay() === "card 820 190" && modal(),
+    "ckw1 a row's pick opens the card's window in the host, Edit card and its title in the head, the editor inside, alone at 2400: "
     + J({ cover: P.S.cover, sel: P.S.sel, mode: lay().mode, at: atLay() }));
   check(!/class="cols"/.test(main1) && !/id="cardEditor"/.test(main1) && /<div class="pad rc">/.test(main1),
     "ckw1b the table is painted without the editor's column: no .cols and no #cardEditor in the work area: "
@@ -294,7 +296,7 @@ async function main(argv) {
     first: node("#edw-card").hidden === false };
   await press("pick", { "data-id": A.c2 });
   const back5 = E().st.wins.find((r) => r.key === "card-2") || {};
-  check(J(after5.wins) === J(["card:" + A.c1, "card-2:" + A.c2]) && after5.sel === A.c2 && after5.head && after5.first && after5.mode === "stack"
+  check(J(after5.wins) === J(["card:" + A.c1, "card-2:" + A.c2]) && after5.sel === A.c2 && after5.head && after5.first && after5.mode === "row"
         && min5.min && min5.hidden && min5.alone === "alone" && min5.first && !back5.min && E().st.active === back5 && node("#edw-card-2").hidden === false,
     "ckw5 another pick opens that card's own window beside the first, which keeps its card, S.sel following; minimised, a pick of its card"
     + " brings it back: " + J({ after5, min5 }));
@@ -527,7 +529,7 @@ async function main(argv) {
   const r22 = { id: w22("card").id, typed: (w22("card").staged || {}).newCard, other: w22("card-2").id, sel: P.S.sel, undo: !!offer(),
     said: P.S.err, mode: lay().mode, shows: E().st.wins.every((r) => !r.min), picked: /Berths/.test(node("#edw-card-2").innerHTML) };
   check(r22.id === null && r22.typed === "Crane hire" && r22.other === A.c1 && r22.sel === A.c1 && !r22.undo && r22.said === null
-        && r22.mode === "stack" && r22.shows && r22.picked && E().st.active && E().st.active.key === "card-2",
+        && r22.mode === "row" && r22.shows && r22.picked && E().st.active && E().st.active.key === "card-2",
     "ckw22 while a new card holds typing a row pick goes through: the card opens in its own window beside the new card, which keeps its"
     + " typing; nothing said, nothing to an Undo: " + J(r22));
   await press("ed-x", { "data-k": "card-2" });
@@ -583,24 +585,21 @@ async function main(argv) {
     "ckw26 two card windows each write to their own card at its Save, nothing before, a deferred save and an act included: "
     + J({ keys26, was26, held26, own26, late26, ret26 }));
 
-  /* ---- ckw27: side by side and stacked, by width ------------------------------------------------------------------------- */
+  /* ---- ckw27: side by side and alone, by width ------------------------------------------------------------------------- */
   const place = (Wd) => { sb.innerWidth = Wd; sb.heardWindow.filter((x) => x.type === "resize" && /edPlace/.test(String(x.fn))).forEach((x) => x.fn()); };
   const keyLay = () => lay().mode + ": " + lay().items.map((i) => i.key + " " + i.x + " " + i.y + (i.scale !== 1 ? " s" + i.scale : "")).sort().join(", ");
   clickIn("card-2");
   const elLay = () => ["card", "card-2"].map((k) => { const n = node("#edw-" + k); return k + " " + (n.hidden ? "hidden" : n.style.left + " " + n.style.top); }).join(", ");
   const at27 = {}, el27 = {};
   let band27 = 0;
-  for (const Wd of [900, 1440, 1920]) { place(Wd); at27[Wd] = keyLay(); el27[Wd] = elLay(); if (Wd === 900) band27 = lay().band; }
-  /* The stack's tops from the band as the page read it: the one behind at band and the edge (8), the one in hand a head (34) lower. */
-  const back27 = band27 + 8, front27 = back27 + 34;
-  place(1280);
+  for (const Wd of [1920, 1440, 900]) { place(Wd); at27[Wd] = keyLay(); el27[Wd] = elLay(); if (Wd === 900) band27 = lay().band; }
+  place(WIDE); await sleep(320);
+  const back27 = lay().mode;
   check(band27 > 0 && at27[1920] === "row: card 188 190, card-2 972 190"
-        && at27[1440] === "stack: card 340 " + back27 + " s0.97, card-2 340 " + front27
-        && at27[900] === "stack: card 70 " + back27 + " s0.97, card-2 70 " + front27
-        && el27[1920] === "card 188px 190px, card-2 972px 190px" && el27[1440] === "card 340px " + back27 + "px, card-2 340px " + front27 + "px"
-        && el27[900] === "card 70px " + back27 + "px, card-2 70px " + front27 + "px",
-    "ckw27 two card windows side by side at 1920, stacked at 1440 and 900 where two do not fit, with the one in hand in front, each window"
-    + " where its key stands: " + J({ band27, at27, el27 }));
+        && at27[1440] === "alone: card-2 340 190" && at27[900] === "alone: card-2 70 190" && back27 === "row"
+        && el27[1920] === "card 188px 190px, card-2 972px 190px" && el27[1440] === "card hidden, card-2 340px 190px" && el27[900] === "card hidden, card-2 70px 190px",
+    "ckw27 two card windows side by side at 1920, the one in hand alone at 1440 and 900 where two do not fit, each window where its key stands,"
+    + " and side by side again with the room: " + J({ band27, at27, el27, back27 }));
 
   /* ---- ckw28: minimise, the button, the count and the unsaved mark per window --------------------------------------------- */
   const fabNode = node("#discEds");
@@ -613,6 +612,7 @@ async function main(argv) {
     chg: /Changes to publish/.test(fabNode.innerHTML + fabNode.title) };
   await press("ed-min", { "data-k": "card" });
   const two28 = { count: count(), rest: E().st.rest, chg: /Changes to publish/.test(fabNode.innerHTML + fabNode.title) };
+  place(1280);
   await press("eds-fab");
   const show28 = { mode: lay().mode, keys: lay().items.map((i) => i.key).sort() };
   key("1");
@@ -622,6 +622,7 @@ async function main(argv) {
   await press("card-new");
   typeIn("#newCard", {}, "Ferry times");
   await press("ed-min", { "data-k": "card-3" });
+  place(WIDE); await sleep(320);
   const dirty28 = { recs: E().st.wins.filter((r) => r.dirty).map((r) => r.key), title: fabNode.title };
   check(one28.count === "1" && one28.alone === "alone" && one28.hidden && one28.first && !one28.chg && two28.count === "2" && two28.rest && !two28.chg
         && show28.mode === "show" && J(show28.keys) === J(["card", "card-2"]) && !back28.show && back28.active === "card" && J(back28.min) === J(["card-2"])
@@ -865,7 +866,7 @@ async function main(argv) {
   const LV_EN = "Hello {NAME}, berths are given at the quay. {OLD} stays.", LV_PL = "Witaj {NAME}, miejsca przydziela nabrzeże.";
   const TXT = "Hello {NMAE}, berths are given at the quay today. {OLD} stays.", FIXED = "Hello {NAME}, berths are given at the quay today. {OLD} stays.";
   await S.saveCard(LV.dir, LV.c1, { body: { en: LV_EN, pl: LV_PL } });
-  const lh = loadPage({ uiLang: "en", api, source }), LP = lh.page, ln = (sel) => lh.node(sel);
+  const lh = loadPage({ uiLang: "en", api, source }), LP = lh.page, ln = (sel) => lh.node(sel); lh.sandbox.innerWidth = WIDE;
   LP.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } } };
   LP.S.screen = "projects"; LP.S.tabs = [];
   LP.landOn(await opened(LV));
@@ -1093,7 +1094,7 @@ async function main(argv) {
   /* ckw47: one language says no language finding, and a name the card had at its opening is no finding either */
   const o1 = await project("Solo live", [EN]);
   await S.saveCard(o1.dir, o1.c1, { body: { en: "Berths {NAME} {GONE}." } });
-  const oh = loadPage({ uiLang: "en", api, source }), OP = oh.page;
+  const oh = loadPage({ uiLang: "en", api, source }), OP = oh.page; oh.sandbox.innerWidth = WIDE;
   OP.S.host = LP.S.host; OP.S.screen = "projects"; OP.S.tabs = [];
   OP.landOn(await opened(o1)); OP.S.section = "cards";
   ["intent", "category", "card", "card-2", "card-3"].forEach((k) => { oh.node("#edw-" + k).offsetHeight = 500; });
@@ -1178,7 +1179,7 @@ async function main(argv) {
   await S.saveCard(TW.dir, TW.c1, { body: { en: "Hello {NAME} one." } });
   await S.saveCard(TW.dir, TW.c2, { body: { en: "Hello {NAME} two." } });
   await S.saveCard(TW.dir, TW.c3, { body: { en: "Hello {NAME} three." } });
-  const th = loadPage({ uiLang: "en", api, source }), TP = th.page, tn = (sel) => th.node(sel);
+  const th = loadPage({ uiLang: "en", api, source }), TP = th.page, tn = (sel) => th.node(sel); th.sandbox.innerWidth = WIDE;
   TP.S.host = LP.S.host; TP.S.screen = "projects"; TP.S.tabs = [];
   TP.landOn(await opened(TW));
   TP.S.section = "cards";
@@ -1562,7 +1563,7 @@ async function main(argv) {
     "ckw63b the answer to a language change re-bases the cards it changed: " + J({ base: (lwinOf(LV.c1).mlBase || {}).en }));
 
   /* ckw64: a new card's refusal for an empty title is its own window's */
-  const nh = loadPage({ uiLang: "en", api, source }), NP = nh.page;
+  const nh = loadPage({ uiLang: "en", api, source }), NP = nh.page; nh.sandbox.innerWidth = WIDE;
   NP.S.host = LP.S.host; NP.S.screen = "projects"; NP.S.tabs = [];
   NP.landOn(await opened(TW)); NP.S.section = "cards";
   ["intent", "category", "card", "card-2", "card-3"].forEach((k) => { nh.node("#edw-" + k).offsetHeight = 500; });
@@ -1653,7 +1654,7 @@ async function main(argv) {
   tKey("F8"); tKey("F8");
   const rec68 = recOf(kk2), st68 = tget("edsHere")().st;
   check(min68 && TP.S.sel === TW.c2 && !rec68.min && st68.active === rec68,
-    "ckw68 an F8 step to a card whose window is on the button (or shelved there by the stack) puts that window back and in front: " + J({ min68, sel: who(TP.S.sel), min: rec68.min, front: st68.active && st68.active.key }));
+    "ckw68 an F8 step to a card whose window is on the button (or put there for want of room) puts that window back and in front: " + J({ min68, sel: who(TP.S.sel), min: rec68.min, front: st68.active && st68.active.key }));
 
   /* ckw69: F8 pressed with the caret in a card window walks on from where the walk is */
   TP.S.sel = TW.c1; rows68();
@@ -1669,7 +1670,7 @@ async function main(argv) {
   const more70 = [];
   for (let n = 0; n < 5; n++) more70.push((await S.addCard(PLE.dir, PLE.shelf, "Extra " + n, "Text " + n + ".")).card.id);
   const pl70 = [PLE.c1, PLE.c2, PLE.c3].concat(more70);
-  const ph = loadPage({ uiLang: "en", api, source }), HP = ph.page;
+  const ph = loadPage({ uiLang: "en", api, source }), HP = ph.page; ph.sandbox.innerWidth = WIDE;
   HP.S.host = LP.S.host; HP.S.screen = "projects"; HP.S.tabs = [];
   HP.landOn(await opened(PLE)); HP.S.section = "cards";
   ["intent", "category", "card", "card-2", "card-3", "card-4", "card-5"].forEach((k) => { ph.node("#edw-" + k).offsetHeight = 500; });
@@ -1696,7 +1697,7 @@ async function main(argv) {
     + J({ after70: after70.length, own70: own70.length, after70b: after70b.length }));
 
   /* ckw71: the new card's refusal ends its own bubble, never an intent window's beside it */
-  const mh = loadPage({ uiLang: "en", api, source }), MP = mh.page;
+  const mh = loadPage({ uiLang: "en", api, source }), MP = mh.page; mh.sandbox.innerWidth = WIDE;
   MP.S.host = LP.S.host; MP.S.screen = "projects"; MP.S.tabs = [];
   MP.landOn(await opened(TW)); MP.S.section = "intents";
   ["intent", "category", "card", "card-2", "card-3"].forEach((k) => { mh.node("#edw-" + k).offsetHeight = 500; });
@@ -1731,7 +1732,7 @@ async function main(argv) {
 
   /* ---- ckw73 to ckw76: the third read's two, and its notes ------------------------------------------------------------------------------- */
   const mkPage = async (cardIds, n) => {
-    const pg = loadPage({ uiLang: "en", api, source }), P2 = pg.page;
+    const pg = loadPage({ uiLang: "en", api, source }), P2 = pg.page; pg.sandbox.innerWidth = WIDE;
     P2.S.host = LP.S.host; P2.S.screen = "projects"; P2.S.tabs = [];
     P2.landOn(await opened(PLE)); P2.S.section = "cards";
     ["intent", "category", "card", "card-2", "card-3", "card-4", "card-5", "card-6"].forEach((k) => { pg.node("#edw-" + k).offsetHeight = 500; });
@@ -1763,7 +1764,7 @@ async function main(argv) {
   check(wins73b.indexOf(walkOwn73[0]) >= 0 && wins73b.length === 3,
     "ckw73b a card whose row the person picks is theirs, with its window: the walk goes on in a window of its own and the picked card's stays: " + J({ n: wins73b.length, kept: wins73b.indexOf(walkOwn73[0]) >= 0 }));
 
-  /* ckw74: the stack's limit holds when the walk raises a window from the button */
+  /* ckw74: no more stand than fit when the walk raises a window from the button */
   const qb = await mkPage();
   for (const id of [PLE.c1, PLE.c2, PLE.c3, PLE.c4 || pl70[3]]) await qb.pick(id);
   const shelved74 = !!qb.rec(PLE.c1).min, showing74a = qb.P.__get("edsHere")().st.wins.filter((r) => !r.min).length;
@@ -1793,7 +1794,7 @@ async function main(argv) {
   const Sec = await project("Sections", [EN, PL]);
   await S.saveCard(Sec.dir, Sec.c2, { replies: { shape: "alts", blocks: [{ label: { en: "Short" }, text: { en: "Low water at six." } }, { label: { en: "Long" }, text: { en: "Low water at six, high at noon." } }] } });
   const secPage = async () => {
-    const pg = loadPage({ uiLang: "en", api, source }), Q = pg.page;
+    const pg = loadPage({ uiLang: "en", api, source }), Q = pg.page; pg.sandbox.innerWidth = WIDE;
     Q.S.host = P.S.host; Q.S.screen = "projects"; Q.S.tabs = [];
     Q.__set("CV2", P.__get("CV2"));
     Q.landOn(await opened(Sec)); Q.S.section = "cards";
@@ -2014,7 +2015,7 @@ async function main(argv) {
       { mark: "zk-place", leg: "ckw27", rel: "ui/app.js", line: "      const it = items.filter((i) => i.kind === k && !i.off)[0];" },
       { mark: "zk-dirty", leg: "ckw28", rel: "ui/app.js", line: "    e.st.wins.forEach((r) => EDS.setDirty(e.st, r.kind, edStaged(e.win[r.kind])));" },
       { mark: "zk-held", leg: "ckw29", rel: "ui/app.js", line: "    return e && e.dir === dir ? ED_KINDS.filter((k) => edStaged(e.win[k])) : [];" },
-      { mark: "zk-spare", leg: "ckw30", rel: "ui/app.js", line: "      const lru = e.st.hist.filter((r) => !r.min && r !== e.st.active).pop();" },
+      { mark: "edh-width", leg: "ckw30", rel: "ui/app.js", line: "    return { hr, W, H, w: Math.min(400, W - 32) };" },
       { mark: "zk-step", leg: "ckw31", rel: "ui/app.js", line: "        const k = ceInto(to);" },
       { mark: "zk-shelf", leg: "ckw33", rel: "ui/app.js", line: "    void 0;" },
       { mark: "zk-mg-mark", leg: "ckw65", rel: "ui/app.js", line: "      const c = cardById(S.sel), box = document.querySelector('.ce-stamp[data-act=\"commits\"]');" },
@@ -2070,12 +2071,10 @@ async function main(argv) {
       { mark: "ml-walk-claimed", leg: "ckw70", rel: "ui/app.js", line: "    void 0;" },
       { mark: "nc-unmark-key", leg: "ckw71", rel: "ui/app.js", line: "    const line = $(\"#twMiss\" + edSfx(edKeyOfWin(edsHere(), w)));" },
       { mark: "ml-done-dir", leg: "ckw72", rel: "ui/app.js", line: "    return d && d.id === id ? d : (S.mgKept || {})[id] || null;" },
-      { mark: "ml-go-shelf", leg: "ckw74", rel: "ui/app.js", line: "    if (ceKeyOf(id)) { ceInto(id, undefined, true); return; }" },
       { mark: "ml-f8-focus", leg: "ckw75", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ml-pick-claims", leg: "ckw73b", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ml-answer-keeps", leg: "ckw73a", rel: "ui/app.js", line: "    if (w.walk && ev.type !== \"focusin\") delete w.walk;" },
       { mark: "ml-go-reuse", leg: "ckw73a", rel: "ui/app.js", line: "    const own = Object.keys(e.win).filter((k) => e.win[k].walk && e.win[k].id && !S.saving)[0];" },
-      { mark: "ml-go-shelf-new", leg: "ckw74b", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ml-count", leg: "ckw46", rel: "ui/app.js", line: "      const walk = mgWalk().filter((v) => v.r), at = walk.findIndex((v) => v.card === c.id);" },
       { mark: "ml-scope-settle", leg: "ckw50a", rel: "ui/app.js", line: "    const bub = $(\"#mgBub\"), ws = Array.from(document.querySelectorAll(\".mg-mirror .mg-w\"));" },
       { mark: "ml-scope-said", leg: "ckw50b", rel: "ui/app.js", line: "    const say = $(\"#mgBub\");" },

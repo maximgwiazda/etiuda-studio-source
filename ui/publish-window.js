@@ -1,7 +1,7 @@
 "use strict";
 /* PUBLISHING, a fifth kind of window in the editors' frame (the designer's values): what the next revision holds, its note, what the
    checks say of it and who gets it. One function of the names of ui/app.js it reads, as the other screens are. The editors' host places
-   the window, stacks it and gives it its keys; this file draws it, reads its plan and presses. One a catalog, and always of the draft as
+   the window, puts it away and brings it back, and gives it its keys; this file draws it, reads its plan and presses. One a catalog, and always of the draft as
    it stands: after a publish it says that nothing is new, and the team loads the revision. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).publishing = function (core) {
   const { $, ACTS, API, EDP, EDS, I, PR_NOTELESS, S, T, aiDrafts, cardById, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, chooseTeams, ctAll, ctBeaten, ctMates, ctNameOf, ctStuck,

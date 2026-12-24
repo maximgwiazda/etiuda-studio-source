@@ -1,24 +1,27 @@
-/* THE EDITORS' HOST: THE INTENT AND CATEGORY WINDOWS STAND OVER THE TABLE IN THE DESK'S OWN STACK (board 1018, piece G).
+/* THE EDITORS' HOST: THE INTENT AND CATEGORY WINDOWS STAND OVER THE TABLE, NONE BEHIND ANOTHER.
  *
  * gate-kind: node
  *
  *     node tests/editor-host.mjs [--keep]
  *
- * The rule for the editors, the desk's own: no dragging; each open editor takes its own place, side by side
- * while there is room and a stack when there is not; one action button with a count, which shows the minimised editors side by
- * side, shrunk, to pick one. ui/editor-stack.js is that rule as arithmetic (tests/editor-stack.mjs is its oracle); this leg holds
+ * The rule for the editors, the desk's own: no dragging and no window behind another; as many stand side by side as fit, and what
+ * went for want of room comes back by itself; one action button with a count, which shows every open editor side by side, shrunk,
+ * to pick one. ui/editor-stack.js is that rule as arithmetic (tests/editor-stack.mjs is its oracle); this leg holds
  * the page's host of it in ui/app.js: that the page opens, places, minimises, brings back, closes and keeps the windows as the
  * rule says, and that a dialog of another kind never leaves two modal layers at once. The page runs on tests/page-stand-in.mjs
  * with its bridge answered by the real module over a scratch catalog, so what a window saves is written to a real draft.
  *
  *   edh1   New intent opens the intent window's new mode in the host, not in the cover: one window, alone, centred under the band
  *   edh2   a category opened from its row's pencil takes its own window beside it at 1920, in a row: 188 and 972, one top
- *   edh3   at 960 the two stack: the one in hand in front a head lower, the other's head above it a step smaller
+ *   edh3   at 960 one fits: the one in hand stands alone and the other goes to the button by itself; edh3b with the edge held it does
+ *          not come back until the width has stood still, however often the edge goes past the place, and then it does
  *   edh4   minimise: the other stands alone, the minimised one is hidden and not redrawn, and the button shows a count of 1
  *   edh5   the button with one minimised brings it straight back, in hand, the row restored
  *   edh6   the button is amber, and says the unsaved work is kept, only while a minimised window holds a new entry's typing
- *   edh7   with two minimised the button opens the showcase, both at half size, the last used ringed; a digit picks one back
- *   edh8   a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2
+ *   edh7   with two minimised that do not both fit the button opens the showcase, both at half size, the last used ringed; a digit
+ *          picks one back; edh7b wider again, what the person minimised stays on the button
+ *   edh8   a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2;
+ *          edh8b both fitting, the button brings both back side by side with no showcase
  *   edh9   a short Esc is the X of the window in hand: a saved one ends as Cancel does (its typing not written, kept for the Undo
  *          bar; moved: it ended as Done, its typing on disk), a new one ends with
  *          its typing kept for the Undo bar, whose Undo brings the window back with it; a saved intent opened while a new one
@@ -86,7 +89,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editor-host");
-const EXPECTED = 65 + 8 + 4 + 1 + 1 + 1;
+const EXPECTED = 65 + 8 + 4 + 1 + 1 + 1 + 4;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const pinShortcuts = fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", "shortcuts.js"), "utf8");
 const source = process.env.EDITOR_HOST_APP ? fs.readFileSync(path.resolve(process.env.EDITOR_HOST_APP), "utf8") : undefined;
@@ -212,12 +215,18 @@ async function main(argv) {
     "edh2 a category opened from its row's pencil stands beside the intent at 1920, in a row (188 and 972, one top), in hand: "
     + J({ mode: lay().mode, at: at(), pencil }));
 
-  /* ---- edh3: at 960 they stack ------------------------------------------------------------------- */
+  /* ---- edh3: at 960 one fits --------------------------------------------------------------------- */
+  const away = () => eds().st.wins.filter((r) => r.min).map((r) => r.kind + (r.room ? " for room" : "")).join();
   place(960);
-  /* Moved with the band at the desk's 36 (was 40): the first top is the band and 8, so 44, and the head lower 78 (were 48 and 82). */
-  check(lay().mode === "stack" && at() === "category 100 78, intent 100 44 s0.97",
-    "edh3 at 960 the two stack: the category in front a head lower (78), the intent's head above it at 44, a step smaller: " + at());
-  place(1920);
+  check(lay().mode === "alone" && at() === "category 100 190" && away() === "intent for room" && node("#edw-intent").hidden === true
+        && eds().st.active.kind === "category" && /<b class="eb" aria-hidden="true">1<\/b>/.test(fab().innerHTML),
+    "edh3 at 960 the category in hand stands alone and the intent goes to the button by itself: " + J({ at: at(), away: away() }));
+  const edge = [];
+  for (const w of [1920, 960, 1920, 960, 1920]) { place(w); edge.push(away()); await sleep(60); }
+  await until(() => !away());
+  check(edge.every((x) => x === "intent for room") && lay().mode === "row" && at() === "category 972 190, intent 188 190" && eds().st.active.kind === "category"
+        && eds().win.intent.staged.text.en === "stopping for fuel",
+    "edh3b while the edge moves it stays away, and once the width stands still it is back beside the one in hand, its typing in it: " + J({ edge, at: at() }));
 
   /* ---- edh4: minimise --------------------------------------------------------------------------- */
   const catHtml = html("category");
@@ -248,15 +257,18 @@ async function main(argv) {
   await press("ed-min", { "data-k": "intent" });
   await press("ed-min", { "data-k": "category" });
   const twoMin = { count: (/<b class="eb" aria-hidden="true">(\d+)<\/b>/.exec(fab().innerHTML) || [])[1], title: fab().title, rest: eds().st.rest };
-  await press("eds-fab");
+  place(960);
+  await press("eds-fab"); key("F6");
   const show = { mode: lay().mode, items: lay().items.map((i) => i.kind + (i.pick ? "*" : "") + " " + i.scale) };
   key("2");
   const picked = { show: eds().st.show, active: eds().st.active.kind, min: eds().st.wins.filter((r) => r.min).map((r) => r.kind) };
-  check(twoMin.count === "2" && twoMin.title === "Choose a minimised editor. Unsaved changes in them are kept" && twoMin.rest
+  check(twoMin.count === "2" && twoMin.title === "Choose an editor. Unsaved changes in them are kept" && twoMin.rest
         && show.mode === "show" && J(show.items.sort()) === J(["category* 0.5", "intent 0.5"])
         && !picked.show && picked.active === "category" && J(picked.min) === J(["intent"]),
     "edh7 with two minimised the button opens the showcase, both at half size, the last used ringed, and the digit 2 brings the second back: "
     + J({ twoMin, show, picked }));
+  place(1920); await sleep(320);
+  check(away() === "intent" && at() === "category 580 190", "edh7b with room for both again, the one the person minimised stays on the button: " + J({ away: away(), at: at() }));
 
   /* ---- edh8: the dim ---------------------------------------------------------------------------------- */
   await press("eds-fab");                  /* the intent back, both showing */
@@ -267,9 +279,9 @@ async function main(argv) {
     + J({ mode: lay().mode, modal: modal() }));
 
   /* ---- edh9: a short Esc is the X ------------------------------------------------------------------------ */
-  key("F6");                               /* from the desk: the button, which opens the showcase of two */
-  key("Escape");                           /* leaves the showcase */
-  await press("eds-fab"); key("1");        /* the intent back */
+  key("F6");                               /* from the desk: the button */
+  check(at() === "category 972 190, intent 188 190" && !eds().st.rest && !eds().st.show && away() === "" && eds().st.active.kind === "intent",
+    "edh8b both fitting, F6 from the desk brings both back side by side as the button does, the last used in hand: " + J({ at: at(), hand: eds().st.active.kind }));
   /* Was: "a saved intent takes the intent window: the staged one goes to the Undo bar" (replaced === 1). */
   await press("tw-open", { "data-id": A.r1 });   /* a saved intent opens its own window beside the staged one, which keeps its typing */
   const replaced = offer() ? offer().eds.length : 0;
@@ -311,10 +323,10 @@ async function main(argv) {
   key("F6"); walk.push(where());
   key("F6"); walk.push(where());
   key("Escape");
-  check(J(walk) === J(["category", "desk", "showcase", "showcase"]),
-    "edh11 F6 from the last opened goes to the desk with every editor minimised, from the desk does what the button does (two: the"
-    + " showcase), and is the showcase's own while it is up: " + J(walk));
-  await press("eds-fab"); key("1"); await press("eds-fab");
+  check(J(walk) === J(["category", "desk", "category", "desk"]),
+    "edh11 F6 from the last opened goes to the desk with every editor minimised, and from the desk does what the button does (two that"
+    + " fit: both back): " + J(walk));
+  await press("eds-fab");
   pressIn("intent");
   const walk2 = [where(), lay().mode];
   key("F6"); walk2.push(where());
@@ -324,7 +336,7 @@ async function main(argv) {
 
   /* ---- edh12: a tab switch --------------------------------------------------------------------------------- */
   /* Bounded, so a button that brings nothing back fails the leg rather than holding it. */
-  for (let i = 0; i < 6 && (eds().st.rest || eds().st.wins.some((r) => r.min)); i++) { if (eds().st.show) key("1"); else await press("eds-fab"); }
+  for (let i = 0; i < 6 && (eds().st.rest || eds().st.wins.some((r) => r.min)); i++) { await press("eds-fab"); }
   const recs = eds().st.wins.map((r) => r.kind + ":" + r.id).sort();
   P.landOn(await opened(B)); await sleep(0); probe("to B");
   const onB = { here: eds(), hidden: node("#eds").hidden, cover: P.S.cover };
@@ -613,7 +625,7 @@ async function main(argv) {
   await press("ed-min", { "data-k": "intent" });
   const cB = fabSay();
   check(cA.count === "1" && !cA.amber && cA.ec === "" && cA.title === "Bring back the minimised editor"
-        && cB.count === "2" && !cB.amber && cB.ec === "" && cB.title === "Choose a minimised editor",
+        && cB.count === "2" && !cB.amber && cB.ec === "" && cB.title === "Choose an editor",
     "edh27 saved entries with changes to publish leave the button violet, with its count and no label: " + J({ cA, cB }));
 
   /* ---- edh27b: a publish asks again ------------------------------------------------------------------------------------- */
@@ -720,7 +732,7 @@ async function main(argv) {
   copyPlants({
     root: ROOT, self: SELF, label: "editor-host", onlyVar: "EDITOR_HOST_ONLY", check, skip,
     plants: [
-      { mark: "edh-width", leg: "edh2", rel: "ui/app.js", line: "    const w = Math.min(520, W - 32);" },
+      { mark: "edh-width", leg: "edh2", rel: "ui/app.js", line: "    return { hr, W, H, w: Math.min(520, W - 32) };" },
       { mark: "edh-cover-modal", leg: "edh14", rel: "ui/app.js", line: "    return edsUp() && (e.st.show || (!e.st.rest && EDS.showing(e.st).length > 0));" },
       { mark: "edh-fab", leg: "edh5", rel: "ui/app.js", line: "      if (EDS.openShow(e.st)) edMoved(one ? e.st.active && e.st.active.kind : null);" },
       { mark: "edh-esc", leg: "edh9", rel: "ui/app.js", line: "    void 0;" },
@@ -744,6 +756,7 @@ async function main(argv) {
       { mark: "ij-foot-kept", leg: "edh26", rel: "ui/app.js", line: "    if (false) return T(\"Not saved yet; Studio tries again\");" },
       { mark: "ij-foot-saving", leg: "edh26", rel: "ui/app.js", line: "    if (S.saving) return T(\"Saving\");" },
       { mark: "ij-count-rev", leg: "edh27b", rel: "ui/app.js", line: "    const dir = S.open.dir, stamp = JSON.stringify(tags());" },
+      { mark: "zk-still", leg: "edh3b", rel: "ui/app.js", line: "    edMoving = 0;" },
       { mark: "zk-slot", leg: "edh9", rel: "ui/app.js", line: "    return kind;" },
       { mark: "zk-sfx", leg: "edh28", rel: "ui/app.js", line: "    const sfx = \"\";" },
       { mark: "ech-take", leg: "edh29a", rel: "ui/app.js", line: "    if (chord && !st.show && edChord(chord, ev.target)) { return; }" },

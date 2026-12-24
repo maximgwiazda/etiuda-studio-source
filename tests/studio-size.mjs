@@ -62,9 +62,9 @@ const shellOf = (src, store) => {
     ...["sizeSnap", "sizeMove", "sizeNow", "sizeApply", "sizeApplyAll", "sizePx", "sizeSet"].map((n) => fnOf(src, n)),
     "hear(\"studio:zoom\", (e, how) => {" + ((/hear\("studio:zoom", \(e, how\) => \{([\s\S]*?)\n\}\);/.exec(src) || [0, ""])[1]) + "\n});",
     "return { snap: sizeSnap, move: sizeMove, now: sizeNow, set: sizeSet };"].join("\n");
-  const made = new Function("readStore", "writeStore", "BrowserWindow", "hear", body)(
+  const made = new Function("readStore", "writeStore", "BrowserWindow", "hear", "theWindow", "windowFit", body)(
     () => store, (s) => { log.writes.push(s.size); Object.assign(store, s); return true; },
-    { getAllWindows: () => [{ webContents: other }] }, (ch, fn) => { heard[ch] = fn; });
+    { getAllWindows: () => [{ webContents: other }] }, (ch, fn) => { heard[ch] = fn; }, null, () => {});
   return { made, log, wc, heard, store };
 };
 const shellReads = (src) => {
