@@ -26884,8 +26884,8 @@ async function legs(K, ck) {
   });
 
   await leg("SP8", async () => {
-    /* THE STANDING OFFERS A LICENCE MAY HOLD are those of 1,000 teams with 3 catalogs, and no more; and an owner who wrote them all, each
-       accepted, is answered them twice (made and all) and Studio's catalogOffers still reads it. */
+    /* THE STANDING OFFERS A LICENCE MAY HOLD are those of 1,000 teams with 3 catalogs, and no more, each author holding 1,000 at most; and an
+       owner who wrote as many as one may, each accepted, is answered those twice (made and all) and Studio's catalogOffers still reads it. */
     const SCL = await import("../src/licence-client.mjs");
     const T = await coOf("sp8"), { w, ko, kl, lic } = T;
     const TEAMS = 1000, CATALOGS = 3, team = i => "t-8888" + i.toString(16).padStart(12, "0");
@@ -26900,7 +26900,8 @@ async function legs(K, ck) {
       insP.run(p, "S8" + String(i).padStart(14, "0"), w.clock.now, "Aleksandra Anna Wielkopolska-Jastrzebska, leader " + String(i).padStart(4, "0"));
       insT.run(team(i), rt, p, lic.id, w.clock.now);
       insD.run(lic.id, sha("sp8-key-" + i), team(i), rt, sha("sp8-box-" + i), w.clock.now);
-      for (let c = 0; c < CATALOGS; c++) if (c < CATALOGS - 1 || i < TEAMS - 1) insO.run(sha("sp8-offer-" + c + "-" + i).slice(0, 32), lic.id, "sp8-catalog-" + c, ko.pub, T.po, sha("sp8-b"), team(i), w.clock.now - 100000 - i);
+      for (let c = 0; c < CATALOGS; c++) if (c < CATALOGS - 1 || i < TEAMS - 1) insO.run(sha("sp8-offer-" + c + "-" + i).slice(0, 32), lic.id, "sp8-catalog-" + c,
+        c === CATALOGS - 1 ? ko.pub : sha("sp8-key-" + c), c === CATALOGS - 1 ? T.po : sha("sp8-lead-" + c), sha("sp8-b"), team(i), w.clock.now - 100000 - i);
     }
     w.db.raw.exec("UPDATE catalog_offers SET accepted_at = at");
     w.db.raw.exec("COMMIT");
@@ -26914,9 +26915,9 @@ async function legs(K, ck) {
     size = 0;
     const t0 = performance.now(), read = await SCL.catalogOffers(ask, open(ko), t());
     const ms = Math.round(performance.now() - t0), made = (read.made || []).length, all = (read.all || []).length;
-    ck(last.ok === true && over.ok !== true && standing === TEAMS * CATALOGS && read.ok === true && made === standing && all === standing && size > 2 * 1024 * 1024,
-      "SP8 at " + TEAMS + " teams with " + CATALOGS + " catalogs each the last offer is taken and one more is not, and the owner who wrote them"
-      + " all reads them: " + JSON.stringify({ last: last.ok || last.reason, over: over.ok || over.reason, read: read.ok || read.reason, standing, made, all, size, ms }));
+    ck(last.ok === true && over.ok !== true && standing === TEAMS * CATALOGS && read.ok === true && made === TEAMS && all === standing && size > 1024 * 1024,
+      "SP8 at " + TEAMS + " teams with " + CATALOGS + " catalogs each the last offer is taken and one more is not, and an owner who wrote as"
+      + " many as one author may reads them all: " + JSON.stringify({ last: last.ok || last.reason, over: over.ok || over.reason, read: read.ok || read.reason, standing, made, all, size, ms }));
   });
 
   await leg("WO1", async () => {

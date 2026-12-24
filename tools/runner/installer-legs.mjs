@@ -127,6 +127,13 @@ const PS = {
     "  $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; user = [string]$o.User } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
+  /* The uninstaller's temporary copy: NSIS copies the uninstaller into the temp folder and runs it from there with _?=<the install folder> on its
+     command line, so the process the leg started has ended and killing its tree no longer reaches the window. Only that folder's copy, or the
+     uninstaller by name whose pid owns the window the driver drove. */
+  tempun: ["param([string]$Dir, [int]$Win)", "$rows = @()", "$key = '_?=' + $Dir.TrimEnd('\\')",
+    "Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -and $_.CommandLine.IndexOf($key, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($Win -gt 0 -and $_.ProcessId -eq $Win -and $_.Name -match '^(Au_|Un)') } | ForEach-Object {",
+    "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId } }",
+    "ConvertTo-Json -InputObject @($rows) -Compress"],
   mkuser: ["param([string]$Name)",
     "try { $s = ConvertTo-SecureString $env:LEG_PW -AsPlainText -Force",
     "  New-LocalUser -Name $Name -Password $s -PasswordNeverExpires -AccountNeverExpires -ErrorAction Stop | Out-Null",
@@ -1526,15 +1533,25 @@ async function perUserAtSignIn(rec) {
 
 /* pf-dotdot (the Program Files D): interactive only. The writable-folder box belongs to the folder page, which a hosted runner cannot
    drive; tests/allusers-folder.mjs and tests/studio-installer-mends.mjs sm5a read it from the script. */
-/* uninstall-data: the uninstaller's FIRST PAGE opened as a person opens it, with no /S, and driven by tools/runner/uninstaller-drive.ps1, twice over a
-   fresh per-user install with a planted data folder. A person found the box on this page drawn out of the text column and impossible to click.
+/* The uninstaller's temporary copy, stopped by pid (the tempun query says which), so a window left standing cannot hold the next pass or leg. */
+function stopTempUninstaller(dir, win) {
+  let left = [];
+  try { const v = JSON.parse(ps("tempun", ["-Dir", dir, "-Win", String(win || 0)]) || "[]"); left = Array.isArray(v) ? v : [v]; } catch (e) { return "unread"; }
+  return left.length ? left.map((p) => p.pid + " " + (E.killTree(p.pid).killed ? "stopped" : "had ended")).join(",") : "none";
+}
+/* The driver's pages as one line: each step, the page's title and the id-1 button's text. */
+const pageTrail = (pages) => (Array.isArray(pages) && pages.length ? pages.map((p) => p.step + ": " + String(p.title || "untitled").slice(0, 40)
+  + " [" + String(p.next || "").replace(/&/g, "") + (p.nextOn ? "" : ", off") + "]" + (p.box ? " box" : "")).join(" > ") : "none recorded");
+/* uninstall-data: the uninstaller's Remove my data page, which stands on its own after Welcome, opened as a person opens it, with no /S, and driven by
+   tools/runner/uninstaller-drive.ps1 -AfterNext, twice over a fresh per-user install with a planted data folder.
    Pass ticked: the box is found among the window's controls, Windows says the box itself stands under its centre (WindowFromPoint), a click
    there ticks it and a second clears it, the dialog's own Tab reaches it and Space ticks it, Next is pressed and the uninstaller runs to its end;
    then every planted file is gone, the keys among them, and a catalog outside the folder is untouched.
-   Pass unticked: the same, the box cleared by keyboard before Next, and the whole folder reads as it did before.
-   The rectangles are read in pixels at THIS runner's scaling (the dpi it reports is a fact of the run); the box and the note must stand in the
-   text column's x range, clear of the picture and of the welcome text, and inside the page. The other scalings are held in units by
-   tests/uninstaller-page.mjs. What is not measured here: the paint (grey or white), which no message answers.
+   Pass unticked: first ticked and left by Back, then cleared and left by Back, the box read each time the page comes back; then the same as
+   above, the box cleared by keyboard before Next, and the whole folder reads as it did before.
+   The rectangles are read in pixels at THIS runner's scaling (the dpi it reports is a fact of the run): the note stands under the box, at its
+   left edge, inside the window. The other scalings are held in units by tests/uninstaller-page.mjs. What is not measured here: the paint
+   (grey or white), which no message answers. The uninstaller's window is closed after each pass and again at the leg's end, whatever happened.
    THE FOLDER THE UNINSTALLER NAMES IS THE BUILD'S OWN, ${APP_PACKAGE_NAME}: etiuda-studio-qa for this test build. The leg plants there, and plants a
    shipped Studio's folder (etiuda-studio) beside it, which must come through both passes byte for byte: a test build never removes a shipped
    Studio's data. It refuses where either folder already stands: a runner has neither. */
@@ -1552,6 +1569,9 @@ async function uninstallData(rec) {
   const plant = (rel, root) => { const f = path.join(root || data, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "planted " + rel); };
   rec.after("uninstall", uninstallUser);
   rec.after("data folders", async () => { let n = 0; for (const d of [data, shipped]) if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); n++; } return n ? "removed what the leg planted: " + n : "none left"; });
+  let opened = null;
+  const closeWindow = () => { const o = opened; opened = null; if (!o) return "none"; for (const p of procsOf(o.un)) E.killTree(p.pid); E.killTree(o.pid); return stopTempUninstaller(o.dir, o.win); };
+  rec.after("uninstaller window", closeWindow);
   const pass = async (final) => {
     const tag = final;
     const inst = await installUser(rec, NEWER, tag);
@@ -1564,46 +1584,34 @@ async function uninstallData(rec) {
     const before = manifest(data), beforeShipped = manifest(shipped), catSha = E.sha256(catalog);
     const jsonOut = path.join(LAB, "drive-" + tag + ".json");
     const child = spawn(un, ["/currentuser"], { windowsHide: false, stdio: "ignore" });
+    opened = { un, dir: inst.dir, pid: child.pid, win: 0 };
     const drove = spawnSync("powershell.exe", PS_HEAD.concat([path.join(ROOT, "tools", "runner", "uninstaller-drive.ps1"),
-      "-Product", PRODUCT, "-Final", final, "-Out", jsonOut]), { encoding: "utf8", windowsHide: true, timeout: 330000 });
+      "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"], final === "unticked" ? ["-ViaBack"] : []), { encoding: "utf8", windowsHide: true, timeout: 330000 });
     const gone = await goneWithin(inst.dir, 90);
-    for (const p of procsOf(un)) E.killTree(p.pid);
-    E.killTree(child.pid);
-    let d = {};
-    try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")"); }
+    let d = null;
+    try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^\uFEFF/, "")); } catch (e) { d = null; }
+    if (d) opened.win = d.pid;
+    rec.f(tag + "-window-closed", closeWindow());
+    if (!d) throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")");
     fs.copyFileSync(jsonOut, path.join(OUT, "uninstall-page-" + tag + ".json"));
     if (d.error) rec.f(tag + "-driver", d.error);
+    if (d.nextError) rec.f(tag + "-next", d.nextError);
+    rec.f(tag + "-pages", pageTrail(d.pages));
     rec.f(tag + "-dpi", d.dpi); rec.f(tag + "-ended", d.ended);
     const bad = [];
     const px = (c) => c ? [c.left, c.top, c.right, c.bottom].join(",") : "none";
-    /* THE SIDE PICTURE IS THE VISIBLE STATIC OF TYPE SS_BITMAP (style & 31 is 14) ON THE BOX'S OWN PARENT, never any empty Static: the first run of this
-       leg took the page's 497 px wide placeholder (263 to 760, the whole page, the text column inside it) for the picture and faulted a box that stood
-       exactly in the column. MUI declares the bitmap 109u wide (packaging/installer/installerSidebar.bmp is 164 by 314 px, the same at 100%) and
-       stretches it to the control. The text column's left edge is the bound that holds either way; the picture is checked only where it is identified, and then it must end before the column starts. */
-    const bitmaps = (d.controls || []).filter((c) => c.class === "Static" && c.visible && (c.style & 31) === 14 && d.box && c.parent === d.box.parent).sort((a, b) => a.left - b.left);
-    const pic = bitmaps[0];
-    rec.f(tag + "-bitmaps", bitmaps.length);
-    rec.f(tag + "-box", px(d.box)); rec.f(tag + "-note", px(d.note)); rec.f(tag + "-text", px(d.text)); rec.f(tag + "-picture", px(pic));
-    if (!d.box) bad.push("no Remove my data checkbox on the page");
+    rec.f(tag + "-box", px(d.box)); rec.f(tag + "-note", px(d.note));
+    if (!d.box) bad.push(d.where === "passed unseen" ? "the uninstaller passed the data page unseen (" + pageTrail(d.pages) + ")"
+      : d.where === "no window" ? "no uninstaller window" : "no Remove my data checkbox on the page after Welcome");
     else {
       const slack = 3;
-      if (!d.text) bad.push("the welcome text was not found to measure the column by");
+      if (!d.note) bad.push("no note under the box");
       else {
-        if (Math.abs(d.box.left - d.text.left) > slack) bad.push("the box's left " + d.box.left + " is not the text column's " + d.text.left);
-        if (d.box.right > d.text.right + slack) bad.push("the box's right " + d.box.right + " passes the column's " + d.text.right);
-        if (d.box.top < d.text.bottom - slack) bad.push("the box's top " + d.box.top + " is inside the welcome text, which ends " + d.text.bottom);
-        if (d.note) {
-          if (Math.abs(d.note.left - d.text.left) > slack) bad.push("the note's left " + d.note.left + " is not the column's " + d.text.left);
-          if (d.note.right > d.text.right + slack) bad.push("the note's right " + d.note.right + " passes the column's " + d.text.right);
-          if (d.note.bottom > d.main.bottom) bad.push("the note's foot " + d.note.bottom + " passes the window's " + d.main.bottom);
-        } else bad.push("no note under the box");
+        if (Math.abs(d.note.left - d.box.left) > slack) bad.push("the note's left " + d.note.left + " is not the box's " + d.box.left);
+        if (d.note.top < d.box.bottom - slack) bad.push("the note's top " + d.note.top + " is inside the box, which ends " + d.box.bottom);
+        if (d.note.right - d.note.left < 200 || d.note.right > d.main.right || d.note.bottom > d.main.bottom) bad.push("the note is cut: " + px(d.note) + " in a window ending at " + d.main.right + "," + d.main.bottom);
+        if (d.note.parent !== d.box.parent) bad.push("the note and the box stand in two windows, " + d.note.parent + " and " + d.box.parent);
       }
-      if (pic) {
-        if (d.text && pic.right > d.text.left) bad.push("the side picture (" + px(pic) + ") runs under the text column, which starts at " + d.text.left);
-        if (d.box.left < pic.right || (d.note && d.note.left < pic.right)) bad.push("a control stands over the side picture (picture ends " + pic.right + ")");
-      }
-      rec.f(tag + "-parents", [d.box.parent, d.note && d.note.parent, d.text && d.text.parent].join("/"));
-      if (d.text && d.box.parent !== d.text.parent) bad.push("the box's parent window " + d.box.parent + " is not the welcome text's " + d.text.parent + ", so it was not made on the welcome dialog");
       if (!d.boxIsHit) bad.push("Windows names " + (d.underBoxCentre ? d.underBoxCentre.class + " \"" + String(d.underBoxCentre.text).slice(0, 20) + "\"" : "nothing") + " under the box's centre, not the box");
       if (d.afterMouse1 !== 1) bad.push("a click on the box left it at " + d.afterMouse1 + ", not ticked");
       if (d.afterMouse2 !== 0) bad.push("a second click left it at " + d.afterMouse2 + ", not cleared");
@@ -1613,6 +1621,11 @@ async function uninstallData(rec) {
     }
     const left = (rel) => fs.existsSync(path.join(data, rel));
     if (!(gone > 0)) bad.push("the install folder was still there 90 s after Next");
+    if (final === "unticked") {
+      const seen = [].concat(d.viaBack === undefined || d.viaBack === null ? [] : d.viaBack).join(",");
+      rec.f(tag + "-via-back", seen || "none");
+      if (d.backError || seen !== "1,0") bad.push("the box after Back read " + (seen || "nothing") + ", not 1,0" + (d.backError ? " (" + d.backError + ")" : ""));
+    }
     const after = manifest(data), diff = manifestDiff(before, after);
     if (final === "ticked") {
       const stillThere = UD_FILES.filter(left);
@@ -1637,7 +1650,7 @@ async function uninstallData(rec) {
   rec.f("unticked-faults", unticked.length);
   rec.end(!ticked.length && !unticked.length,
     !ticked.length && !unticked.length
-      ? "the uninstaller's first page: the Remove my data box stands in the text column and takes a mouse click and Tab with Space; ticked, all the planted data is gone, the keys with it; cleared, nothing in the folder changed"
+      ? "the uninstaller's Remove my data page: the box takes a mouse click and Tab with Space and stands as it was left after Back; ticked, all the planted data is gone, the keys with it; cleared, nothing in the folder changed"
       : ["ticked: " + ticked.join("; "), "unticked: " + unticked.join("; ")].join(" | "));
 }
 
