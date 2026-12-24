@@ -124,7 +124,7 @@ function deskMotion() {
   const bgGone = /\.e-gone\{animation:eLeave var\(--m-([a-z]+)\) ([a-z-]+)/.exec(sheet);
   const blur = /--scrim-filter:(blur\([^)]*\))/.exec(sheet);
   return { ms: lit("M_MS"), fly: lit("E_FLY"), ease: lit("E_EASE"), dimTier: dim && dim[1], dimEase: dim && dim[2],
-    winsStill: /\.modal\.ed-show \.modal-card\.ed-min\{[^}]*animation:none/.test(sheet),
+    winsStill: /\.modal\.ed-show \.modal-card:not\(\.ed-ghost\)\{[^}]*animation:none/.test(sheet),
     bg: { inTier: bgIn && bgIn[1], inEase: bgAn && bgAn[1], restTier: bgRest && bgRest[1], restEase: bgRest && bgRest[2],
       goneTier: bgGone && bgGone[1], goneEase: bgGone && bgGone[2], blur: blur && blur[1] } };
 }
