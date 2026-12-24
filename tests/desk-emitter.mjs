@@ -42,8 +42,13 @@ async function emitter(kind) {
 function answerFrom(E, o) {
   const pack = {};
   (o.uses || []).forEach(([id, day]) => E.bumpUse(pack, id, day));
-  const page = E.statsDoc(pack, { engine: "2.0.0-dev", period: o.period,
-    catalog: o.catalog || null });
+  const info = { engine: "2.0.0-dev", period: o.period, catalog: o.catalog || null };
+  let page = E.statsDoc(pack, info);
+  /* A desk that names each catalog it uses: its answer's one entry here, laid flat as the older ones are. */
+  if (E.statsAnswer) {
+    const a = E.statsAnswer({ engine: info.engine, period: o.period, use: o.catalog, ids: [] }, () => page);
+    page = Object.assign({ engine: a.engine, catalog: a.use }, a.catalogs[0]);
+  }
   const out = {
     format: 1, kind: "etiuda-statistics", desk: o.desk, engine: String(page.engine || ""),
     period: { from: String(o.period.from), to: String(o.period.to) },
