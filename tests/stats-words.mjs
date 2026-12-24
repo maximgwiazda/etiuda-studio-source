@@ -26,6 +26,7 @@ import { loadPage } from "./page-stand-in.mjs";
 import { viewBlocks } from "../src/stats.mjs";
 import { dayWords, momentWords } from "./date-words.mjs";
 import { asSent } from "./stats-answer.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -64,7 +65,7 @@ async function main(argv) {
   const id = {};
   for (const k of ["a", "b", "c", "d", "e", "f", "g", "h"]) id[k] = (await S.addCard(dir, shelf, "Card " + k.toUpperCase(), "Thank you for writing.")).card.id;
   await S.saveCard(dir, id.a, { next: [id.b] });
-  await S.setPublishFolder(dir, share);
+  await setFolder(dir, share);
   const pub = await S.publishProject(dir, { now: "2026-09-01T09:00:00.000Z" });
   const proj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
   const catalogId = proj.id || JSON.parse(fs.readFileSync(draftAt, "utf8")).id;

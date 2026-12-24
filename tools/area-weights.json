@@ -163,7 +163,6 @@
   "tests/clear-memory.mjs": 1,
   "tests/customer-ai.mjs": 1,
   "tests/date-modified.mjs": 1,
-  "tests/folder-place.mjs": 1,
   "tests/follow-desk.mjs": 1,
   "tests/format-said.mjs": 1,
   "tests/import-frames.mjs": 1,

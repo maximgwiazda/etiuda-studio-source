@@ -63,7 +63,7 @@ body{background:#20242c;color:var(--ink);font:15px/1.5 var(--sans)}
    person may want to copy still selects: fields, and the paths, identifiers, prints and readings set in the mono face.
    A folder chip is not in that face, and selects by .path-chip. */
 body{user-select:none;-webkit-user-select:none}
-input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,kbd,.fp,.vr-tok,.vr-code,.path-chip{
+input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,kbd,.fp,.vr-tok,.path-chip{
   user-select:text;-webkit-user-select:text}
 
 /* ---- One screen = one maximised frameless window filling the shot. The app is
@@ -666,20 +666,10 @@ input.field:focus-visible,select.field:focus-visible,textarea.ta:focus-visible,i
    would otherwise outrank the field's own focus foot. The three buttons stay in the row
    at opacity 0, so Tab still reaches them, and the row reveals them under the pointer
    or when focus is inside it. */
-/* THE ROWS OF SCENARIOS AND CATEGORIES ARE READ, NOT EDITED, IN THE TABLE (the owner's notes, 2026-12-16): the name in the
-   weight the fields had, and the editor opened from the row. A row's own buttons, and a reply's edit glyph, stand at full strength
-   at rest in the dim ink, a hairline and the ink coming under the pointer. */
-tr.tag-row td.t-title{font-weight:600}
-tr.tag-row:hover td,tbody tr.tag-row:hover td{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
-tr.tag-row.sel:hover td,tbody tr.tag-row.sel:hover td{background:var(--sel-tint)}
-tr.tag-row .row2 .btn.sm,#main td.r-acts .btn.sm{border-color:transparent;background:transparent;color:var(--dim)}
-tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
-/* a clause standing for a missing name is read as a stand-in: regular and dim */
-#main tr.tag-row td.t-title .n{font-weight:400;color:var(--dim)}
+/* A row's own buttons stand at full strength at rest in the dim ink, a hairline and the ink coming under the pointer. */
+#main td.r-acts .btn.sm{border-color:transparent;background:transparent;color:var(--dim)}
+#main td.r-acts .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
 #main td.r-acts,#main th.r-acts{width:1%;white-space:nowrap;text-align:right;padding-top:2px;padding-bottom:2px}
-/* A category's look as the table shows it: the icon drawn beside its name, the colour's dot beside its name, and a supporting
-   category's blue tick (the desk's own blue, its first category hue); another's cell is empty. */
-.tg-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--ecat);flex:0 0 auto}
 /* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
    half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
    card's editor became a window (board 1018, piece H), and a narrow window can still be narrower than a Polish table. */
@@ -867,13 +857,11 @@ tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--
    --e-launch-out is the give-way fade. */
 .e-launch-veil{position:fixed;inset:0;z-index:100;width:100vw;height:100vh;background:var(--bg);display:block;
   margin:0;padding:0;overflow:hidden;transition:opacity var(--e-launch-out,.35s) ease-out}
-.e-launch-veil>.e-fifth-spot{width:280px;height:280px;flex:none;position:relative;z-index:1}
 .e-launch-veil>canvas.e-opening,.e-launch-veil>canvas.e-fifth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
   color:var(--mark);--fifth-halo:#7c3aed}
 :root[data-theme=dark] .e-launch-veil>canvas.e-opening,:root[data-theme=dark] .e-launch-veil>canvas.e-fifth{color:#ddd6fe;--fifth-halo:#a78bfa}
 .e-launch-veil.e-going{opacity:0;pointer-events:none}
 @keyframes e-launch-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media (max-height:640px){.e-launch-veil>.e-fifth-spot{width:160px;height:160px}}
 body.e-launch #band,body.e-launch #chrome,body.e-launch #rail,body.e-launch #main{opacity:0;pointer-events:none}
 body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main,
 body.e-landed #chrome,body.e-landed #rail,body.e-landed #main{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
@@ -976,8 +964,6 @@ body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.
 .lib-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
 .lib-filters{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .lib-bar-acts{display:flex;flex-wrap:wrap;gap:8px}
-.lw-lang{display:inline-block;padding:0 6px;border:1px solid var(--line);border-radius:6px;
-  font:600 11px var(--sans);letter-spacing:.3px;color:var(--dim)}
 
 /* THE THIRD STATE A LINT CAN REPORT, and it invents no colour. Board 544, over
    The designer's four sheets. The canvas has exactly two colours - the band's violet and
@@ -1302,8 +1288,6 @@ body[data-discs] #main .cd .sx-page{padding-right:var(--app-pad)}
 .sxp.cd .sx-row .c{flex-wrap:nowrap}
 .sxp.cd .cd-add{grid-template-columns:1fr}
 .sxp.cd .sx-row .c>.btn.cd-ic{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-/* an unreadable language's sentence in full ink: it is no passing note */
-.sxp.cd .sx-row .t small .hard{display:block;color:var(--ink);font-weight:600}
 .cd input.field.cd-name{width:min(300px,26vw)}
 .cd .cd-v{font-size:14px;line-height:20px;white-space:nowrap}
 /* a path is whole: it wraps, never cut */
@@ -1713,16 +1697,8 @@ body[data-discs] #main .cd .sx-page{padding-right:var(--app-pad)}
 .btn.icon{padding:0 9px}
 
 /* ---- the commitment mark and the cards that follow (board 814, step 11, S3b) ----
-   The designer's sheet, frames S1, S3, S4 and S6: the tick is the set's .cbx, the list is rows on the field's
-   ground, the mark is plain ink, and the suggestion is the engine's bubble laid in the pane rather than floated. */
-.cn-tick{gap:8px;font-size:14px}
+   The designer's sheet, frames S1, S3, S4 and S6: the list is rows on the field's ground, the mark is plain ink. */
 .cn-mark{display:inline-flex;vertical-align:-2px;margin-left:6px}
-.kv .cn-bub{position:relative;margin:8px 0 4px;max-width:100%}
-.kv .cn-bub>.bub-tip{left:2px}
-.kv .cn-bub p{margin:0 0 9px;font-size:13.5px;color:var(--bub-ink)}
-/* A secondary button cut into the fill, as the tour's are, for the tour's measured contrast. */
-.kv .cn-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
-.kv .cn-bub .btn:hover,.kv .cn-bub .btn:focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
 .cn-list{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:6px}
 .cn-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 4px;border:1px solid var(--line-strong);
   border-radius:var(--radius-sm);background:var(--field);user-select:none;touch-action:none}
@@ -2010,10 +1986,8 @@ body.pt-pan,body.pt-pan *{cursor:grabbing!important}
 .s-proxy-ask.hung .field{background:#fff;color:#0f172a;border-color:transparent}
 .s-proxy-ask.hung .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
 .s-proxy-ask.hung .btn.solid{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
-/* THE NAMED PERSON'S OWN PRESS (app.js namingMount; board 1011): the same bubble, a soft disc with the owner's initials leading its heading. */
+/* THE NAMED PERSON'S OWN PRESS (app.js namingMount; board 1011): the same bubble. */
 .s-naming h3{display:flex;align-items:center;gap:8px}
-.s-naming .nm-ini{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:50%;
-  background:rgba(255,255,255,.22);color:var(--bub-ink);font-size:10.5px;font-weight:700;letter-spacing:.02em}
 .s-naming.hung p{color:var(--bub-ink)}
 .tour-hole{position:fixed;z-index:1;border-radius:12px;pointer-events:none;
   box-shadow:0 0 0 2.5px var(--bub);
@@ -2562,7 +2536,6 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .ce .ce-lang{border-top:0;padding-top:0}
 .ce .ce-lang>.n{margin-top:2px}
 .ce .ce-lang>.vr-insrow+.n{margin-top:4px}
-.tw-tabs>.tw-lab{align-self:center;padding:6px 12px 6px 0;font-size:13.5px;color:var(--dim)}
 .ce .ce-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin-top:6px}
 .ce-stamp{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);
   background:none;font:600 12.5px var(--sans);color:var(--dim)}
@@ -2698,14 +2671,15 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
 .edp-use>p{font-weight:600;margin-bottom:5px}
 .edp-sub{font-size:13px;font-weight:600}
-#cardOwn>.ed-radios+.edp-sub{margin:20px 0 6px}
 .edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
 .edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
 .edp-i:disabled{opacity:.3}
 .edp .btn{display:inline-flex;align-items:center;gap:6px}
 .edp .btn.edp-small,.edp .btn.me-small{padding:3px 10px;font-size:13px}
 .edp .btn .edp-ic{width:15px;height:15px}
-.edp-missing{color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));border-radius:8px;padding:6px 11px;font-size:13.5px;justify-self:start;align-self:flex-start}
+/* A refused field's words: line height 1 and padding inside it, so the line they join keeps its height. */
+.edp-missing{display:inline;margin-left:9px;padding:1px 7px;border-radius:6px;font:500 12.5px/1 var(--sans);letter-spacing:0;text-transform:none;vertical-align:baseline;color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));justify-self:start;align-self:center}
+@media (max-width:600px){.edp-missing{margin-left:6px;padding:1px 4px;font-size:12px}} /* the longest words stay on the line */
 .edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
 /* A list of rows: ticks, linked entries, candidates. */
 .edp-rows{display:grid;gap:1px;list-style:none}
@@ -2814,7 +2788,6 @@ mark.hit{background:color-mix(in srgb,var(--mark) 16%,transparent);color:inherit
 :root[data-theme=dark] mark.hit{background:color-mix(in srgb,#b79cf0 26%,transparent)}
 html.carrying,html.carrying *{cursor:default!important;user-select:none!important}
 
-.rp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .rp-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
 .rp-row{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
 .rp-tools{display:flex;align-items:center;gap:6px;margin-bottom:6px}
@@ -2915,12 +2888,8 @@ input.field[aria-invalid=true]:focus,textarea.ta[aria-invalid=true]:focus,[conte
 .kdisc.desk{background:var(--engine)}
 .kdisc .ic{width:14px;height:14px}
 :root[data-theme=dark] .kdisc{box-shadow:0 0 0 1.5px rgba(255,255,255,.18)}
-/* K4'S TWO QUIET LINES under a key: a tick where a thing is done, a hollow ring where it is not, then the one act. */
+/* K4'S TWO QUIET LINES under a key. */
 .kline{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);min-height:28px}
-.kmark{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;flex:0 0 auto;
-  border:1.5px solid var(--line-strong)}
-.kmark.done{border:0;color:var(--mark)}
-.kmark .ic{width:14px;height:14px}
 
 /* THE RING, the desk's .fab.nudge ported as it is: its colour is Studio's --mark, and a ringing disc is made relative. Review
    rings once. Studio adds no e-still of its own, so the media query is what stops it. */
@@ -3064,7 +3033,6 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .teams.team-strip span:last-child{border-right:0}
 .rail a[data-act="home"][data-v="team"]{margin-bottom:10px}
 .team-receives{margin-top:14px}
-.team-head-lede{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 /* ---- THE OVERVIEW IS THE CANVAS (the product designer's handoff; paintOverview, ovFit and ovRow in app.js) ----
    Studio's own tokens and two mixes of them (the amber ground, 16% --state-look in --panel); no colour of its own. Every rule is
    scoped to the page and to its own parts, never to what a face carries: a face is a copy of a whole window and keeps its own look.
@@ -3079,7 +3047,6 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .ov .st-dot.look{background:var(--state-look)}
 .ov .st-dot.wait{background:var(--dim)}
 .ov .arr{display:inline-grid;color:var(--dim);font-style:normal}.ov .arr .ic{width:13px;height:13px}
-.ov-make{margin-top:10px}
 /* the ground and its two columns, the gap between them the wires cross (section 7 sets its widths) */
 .ov .canvas{display:grid;grid-template-columns:minmax(0,1fr) 120px 380px;align-items:start;margin-top:4px}
 .ov .ccol,.ov .tcol{display:grid;gap:14px;min-width:0}
@@ -3301,8 +3268,7 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .sxp .sx-row .t b{font:600 14px/20px var(--sans)}
 .sxp .sx-row .t small{font:400 13px/19px var(--sans);margin:0}
 .sxp .sx-row .t small:only-child{font-size:13.5px;line-height:20px}
-.sxp :is(.sx-row .sx-sub .n,.sx-line,.sx-meta,.sx-cat-row){font-size:13px;line-height:19px}
-.sxp .sx-cat-row{margin-top:6px}
+.sxp :is(.sx-row .sx-sub .n,.sx-line){font-size:13px;line-height:19px}
 .sxp :is(.si-id b,.yt b,.sx-row[data-row^="tech-"] .t b){font:400 17px/22px var(--sans-display)}
 .sxp .si-id small{font-size:13px;line-height:19px}
 .sxp .si-under{font:400 13px/19px var(--sans)}
@@ -3564,7 +3530,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-again .btn{flex:none}
 .si-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .si-acts .btn.q{border-color:transparent;background:transparent;color:var(--dim)}
-.si-wait{font-size:13.5px;color:var(--dim)}
 .si-run{position:relative;height:2px;width:min(100%,340px);background:var(--line);border-radius:2px;overflow:hidden;margin-top:8px}
 .si-run::after{content:"";position:absolute;left:0;top:0;bottom:0;width:34%;background:var(--mark);border-radius:2px;animation:si-run 1.6s ease-in-out infinite alternate}
 @keyframes si-run{from{left:0}to{left:66%}}
@@ -3597,7 +3562,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-id .si-managed{display:block;font-size:13.5px;font-weight:600;line-height:1.4;margin:2px 0 4px}
 .si-lock{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);margin-left:12px;white-space:nowrap}
 .si-lock .ic{width:13px;height:13px;flex:none}
-.si-mono{font:600 14.5px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
 .si-val{font-size:13.5px;color:var(--ink)}
 /* A managed installation (decision 49): who decides, under the identity's first line, and a row the organisation set, marked
    with a lock at its right and no control drawn, so nothing looks pressable (the product designer's handoff, section 1). */
@@ -3606,24 +3570,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-lock .ic{width:14px;height:14px}
 .si-sh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .si-sh span{font-size:12.5px;color:var(--dim)}
-.sx-row.si-seat{min-height:0}
-.si-seat .t{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
-.si-seat .field{width:230px;max-width:100%}
-.si-seat .tag{font-size:12.5px;color:var(--dim)}
-.sx-row.si-seat.gone{background:color-mix(in srgb,var(--si-ok) 8%,var(--panel))}
-.si-seat.empty .si-mono{color:var(--dim);font-weight:400}
-/* A step drawn before it can be taken (Account's Carry on from another computer): its label in the dim ink, as its line is. */
-.sx-row.si-later .t b{color:var(--dim)}
 .si-under{font-size:12.5px;line-height:1.5;color:var(--dim);margin:10px 2px 0;max-width:62em}
 #main .si-sh > *,#main .si-under{background:var(--bg);box-shadow:0 0 0 5px var(--bg);border-radius:4px}
 #main .si-under{display:table}
-/* The radio of a choice of two; the band's person button's dot where the sign-in needs renewing. */
-.sx-row.si-radio{align-items:center}
-.si-rd{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);display:inline-grid;place-items:center;margin-right:2px}
-.si-radio.on .si-rd{border-color:var(--mark)}
-.si-radio.on .si-rd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--mark)}
-.si-sh.si-in{padding:6px 18px 0}
-.si-code-in{min-width:280px;max-width:100%}
 /* ACCOUNT IN THE DESK'S CATALOG & DATA FORM (the designer's notes): a heading in small capitals with one line beside it, column heads,
    rows; the person's three cells under the name; this computer's row on the green tint with a tick. Narrower than 680 px of card the heads
    go and each row folds to its first column, its button at the right. */
@@ -3692,48 +3641,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-pop .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
 .si-pop .btn:not([disabled]):hover,.si-pop .btn:not([disabled]):focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
 .si-pop .btn.solid,.si-pop .btn.solid:not([disabled]):hover,.si-pop .btn.solid:not([disabled]):focus-visible{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
-/* A paid act on a Studio nobody signed in to: one sentence in the screen's own type, its first half in ink at 600 and the second
-   dimmed, then Sign in. No colour, icon or box. */
-#main .si-paid{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin:0 0 14px;font-size:13.5px;color:var(--dim)}
-#main .si-paid b{font-weight:600;color:var(--ink)}
 /* The lead's list of people who signed in, in the Roster between Asking to join and Members, and Admit by sign-in code. */
 .si-people{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;margin:0 0 12px}
-.si-prow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:6px 14px;padding:10px 14px;border-top:1px solid var(--line)}
-.si-people>.si-prow:first-child{border-top:0}
-.si-prow>.ic{width:18px;height:18px;color:var(--dim)}
-.si-prow .t{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
-.si-prow .t .field{width:230px;max-width:100%}
-.si-prow .c{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.si-prow .tag{font-size:12.5px;color:var(--dim)}
-.si-prow .sx-sub{grid-column:2 / -1}
-.si-prow.got{grid-template-columns:22px minmax(0,1fr);background:color-mix(in srgb,var(--si-ok) 8%,var(--panel));font-size:13.5px;line-height:1.45}
-.si-pcode{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
-.si-pcode .k{font-size:12.5px;color:var(--dim)}
-.si-pcode .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.si-pcode .field{width:230px;max-width:100%}
-.si-pcode .si-prow.got{border:1px solid var(--line);border-radius:var(--radius-sm)}
-/* BOARD 1017, A PERSON BY NAME AND ADDRESS (the product designer's sheet, name-by-address.png): the waiting row grey, the confirm
-   row the one in the mark colour, the provider's facts as pills, the naming field's matches under it. */
-.si-who{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0}
-.si-who b{font-weight:600;color:var(--ink)}
-.si-who .ad{font-size:13px;color:var(--dim)}
-.si-prow .t.si-t-row{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
-.si-addr,.si-seat .field.si-addr,.si-pcode .field.si-addr{width:340px;max-width:100%}
-.sx-row.si-wait,.si-prow.si-wait{background:color-mix(in srgb,var(--line) 32%,var(--panel))}
-.sx-row.si-confirm,.si-prow.si-confirm{background:color-mix(in srgb,var(--mark-fill) 9%,var(--panel))}
-.si-confirm>.ic{color:var(--mark)}
-.si-state{font-size:12.5px;color:var(--ink)}
-.si-name-t{position:relative}
-.si-sug-at{position:relative;width:100%}
-.si-sug{position:absolute;left:0;top:4px;min-width:420px;max-width:100%}
-.si-sug .mi .ad{color:var(--dim);font-size:12.5px}
-.si-sug .hd{font-size:11.5px;color:var(--dim);padding:4px 10px 2px;letter-spacing:.04em;text-transform:uppercase}
-.si-sug-hint{font-size:12.5px;color:var(--dim);padding:4px 10px}
-.si-gap{flex:1 1 auto}
-/* A list of members or of desks asking scrolls inside its own box past about two thirds of the window, its head kept in sight, so the
-   rest of the Team page never sits a long list below it (no fixed number caps a team). */
-#main .desks-list{max-height:max(320px,66vh);overflow:auto}
-#main .desks-list table.desks th{position:sticky;top:0;z-index:1;background:var(--panel)}
 /* THE SMALL QUESTIONS ARE THE DESK'S BUBBLE (app.js coverBubble): the scrim dims nothing and takes no press, #dlg wears the
    pinned .bub, and inside it the desk's ask type (its .bub-ask) and its buttons on the fill (its .tour-actions). */
 .scrim.bubbled{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;padding:0}
@@ -4280,12 +4189,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.org .stage.full .pane{flex:1 1 auto}
 #main.org .ph{flex:0 0 auto;padding:13px 14px 0 16px}
 #main.org .ph.place{padding-top:4px}
-#main.org .ph-top{display:flex;align-items:flex-start;gap:10px}
-#main.org .ph-t{flex:1 1 auto;min-width:0}
-#main.org .ph-t h3{margin:0;font:700 17px/1.25 var(--sans-display);letter-spacing:-.1px;overflow-wrap:anywhere;text-transform:none;color:var(--ink)}
-#main.org .ph-t .path{margin:1px 0 0;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--dim);display:flex;flex-wrap:wrap;gap:0 5px;align-items:center;min-height:19px}
-#main.org .ph-t .path .sep{opacity:.55}
-#main.org .ph-btns{display:flex;gap:2px;flex:0 0 auto;margin:-3px -4px 0 0}
 #main.org .ibtn{all:unset;width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)}
 #main.org .ibtn:hover,#main.org .ibtn:focus-visible{background:var(--quiet);color:var(--ink)}
 #main.org .ibtn:focus-visible{outline:2px solid var(--mark);outline-offset:1px}

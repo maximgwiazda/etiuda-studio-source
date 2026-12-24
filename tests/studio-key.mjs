@@ -28,6 +28,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { uiCode } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
 import { relayTeamAt } from "./relay-team.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -126,7 +127,7 @@ async function main(argv) {
   const SHARE = path.join(SCRATCH, "share"), HOME = path.join(SCRATCH, "projects");
   fs.mkdirSync(SHARE, { recursive: true });
   const proj = (await S.newProject(HOME, "Key gate", ["en"])).dir;
-  S.setPublishFolder(proj, SHARE);
+  setFolder(proj, SHARE);
   const TID = "t-" + crypto.randomBytes(8).toString("hex"), K1 = crypto.randomBytes(32);
   await leg("sk1d P2: the switch writes the team's recovery copy under the signing key, which opens it to the team key; a"
     + " passphrase-wrapped copy of the same key opens it too, and another key does not", async () => {
@@ -155,7 +156,7 @@ async function main(argv) {
     const otherShare = path.join(SCRATCH, "share-other"), otherAt = path.join(SCRATCH, "other-key.json");
     fs.mkdirSync(otherShare, { recursive: true });
     const p2 = (await S.newProject(HOME, "Key gate two", ["en"])).dir;
-    S.setPublishFolder(p2, otherShare);
+    setFolder(p2, otherShare);
     const OT = "t-" + crypto.randomBytes(8).toString("hex");
     await relayTeamAt(p2, { key: otherAt, passphrase: other.der, teamId: OT });
     const facts = await S.teamFacts(p2, { key: keyAt }), was = fs.readFileSync(T.teamPath(otherShare), "utf8");

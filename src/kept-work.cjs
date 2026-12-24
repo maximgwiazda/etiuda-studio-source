@@ -13,7 +13,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { refusedRead, readOwn } = require("./whole-write.cjs");
+const { refusedRead, readOwn, readSound } = require("./whole-write.cjs");
 
 const OWNER_NAME = "work-owner.json", KEPT_DIR = "kept-work", MOVE_MARK = ".work-pending", FIELDS_NAME = "studio-fields.json", LAST_NAME = "last-account";
 /* A file another program holds, as against one that does not read. */
@@ -44,10 +44,10 @@ function ownerNow(ud) {
 function ownerOf(ud) { try { return ownerNow(ud); } catch { return null; } }
 const ownerText = (who) => JSON.stringify({ person: who });
 const keptAt = (ud, who) => { const n = folderName(who); return n ? path.join(ud, KEPT_DIR, n) : ""; };
-/** The account whose work was set aside last, whose key a sign-in starts under; "" where none. */
+/** The account whose work was set aside last, whose key a sign-in starts under; "" where none, or where the record is damaged and moved
+ *  aside. Throws where it is held, so no sign-in starts under another key. */
 function lastOf(ud) {
-  let who = "";
-  try { who = person(fs.readFileSync(path.join(ud, KEPT_DIR, LAST_NAME), "utf8").trim()); } catch { who = ""; }
+  const who = person(String(readSound(path.join(ud, KEPT_DIR, LAST_NAME), "utf8", true) || "").trim());
   return who && fs.existsSync(keptAt(ud, who)) ? who : "";
 }
 
@@ -63,6 +63,12 @@ function signinGone(dir, state) {
 /** A newer sign-in is about to wait in `dir`, so nothing put away there is asked for any more. A mark that stays throws, since the next start
  *  would take the newer one. */
 function signinWaits(dir) { fs.rmSync(path.join(dir, GONE_MARK), { force: true }); }
+
+/* The move's mark as read, null where there is none or it does not read; a damaged one is moved aside, and a held one throws. */
+function markRead(ud) {
+  const text = readSound(path.join(ud, MOVE_MARK), "utf8", true);
+  try { const d = JSON.parse(text); return plain(d) ? d : null; } catch { return null; }
+}
 
 function workMover(o) {
   const ud = path.resolve(o.ud), put = (at, text) => { const tmp = at + ".tmp"; fs.writeFileSync(tmp, text, { mode: 0o600 }); fs.renameSync(tmp, at); };
@@ -167,7 +173,7 @@ function workMover(o) {
     for (const n of list(path.join(ud, KEPT_DIR))) { const dir = keptAt(ud, n); if (dir && fs.existsSync(path.join(dir, GONE_MARK))) signinGone(dir, o.state); }
     if (!fs.existsSync(at)) { const own = ownerOf(ud); if (own) bring(own.person); return false; }
     let asked;
-    try { asked = heldJson(at); } catch { return false; } /* asked again at the next start */
+    try { asked = markRead(ud); } catch { return false; } /* asked again at the next start */
     const m = asked || {}, from = folderName(m.away), to = person(m.to), own = ownerOf(ud);
     /* `to`'s work already here is a stop part way through bringing it: there is nothing more to set aside. */
     if (from && from !== to && !(to && own && own.person === to) && !away(from)) { try { fs.unlinkSync(at); } catch { /* asked again at the next start */ } if (to && held && o.refused) o.refused(from, to); return false; } /* plant:kw-away */
@@ -195,8 +201,9 @@ function moveAtNextStart(ud, from, to) {
   fs.writeFileSync(path.join(ud, MOVE_MARK), JSON.stringify({ away: folderName(from), to: person(to) }), "utf8");
 }
 
-/** The account the move asked for is to bring in, "" where none is asked for or the mark does not read. */
-function movePending(ud) { return person((readJson(path.join(ud, MOVE_MARK)) || {}).to); }
+/** The account the move asked for is to bring in, "" where none is asked for or the mark does not read. Throws where the mark is held,
+ *  so the sign-in it is to bring in is not taken as another. */
+function movePending(ud) { return person((markRead(ud) || {}).to); }
 
 /** A move asked for and not yet made is asked no more: the account signed in again before the next start. A mark that stays throws, since the
  *  next start would make the move. */

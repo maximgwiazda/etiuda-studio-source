@@ -17,7 +17,7 @@ import * as Engine from "../src/engine.mjs";
 import { DRAFT_FILE, PROJECT_FILE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
+import { publishAt, setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "catalog-id");
@@ -152,7 +152,7 @@ async function main(argv) {
      refuses and names the folder, whether the share lies inside the project or is the project's own folder. */
   const shares = [path.join(b.dir, "share"), b.dir], refusedInside = [];
   for (const at of shares) {
-    if (fs.existsSync(b.dir)) S.setPublishFolder(b.dir, at);
+    if (fs.existsSync(b.dir)) setFolder(b.dir, at);
     refusedInside.push(await S.renameProject(b.dir, "Ondrave plasule, PL").catch((e) => e));
   }
   check(refusedInside.every((r, i) => !r.dir && !!r.said && r.said.vars.DIR === shares[i]
@@ -170,7 +170,7 @@ async function main(argv) {
   let holder = b.dir;
   for (const [i, to] of caseNames.entries()) {
     const at = i === 0 ? path.join(holder, "share") : holder;
-    S.setPublishFolder(holder, at);
+    setFolder(holder, at);
     const got = await S.renameProject(holder, to).catch((e) => e);
     casedInside.push({ to, got, at });
     if (got.dir) holder = got.dir;
@@ -199,7 +199,7 @@ async function main(argv) {
   /* A NAME THAT IS THE SAME UP TO CASE IN JAVASCRIPT IS NOT ALWAYS THE SAME FOLDER TO WINDOWS: a sharp s upper-cased
      as the capital sharp s names a new folder, so the share inside would move with it, and the rename refuses as 5d's. */
   const sharp = await S.newProject(root, "Ondra\u00dfe", en);
-  S.setPublishFolder(sharp.dir, path.join(sharp.dir, "share"));
+  setFolder(sharp.dir, path.join(sharp.dir, "share"));
   const sharpTo = await S.renameProject(sharp.dir, "ONDRA\u1e9eE").catch((e) => e);
   check(!sharpTo.dir && !!sharpTo.said && fs.existsSync(path.join(sharp.dir, PROJECT_FILE)),
     "5f a rename that only looks like a change of case, a sharp s to a capital one, refuses while the publish folder"

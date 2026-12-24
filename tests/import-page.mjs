@@ -30,10 +30,16 @@
  *   ip34        a document saved by Word: its columns named, those read as one said, a reply in another language marked
  *   ip41        a column whose replies come in two languages is called the text, with no language
  *   ip42        rows that name no category are not counted as one in "in N categories"
- *   ip54        a table waiting over an open catalog is kept with its choices, and Sign out says it would be lost
+ *   ip54        a table waiting over an open catalog is kept with its choices, and Sign out asks nothing about it
+ *   ip56        it comes back on the Import page, at the place it was left
+ *   ip57, ip58  its file changed since is read without the old choices and said; gone, it is said and the choices wait for it
+ *   ip59        a choice made just before a quit is written before the window goes
+ *   ip60, ip61  choices remembered for a file name are laid over the same contents alone, a table and a text, after a restart
+ *   ip63        the sentence stays on the page over a restart and leaves at the next choice; with none made, none
+ *   ip62        an import over each of two catalogs, both back after a restart
  *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English)
  *   ip44 to ip53  an import with no catalog: opened from the question, by paste or a dropped file; Cancel, a used name, a disk
- *               that refuses and an opening that fails leave nothing; kept like other typing; Save makes the catalog whole
+ *               that refuses and an opening that fails leave nothing; kept like other typing and by a sign-out; Save makes it whole
  *   ip55        the language question and the column list name the language most replies were filed under */
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +55,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 54;
+const EXPECTED = 62;
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -610,17 +616,154 @@ async function main(argv) {
   await read();
   const chose4 = JSON.stringify(im().ch), count4 = im().R.replies.length;
   const keep4 = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
-  P.__set("edCloseFrom", "signout");
-  const ask4 = P.__get("studioCloseCoverHtml()");
+  const asks4 = P.__get("edsClear(null, 'signout', 'signout')");
   P.__get("imForget")(dir);
   if (keep4) P.__get("imGiveBack")(keep4);
-  St.section = "cards"; P.paint();
-  act("import");
-  if (im().file) await read();
-  check(/"Category":""/.test(chose4) && !!keep4 && keep4.im.file === noCat && /An import waiting on the Import page will be lost\./.test(ask4)
+  P.paint();
+  if (im() && im().file) await read();
+  check(/"Category":""/.test(chose4) && !!keep4 && keep4.im.file === noCat && asks4 === true
     && !!im() && JSON.stringify(im().ch) === chose4 && !!im().R && im().R.replies.length === count4,
-    "ip54 a table waiting over an open catalog is kept with its choices, and Sign out says it would be lost: "
-    + JSON.stringify([chose4, keep4 && [keep4.im.file === noCat, keep4.im.ch], im() && [im().base, im().ch]]));
+    "ip54 a table waiting over an open catalog is kept with its choices, and Sign out asks nothing about it: "
+    + JSON.stringify([asks4, chose4, keep4 && [keep4.im.file === noCat, keep4.im.ch], im() && [im().base, im().ch]]));
+
+  /* ---- the page, the place, and a file changed since ----------------------------------------------------------------- */
+  {
+  const pane = () => P.__get('document.querySelector("#main")');
+  const entry = () => JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
+  /* The page is painted whole or its spoken part alone, so both are read, and emptied before what is looked for. */
+  const page = () => pane().innerHTML + home.node("#imSay").innerHTML;
+  const wipe = () => { pane().innerHTML = ""; home.node("#imSay").innerHTML = ""; };
+  const restart = async (entry) => {
+    P.__get("imForget")(dir);
+    St.section = "cards"; P.paint();
+    pane().scrollTop = 0;
+    wipe();
+    await P.__get("editorsBack(" + JSON.stringify([entry]) + ")");
+  };
+  const second = im().R.replies[1].id;
+  act("im-show", { "data-v": "new" });
+  act("im-open", { "data-v": second });
+  im().from = "proposals";
+  pane().scrollTop = 120;
+  const stood = entry();
+  await restart(stood);
+  await read();
+  const back = () => [St.section, im().show, im().open, im().from, pane().scrollTop];
+  check(!!im() && JSON.stringify(back()) === JSON.stringify(["import", "new", second, "proposals", 120]) && JSON.stringify(im().ch) === chose4,
+    "ip56 the import comes back on its page, with what it showed, the reply opened and where it was scrolled to: " + JSON.stringify(im() && back()));
+
+  const left = entry();
+  fs.writeFileSync(noCat, csvOf([["Title", "Category", "Text"], ["Gangway", "Boarding", "The gangway opens at eight."],
+    ["Lifts", "", "The lifts run all night."]]));
+  await restart(left);
+  await read();
+  const CHANGED_SAID = '<p class="im-bad" role="alert">The file has changed and was read again. Anything typed or marked here was removed.</p>';
+  check(!!im() && JSON.stringify(im().ch) === "{}" && im().R.replies.length === 2
+    && page().includes(CHANGED_SAID) && entry().im.mark !== left.im.mark,
+    "ip57 a file changed since is read anew, none of the old choices laid over it, and the page says so: "
+    + JSON.stringify([im() && im().ch, im() && im().R && im().R.replies.length, text(page()).slice(0, 300)]));
+
+  home.doc.heard.filter((h) => h.type === "change").forEach((h) => h.fn({ target: { value: "", getAttribute: (a) => (a === "data-im" ? "col" : a === "data-h" ? "Category" : null) } }));
+  await read();
+  const chosen5 = entry(), away = noCat + ".away";
+  fs.renameSync(noCat, away);
+  await restart(chosen5);
+  await until(() => im() && !!im().err && !im().reading);
+  const gone = [text(main()), JSON.stringify(im().ch), (entry() || { im: {} }).im.mark];
+  fs.renameSync(away, noCat);
+  await restart(entry());
+  await read();
+  check(/The file is no longer at /.test(gone[0]) && gone[1] === JSON.stringify(chosen5.im.ch) && gone[2] === chosen5.im.mark
+    && JSON.stringify(im().ch) === JSON.stringify(chosen5.im.ch) && !page().includes(CHANGED_SAID),
+    "ip58 a file gone is said, its choices wait, and they are applied again only to the same contents: " + JSON.stringify([gone[1], im() && im().ch]));
+
+  const rewrite = (hour) => fs.writeFileSync(noCat, csvOf([["Title", "Category", "Text"], ["Gangway", "Boarding", "The gangway opens at " + hour + "."],
+    ["Lifts", "", "The lifts run all night."]]));
+  rewrite("ten");
+  await restart(entry());
+  await read();
+  const shown = [page().includes(CHANGED_SAID)];
+  await restart(entry());
+  await read();
+  shown.push(page().includes(CHANGED_SAID));
+  wipe();
+  home.doc.heard.filter((h) => h.type === "change").forEach((h) => h.fn({ target: { value: "", getAttribute: (a) => (a === "data-im" ? "col" : a === "data-h" ? "Category" : null) } }));
+  await read();
+  shown.push(/im-lede/.test(page()), page().includes(CHANGED_SAID));
+  const bare = entry();
+  bare.im.ch = {};
+  rewrite("noon");
+  await restart(bare);
+  await read();
+  shown.push(/im-lede/.test(page()), page().includes(CHANGED_SAID), entry().im.mark !== bare.im.mark);
+  check(JSON.stringify(shown) === "[true,true,true,false,true,false,true]",
+    "ip63 the sentence stays over a restart and leaves at the next choice, and a changed file with none made says nothing: " + JSON.stringify(shown));
+
+  const written = [];
+  api.editorsKept = async (l) => { written.push(JSON.stringify(l)); return { kept: true }; };
+  P.__get("edKept.go([])");
+  act("im-match", { "data-v": "new" });
+  P.__get("leaveWindow")({ preventDefault() {} });
+  const sentAtClose = written.slice();
+  delete api.editorsKept;
+  P.__get("edKept.hold()");
+  check(sentAtClose.length === 1 && /"match":"new"/.test(sentAtClose[0]),
+    "ip59 a choice made just before a quit is written before the window goes: " + JSON.stringify(sentAtClose).slice(0, 120));
+
+    /* Another folder's file of the same name: the same bytes, then other ones. */
+    const elsewhere = path.join(SCRATCH, "elsewhere"), copy = path.join(SCRATCH, "copy");
+    fs.mkdirSync(elsewhere); fs.mkdirSync(copy);
+    const take = async (f) => { picked = f; wipe(); act("im-pick"); await until(() => im() && (im().file === f || im().src === f) && !im().going); await read(); };
+    const choose = async (what, value) => {
+      home.doc.heard.filter((h) => h.type === "change").forEach((h) => h.fn({ target: { value, getAttribute: (a) => (a === "data-im" ? what : a === "data-h" ? "Category" : null) } }));
+      await read();
+    };
+    const remembered = async (first, between, choiceOf) => {
+      const same = path.join(copy, path.basename(first)), changed = path.join(elsewhere, path.basename(first));
+      fs.copyFileSync(first, same);
+      fs.writeFileSync(changed, fs.readFileSync(first, "utf8").replace(/nine|half past/g, "ten"));
+      await take(first);
+      await choose(...choiceOf);
+      const made = JSON.stringify(im().ch);
+      await take(between);
+      await restart(entry());
+      await read();
+      await take(same);
+      const kept = [JSON.stringify(im().ch), page().includes(CHANGED_SAID)];
+      await take(between);
+      await take(changed);
+      return { made, kept, other: [JSON.stringify(im().ch), page().includes(CHANGED_SAID)] };
+    };
+    const rota = path.join(SCRATCH, "rota.csv"), notes = path.join(SCRATCH, "notes.txt");
+    fs.writeFileSync(rota, csvOf([["Title", "Category", "Text"], ["Gate", "Boarding", "The gate shuts at nine."], ["Deck", "", "The deck is open."]]));
+    fs.writeFileSync(notes, "Gate\nThe gate shuts at half past.\n\nDeck\nThe deck is open.\n");
+    const table = await remembered(rota, csv, ["col", ""]);
+    check(table.made !== "{}" && table.kept[0] === table.made && !table.kept[1] && table.other[0] === "{}" && table.other[1],
+      "ip60 a table's choices are laid over a file of its name with the same contents, never over other ones, which is said: " + JSON.stringify(table));
+    const words = await remembered(notes, csv, ["lang", "pl"]);
+    check(words.made === '{"lang":"pl"}' && words.kept[0] === words.made && !words.kept[1] && words.other[0] === "{}" && words.other[1],
+      "ip61 and so are a text file's: " + JSON.stringify(words));
+
+    const two = (await S.newProject(root, "Pier notes", [{ code: "en", name: "English" }])).dir;
+    P.landOn(await wire(S.openProject(two)));
+    act("import");
+    typeIn("Parking\nParking is free for two hours.");
+    const both = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).filter((x) => x.im);
+    P.__get("imForget")(dir); P.__get("imForget")(two);
+    await P.__get("openDir(" + JSON.stringify(dir) + ")");
+    St.section = "cards"; St.tabs.splice(St.tabs.findIndex((t) => t.dir === two), 1); P.paint();
+    await P.__get("editorsBack(" + JSON.stringify(both) + ")");
+    await read();
+    const first = [St.open.dir === dir, St.section, !!im() && !!im().R];
+    await P.__get("openDir(" + JSON.stringify(two) + ")");
+    await read();
+    check(both.length === 2 && JSON.stringify(first) === '[true,"import",true]' && St.section === "import" && /Parking is free/.test(im().text),
+      "ip62 two catalogs with an import each have both back, each on its page: " + JSON.stringify([both.length, first, St.section]));
+    P.__get("imForget")(two);
+    await P.__get("openDir(" + JSON.stringify(dir) + ")");
+    St.tabs.splice(St.tabs.findIndex((t) => t.dir === two), 1);
+    P.paint();
+  }
 
   /* A Polish table into a catalog whose first language is English: both replies are filed as Polish. */
   const poles = path.join(SCRATCH, "poles.csv");
@@ -752,15 +895,15 @@ async function beforeACatalog() {
   /* ---- an unsaved import is work ------------------------------------------------------------------------------ */
   typeName("Harbour rota");
   const kept = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
-  P.__set("edCloseFrom", "signout");
-  const ask = P.__get("studioCloseCoverHtml()");
+  const asks = P.__get("edsClear(null, 'signout', 'signout')");
   P.__get("imForget")("");
+  St.home = "overview"; P.paint();
   if (kept) P.__get("imGiveBack")(kept);
-  St.home = "import"; P.paint();
+  P.paint();
   await read();
-  check(!!kept && kept.im.file === rows && /An import waiting on the Import page will be lost\./.test(ask) && !!im() && im().name === "Harbour rota"
+  check(!!kept && kept.im.file === rows && asks === true && St.home === "import" && !!im() && im().name === "Harbour rota"
     && im().R.replies.length === 2,
-    "ip50 an import of a table with no catalog is kept and given back with its name, and Sign out says it would be lost: "
+    "ip50 an import of a table with no catalog is kept and given back with its name on its page, and Sign out asks nothing: "
     + JSON.stringify([kept && [kept.im.file, kept.im.name], im() && im().name]));
 
   const enter = () => hear("keydown", { key: "Enter", target: Object.assign(target(), { id: "imName" }) });

@@ -31,6 +31,8 @@
  *       .onInstFailed and etiudaUserAbort, compiled once, by the pin's customHeader in the installer pass, Cancel chained to etiudaUserAbort,
  *       28 boxed, Cancel (29, the person's choice) boxed nowhere, nor by the outer copy (tools/patch-nsis.cjs fix 1, applied to a copy),
  *       and the codes 28 and 29 used nowhere else and listed in docs/silent-install.md
+ *   sm9 EACH PICTURE IS A STILL, shown by NSIS itself (the engine's installer-mends im20): electron-builder.js names the sidebar and
+ *       header bitmaps, and neither Studio's include nor the cut starts a timer or loads a picture by hand
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone. */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -232,9 +234,9 @@ try {
   check(!heldToPin(sliceDrop(MAIN), one).ok, "sm2c control: a pinned function one character apart reads red");
 
   /* ---- sm3: the words ---- */
-  const turnLang = nsh => (/\n!macro TurnLang ID\n([\s\S]*?)\n!macroend/.exec("\n" + nsh) || [])[1] || "";
+  const langOf = nsh => (/\n!macro etiudaLang ID\n([\s\S]*?)\n!macroend/.exec("\n" + nsh) || [])[1] || "";
   const defined = (nsh, branch) => {
-    const lang = turnLang(nsh), pl = lang.indexOf("!if ${ID} == 1045"), other = lang.indexOf("\n  !else\n", pl);
+    const lang = langOf(nsh), pl = lang.indexOf("!if ${ID} == 1045"), other = lang.indexOf("\n  !else\n", pl);
     const part = branch === "pl" ? lang.slice(pl, other) : lang.slice(other);
     const names = new Map();
     let guard = "";
@@ -416,26 +418,26 @@ const catchAllOwn = (pages, doc, cut = CUT) => {
   const unplant = l => l.replace(/\s+[#;] ?plant:\S+$/, "");
   const body = macro(cut, "etiudaCatchAllFunctions");
   const fnBody = name => (new RegExp("\\n[ \\t]*Function " + name.replace(/\./g, "\\.") + "\\n([\\s\\S]*?)\\n[ \\t]*FunctionEnd").exec("\n" + body) || [])[1] || "";
-  /* As the engine's installer-mends im18: the turning stopped before any box, the log, the stage taken back, its empty folder removed
+  /* As the engine's installer-mends im18: the log, the stage taken back, its empty folder removed
      under the stage's guard, the box after that guard (for Cancel none at all), the code set last. */
   const shape = (ls, c, boxed) => {
-    const at = x => ls.indexOf(x), still = ls.findIndex(l => l === "Call TurnStill");
+    const at = x => ls.indexOf(x);
     const log = ls.findIndex(l => l.startsWith("!insertmacro etiudaFailLog " + c + " "));
     const abort = at("!insertmacro etiudaStageAbort"), guard = at("${If} $etiudaStage != \"\""), rm = at("RMDir \"$etiudaStage\"");
     const box = at("!insertmacro etiudaFailBox " + c), end = guard > -1 ? ls.indexOf("${EndIf}", guard) : -1;
     const inGuard = k => guard > -1 && k > guard && k < end;
     const boxes = ls.filter(l => /^!insertmacro etiudaFailBox\b/.test(l)).length;
-    return still > -1 && log > still && abort > log && rm > abort && inGuard(rm) && (boxed ? box > end && boxes === 1 : boxes === 0)
+    return log > -1 && abort > log && rm > abort && inGuard(rm) && (boxed ? box > end && boxes === 1 : boxes === 0)
       && ls[ls.length - 1] === "SetErrorLevel " + c && ls.filter(l => /^SetErrorLevel /.test(l)).length === 1;
   };
   const failed = code(fnBody(CATCH.failed.fn)).map(unplant), cancel = code(fnBody(CATCH.cancel.fn)).map(unplant);
-  const shaped = shape(failed, "28", true) && /^\$\{IfNot\} \$\{Silent\}$/.test(failed[0] || "") && shape(cancel, "29", false) && cancel[0] === "Call TurnStill";
+  const shaped = shape(failed, "28", true) && shape(cancel, "29", false);
   /* Compiled once, by the cut's customHeader in the installer pass, and no copy of Studio's beside it. */
   const top = code(pages).map(unplant).join("\n");
   const own = !/etiudaCatchAllFunctions/.test(pages.replace(/^[ \t]*#.*$/gm, ""));
   const header = code(macro(cut, "customHeader")).join("\n");
   const compiled = /\n!ifndef BUILD_UNINSTALLER\n(?:(?!\n!ifn?def ).)*\n!ifmacrodef etiudaCatchAllFunctions\n!insertmacro etiudaCatchAllFunctions\n!endif\n/s.test("\n" + header + "\n");
-  const chained = /\n!ifdef BUILD_UNINSTALLER\n!define MUI_CUSTOMFUNCTION_UNABORT [^\n]+\n!else\n!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort\n!endif\n/.test("\n" + top + "\n");
+  const chained = /\n!ifndef BUILD_UNINSTALLER\n!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort\n!endif\n/.test("\n" + top + "\n");
   const defs = (text, n) => (text.match(new RegExp("^[ \\t]*Function " + n.replace(/\./g, "\\.") + "\\s*$", "gm")) || []).length;
   const all = pages + "\n" + FOLDER + "\n" + cut;
   const once = defs(all, ".onUserAbort") === 0 && defs(all, ".onInstFailed") === 1 && defs(all, "etiudaUserAbort") === 1;
@@ -447,7 +449,7 @@ const catchAllOwn = (pages, doc, cut = CUT) => {
 };
 const c8 = catchAllOwn(PAGES, SILENT_DOC);
 check(c8.ok, "sm8 the pin's catch-all in Studio's installer: a section's abort ends 28 (.onInstFailed) and Cancel 29"
-  + " (etiudaUserAbort, chained through MUI_CUSTOMFUNCTION_ABORT), each after the turning stops, logged, the stage taken back and its folder"
+  + " (etiudaUserAbort, chained through MUI_CUSTOMFUNCTION_ABORT), each logged, the stage taken back and its folder"
   + " removed where empty, the code set last, 28 with the box and Cancel with none; compiled once, by the pin's"
   + " customHeader; both codes used nowhere else and listed in docs/silent-install.md", JSON.stringify(c8));
 /* The outer copy as tools/patch-nsis.cjs fix 1 leaves multiUserUi.nsh, applied to a copy of node_modules' template in whichever state it is
@@ -472,8 +474,7 @@ check(outerSkips(OUTER), "sm8 the outer copy of an elevated run shows its did-no
   const ctl = (pages, doc, what, cut = CUT) => check((pages !== PAGES || doc !== SILENT_DOC || cut !== CUT) && !catchAllOwn(pages, doc, cut).ok, "sm8 control: " + what + " reads red");
   ctl(PAGES + "\n!macro etiudaCatchAllFunctions\n!macroend\n", SILENT_DOC, "a copy of Studio's own beside the pin's");
   ctl(PAGES, SILENT_DOC, "the catch-all never compiled", CUT.replace("    !insertmacro etiudaCatchAllFunctions\n", ""));
-  ctl(PAGES.replace("!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort", "!define MUI_CUSTOMFUNCTION_ABORT TurnStill"), SILENT_DOC, "Cancel left to the turning alone");
-  ctl(PAGES, SILENT_DOC, "Cancel's catch-all that leaves the turning running", CUT.replace("Function etiudaUserAbort\n  Call TurnStill\n", "Function etiudaUserAbort\n"));
+  ctl(PAGES.replace("!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort", "!define MUI_CUSTOMFUNCTION_ABORT skipLicenseIfInner"), SILENT_DOC, "Cancel chained elsewhere, the catch-all left out");
   ctl(PAGES, SILENT_DOC, "the section's abort left at NSIS's own 2", CUT.replace("SetErrorLevel 28 # plant:code-inst-failed", "SetErrorLevel 2"));
   ctl(PAGES, SILENT_DOC, "Cancel showing the box",
     CUT.replace("  SetErrorLevel 29 # plant:code-user-abort\n", "  !insertmacro etiudaFailBox 29\n  SetErrorLevel 29 # plant:code-user-abort\n"));
@@ -482,7 +483,23 @@ check(outerSkips(OUTER), "sm8 the outer copy of an elevated run shows its did-no
   check(boxed29 !== OUTER && !outerSkips(boxed29), "sm8 control: the outer copy's box shown for 29 reads red");
 }
 
-const EXPECTED = 42 - notRun;
+/* ---- sm9: each picture is a still, shown by NSIS itself ---- */
+const stills = (pages, cfg) => {
+  const named = ["installerSidebar", "uninstallerSidebar", "installerHeader"]
+    .filter(k => !(cfg && cfg.nsis && cfg.nsis[k] && fs.existsSync(path.join(ROOT, cfg.directories.buildResources, cfg.nsis[k]))));
+  const byHand = code(pages + "\n" + CUT + "\n" + FOLDER)
+    .filter(l => /nsDialogs::CreateTimer|SetTimer|LoadImage|LoadAndSetImage|NSD_Set(Stretched)?(Image|Bitmap)|SetBrandingImage|onGUIEnd|\b0x0?172\b/i.test(l));
+  return { ok: named.length === 0 && byHand.length === 0, unnamed: named, byHand: byHand.slice(0, 4) };
+};
+let BUILD = null;
+try { BUILD = require(path.join(ROOT, "electron-builder.js")); } catch (e) { BUILD = null; }
+const st = stills(PAGES, BUILD);
+check(st.ok, "sm9 the sidebar and header are electron-builder's three still pictures, and no script starts a timer or loads a picture by hand",
+  JSON.stringify(st));
+check(!stills(PAGES + "\nnsDialogs::CreateTimer $0 33\n", BUILD).ok, "sm9 control: a script that starts a timer reads red");
+check(!stills(PAGES, BUILD && { ...BUILD, nsis: { ...BUILD.nsis, installerHeader: undefined } }).ok, "sm9 control: no header picture named reads red");
+
+const EXPECTED = 44 - notRun;
 if (asserted !== EXPECTED) { failed++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("studio-installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

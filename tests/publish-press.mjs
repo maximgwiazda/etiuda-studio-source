@@ -16,6 +16,7 @@ import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { dayWords } from "./date-words.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -89,7 +90,7 @@ async function main(argv) {
     check(before && before.first === true && kinds(before).join("|") === "nn|nn"
           && before.groups.map(g => g.label.en).join(",") === "Opening,Closing",
       "pr1a before a first edition every card is new, by its category in the draft's order: " + JSON.stringify(before));
-    await S.setPublishFolder(dir, share);
+    await setFolder(dir, share);
     await S.publishProject(dir, { now: "2026-09-01T09:00:00.000Z" });
     const same = (await S.publishPlan(dir)).strip;
     await S.saveCard(dir, id.b, { title: { en: "Card B, changed", pl: "Karta B" } });
@@ -113,7 +114,7 @@ async function main(argv) {
       const shelf = (await S.addTag(still, "shelf", { en: "General" })).tag.id;
       const x = (await S.addCard(still, shelf, "One", "Hello.")).card.id;
       await S.addCard(still, shelf, "Two", "Good day.");
-      await S.setPublishFolder(still, place);
+      await setFolder(still, place);
       const unchanged = async () => (await S.publishPlan(still)).unchanged;
       const never = await unchanged();
       await S.publishProject(still, { now: "2026-09-01T09:00:00.000Z" });
@@ -343,7 +344,7 @@ async function main(argv) {
       fs.mkdirSync(place, { recursive: true });
       const shelf = (await S.addTag(alone, "shelf", { en: "General" })).tag.id;
       const x = (await S.addCard(alone, shelf, "One", "Hello.")).card.id;
-      await S.setPublishFolder(alone, place);
+      await setFolder(alone, place);
       await S.publishProject(alone, { now: "2026-09-01T09:00:00.000Z" });
       const record = path.join(alone, "project.json"), was = JSON.parse(fs.readFileSync(record, "utf8"));
       delete was.published;
@@ -492,7 +493,7 @@ async function main(argv) {
     {
       const other = await S.newProject(root, "Other", [{ code: "en", name: "English" }]);
       fs.mkdirSync(path.join(SCRATCH, "other-share"), { recursive: true });
-      await S.setPublishFolder(other.dir, path.join(SCRATCH, "other-share"));
+      await setFolder(other.dir, path.join(SCRATCH, "other-share"));
       await S.addCard(other.dir, (await S.addTag(other.dir, "shelf", { en: "General", pl: "Ogólne" })).tag.id, "One", "Hello.");
       calls.length = 0;
       const v = await win({ opened: await openedOf(other.dir) }), first = [said(v.sec("changes")), v.says()[0], /File name other\.ec/.test(said(v.sec("checks"))), /<input/.test(v.html()), (v.sec("team").match(/class="pf yet"/g) || []).length, /Without this revision/.test(v.sec("team")), said((/class="pb-rev"[^>]*aria-label="([^"]*)"/.exec(v.html()) || [])[1])];
@@ -778,7 +779,7 @@ async function main(argv) {
     const rtCat = (await S.addTag(rtDir, "shelf", { en: "General" })).tag.id;
     const rtIds = [];
     for (const t of ["One", "Two", "Three"]) rtIds.push((await S.addCard(rtDir, rtCat, t, "Hello " + t + ".")).card.id);
-    await S.setPublishFolder(rtDir, path.join(SCRATCH, "rt-share"));
+    await setFolder(rtDir, path.join(SCRATCH, "rt-share"));
     await S.publishProject(rtDir, { now: "2026-09-01T09:00:00.000Z" });
     await S.retireCards(rtDir, [rtIds[0]]);
     await S.publishProject(rtDir, { now: "2026-09-02T09:00:00.000Z" });
@@ -806,7 +807,7 @@ async function main(argv) {
     const stDir = (await S.newProject(root, "Stale", [{ code: "en", name: "English" }])).dir;
     const stCat = (await S.addTag(stDir, "shelf", { en: "General" })).tag.id;
     for (const t of ["One", "Two"]) await S.addCard(stDir, stCat, t, "The tide is high.");
-    await S.setPublishFolder(stDir, path.join(SCRATCH, "stale-share"));
+    await setFolder(stDir, path.join(SCRATCH, "stale-share"));
     await S.publishProject(stDir, { now: "2026-09-01T09:00:00.000Z" });
     const hits = (await S.findPlaces(stDir, { find: "tide" })).rows;
     await S.replacePlaces(stDir, { find: "tide", replace: "" }, hits.map((r) => r.key));

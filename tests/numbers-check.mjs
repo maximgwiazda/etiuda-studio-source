@@ -14,6 +14,7 @@ import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage, publishWindow } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 
@@ -224,7 +225,7 @@ async function runStudioAndUiChecks(N, ck = check) {
     { code: "pl", name: "Polish" },
   ]);
   const dir = made.dir;
-  await S.setPublishFolder(dir, pubDir);
+  await setFolder(dir, pubDir);
   const shelf = (await S.addTag(dir, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
 
   const bad = (await S.addCard(dir, shelf, "Refund window", "Refunds arrive within 14 days for £50.")).card.id;

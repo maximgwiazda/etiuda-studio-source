@@ -1,7 +1,7 @@
 /* THE LICENCE THE SERVICE ANSWERS, THE ROOT, THE REVOKED KEYS AND THE CLOCK (board 745): SPEC 3.8 AND 5.4, BY RULING.
  *
  *     import { verifyLicence, viaHolds, clockFor, createTestLicence, createTestDelegation, createTestTrialLicence, contextFor,
- *              packagedAt, releasedIn, trustedKeyNow,
+ *              packagedAt, trustedKeyNow,
  *              revocationsHold, readRevocations, laterRevocations, revokedFileFor, revokedCopyFor, keptRevocations, createTestRevocations,
  *              LICENCE_KIND, LICENCE_FORMAT, DEVICES_PER_SEAT, TRIAL_DAYS, TRIAL_KIND, TRIAL_FORMAT,
  *              REVOCATIONS_KIND, REVOKED_FILE, PACKAGED,
@@ -78,36 +78,24 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 function packagedAt(dir) { return /[\\/]app\.asar([\\/]|$)/i.test(String(dir || "")); }
 const PACKAGED = packagedAt(HERE);
 
-/** The `released` date a package.json carries, or null. electron-builder.js writes it into the
- *  packaged copy only, so a checkout's own package.json has none. */
-function releasedIn(file) {
-  try {
-    const v = JSON.parse(fs.readFileSync(String(file), "utf8").replace(/^\uFEFF/, "")).released;
-    return DATE.test(String(v || "")) ? String(v) : null;
-  } catch { return null; }
-}
-const OWN_RELEASE = releasedIn(path.join(HERE, "..", "package.json"));
-
 const dateOr = v => (v != null && DATE.test(String(v)) ? String(v) : null);
 
 /**
- * The key a licence is checked against and the release date of the running build.
- * A development tree takes either from a caller or from STUDIO_VENDOR_KEY and STUDIO_RELEASED,
- * which is how the gates stand a root of their own; a packaged build takes the embedded key and the date
- * it was packaged with, and nothing else. `lab`, the sign-in lab a development Studio took from
- * ETIUDA_SIGNIN_LAB (src/signin-lab.cjs, null installed), puts its root in place of the key a caller does not name.
+ * The key a licence is checked against.
+ * A development tree takes it from a caller or from STUDIO_VENDOR_KEY, which is how the gates stand a root
+ * of their own; a packaged build takes the embedded key and nothing else. `lab`, the sign-in lab a development
+ * Studio took from ETIUDA_SIGNIN_LAB (src/signin-lab.cjs, null installed), puts its root in place of the key a
+ * caller does not name.
  */
-function contextFor(opts, env, packaged, ownRelease, lab) {
+function contextFor(opts, env, packaged, lab) {
   const o = opts || {}, e = env || {};
-  if (packaged) return { packaged: true, trustedKey: EMBEDDED_VENDOR_ROOT_KEY,
-                         released: dateOr(ownRelease) };
+  if (packaged) return { packaged: true, trustedKey: EMBEDDED_VENDOR_ROOT_KEY };
   return {
     packaged: false,
     trustedKey: o.trustedKey || (lab && lab.root) || e.STUDIO_VENDOR_KEY || EMBEDDED_VENDOR_ROOT_KEY,
-    released: dateOr(o.released) || dateOr(e.STUDIO_RELEASED) || dateOr(ownRelease),
   };
 }
-const contextOf = opts => contextFor(opts, process.env, PACKAGED, OWN_RELEASE, signinLab.lab);
+const contextOf = opts => contextFor(opts, process.env, PACKAGED, signinLab.lab);
 /** The root's public half this copy checks a licence and a revoked keys' list against: the embedded one when packaged, and in a
  *  development tree STUDIO_VENDOR_KEY's where a gate sets it. */
 const trustedKeyNow = () => contextOf({}).trustedKey;
@@ -437,7 +425,7 @@ function createTestDelegation(fields, rootPrivateKey, rootKeyId) {
 
 export {
   verifyLicence, viaHolds, createTestLicence, createTestDelegation, createTestTrialLicence,
-  contextFor, packagedAt, releasedIn, trustedKeyNow,
+  contextFor, packagedAt, trustedKeyNow,
   revocationsHold, readRevocations, laterRevocations, revokedFileFor, revokedCopyFor, keptRevocations, diskRevocations, createTestRevocations,
   seenNow, seenFrom, onSeen, seenSign, seenHolds, seenDigest, clockFor,
   LICENCE_KIND, LICENCE_FORMAT, DEVICES_PER_SEAT, TRIAL_DAYS, TRIAL_KIND, TRIAL_FORMAT, REVOCATIONS_KIND, REVOKED_FILE,

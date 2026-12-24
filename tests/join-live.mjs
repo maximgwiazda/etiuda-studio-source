@@ -27,6 +27,7 @@ import { makeKeyFile } from "../src/sign.mjs";
 import { newTeam, withRecovery, writeTeam, heldTeam, withChannel } from "../src/team.mjs";
 import { WATCH_MS } from "../src/team-watch.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "join-live");
@@ -108,7 +109,7 @@ async function checkLive() {
   const people = { [team.id]: { [PERSON]: { code: CODE, at: Date.now() - DAY } } };
   const made = await Studio.newProject(home, "Quay lamps", ["en"]);
   const proj = made && made.dir ? made.dir : made;
-  await Studio.setPublishFolder(proj, share0);
+  await setFolder(proj, share0);
   const open = JSON.parse(JSON.stringify(await Studio.openProject(proj)));
   const { loadPage } = await import("./page-stand-in.mjs");
   let reads = 0;

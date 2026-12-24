@@ -16,7 +16,8 @@ import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { archivedCatalog, editionsIn, readProject } from "./publish.mjs";
 import { removedHeld } from "./removed.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, readOwn, refusedRead, heldRead } from "./whole-write.cjs";
+import { diskRefusal, refuse } from "./refusal.mjs";
 
 const DESK_ID = /^k-[0-9a-f]{16}$/;
 const TEAM_ID = /^t-[0-9a-f]{16}$/;
@@ -289,6 +290,7 @@ function refusedAnswer(folder, deskId, ask, o) {
     asked = fs.statSync(ask.at).mtimeMs;
   } catch { return false; }
   if (!(answered >= asked)) return false; /* plant:txcu-890sp-3 */
+  if (withdrawnUnread(folder, deskId)) return false; /* not judged: the row keeps waiting */
   const ans = openAnswer(folder, deskId, o.teamKeys, o.box); /* plant:s0-st-list-box */
   return !!ans && !!answerRefusal(ask.doc, ans, deskId, { folder, roster: o.roster, lead: o.lead, teamKeys: o.teamKeys,
     deskKeys: o.deskKeys, removed: o.removed, team: o.team, epoch: o.epoch, catalogs: o.catalogs });
@@ -501,9 +503,18 @@ function leadVerified(doc, lead, bytesFn) {
   } catch { return false; }
 }
 
+/* The text of an ask, or of the list of withdrawn asks, null where there is none. Any failed read throws: while it cannot be read nothing
+   says which asks were taken back, so nothing is landed under it and nothing is written. */
+function textOrRefused(at) {
+  try { return readOwn(at, "utf8"); } catch (e) {
+    if (!refusedRead(e)) return null;
+    throw heldRead(e) ? e : refuse("Could not read {P}, perhaps because another program has it open. Once it is free, try again.", { P: at });
+  }
+}
 function askIdOf(file) {
+  const raw = textOrRefused(file);
   try {
-    const doc = parseJson(fs.readFileSync(file, "utf8"));
+    const doc = parseJson(raw);
     const id = String(doc && doc.id || "");
     if (!doc || doc.kind !== ASK_KIND || !ASK_ID_RE.test(id)) return "";
     return id;
@@ -523,8 +534,9 @@ function writeWithdrawn(folder, deskId, askFile, lead) {
   if (!id) return;
   const at = withdrawnPath(folder, deskId);
   let ids = [];
+  const raw = textOrRefused(at);
   try {
-    const prev = parseJson(fs.readFileSync(at, "utf8"));
+    const prev = parseJson(raw);
     if (withdrawnGenuine(prev, deskId, lead)) ids = prev.ids.slice();
   } catch { ids = []; }
   const had = ids.indexOf(id);
@@ -635,6 +647,8 @@ function answerRefusal(ask, ans, deskId, o) {
   /* An ask past its seven days, or one the lead's signed withdrawal names, answers nothing, put back beside its answer or not. */
   const until = Date.parse(String(ask && ask.expires || ""));
   if (!(Number.isFinite(until) && until > Date.now())) return "an ask past its seven days"; /* plant:s0b-st-live */
+  const unread = withdrawnUnread(o.folder, deskId);
+  if (unread) return unread; /* a reason of its own: the ask is not known to be withdrawn */
   if (askWithdrawnBy(o.folder, deskId, ask, o.lead)) return "an ask the lead has withdrawn"; /* plant:s0b-st-withdrawn */
   const kind = ans.boxed ? "a box answer" : "a team-key answer";
   /* What the removal record holds is owed only inside the seven days after the removal (removalGrace); past them it is a
@@ -747,9 +761,14 @@ function boxCopiesOf(folder, deskId, o) {
   out.copies = Array.from(best.values()).map((b) => b.copy);
   return out;
 }
+/* Why the list of withdrawn asks cannot be read, or "". */
+function withdrawnUnread(folder, deskId) {
+  try { textOrRefused(withdrawnPath(folder, deskId)); return ""; } catch (e) { return diskRefusal(e).message; }
+}
 function askWithdrawnBy(folder, deskId, ask, lead) {
+  const text = textOrRefused(withdrawnPath(folder, deskId));
   let doc = null;
-  try { doc = parseJson(fs.readFileSync(withdrawnPath(folder, deskId), "utf8")); } catch { return false; }
+  try { doc = parseJson(text); } catch { return false; }
   return !!ask && withdrawnGenuine(doc, deskId, lead) && doc.ids.indexOf(String(ask.id || "")) >= 0;
 }
 /* The roster's key for a desk (`deskKeys`, {desk id: key hex}), or the key a removal record kept for it, for a copy that record

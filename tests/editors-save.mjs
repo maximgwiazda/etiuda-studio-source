@@ -113,6 +113,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { practiceCopy } from "./practice-copy.mjs";
 import { diskRefusal } from "../src/refusal.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -456,7 +457,7 @@ try {
   if (reach("es38")) {
     const q = await quay("Quay publish"), share = path.join(SCRATCH, "share-publish");
     fs.mkdirSync(share, { recursive: true });
-    await S.setPublishFolder(q.dir, share);
+    await setFolder(q.dir, share);
     await S.saveCard(q.dir, q.b, { body: { en: "We will refund the delivery cost if it does not arrive by Friday." } });
     BOOT = [{ dir: q.dir, name: q.name }]; PUB = q.dir;
     const page = await boot(browser, "en"), body = ' textarea[data-f="body"][data-l="en"]', words = "Held over the publish.";

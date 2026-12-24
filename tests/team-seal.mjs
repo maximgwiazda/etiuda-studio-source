@@ -29,7 +29,7 @@ import { publishFull, editionsIn, ARCHIVE, CATALOG_IN_ARCHIVE, DRAFT_FILE } from
 import { makeKeyFile, readKeyFile, unlockKey, signDocument } from "../src/sign.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
+import { publishAt, setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "team-seal");
@@ -446,7 +446,7 @@ async function main(argv) {
   const fhProject = async (name, share) => {
     const d = (await S.newProject(projects, name, [{ code: "en", name: "English" }])).dir;
     fs.mkdirSync(share, { recursive: true });
-    S.setPublishFolder(d, share);
+    setFolder(d, share);
     return { dir: d, catalog: readJson(path.join(d, "draft.json")).id };
   };
   await leg("fh4 Sealed at a place with no team writes no team: the verb refuses in one sentence, no team file lands and the project keeps no seal mark", async () => {

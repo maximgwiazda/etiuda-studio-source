@@ -1,8 +1,6 @@
 /* A STAND-IN FOR reg.exe, for every Studio leg that loads shell/main.js in bare node (the engine's tests/reg-stand.cjs, Studio's
- * own). Studio reads the registry in two places, each through reg.exe: src/ai-policy.cjs's `reg export HKLM\SOFTWARE\Policies\Etiuda`,
- * which the licence's managed policy, the customer's AI service and the update look all take, and src/sync-roots.cjs's four reads of
- * where a synced folder lives (HKCU\Software\Microsoft\OneDrive\Accounts, HKCU\Software\Google\DriveFS,
- * HKLM\SOFTWARE\Policies\Google\DriveFS and HKCU\Network), answered here as missing. A leg that ran the real reg.exe would answer
+ * own). Studio reads the registry in one place, through reg.exe: src/ai-policy.cjs's `reg export HKLM\SOFTWARE\Policies\Etiuda`,
+ * which the licence's managed policy, the customer's AI service and the update look all take. A leg that ran the real reg.exe would answer
  * from whatever this computer holds. tests/reg-stand-on.mjs installs it once, before anything else loads; tests/reg-stand-held.mjs
  * holds that every shell-loading leg imports it and that no reg call goes past it.
  *

@@ -76,7 +76,7 @@ if (PACKAGED) { try { signinPacked = signinSecretRead(fs.readFileSync(path.join(
 /* A development Studio takes it from ETIUDA_GOOGLE_CLIENT_SECRET at start instead (src/signin-lab.cjs devGoogleSecret), so Google can
    be signed in with from a tree; an installed one never reads the variable. */
 else { const lab = require(path.join(ROOT, "src", "signin-lab.cjs")); const g = lab.devGoogleSecret(process.env, lab.PACKAGED, SIGNIN_SECRET_SHAPE); if (g) signinPacked = g; }
-const { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn } = require(path.join(ROOT, "src", "whole-write.cjs"));
+const { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn, readSound, setAside } = require(path.join(ROOT, "src", "whole-write.cjs"));
 const RootHold = require(path.join(ROOT, "src", "root-hold.cjs"));
 const Saved = require(path.join(ROOT, "src", "saved-format.cjs"));
 const Kept = require(path.join(ROOT, "src", "kept-work.cjs"));
@@ -1242,7 +1242,7 @@ const OPEN_STOPPED = new Set([
   /* The licence, the sign-in and its door, the check, and the owner's seats and teams; and a co-administrator taking the ownership of a
      licence whose owner was erased, an act on the licence beside the transfer that shows and changes no project. */
   "studio:licence", "studio:licence-signin", "studio:licence-signin-stop", "studio:licence-signin-again", "studio:licence-signout", "studio:account-switch",
-  "studio:signin-door", "studio:licence-check", "studio:licence-team",
+  "studio:licence-check", "studio:licence-team",
   "studio:licence-switch", "studio:licence-stats-people", "studio:licence-seats", "studio:licence-choose", "studio:licence-invite-domains",
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw",
   "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-take", "studio:licence-owner-request", "studio:licence-told-close",
@@ -1640,7 +1640,7 @@ async function bookHolds(t, ids) {
   const held = secret ? (await T.heldTeam(t.folder, { key: keyFile }).catch(() => ({ team: null }))).team : null;
   const book = held && (await leadBook()).openLeadBook(held, T.recoveryOf(keyFile, secret)), K = await teamStore(), mine = K.removedOf(await teamsAt(), t.team);
   return !!book && !!book.removed && ids.every((id) => mine[id] && book.removed[id] && book.removed[id].at === mine[id].at
-    && Object.entries(K.offMore(mine[id])).every(([k, v]) => book.removed[id][k] === v)); /* plant:book-holds-who */
+    && Object.entries(K.offMore(mine[id])).every(([k, v]) => JSON.stringify(book.removed[id][k]) === JSON.stringify(v))); /* plant:book-holds-who */
 }
 /* The team file's rev and lead last absorbed per folder: a watch pass where only a desk's file changed reads the
    file and returns before keySecret and absorbLeadBook, avoiding scrypt opens on the main thread. */
@@ -1957,10 +1957,8 @@ answer("studio:host", async () => ({
   quitOnClose: readQuitOnClose(),
   notifications: notificationStateNow(),
   /* Sign-in (board 980): the providers offered, by name alone, none until a client id is configured, so with none the page
-     draws no door, no Account section and no sign-in control, or both under the preview (signInOffer); and whether the door
-     was closed on this computer for good. */
+     draws no door, no Account section and no sign-in control, or both under the preview (signInOffer). */
   ...(await signInOffer()),
-  signinDoor: readStore().signinDoor === "closed",
 }));
 
 /* THE ONE DOOR TO THE WINDOWS LOGIN ITEMS (a write to the HKCU Run key): only a packaged Studio writes, and only when the
@@ -2196,7 +2194,6 @@ answer("studio:tabs", async (e, v) => {
    Never touches a project folder, a catalog file or relay data outside app data.
    Refuses, changing nothing, if any path falls outside Studio's user-data folder. */
 const RESET_KEEP_NAMES = [
-  "etiuda-studio-license.js",
   "licence-service.json",
   "etiuda-studio-revoked.json",
   "etiuda-studio-revoked-kept.json",
@@ -2215,7 +2212,6 @@ const RESET_KEEP_NAMES = [
 ];
 
 function isResetStudioKept(name) {
-  if (name === "etiuda-studio-license.js") return true;
   if (name === "licence-service.json") return true;
   if (name === "etiuda-studio-revoked.json") return true;
   if (name === "etiuda-studio-revoked-kept.json") return true;
@@ -2343,18 +2339,29 @@ function resetStudioUserData(userDataDir) {
    so a file the lead made after the failure stays until they try again or stop the reset. */
 let resetNotice = null;
 
+/* Only a mark that reads as the ask's own "1" starts a pass. Any other, held, damaged or not understood, stands as held, so nothing is
+   removed until the person says. */
 function readResetMarker(marker) {
+  const stands = { held: true, blocked: [path.basename(marker)] };
   let text = "";
-  try { text = fs.readFileSync(marker, "utf8"); }
-  catch { return { held: false, blocked: [] }; }
+  try { text = readOwn(marker, "utf8"); }
+  catch { return stands; }
+  if (text.trim() === "1") return { held: false, blocked: [] };
   try {
     const doc = JSON.parse(text);
     if (doc && doc.v === 1 && doc.held === true) {
       const names = Array.isArray(doc.blocked) ? doc.blocked.filter((x) => typeof x === "string" && x) : [];
       return { held: true, blocked: names };
     }
-  } catch { /* the ask writes the text "1", which is a pass not yet held */ }
-  return { held: false, blocked: [] };
+  } catch { /* stands */ }
+  return stands;
+}
+
+/* A mark the person has answered that will not be removed, as a folder in its place, is moved aside so it does not stand for ever. */
+function dropResetMark(marker) {
+  try { fs.unlinkSync(marker); } catch (e) {
+    if (e && e.code !== "ENOENT") { try { setAside(marker); } catch { /* it stands, and the notice with it */ } }
+  }
 }
 
 function writeResetHeld(marker, blocked) {
@@ -2392,7 +2399,10 @@ function performPendingReset(userDataDir) {
 function retryPendingReset(userDataDir) {
   const ud = path.resolve(userDataDir || app.getPath("userData"));
   const marker = path.join(ud, ".reset-pending");
-  try { fs.writeFileSync(marker, "1", "utf8"); } catch {}
+  try { fs.writeFileSync(marker, "1", "utf8"); } catch {
+    dropResetMark(marker);
+    try { fs.writeFileSync(marker, "1", "utf8"); } catch {}
+  }
   resetNotice = null;
   clearArmed(licenceFirst, clearTimeout); licenceFirst = null;
   clearArmed(licenceTick, clearInterval); licenceTick = null;
@@ -2405,7 +2415,7 @@ function retryPendingReset(userDataDir) {
 
 function stopPendingReset(userDataDir) {
   const ud = path.resolve(userDataDir || app.getPath("userData"));
-  try { fs.unlinkSync(path.join(ud, ".reset-pending")); } catch {}
+  dropResetMark(path.join(ud, ".reset-pending"));
   resetNotice = null;
   return { stopped: true };
 }
@@ -4540,6 +4550,7 @@ const OFFER_SAID = {
   unreached: "Etiuda's servers did not answer, so Studio does not know whether this was done. This page shows it once they answer again.",
   "no-seat": "This account can no longer do this on the licence. Nothing was changed.",
   team: "That team cannot be offered a catalog just now: it has no leader, or it is changing leaders. Nothing was changed.",
+  "offers-full": "The limit on catalogs with teams is reached. Stop one that is no longer needed, then offer this one again.",
   offered: "This catalog is already on that team, or offered to it, from another author. Nothing was changed.",
   offer: "That offer is no longer open. Nothing was changed.",
   invite: "This invitation is no longer open. The leader who sent it can send a new one.",
@@ -6098,11 +6109,6 @@ const LICENCE_SAID = {
   computer: "This Studio could not renew its sign-in. Sign in again below.",
   /* A provider pressed in the sign-in preview (signInOffer): the copywriter's. */
   "signin-preview": "Sign-in is not set up yet, so nothing was sent. This is a preview.",
-  /* A desk's seat freed by the lead (board 980, stage 3); how each desk stands is said on its row. */
-  "seat-none": "This desk holds no seat to release, so nothing was changed.",
-  /* A desk seat this lead may not free (decision 46: "a press the service refused must read
-     as refused, with the owner named as the one to ask"): the copywriter's words. */
-  "seat-owner": "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.",
   /* Sign out everywhere on a licence of the directory's seats, refused: the designer's words. */
   "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company's Microsoft sign-in, so no one was signed out. Whoever manages the directory can give the role.",
   "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
@@ -6112,13 +6118,9 @@ const LICENCE_SAID = {
      where no name is known, the designer's form without it. */
   "administrator": "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", /* plant:said-administrator */
   "administrator-unnamed": "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.",
-  /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
-  "seat-lead": "This team member holds a team leader seat, which only the licence owner can release.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
   "not-lead": "This Studio no longer holds a team leader seat. Sign in again under Account to take one, if the licence still has one for this account.", /* plant:s46-not-lead */
-  /* A lead seat the owner frees by the person's pseudonym (decision 15 (b); Studio sends no person's code). */
-  "lead-seat-none": "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.",
   /* Board 1017: no code in any sentence; the copywriter's words, last section. */
   "lead-name-address": "That is not an email address, so nobody was named.",
   "already-invited": "Another team leader on this licence has already invited this address, so this invitation was not made.",
@@ -7075,7 +7077,7 @@ async function signOutHere() {
   await settleWithin(Promise.all([leadStoreOf().leave(), workStoreOf().leave(), visitsStop()]), SIGNOUT_LOOK_MS); /* plant:kw-store-leaves */
   if (mine && mine.computer) await signedOutThere(mine, owed);
   else if (st.by === "signin" && !shared) await signedOutThere(mine, owed); /* plant:so-key-end */
-  typingKept.put([]); /* the page's question said what its editors hold is lost */
+  typingKept.closing(); /* the page's question said what its editors hold is lost; a waiting import stays */
   if (relaunch) relaunchAfterReset();
   /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE), and last: nothing above may wait on a file another program holds. */
   pictureForget(); /* plant:st-picture-signout */
@@ -7221,7 +7223,8 @@ function signinsOlderGone(keep) {
   const ud = app.getPath("userData");
   let names = [];
   try { names = fs.readdirSync(path.join(ud, Kept.KEPT_DIR)); } catch { return; }
-  const state = path.basename(serviceStateAt()), pending = Kept.movePending(ud);
+  const state = path.basename(serviceStateAt());
+  let pending; /* read before the first removal, and only where there is one to make */
   /* With the newer one waiting elsewhere the account here stays in place, and a token a stopped return left behind is the rest of its sign-in. */
   const here = keep ? String(readServiceState().signinPerson || "") : "";
   for (const n of names) {
@@ -7230,6 +7233,7 @@ function signinsOlderGone(keep) {
     const waits = [state, TOKEN_FILE].filter((f) => fs.existsSync(path.join(home, f)));
     if (!waits.length || (n === here && waits.indexOf(state) < 0)) continue;
     /* The mark goes first: left standing, a quit here would bring that account's work in under whoever is signed in. */
+    if (pending === undefined) pending = Kept.movePending(ud);
     if (n === pending) Kept.moveDropped(ud);
     signinWaitsGone(home);
   }
@@ -8106,17 +8110,6 @@ async function leadSystemRead() {
   if (got && got.keys.length) leadSystemKept(fresh.computer, row ? String(row.platform || "") : null);
 }
 const leadSystemKept = (computer, system) => leadStoreMade.note("systems", Object.assign({}, leadStoreMade.state().systems, { [computer]: system }));
-/* NOT NOW on the door: it closes for good on this computer, kept in the store; the rail's Sign in opens it again. */
-answer("studio:signin-door", async () => guard(async () => {
-  /* The preview's door closes for this start alone, so a look at it leaves the real first door standing on this computer. */
-  if ((await signInOffer()).signinPreview) return { closed: true };
-  const s = readStore();
-  if (s.signinDoor !== "closed") {
-    s.signinDoor = "closed";
-    if (writeStore(s) === false) throw (await refusal()).refuse("Studio's settings file could not be written, so this change was not saved.");
-  }
-  return { closed: true };
-}));
 /* WHAT THIS STUDIO TYPED (board 1017's rule 5: "the owner's own Studio remembering what it typed for its list"): each address an owner named
    or a lead invited, by the handle the service answered, kept in typed-addresses.json beside Studio's settings, on this computer only, and
    forgotten once the service no longer lists the handle. The service keeps only a keyed hash; no request carries this file. */
@@ -9608,7 +9601,7 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
     .map((x) => x.name.trim());
   /* The addresses of the people on THIS team, admitted or seated and not marked removed, which the list above leaves out: the page tells from them
      who is on the team already. Someone only being put on it again would let back is not among them, so the leader can invite them. */
-  const K = await teamStore(), D = await deskSeatLib(), offs = Object.values(K.removedOf(await teamsAt(), teamId));
+  const K = await teamStore(), D = await deskSeatLib(), offs = K.removalsAll(K.removedOf(await teamsAt(), teamId));
   const lastOff = (p) => Math.max(0, ...offs.filter((r) => !r.person || r.person === p).map(K.offTime));
   const members = a.people.filter((p) => p.address && ((inTeam(p.person) && (seated.has(p.person) || !D.offSince(p, teamId, admitted[p.person], lastOff(p.person)))) /* plant:members-off */ || (seated.has(p.person) && !(admitted[p.person] && Number.isFinite(admitted[p.person].removed))))).map((p) => p.address);
   /* On the team, admitted here or by the service's own word (joinedKept), with no computer on it: a row of their own, and so a Remove. */
@@ -9647,7 +9640,7 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
     }
     const mine = Object.assign({}, all[teamId] || {});
     /* By the service's clock, and after every removal this Studio holds a record of. */
-    const K = await teamStore(), gone = Object.values(K.removedOf(await teamsAt(), teamId)).map((r) => K.offTime(r) + 1), now = Date.now();
+    const K = await teamStore(), gone = K.removalsAll(K.removedOf(await teamsAt(), teamId)).map((r) => K.offTime(r) + 1), now = Date.now();
     mine[got.person] = { via: "admit", at: now, placed: Math.max(wire.serviceTime(now) || 0, ...gone) }; /* plant:cr-shell-kept */
     writeTeamPeople(Object.assign(all, { [teamId]: mine }));
     K.dropRemoval(await teamsAt(), teamId, awayId(got.person)); /* a removal of theirs still waiting is not meant any more */
@@ -9667,8 +9660,8 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
 const inviteReasons = ["several", "gone", "not-signed-in"];
 async function teamActReady(R, dir, act) {
   const st = readServiceState(), none = "person-lead-" + act;
-  /* The three acts on a person who waits say which it is: nobody signed in, or an account that holds no team leader's seat. */
-  const no = () => { const x = R.refuse(licenceSaid(none)); if (act !== "invite") x.said.why = st.by === "signin" ? "no-team" : st.by === "admin" ? "not-lead" : "no-signin"; return x; };
+  /* The three acts on a person who waits say which it is: nobody signed in, or a catalog on no team. */
+  const no = () => { const x = R.refuse(licenceSaid(none)); if (act !== "invite") x.said.why = st.by === "signin" ? "no-team" : "no-signin"; return x; };
   if (st.by !== "signin") throw no();
   const teamId = await teamIdOf(String(dir == null ? "" : dir));
   if (!teamId) throw no();
@@ -10428,10 +10421,12 @@ const NOTE_TICK_MS = 3600000;
 let noteFirst = null, noteTick = null, noteRun = null;
 function updateStateAt() { return path.join(app.getPath("userData"), "update-note.json"); }
 function readUpdateState() {
-  try { const s = JSON.parse(fs.readFileSync(updateStateAt(), "utf8")); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; }
-  catch { return {}; }
+  try { const s = JSON.parse(readSound(updateStateAt(), "utf8", true)); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; }
+  catch (e) { return unreadAs({}, e); }
 }
-function writeUpdateState(next) {
+/** `next` written whole; `was` is the reading it was made from, and one the system would not give is never written over. */
+function writeUpdateState(next, was) {
+  mayWrite(updateStateAt(), was);
   fs.mkdirSync(path.dirname(updateStateAt()), { recursive: true });
   writeWhole(updateStateAt(), JSON.stringify(next, null, 1) + "\n");
 }
@@ -10451,8 +10446,9 @@ function noteOnce() {
   noteRun = (async () => {
     const U = await updateNote(), L = await licenceLib();
     if (noUpdateNow(U)) return; /* machine policy turns the look off: the service is never asked */
-    const got = await U.look({ app: "studio", root: L.trustedKeyNow(), running: runningVersion(), now: Date.now(), state: readUpdateState(), get: () => wire.licenceNote() });
-    try { writeUpdateState(got.state); }
+    const was = readUpdateState();
+    const got = await U.look({ app: "studio", root: L.trustedKeyNow(), running: runningVersion(), now: Date.now(), state: was, get: () => wire.licenceNote() });
+    try { writeUpdateState(got.state, was); }
     catch (err) { process.stderr.write("studio  the update state could not be written: " + String(err && err.message || err) + "\n"); }
     if (got.why) process.stderr.write("studio  the version note was not taken: " + got.why + "\n");
     const win = theWindow;
@@ -10482,7 +10478,8 @@ function armNoteCheck() {
 answer("studio:update", async () => guard(async () => updateNow()));
 answer("studio:update-later", async () => guard(async () => {
   const U = await updateNote(), L = await licenceLib();
-  writeUpdateState(U.putOff(readUpdateState(), runningVersion(), Date.now(), "studio", L.trustedKeyNow()));
+  const was = readUpdateState();
+  writeUpdateState(U.putOff(was, runningVersion(), Date.now(), "studio", L.trustedKeyNow()), was);
   return updateNow();
 }));
 hear("studio:update-open", () => { updateOpen(); });
@@ -12436,7 +12433,6 @@ if (typeof module !== "undefined" && module.exports) {
     relaySync,
     relayRunnerNow: () => relayRunner,
     teamWatchNow: () => watchRun,
-    waitingBusyNow: () => waitingBusy,
     withdrawNow: () => withdrawRun, keyEndSaid, erasedStep, readServiceState,
     adminRefusedShown,
     adminRefusedTell,
@@ -12445,6 +12441,8 @@ if (typeof module !== "undefined" && module.exports) {
     writeServiceState, peopleBack, forgetAdmitted, readTyped, keepTyped, readMoveBook, moveBookKept, readOrders, ordersKept,
     forgetTyped, catalogTheirs, othersCatalogs, teamPersons, replaceKey, signOutHere, readLanded, writeLanded, computerFor, computerKeep, workOwned, signInKeyFor,
     teamKeysNow: () => teamKeysRun,
+    noteOnce,
+    signinsOlderGone,
     signInLandingHtml,
     signInLanding,
     removalShownNow: (teamId, roster) => removalShown(teamId, roster),

@@ -36,7 +36,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv, seatState, keyByShell } from "./seated.mjs";
 import { dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
-import { onTeamRecord } from "./plain-publish.mjs";
+import { onTeamRecord, setFolder } from "./plain-publish.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -789,7 +789,7 @@ async function runTeamRev(argv) {
   const dir = (await S.newProject(projects, "Team rev", [{ code: "en", name: "English" }])).dir;
   const shelf = ((await S.addTag(dir, "shelf", { en: "General" })).tag).id;
   await S.addCard(dir, shelf, "Card a", "The a answer, in full.");
-  S.setPublishFolder(dir, SHARE);
+  setFolder(dir, SHARE);
   const olderBytes = fs.readFileSync(teamAt, "utf8");
   await write(T.withExportsSealed(await held(), false));
   const newerBytes = fs.readFileSync(teamAt, "utf8");
@@ -927,7 +927,7 @@ async function runTeamRev(argv) {
     + " (red where the epoch 1 copy is signed again at the next rev)", async () => {
     fs.mkdirSync(sceneShare, { recursive: true });
     const d = (await S.newProject(path.join(sceneRoot, "projects"), "Floor scene", [{ code: "en", name: "English" }])).dir;
-    S.setPublishFolder(d, sceneShare);
+    setFolder(d, sceneShare);
     const tid = "t-" + crypto.randomBytes(8).toString("hex");
     const one = JSON.parse(JSON.stringify((await relayTeamAt(d, { key: keyAt, passphrase: PASS, teamId: tid })).written));
     const next = await T.newEpoch((await T.heldTeam(sceneShare, { key: keyAt })).team, { key: keyAt });
@@ -1581,7 +1581,7 @@ async function runTeamRev(argv) {
       const K = await import("../src/team-store.mjs");
       const at = K.teamsFile(testUd), shareDir = K.keepRelay(at, tid, ON_RELAY.rt, ON_RELAY.url);
       fs.mkdirSync(shareDir, { recursive: true });
-      S.setPublishFolder(projDir, shareDir);
+      setFolder(projDir, shareDir);
 
       /* Create plain team in shareDir */
       const teamDoc = T.withChannel(T.newTeam({

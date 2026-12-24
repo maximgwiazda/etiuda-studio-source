@@ -1055,6 +1055,13 @@ async function main() {
     const eveNext = ask("Eve's next", "eve");
     parts.later = rec(1, eve).epoch === 5 && rec(1, eve).person === personOf("eve") && rec(1, eveTwo).person === personOf("eve")
       && none(await S.door([S.row("eve", now - 40 * M)]), eveNext) && only(await S.door([S.row("eve", now - 29 * M)]), eveNext);
+    /* One computer taken off as Ann's and, at a later key number, as Bea's: both stay off at both of the leader's computers, each by their own time. */
+    const twice = make();
+    S.off(twice, now - 60 * M, 2, now - 60 * M, "ann"); S.off(twice, now - 30 * M, 3, now - 30 * M, "bea"); await S.share();
+    const ann = ask("Ann's next", "ann");
+    parts.earlier = none(await S.door([S.row("ann", now - 90 * M)]), ann) && none(await S.door([S.row("ann", now - 90 * M)], null, S.files[0]), ann) && only(await S.door([S.row("ann", now - 59 * M)]), ann);
+    const bea = ask("Bea's next", "bea");
+    parts.both = rec(1, twice).person === personOf("bea") && none(await S.door([S.row("bea", now - 90 * M)]), bea) && only(await S.door([S.row("bea", now - 29 * M)]), bea);
     /* Recorded first with neither (a removal whose reseal failed), then filled in, and never emptied. */
     const ola = make();
     S.off(ola, now - 60 * M, 2);
@@ -1480,7 +1487,7 @@ async function main() {
     let names = null;
     try {
       const { personName } = await import("../src/full-name.mjs");
-      const m = new Function("fullName", "readSeatBooks", "seatRefNow", "const peopleNamed = new Map();\n" + cut("function peopleHeard(") + cut("function fullNamesOf(") + cut("function personOfDesk(")
+      const m = new Function("fullName", "readSeatBooks", "seatRefNow", "const peopleNamed = new Map(), peopleAddressed = new Map();\n" + cut("function peopleHeard(") + cut("function fullNamesOf(") + cut("function personOfDesk(")
         + "return { peopleHeard, fullNamesOf };")(personName, () => books, () => REF);
       m.peopleHeard([{ person: personOf("ola"), name: "Aleksandra Wilk", address: "ola@harbour.example" }, { person: personOf("jan"), name: "jan@harbour.example", address: "jan@harbour.example" }]);
       names = m.fullNamesOf(w.team.id);

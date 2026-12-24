@@ -320,7 +320,7 @@ import { relayWorld, makeVault, keyPair, boxPair, agreeWith, deskProgram, settle
 import { dropPlantsTree } from "./plants-tree.mjs";
 import { processStart as lockProcessStart } from "../tools/machine-lock.mjs";
 import { seatEnv, keyConfirmed, keyByShell, seatState, seatKeyGone } from "./seated.mjs";
-import { publishAt, onTeamRecord, oneTeam } from "./plain-publish.mjs";
+import { publishAt, onTeamRecord, oneTeam, setFolder } from "./plain-publish.mjs";
 import { pageLine, markHolder } from "./plant-copy.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
@@ -885,7 +885,7 @@ LEGS.rs8r = async () => {
      The page is given the project Studio has open: the painter reads that draft's languages. */
   const S = await import("../src/studio.mjs");
   const proj = (await S.newProject(path.join(lab, "projects"), "Harbour lamps", [{ code: "en", name: "English" }])).dir;
-  S.setPublishFolder(proj, s.mirror);
+  setFolder(proj, s.mirror);
   const opened = await S.openProject(proj);
   const got = await S.statsFor(proj, { key: s.keyAt, passphrase: labSecret(s.keyAt), removed: K.removedOf(s.teamsFile, s.teamId) });
   const carried = !!got && Array.isArray(got.removedLeft) && got.removedLeft.some((r) => r && r.name === rel);
@@ -1713,7 +1713,7 @@ LEGS.rs12 = async () => {
   const proj = (await S.newProject(path.join(lab, "projects"), "Lantern Quay", [{ code: "en", name: "English" }])).dir;
   const shelf = (await S.addTag(proj, "shelf", { en: "Openers" })).tag.id;
   const card = (await S.addCard(proj, shelf, "Warm opening", "Good day, and welcome to Lantern Quay.")).card.id;
-  S.setPublishFolder(proj, mirror);
+  setFolder(proj, mirror);
   await relayTeamAt(proj, { key: keyAt, passphrase: labSecret(keyAt), teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
   const X = deskKeys();
   let team = withDesk((await heldTeam(mirror, { key: keyAt })).team, { id: X.keyId, key: X.pub, box: X.box.pub });
@@ -1797,9 +1797,9 @@ async function quayEdition(lab, folder) {
      and the desks' files at `folder`. */
   const aside = path.join(lab, "quay-edition-aside");
   fs.mkdirSync(aside, { recursive: true });
-  await S.setPublishFolder(made.dir, aside);
+  await setFolder(made.dir, aside);
   await S.publishProject(made.dir, { notes: "Edition 1.", now: "2026-10-18T09:00:00.000Z" });
-  await S.setPublishFolder(made.dir, folder);
+  await setFolder(made.dir, folder);
   const eds = editionsIn(made.dir);
   const from = JSON.parse(fs.readFileSync(path.join(made.dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE), "utf8"));
   const F = await Engine.format(), V = Engine.sigRules();
@@ -1891,7 +1891,7 @@ LEGS.rs2t = async () => {
   const S = await import("../src/studio.mjs");
   /* The desk answers about this project's own catalog, by its id, as a desk on it does. */
   const made = await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }]), proj = made.dir;
-  S.setPublishFolder(proj, s.mirror);
+  setFolder(proj, s.mirror);
   const rel = "desks/" + D.keyId + "/stats.estat";
   const desk = deskOf(world, lab, s, "desk", D, new Map([[1, s.teamKey]]));
   desk.ch.start(); await settle(desk.ch);
@@ -2842,7 +2842,7 @@ async function shellLead(world, lab, o) {
   const Studio = await import("../src/studio.mjs");
   const born = await Studio.newProject(path.join(lab, "projects"), "Harbour Lamps", ["en"]);
   const dir = born && born.dir ? born.dir : born;
-  await Studio.setPublishFolder(dir, mirror);
+  await setFolder(dir, mirror);
   let team = newTeam({ id: teamId, catalogs: [born && born.draft && born.draft.id ? born.draft.id : "harbour-lamps"],
     lead: { keyId: lead.keyId, public: lead.public }, sealed: true, exportsSealed: true });
   /* `x.roster` desks are on the team with a wrap of its key, as in studioLead. */
@@ -3217,7 +3217,8 @@ LEGS.rsA4doorpruned = async () => {
     /* Y's request is not held by the relay: three looks leave it, and not before. */
     store.del("inv:" + Y.door.inv);
     const looks = [];
-    for (let i = 0; i < 3; i++) { await s.runner.dropDoors(s.teamId, [Y.who.keyId]); looks.push(listed(Y)); }
+    /* A moment apart, as looks are: the relay refuses a second call of the same millisecond as a repeat. */
+    for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 20)); await s.runner.dropDoors(s.teamId, [Y.who.keyId]); looks.push(listed(Y)); }
     check(before && handed(p1, X) && handed(p1, Y) && confirmed && pruned && !handed(p2, X) && handed(p2, Y) && withdrawn && again
       && JSON.stringify(looks) === "[true,true,false]",
       "rsA4doorpruned a door request whose drop the relay confirmed leaves the desks the watch judges, its served id kept, and one the relay did not hold at three looks does"
@@ -5115,7 +5116,7 @@ LEGS.rs920 = async () => {
   const proj = (await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }])).dir;
   const shelf = (await S.addTag(proj, "shelf", { en: "General" })).tag.id;
   await S.addCard(proj, shelf, "Quay lamp", "A quay lamp, lit at dusk.");
-  S.setPublishFolder(proj, s.mirror);
+  setFolder(proj, s.mirror);
   await S.setTeamSealed(proj, true, { key: s.keyAt, passphrase: labSecret(s.keyAt), teamId: s.teamId, /* the relay team studioLead made, sealed by the verb (it writes a team on the relay) */
     teamKeys: K.teamKeysOf(s.teamsFile, s.vault) });
   await s.runner.sync(); await s.runner.idle();
@@ -5221,7 +5222,7 @@ LEGS.rs920b = async () => {
   const proj = (await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }])).dir;
   const shelf = (await S.addTag(proj, "shelf", { en: "General" })).tag.id;
   await S.addCard(proj, shelf, "Quay lamp", "A quay lamp, lit at dusk.");
-  S.setPublishFolder(proj, s.mirror);
+  setFolder(proj, s.mirror);
   await S.setTeamSealed(proj, true, { key: s.keyAt, passphrase: labSecret(s.keyAt), teamId: s.teamId, /* the relay team studioLead made, sealed by the verb (it writes a team on the relay) */
     teamKeys: K.teamKeysOf(s.teamsFile, s.vault) });
   await s.runner.sync(); await s.runner.idle();
@@ -5282,7 +5283,7 @@ LEGS.rsC2 = async () => {
   const proj = (await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }])).dir;
   const shelf = (await S.addTag(proj, "shelf", { en: "General" })).tag.id;
   await S.addCard(proj, shelf, "Quay lamp", "A quay lamp, lit at dusk.");
-  S.setPublishFolder(proj, s.mirror);
+  setFolder(proj, s.mirror);
   await S.setTeamSealed(proj, true, { key: s.keyAt, passphrase: labSecret(s.keyAt), teamId: s.teamId, /* the relay team studioLead made, sealed by the verb (it writes a team on the relay) */
     teamKeys: K.teamKeysOf(s.teamsFile, s.vault) });
   const realOpen = fs.openSync;
@@ -5644,7 +5645,7 @@ LEGS.rs974lt = async () => {
     return r.status === 200 ? "session" : String(j && j.error || r.status);
   };
   const proj = (await S.newProject(path.join(lab, "projects"), "Harbour lamps", [{ code: "en", name: "English" }])).dir;
-  S.setPublishFolder(proj, s.mirror);
+  setFolder(proj, s.mirror);
   const ok = {};
   let rm = null, res = null, sessions = {};
   try {

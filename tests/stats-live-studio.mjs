@@ -29,6 +29,7 @@ import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { asSent } from "./stats-answer.mjs";
 import { uiScripts } from "./ui-code.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-live-studio");
@@ -97,7 +98,7 @@ async function led(name) {
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(share, { recursive: true });
   const made = await Studio.newProject(root, "Harbour lamps", [{ code: "en", name: "English" }]);
-  await Studio.setPublishFolder(made.dir, share);
+  await setFolder(made.dir, share);
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");

@@ -18,6 +18,7 @@
  */
 import { quietSync } from "./reg-stand-on.mjs";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import Module, { createRequire } from "node:module";
@@ -297,6 +298,17 @@ async function momentHeld(file, act, tries = nodeRequire("../src/whole-write.cjs
   try { await act(); return null; } catch (e) { return e; } finally { fs.readFileSync = real; }
 }
 
+/* As momentHeld, for a reader that opens the file itself: the first `answered` openings for reading are answered and every later one refused. */
+async function openHeld(file, answered, act) {
+  const real = fs.openSync;
+  let left = answered;
+  fs.openSync = (p, flags, ...a) => {
+    if ((flags === undefined || flags === "r") && path.resolve(String(p)) === file && left-- <= 0) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: file });
+    return real(p, flags, ...a);
+  };
+  try { await act(); return null; } catch (e) { return e; } finally { fs.openSync = real; }
+}
+
 async function heldStores() {
   const ud = path.join(SCRATCH, "held");
   fs.mkdirSync(ud, { recursive: true });
@@ -316,6 +328,19 @@ async function heldStores() {
     const threw = await momentHeld(file, act);
     check(was !== null && text(file) === was, line + (text(file) === was ? "" : ": now " + String(text(file)).slice(0, 160) + (threw ? " | " + threw.message : "")));
     return threw;
+  };
+  /* Damage, as against a hold: a folder where the file should be, which no reader can read and no writer may go over. */
+  const folded = (file) => { fs.rmSync(file, { recursive: true, force: true }); fs.mkdirSync(file, { recursive: true }); return file; };
+  const movedAside = (file) => fs.readdirSync(path.dirname(file)).some((n) => n.startsWith(path.basename(file) + ".damaged-"));
+  const tried = (act) => { try { act(); return null; } catch (e) { return e; } };
+  /* `act` run with `times` reads or openings of `file` failing with `code`, and every later one answered: what it threw, or null. */
+  const failing = (file, code, times, act) => {
+    const read = fs.readFileSync, open = fs.openSync;
+    let left = times;
+    const fail = (p) => { if (left && path.resolve(String(p)) === file) { left--; throw Object.assign(new Error(code), { code, syscall: "open", path: file }); } };
+    fs.readFileSync = (p, ...a) => { fail(p); return read(p, ...a); };
+    fs.openSync = (p, flags, ...a) => { if (flags === undefined || flags === "r") fail(p); return open(p, flags, ...a); };
+    try { return tried(act); } finally { fs.readFileSync = read; fs.openSync = open; }
   };
   const P = (c) => c.repeat(64), T1 = "t-" + "1".repeat(16), T2 = "t-" + "2".repeat(16), ID = (c) => c.repeat(32);
   try {
@@ -370,6 +395,21 @@ async function heldStores() {
       const had = Authored.readBook(teamsFile, T1, "lamps");
       Authored.writeBook(teamsFile, T1, { catalog: "lamps", kept: had ? had.kept : [] });
     });
+
+    const WR = nodeRequire("../src/whole-write.cjs"), good = put(at("good", "store.json"), "{\"v\":1}");
+    let got = null;
+    const once = failing(good, "EIO", 1, () => { got = WR.readSound(good, "utf8", true); });
+    const passing = !once && got === "{\"v\":1}" && !movedAside(good);
+    const freemem = os.freemem;
+    const scarce = ["EMFILE", "ENFILE", "ENOMEM", "UNKNOWN"].map((code) => {
+      put(good, "{\"v\":1}");
+      os.freemem = () => 1;
+      let threw;
+      try { threw = failing(good, code, Infinity, () => WR.readSound(good, "utf8", true)); } finally { os.freemem = freemem; }
+      return !!threw && threw.code === code && text(good) !== null;
+    });
+    check(passing && scarce.join() === "true,true,true,true",
+      "hs68 one passing fault moves nothing, and a system short of handles or memory is waited for, never read as damage: " + [passing, scarce.join()].join(" "));
 
     const computerFile = at("computer-key.json");
     const computer = async () => { const got = await M.computerFor(ud); if (got.made) await M.computerKeep(ud, got.doc); };
@@ -492,6 +532,36 @@ async function heldStores() {
     check(refused.join() === "true,true",
       "hs32 while the sign-in or this computer's key cannot be read, signing out is refused and nothing is set aside: " + refused.join(" "));
 
+    const lastAt = put(at("kept-work", "last-account"), ID("b"));
+    let named = null;
+    const waited = await momentHeld(lastAt, () => { named = Kept.lastOf(ud); }, 1);
+    const unnamed = await momentHeld(lastAt, () => Kept.lastOf(ud), Infinity);
+    check(!waited && named === ID("b") && !!unnamed && unnamed.code === "EBUSY",
+      "hs55 the record of whose work was set aside last, held for a moment, is waited for, and held longer is not read as none, so no sign-in starts under another key: "
+      + [named === ID("b"), !!unnamed].join(" "));
+
+    const waitsThere = at("kept-work", ID("b"), "licence-service.json");
+    const older = () => { put(waitsThere, { by: "signin", signinPerson: ID("b") }); Kept.moveAtNextStart(ud, ID("a"), ID("b")); };
+    older();
+    const slow = await momentHeld(mark, () => M.signinsOlderGone(""), 1);
+    const dropped = !slow && !fs.existsSync(waitsThere) && !fs.existsSync(mark);
+    older();
+    const unsure = await momentHeld(mark, () => M.signinsOlderGone(""), Infinity);
+    check(dropped && !!unsure && unsure.code === "EBUSY" && fs.existsSync(waitsThere) && fs.existsSync(mark),
+      "hs56 while the move asked for cannot be read, the older sign-in it is to bring in is not removed from under it: "
+      + [dropped, !!unsure, fs.existsSync(waitsThere)].join(" "));
+
+    folded(lastAt);
+    let whose = null;
+    const shut = tried(() => { whose = Kept.lastOf(ud); });
+    check(!shut && whose === "" && movedAside(lastAt) && fs.existsSync(at("kept-work", ID("b"))),
+      "hs59 a damaged record of whose work was set aside last is moved aside and read as none, so a sign-in goes on and the work stays: " + (shut && shut.code));
+    older();
+    folded(mark);
+    const stuck = tried(() => M.signinsOlderGone(""));
+    check(!stuck && !fs.existsSync(waitsThere) && movedAside(mark),
+      "hs60 a damaged move mark is moved aside and asks for no move, so a sign-out goes on: " + (stuck && stuck.code));
+
     /* A file denied for good, asked by a clock of this check's own. */
     const WW = nodeRequire("../src/whole-write.cjs"), denied = at("denied");
     let now = 1000, askings = 0;
@@ -505,6 +575,170 @@ async function heldStores() {
     now += 1; took.push(tries(false), tries(true), tries(false));
     check(took.join() === "10,1,10,1,10",
       "hs33 a file waited for once is asked once for the next five seconds, then waited for again, and one that answers is forgotten: " + took.join());
+
+    const wire = nodeRequire("../src/wire.cjs");
+    wire.licenceNote = () => Promise.reject(new Error("no network"));
+    seatState(at("licence-service.json"), { by: "signin", provider: "microsoft" });
+    const putOff = { note: null, putOff: { version: "9.9.9", until: 9000000000000000 }, looked: null };
+    let later = null;
+    await kept("hs41 the version note's state, met by Later", at("update-note.json"), putOff, async () => { later = await lab.ask("studio:update-later"); });
+    check(!!later && !!later.said && /^Could not read \{P\}/.test(later.said.frame), "hs42 and Later says it could not be done: " + JSON.stringify(later && later.said && later.said.frame));
+    await kept("hs43 the version note's state, met by a look", at("update-note.json"), putOff, () => M.noteOnce());
+
+    const reset = at("reset"), mark2 = put(path.join(reset, ".reset-pending"), { v: 1, held: true, blocked: ["a"] }), since = put(path.join(reset, "made-since.txt"), "kept");
+    await momentHeld(mark2, () => M.performPendingReset(reset), Infinity);
+    check(text(since) === "kept" && text(mark2) !== null, "hs44 a reset stopped before, its mark held as Studio starts, removes nothing");
+    const odd = at("reset-odd"), mark3 = path.join(odd, ".reset-pending"), work3 = put(path.join(odd, "made-since.txt"), "kept");
+    const stands = [];
+    put(mark3, { v: 1, held: true, blocked: ["a"] });
+    failing(mark3, "EIO", Infinity, () => M.performPendingReset(odd));
+    stands.push(text(work3) === "kept" && fs.existsSync(mark3));
+    put(mark3, "{\"v\":1,\"held\":tr");
+    stands.push(M.performPendingReset(odd) === false && text(work3) === "kept" && fs.existsSync(mark3));
+    folded(mark3);
+    stands.push(M.performPendingReset(odd) === false && text(work3) === "kept" && fs.existsSync(mark3));
+    M.stopPendingReset(odd);
+    stands.push(!fs.existsSync(mark3) && text(work3) === "kept");
+    check(stands.join() === "true,true,true,true",
+      "hs61 a reset mark that cannot be read or is damaged removes nothing by itself, and Stop clears it: " + stands.join());
+    folded(at("update-note.json"));
+    const again = await lab.ask("studio:update-later");
+    check(!!again && !again.said && !again.error && text(at("update-note.json")) !== null && movedAside(at("update-note.json")),
+      "hs62 a damaged version note is moved aside and written anew: " + JSON.stringify(again && (again.said || again.error)));
+
+    const Engine = await import("../src/engine.mjs"), Join = await import("../src/join.mjs"), J = Engine.joinRules();
+    const raw = (k) => k.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+    const share = at("share"), leadPair = crypto.generateKeyPairSync("ed25519");
+    const team = { id: T1, lead: { keyId: "lead-1", public: raw(leadPair.publicKey) }, roster: [] };
+    const signer = { keyId: "lead-1", privateKey: leadPair.privateKey };
+    const asks = () => {
+      const pair = crypto.generateKeyPairSync("ed25519"), pub = raw(pair.publicKey), id = J.branchIdOf(pub);
+      const box = raw(crypto.generateKeyPairSync("x25519").publicKey);
+      const doc = { format: 1, kind: J.JOIN_KIND, team: T1, desk: { id, key: pub, box, name: "Mira Quay" }, date: "2026-11-11T21:00:00.000Z",
+        commit: J.joinCommit(T1, pub, box, crypto.randomBytes(32).toString("hex")) };
+      doc.sig = { alg: "Ed25519", keyId: id };
+      doc.sig.value = crypto.sign(null, J.joinSignedBytes(doc), pair.privateKey).toString("hex");
+      put(path.join(share, "desks", id, "join.json"), doc);
+      return id;
+    };
+    const first = asks(), second = asks(), openings = path.resolve(share, J.JOINS_NAME);
+    Join.closeRequest(share, team, first, signer);
+    const marked = text(openings);
+    const refusedIt = await openHeld(openings, 0, () => Join.closeRequest(share, team, second, signer));
+    check(!!refusedIt && refusedIt.code === "EBUSY" && !!marked && marked.indexOf(first) >= 0 && text(openings) === marked, "hs45 the file of openings, held as a member is removed, keeps every other removal");
+    let listed = null;
+    const unlisted = await openHeld(openings, 0, () => { listed = Join.listJoins(share, team); });
+    const unlet = await openHeld(openings, 0, () => Join.admitWaiting(share, team, null, Date.now(), {}, null, () => false, []));
+    check(!unlisted && !!listed && !listed.length && !!unlet && unlet.code === "EBUSY",
+      "hs46 while it is held no request is listed or let in, marked or not, and the listing still stands: " + [unlisted && unlisted.code, listed && listed.length].join(" "));
+    const third = asks(), before = text(openings);
+    const passed = await openHeld(path.resolve(share, "desks", third, "join.json"), 0, () => Join.closeRequest(share, team, third, signer));
+    const untouched = text(openings) === before;
+    Join.closeRequest(share, team, third, signer);
+    check(!!passed && passed.code === "EBUSY" && untouched && text(openings).indexOf(third) >= 0,
+      "hs57 a request that is held as its member is removed is not passed over: the removal is refused, and its mark is written once the file is free: "
+      + [!!passed, untouched, text(openings).indexOf(third) >= 0].join(" "));
+    const fourth = asks(), joinAt = path.resolve(share, "desks", fourth, "join.json"), marksWere = text(openings);
+    const realOpen = fs.openSync;
+    fs.openSync = (p, ...a) => { if (path.resolve(String(p)) === joinAt) throw Object.assign(new Error("EIO"), { code: "EIO", syscall: "open", path: joinAt }); return realOpen(p, ...a); };
+    let rows = null, closed, broken;
+    try { broken = tried(() => { rows = Join.listJoins(share, team); closed = Join.closeRequest(share, team, fourth, signer); }); } finally { fs.openSync = realOpen; }
+    check(!broken && closed === null && !!rows && !rows.some((r) => r.id === fourth) && text(openings) === marksWere,
+      "hs57b a damaged request is passed over, and the removal goes on: " + (broken && broken.code));
+    const sixth = asks(), stoodAt = text(openings);
+    let mark6 = null;
+    failing(openings, "EIO", 1, () => { mark6 = Join.closeRequest(share, team, sixth, signer); });
+    const passed6 = !!mark6 && mark6.prev === stoodAt;
+    const seventh = asks(), damagedWas = text(openings);
+    let mark7 = null, unmarked7 = null;
+    const realOpen7 = fs.openSync;
+    let spoilt = fs.statSync(openings).ino;
+    fs.openSync = (p, flags, ...a) => {
+      if ((flags === undefined || flags === "r") && path.resolve(String(p)) === openings && fs.statSync(openings).ino === spoilt) throw Object.assign(new Error("EIO"), { code: "EIO", path: openings });
+      return realOpen7(p, flags, ...a);
+    };
+    try { mark7 = Join.closeRequest(share, team, seventh, signer); } finally { fs.openSync = realOpen7; }
+    unmarked7 = tried(() => Join.unmarkRequest(mark7));
+    check(passed6 && !unmarked7 && text(openings) === damagedWas,
+      "hs69 a removal that fails puts the file of openings back as it was, whatever a read said, and a damaged one returns: " + [passed6, unmarked7 && unmarked7.message, text(openings) === damagedWas].join(" "));
+    const fifth = asks();
+    folded(openings);
+    let still = null, lost;
+    lost = tried(() => { still = Join.listJoins(share, team); Join.closeRequest(share, team, fifth, signer); });
+    check(!lost && !!still && still.some((r) => r.id === fifth) && String(text(openings)).indexOf(fifth) >= 0 && movedAside(openings),
+      "hs58 a damaged file of openings does not stop the listing or a removal, and is moved aside before another is written: " + (lost && lost.code));
+
+    const Use = await import("../src/catalog-use.mjs"), pending = at("asked"), desk = "k-" + "7".repeat(16);
+    const signLead = { keyId: "lead-1", public: raw(leadPair.publicKey), privateKey: leadPair.privateKey };
+    const askAt = path.join(pending, "catalog-asks", desk + ".json"), gone = path.join(pending, "catalog-asks", desk + ".withdrawn.json");
+    const ask = (id) => Use.writeAsk(pending, desk, Use.buildAsk({ id, desk, sha256: "sha256:" + P("a"), lead: signLead }));
+    ask("ask-one");
+    Use.withdrawAsk(pending, desk, signLead);
+    ask("ask-two");
+    const listWas = text(gone), over2 = await momentHeld(gone, () => Use.withdrawAsk(pending, desk, signLead), Infinity);
+    check(!!listWas && text(gone) === listWas && fs.existsSync(askAt) && !!over2, "hs47 while the list of withdrawn asks is held it is not written over, and the ask stays");
+    const unrecorded = await momentHeld(askAt, () => Use.withdrawAsk(pending, desk, signLead), Infinity);
+    check(fs.existsSync(askAt) && !!unrecorded, "hs48 an ask held as it is taken back is not removed unrecorded");
+
+    const Lands = nodeRequire("../src/catalog-travel.cjs"), { writeWhole } = nodeRequire("../src/whole-write.cjs"), cat = path.resolve(at("cat"));
+    put(path.join(cat, "project.json"), { id: "cat-one", draft: "draft.json" });
+    put(path.join(cat, "draft.json"), { v: 1 });
+    const answers = put(path.join(cat, "flags.json"), { kind: "etiuda-studio-flags", schema: 1, answered: [{ f: P("a"), o: "kept", left: 5 }] });
+    const answersWere = text(answers), draftWas = text(path.join(cat, "draft.json"));
+    const bundle = { id: "cat-one", name: "Lamps", project: { id: "cat-one", draft: "draft.json" }, draft: { name: "draft.json", text: "{\"v\":2}" },
+      edition: { name: "2026-01-01 00.00", files: { "catalog.ec": JSON.stringify({ answered: [{ f: P("b"), o: "changed" }] }) } } };
+    const landing = () => Lands.landBundle(path.dirname(cat), cat, bundle, { write: (f, t, was) => writeWhole(f, t, Buffer.isBuffer(was) ? { was } : undefined) });
+    const unlanded = await momentHeld(answers, landing, Infinity);
+    check(!!unlanded && text(answers) === answersWere && text(path.join(cat, "draft.json")) === draftWas,
+      "hs49 a catalog from another computer is not landed over answers that are held, and nothing of it is written: " + (unlanded && unlanded.message));
+
+    folded(answers);
+    const project = folded(path.join(cat, "project.json"));
+    const barred = tried(landing);
+    check(!barred && text(path.join(cat, "draft.json")) === "{\"v\":2}" && fs.statSync(answers).isDirectory() && text(project) !== null && movedAside(project),
+      "hs64 a catalog from another computer lands over damaged files: the answers are left, the project moved aside: " + (barred && barred.code));
+    ask("ask-" + "3".repeat(16));
+    put(gone, listWas);
+    const faulted = failing(gone, "EIO", 1, () => Use.withdrawAsk(pending, desk, signLead));
+    const whole = !!faulted && text(gone) === listWas && fs.existsSync(askAt);
+    folded(gone);
+    const unwithdrawn = tried(() => Use.withdrawAsk(pending, desk, signLead));
+    check(whole && !!unwithdrawn && /^Could not read /.test(unwithdrawn.message) && fs.existsSync(askAt) && fs.statSync(gone).isDirectory(),
+      "hs63 while the list of withdrawn asks cannot be read nothing is written and the ask stays: " + [whole, unwithdrawn && unwithdrawn.message.slice(0, 40)].join(" "));
+    const Flags = await import("../src/flags.mjs"), Review = await import("../src/review.mjs"), Ring = await import("../src/ring.mjs");
+    const aside = at("own");
+    put(path.join(aside, "flags.json"), { kind: "etiuda-studio-flags", schema: 1, answered: [] });
+    const flagged = await momentHeld(path.join(aside, "flags.json"), () => Flags.writeFlagStore(aside, Flags.readFlagStore(aside)), 1);
+    check(flagged === null, "hs50 the answers to flags held for a moment are waited for: " + (flagged && flagged.message));
+    put(path.join(aside, Review.REVIEW_LOG), { kind: "etiuda-studio-review-log", schema: 1, reviews: [], decided: [] });
+    const logged = await momentHeld(path.join(aside, Review.REVIEW_LOG), () => Review.readLog(aside), 1);
+    check(logged === null, "hs51 the log of reviews held for a moment is waited for: " + (logged && logged.message));
+    const ring = put(path.join(aside, "etiuda-ring.json"), { kind: "etiuda-ring", format: 1, keys: [] });
+    const rung = await momentHeld(ring, () => Ring.readRingFile(ring), 1);
+    const kept1 = await momentHeld(ring, () => Ring.readRingFile(ring), Infinity);
+    check(rung === null && !!kept1 && kept1.code === "EBUSY" && !/Move it aside/.test(kept1.message),
+      "hs52 the ring held for a moment is waited for, and held longer is not called damaged: " + [rung && rung.message, kept1 && kept1.message].join(" | "));
+
+    const Stats = await import("../src/stats.mjs"), spanned = at("spanned"), spanAt = put(path.join(spanned, "stats-span.json"), { span: "rolling-90" });
+    const unspanned = await momentHeld(spanAt, () => Stats.readSpan(spanned, signLead, Date.now()), Infinity);
+    check(!!unspanned && unspanned.code === "EBUSY", "hs53 the period counted, held, is not read as none chosen");
+
+    const Relay = await import("../src/relay.mjs"), mirror = at("mirror");
+    put(path.join(mirror, "lamps.ec"), "not a catalog");
+    const headAt = put(path.join(mirror, "etiuda-head.json"), { v: 1, team: T1, sig: {} });
+    const unheaded = await momentHeld(headAt, () => Relay.editionsLed(mirror, { id: T1, catalogs: ["lamps"], lead: { public: P("a") } }, {}), Infinity);
+    check(!!unheaded && unheaded.code === "EBUSY", "hs54 a team's head that is held is not read as naming nothing, so it is not written anew");
+    folded(ring);
+    const rang = tried(() => Ring.readRingFile(ring));
+    check(!!rang && !rang.code && /Move it aside/.test(rang.message) && fs.statSync(ring).isDirectory(),
+      "hs65 a damaged ring is said as a broken one is, and left: " + (rang && rang.message).slice(0, 90));
+    folded(spanAt);
+    let span;
+    const unread = tried(() => { span = Stats.readSpan(spanned, signLead, Date.now()); });
+    check(!unread && span === null && movedAside(spanAt), "hs66 a damaged period file is moved aside and read as none chosen: " + (unread && unread.code));
+    folded(headAt);
+    const headless = tried(() => Relay.editionsLed(mirror, { id: T1, catalogs: ["lamps"], lead: { public: P("a") } }, {}));
+    check(!headless && movedAside(headAt), "hs67 a damaged head names nothing and is moved aside: " + (headless && headless.code));
   } finally {
     lab.restore();
     for (const k of Object.keys(system)) delete TEST_VAULT[k];

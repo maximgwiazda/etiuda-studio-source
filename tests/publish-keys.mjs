@@ -25,6 +25,7 @@ import puppeteer from "puppeteer-core";
 import * as Engine from "../src/engine.mjs";
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -79,7 +80,7 @@ async function catalog(root) {
   }
   const share = path.join(root, "share");
   fs.mkdirSync(share, { recursive: true });
-  await S.setPublishFolder(dir, share);
+  await setFolder(dir, share);
   await S.publishProject(dir, { now: "2026-12-09T10:20:00.000Z" });
   await S.saveCard(dir, id["Courier costs"], { body: two("Courier delivery costs 22 PLN.|Dostawa kurierem kosztuje 22 PLN.") });
   await S.saveCard(dir, id["Parcel lockers"], { body: two("A locker keeps the parcel for three days.|Paczkomat trzyma paczkę przez trzy dni.") });
@@ -108,7 +109,7 @@ async function bigCatalog(root) {
   fs.writeFileSync(at, JSON.stringify(d, null, 1) + "\n", "utf8");
   const share = path.join(root, "share");
   fs.mkdirSync(share, { recursive: true });
-  await S.setPublishFolder(dir, share);
+  await setFolder(dir, share);
   await S.publishProject(dir, { now: "2026-12-09T10:20:00.000Z" });
   await S.retireCards(dir, d.cards.map((c) => c.id));
   return dir;

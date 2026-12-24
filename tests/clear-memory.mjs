@@ -234,7 +234,6 @@ async function main() {
     const stayingFiles = {
       "teams.json": JSON.stringify({ teams: [{ id: "t1", name: "Alpha Team" }] }, null, 2),
       "signing-key.json": JSON.stringify({ keyId: "key-123", public: "pub-lead-1", kept: "os", doc: { private: "c2VjcmV0" } }, null, 2),
-      "etiuda-studio-license.js": "/* licence file */\nmodule.exports = { status: 'active' };\n",
       "licence-service.json": JSON.stringify({ lastCheck: 1000 }, null, 2),
       "catalog-landed.json": JSON.stringify({ landed: ["c1", "c2"] }, null, 2),
       "relay-grant.json": JSON.stringify({ grant: "g1", until: "2026-12-01" }, null, 2),

@@ -258,7 +258,6 @@
     "Nothing new to send. Already rejected: {N}, already accepted: {A}.": "Nie ma nic nowego do wysłania. Już odrzucone:\u00a0{N}, już zaakceptowane:\u00a0{A}.",
     ". Already rejected: {N}": ". Już odrzucone:\u00a0{N}",
     ". Already accepted: {N}": ". Już zaakceptowane:\u00a0{N}",
-    "Pasted text waiting on the Import page will be lost.": "Wklejony tekst czekający na stronie importu zostanie utracony.",
     "No reply is chosen to import.": "Nie wybrano żadnej odpowiedzi do importu.",
     "Sheets not read: {NAMES}.": "Pominięte arkusze: {NAMES}.",
     "Replies with no category in the file: {N}. They are in \"No category\".":
@@ -1951,14 +1950,6 @@
     "Languages ##catalog": "Języki katalogu",
     "Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.":
       "Każda odpowiedź musi mieć treść w tym języku. Odpowiedź bez treści w innym języku stanowisko pokazuje w tym języku, zamiast zostawiać puste miejsce.",
-    /* THE ENGINE'S OWN REFUSAL, SAID IN OUR WORDS RATHER THAN QUOTED. The pinned reader pushes
-       "langs: this build has no columns for de, it reads en and pl" and refuses the catalog; the
-       codes it can read arrive as {READS}, a comma-separated list, because "en and pl" would put
-       an English conjunction inside a Polish sentence. */
-    "{LANG}: a desk built from this engine has no columns for it and refuses a catalog that declares it. It reads {READS}. Adding a column is an engine release.":
-      "{LANG}: Etiuda Desk w obecnej wersji nie obsługuje tego języka i nie wczyta"
-      + " katalogu, który go zawiera. Obsługuje: {READS}. Nowy język przychodzi z nową wersją"
-      + " Etiudy Desk.",
     "Remove {LANG} and its text?":
       "Usunąć język {LANG} wraz z tekstem?",
     /* words: placeholder */
@@ -3024,6 +3015,7 @@
     "The signing key cannot be opened on this computer.": "Na tym komputerze nie można otworzyć klucza podpisu.",
     "Etiuda's servers did not take this revision.": "Serwery Etiudy nie przyjęły tej wersji.",
     "That team cannot be offered a catalog just now: it has no leader, or it is changing leaders. Nothing was changed.": "Temu zespołowi nie można teraz zaproponować katalogu: nie ma lidera albo właśnie go zmienia. Nic nie zostało zmienione.",
+    "The limit on catalogs with teams is reached. Stop one that is no longer needed, then offer this one again.": "Limit katalogów w zespołach został wyczerpany. Należy zatrzymać niepotrzebny katalog, a\u00a0potem zaproponować ten ponownie.",
     "This catalog is already on that team, or offered to it, from another author. Nothing was changed.": "Ten katalog, od innego autora, jest już w tym zespole albo został mu zaproponowany. Nic nie zostało zmienione.",
     "That offer is no longer open. Nothing was changed.": "Ta propozycja nie jest już aktualna. Nic nie zostało zmienione.",
     "This Studio already publishes that catalog to the team, so there is nothing to accept. Nothing was changed.": "To Studio już publikuje ten katalog dla tego zespołu, więc nie ma czego przyjmować. Nic nie zostało zmienione.",
@@ -3089,8 +3081,8 @@
       "Licencja wskazuje inny klucz podpisu niż klucz tego Studia; tak się dzieje, gdy klucz utworzono ponownie po wystawieniu licencji.",
     "This computer's clock reads a time before the licence begins; once the clock is right, the licence holds.":
       "Zegar tego komputera wskazuje czas sprzed początku licencji; po ustawieniu właściwego czasu licencja zadziała.",
-    "The licence file is damaged, or was not issued by Etiuda.":
-      "Plik licencji jest uszkodzony albo nie został wystawiony przez Etiudę.",
+    "The licence is damaged, or was not issued by Etiuda.":
+      "Licencja jest uszkodzona albo nie została wystawiona przez Etiudę.",
     "The signing key did not open on this computer, so nothing was written.": "Klucz podpisu nie otworzył się na tym komputerze, więc nic nie zapisano.",
     /* W10, the copywriter's words (71692af3). */
     "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.": "Przechowanie klucza podpisu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
@@ -3279,8 +3271,6 @@
        words, for the copywriter to confirm. */
     "First step": "Pierwszy krok",
     "First alternative": "Pierwszy wariant",
-    "{DIR} is a file, not a folder.": "{DIR} to plik, a nie folder.",
-    "Studio cannot write to {DIR}, so it cannot publish a revision there.": "Studio nie może zapisywać w folderze {DIR}, więc nie opublikuje tam wersji.",
 
     /* The lint list's fourth kind, a suggestion (board 814, S3e). The first twelve are the copywriter's
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
@@ -3922,11 +3912,6 @@
       "Logowania tym kontem nie przyjęto, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     /* A desk's seat (board 980, stage 3): the Desks screen and the shell's refusals. */
     "Release seat": "Zwolnij miejsce",
-    "This desk holds no seat to release, so nothing was changed.": "To stanowisko nie ma miejsca do zwolnienia, więc nic nie zmieniono.",
-    /* Decision 46, the copywriter's words: the seat stays, and the licence's owner can free it; and this Studio's own lead seat gone. */
-    "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić właściciel licencji.",
-    /* A co-lead's desk seat, the owner's alone to free (decision 29 (b)): the copywriter's words. */
-    "This team member holds a team leader seat, which only the licence owner can release.": "Ta osoba ma miejsce lidera zespołu, które może zwolnić tylko właściciel licencji.",
     "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
       "{NAME} współadministruje tą licencją, więc nic nie zmieniono. Może to zrobić tylko właściciel licencji albo inny administrator.",
     "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
@@ -4364,8 +4349,6 @@
       "Tylko cały zespół",
     "Keep this choice": "Zachowaj ten wybór",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko właściciel licencji może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
-    "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.":
-      "To miejsce nie należy już do tej licencji albo to Studio nie jest właścicielem licencji, więc nic nie zmieniono.",
     "The licence service could not confirm this request against this Studio's key, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji nie potwierdziła tej prośby kluczem tego Studia, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     "The licence service had already received this same request, most likely from this computer's own retry, so it did not take it twice. Try again.":
@@ -4590,8 +4573,6 @@
     "The system did not accept the change.": "System nie przyjął zmiany.",
     "The reset was pointed at a folder outside Studio's own data, so nothing was reset.":
       "Reset wskazywał folder spoza własnych danych Studia, więc nic nie zresetowano.",
-    "Studio's settings file could not be written, so this change was not saved.":
-      "Pliku ustawień Studia nie udało się zapisać, więc ta zmiana nie została zachowana.",
     "Technical details": "Szczegóły techniczne",
     "What support may ask for about a team.": "Dane zespołu, o które może poprosić pomoc techniczna.",
     "Server address": "Adres serwera",
@@ -5502,7 +5483,6 @@
     "Paste the replies, or choose their file. They are shown here before anything is saved.": "Odpowiedzi można wkleić albo wskazać plik. Widać je tutaj, zanim cokolwiek zostanie zapisane.",
     "Bring in this file": "Import z\u00a0tego pliku",
     "Its replies are shown before anything is saved.": "Zanim cokolwiek zostanie zapisane, widać odpowiedzi z\u00a0pliku.",
-    "An import waiting on the Import page will be lost.": "Import czekający na stronie importu zostanie utracony.",
     "The first is the primary one. They can be changed later.": "Pierwszy jest główny. Można je później zmienić.",
     "{FILE} could not be read as a catalog file. It may be damaged, or not a catalog file at all.":
       "Nie udało się odczytać pliku {FILE} jako katalogu. Plik może być uszkodzony albo nie być plikiem katalogu.",

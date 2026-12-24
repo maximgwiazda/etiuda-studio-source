@@ -17,6 +17,7 @@ import * as Engine from "../src/engine.mjs";
 import { makeKeyFile, unlockKey } from "../src/sign.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -115,7 +116,7 @@ async function main() {
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
   const opened = await S.newProject(path.join(SCRATCH, "projects"), "Harbour lamps", [{ code: "en", name: "English" }]);
   const dir = opened.dir, catId = opened.draft.id;
-  S.setPublishFolder(dir, SHARE);
+  setFolder(dir, SHARE);
   const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
   const key1 = crypto.randomBytes(32);
   const ala = newDesk("Ala"), ola = newDesk("Ola"), uma = newDesk("Uma");

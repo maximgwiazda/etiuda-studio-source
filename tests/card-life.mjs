@@ -11,6 +11,7 @@ import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -336,7 +337,7 @@ async function main(argv) {
   const share8 = path.join(SCRATCH, "share");
   fs.mkdirSync(share8, { recursive: true });
   const lang8 = draftOf(dir).langs[0].code;
-  S.setPublishFolder(dir, share8);
+  setFolder(dir, share8);
   await S.publishProject(dir, { notes: "With a note for the desks.", leadNotes: { [lang8]: "A note for the desks." },
     now: "2026-09-27T10:00:00.000Z" });
   const listed8 = (await S.changesSince(dir)).list;

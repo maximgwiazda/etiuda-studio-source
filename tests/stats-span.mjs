@@ -28,6 +28,7 @@ import { asSent } from "./stats-answer.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { dayWords } from "./date-words.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -116,7 +117,7 @@ async function led(name) {
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(share, { recursive: true });
   const made = await Studio.newProject(root, "Span lamps", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
-  await Studio.setPublishFolder(made.dir, share);
+  await setFolder(made.dir, share);
   /* The answers below name this catalog, so the project carries the id they name. */
   for (const file of ["project.json", "draft.json"]) {
     const at = path.join(made.dir, file);

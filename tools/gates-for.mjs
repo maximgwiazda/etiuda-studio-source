@@ -279,7 +279,7 @@ export const SCANS = {
   "tests/relay-studio.mjs": ["shell/main.js", "ui/app.js"],
   "tests/studio-installer-mends.mjs": ["electron-builder.js", "shell/main.js", "packaging/installer-pages.nsh", "packaging/installer/allusers-folder.nsh", "tools/engine-modules.txt", "tools/engine-pin"],
   "tests/allusers-folder.mjs": ["packaging/installer/allusers-folder.nsh", "packaging/installer-pages.nsh", "tools/patch-nsis.cjs", "docs/silent-install.md", "package-lock.json"],
-  "tests/nsis-compile.mjs": ["packaging/*.nsh", "packaging/installer/turning.nsh", "packaging/installer/allusers-folder.nsh", "electron-builder.js", "tools/patch-nsis.cjs", "tools/engine-pin", "package-lock.json"],
+  "tests/nsis-compile.mjs": ["packaging/*.nsh", "packaging/installer/allusers-folder.nsh", "electron-builder.js", "tools/patch-nsis.cjs", "tools/engine-pin", "package-lock.json"],
   "tests/flags.mjs": ["src/flags.mjs", "src/studio.mjs", "src/publish.mjs", "src/review.mjs", "src/format-fields.mjs", "src/engine.mjs", "ui/app.js", "tools/engine-modules.txt"],
 };
 
@@ -2489,10 +2489,6 @@ function relayStudioRead(root) {
 /* The parse of a suite's text alone, for the leg that holds the scan to a bounded time (gates-for gf38). */
 export function relayStudioParseText(src) {
   return relayStudioParse(String(src));
-}
-
-export function relayStudioGraph(root) {
-  return relayStudioRead(root) || { order: [], byFile: new Map() };
 }
 
 export function relayStudioPartIds(root) {

@@ -67,6 +67,7 @@ import { loadPage, engineVars, publishWindow } from "./page-stand-in.mjs";
 import { pageLine } from "./plant-copy.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { LINT_FRAMES } from "../src/lint-said.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -117,7 +118,7 @@ async function catalog(root, { publish = true, change = true } = {}) {
   if (publish) {
     const share = path.join(root, "share-" + made);
     fs.mkdirSync(share, { recursive: true });
-    await S.setPublishFolder(dir, share);
+    await setFolder(dir, share);
     await S.publishProject(dir, { now: "2026-12-09T10:20:00.000Z" });
   }
   if (change) {

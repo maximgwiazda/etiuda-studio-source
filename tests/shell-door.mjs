@@ -692,7 +692,9 @@ export async function openStudio(who, opts) {
   refuseWithoutPin(who);
   const ud = armPort(o.userDataDir);
   const guardArgs = ["-r", CRASH_GUARD];
-  const args = guardArgs.concat([ROOT, "--user-data-dir=" + ud, OWN_PORT]);
+  /* A seated profile holds a throwaway key and asks the licence service about it as it starts. That address is a public one, so
+     Chromium is told it has no such host, and the ask ends as one with no connection does. */
+  const args = guardArgs.concat([ROOT, "--user-data-dir=" + ud, OWN_PORT], o.seat === false ? [] : ["--host-resolver-rules=MAP etiuda.dev ~NOTFOUND"]);
   /* A WINDOW LEG OPENS A STUDIO THAT WORKS. Since S-1b a Studio nobody signed in to answers every
      closed channel as a stop, so a window leg that walks the screens found its projects unopenable and its store unwritten. The
      profile is seated as a lead's is (tests/seated.mjs) unless the leg says seat: false, for a leg about the stopped Studio itself.

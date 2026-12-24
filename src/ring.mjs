@@ -56,7 +56,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readKeyFile } from "./sign.mjs";
 import * as Engine from "./engine.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, readSound } from "./whole-write.cjs";
 import { jsonText as json } from "./plain-json.mjs";
 
 /* The engine's V2_RING_FILE, V2_RING_KIND and V2_RING_FORMAT. Asserted equal, not assumed. */
@@ -81,9 +81,13 @@ function emptyRing() { return { format: RING_FORMAT, kind: RING_KIND, keys: [] }
 function readRingFile(file) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) return null;
+  const text = readSound(at, "utf8"); /* a hold is thrown as it came: the ring is not damaged */
+  if (text === null) return null;
   let doc;
-  try { doc = JSON.parse(fs.readFileSync(at, "utf8").replace(/^\uFEFF/, "")); }
-  catch (e) {
+  try {
+    if (text === false) throw new Error("it does not read");
+    doc = JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch (e) {
     throw new Error("the ring at " + at + " is not JSON: " + e.message + "; it has not been"
       + " touched. Move it aside yourself if you mean to start again");
   }

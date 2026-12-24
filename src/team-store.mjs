@@ -407,56 +407,10 @@ function relayMirror(file, rt) {
   return path.join(path.dirname(path.resolve(String(file))), "relay", String(rt));
 }
 
-/* The place functions, from the caller or from the pin. Null where the pin does not carry them yet: the stored absolute
-   path then stands, which is what a record without a place has always done. */
-function placeFnsOf(opts, need) {
-  const o = opts || {};
-  if (o.placeFns && typeof o.placeFns[need] === "function") return o.placeFns;
-  try {
-    const live = Engine.placeRules();
-    if (live && typeof live[need] === "function") return live;
-  } catch (e) { /* the pin has no place rule */ }
-  return null;
-}
-/** Where this computer would read `project`, and which way that was found: {path, how, why}. how is "root" for a sync
- *  root of the same kind, "absolute" for the path the record stored, "ask" where neither is there. why is "" for a root,
- *  "plain" for a record with no place, "absent" where this computer has no root of that kind, "missing" where the folder
- *  is not there. Never throws. */
-function folderSaid(project, opts) {
-  const stored = project && project.folder ? String(project.folder) : "";
-  const o = opts || {};
-  const rules = placeFnsOf(o, "placeResolve");
-  if (!rules || !project || !project.place) return { path: stored, how: stored ? "absolute" : "ask", why: "plain" };
-  try {
-    const roots = o.roots !== undefined ? o.roots : rules.syncRootsFrom(rules.readSyncRecords(o.io == null ? null : o.io));
-    const got = rules.placeResolve(stored, project.place, roots, typeof o.present === "function" ? o.present : undefined);
-    if (!got || typeof got.path !== "string") return { path: stored, how: "absolute", why: "plain" };
-    return got;
-  } catch (e) { return { path: stored, how: "absolute", why: "plain" }; }
-}
-/** The place of `folder` against the records `opts` names, or null where it sits under none. `opts.roots` is the list
- *  syncRootsFrom returns; omitted, the pin's own records are read. */
-function placeFor(folder, opts) {
-  const o = opts || {};
-  const rules = placeFnsOf(o, "placeOf");
-  if (!rules) return null;
-  try {
-    const roots = o.roots !== undefined ? o.roots : rules.syncRootsFrom(rules.readSyncRecords(o.io == null ? null : o.io));
-    return rules.placeOf(String(folder || ""), roots) || null;
-  } catch (e) { return null; }
-}
-/** placeFor after a look for Drive's roots wherever the folder could be on Drive (src/engine.mjs driveLookFor), so a place on
- *  a default Drive install is written as the desk reads it (board 955, condition 2). */
-async function placeForLooked(folder, opts) {
-  await Engine.driveLookFor(folder); /* plant:st-place-look */
-  return placeFor(folder, opts);
-}
 /* The folder this computer reads a project from. A relay team's shared project.json keeps the folder of the computer
    that made the team. Another computer of the same lead names its own mirror, from the relay team id and its own teams
-   file, and nothing here writes that path back. With no teams file named, the stored folder stands. A project with no relay whose
-   record carries a place is read from this computer's root of that kind; how "ask" keeps the stored path, and the
-   existing picker is the ask. A catalog's record answers for its first team, or for the one `opts.onTeam` names and null where it is not on
-   it; one row of its teams (src/on-teams.cjs) answers for itself. A record of the one team an older Studio kept is on none. */
+   file, and nothing here writes that path back. With no teams file named, or no relay, the stored folder stands. A catalog's
+   record answers for its first team, or for the one `opts.onTeam` names and null where it is not on it; one row of its teams (src/on-teams.cjs) answers for itself. A record of the one team an older Studio kept is on none. */
 function folderHere(project, opts) {
   const rows = teamsOf(project), named = opts && opts.onTeam ? String(opts.onTeam) : "";
   if (named || rows.length) {
@@ -471,9 +425,7 @@ function folderHere(project, opts) {
   if (rt && tf) {
     try { return relayMirror(tf, rt); } catch { return stored; } /* plant:h2-mirror */
   }
-  const said = folderSaid(project, o);
-  if (!said || said.how === "ask" || !said.path) return stored;
-  return said.path;
+  return stored;
 }
 
 /** Where the catalog of `project` stands on this computer, one place for each team it is on: [{team, folder, row}]. */
@@ -671,9 +623,28 @@ function markRelay(file, team, patch) {
   return true;
 }
 
-/** Of a removal's record, what it holds only where it was known: {service} and one of {person, stays}, each left out. */
+/** Of a removal's record, what it holds only where it was known: {service}, one of {person, stays} and {before}, each left out. */
 function offMore(r) {
-  return Object.assign({}, r && Number.isFinite(r.service) ? { service: r.service } : {}, offWho(r));
+  const before = offEarlier(r && r.before);
+  return Object.assign({}, r && Number.isFinite(r.service) ? { service: r.service } : {}, offWho(r), before.length ? { before } : {});
+}
+/* Whom earlier removals of the same computer took off, each {person, at, service}: a person once, by their latest, in a fixed order. */
+function offEarlier(list) {
+  const got = new Map();
+  for (const e of Array.isArray(list) ? list : []) {
+    if (!e || !offWho(e).person || !Number.isFinite(e.at)) continue;
+    const one = Object.assign({ person: String(e.person), at: e.at }, Number.isFinite(e.service) ? { service: e.service } : {}), had = got.get(one.person);
+    if (!had || offTime(one) > offTime(had)) got.set(one.person, one);
+  }
+  return Array.from(got.keys()).sort().map((p) => got.get(p));
+}
+/* The record of a removal with `before` gathered from the records `from`; the person of one under another key number is an earlier one. */
+function offKeeping(rec, from) {
+  const list = from.reduce((all, r) => all.concat(r.before || [], r.epoch !== rec.epoch ? [r] : []), []);
+  const before = offEarlier(list).filter((e) => e.person !== rec.person);
+  const next = Object.assign({}, rec);
+  if (before.length) next.before = before; else delete next.before;
+  return next;
 }
 function offWho(r) { return r && /^[0-9a-f]{64}$/.test(String(r.person)) ? { person: String(r.person) } : r && r.stays === true ? { stays: true } : {}; }
 /** Whether removal `a` was made after `b`, two readings of one clock: the service's where both keep it, a computer's own where neither does, and where
@@ -685,7 +656,7 @@ function offLater(a, b) { return Number.isFinite(a.service) || Number.isFinite(b
  *  is later (or, at an equal epoch, it was made later, offLater); kept otherwise. `more` is added to the same removal recorded without
  *  it: `service`, that time by the licence service's clock where it is known (offTime), and `person`, the pseudonym on the
  *  licence of the person the removal took off the team, given only where no computer of theirs stays on it, or `stays` where one does; neither
- *  where Studio did not know them. Two removals at one epoch are the same one made on two computers, so what either knew of the person,
+ *  where Studio did not know them. Whom an earlier removal of the computer took off stays in `before`. Two removals at one epoch are the same one made on two computers, so what either knew of the person,
  *  and of the folder, is kept. */
 function markRemoved(file, team, desk, at, epoch, files, more) {
   const d = desk || {};
@@ -699,9 +670,10 @@ function markRemoved(file, team, desk, at, epoch, files, more) {
     const one = Number(epoch) === Number(prev.epoch), same = one && Number(at) === Number(prev.at);
     const replace = Number(epoch) > Number(prev.epoch) || (one && !same && offLater(Object.assign({ at: Number(at) }, also), Object.assign({ at: Number(prev.at) }, offMore(prev)))); /* plant:rs923-c5 */
     if (!replace) {
-      const next = Object.assign({}, prev, same && !Number.isFinite(prev.service) && Number.isFinite(also.service) ? { service: also.service } : {});
+      let next = Object.assign({}, prev, same && !Number.isFinite(prev.service) && Number.isFinite(also.service) ? { service: also.service } : {});
       if (one && !Object.keys(offWho(prev)).length) Object.assign(next, offWho(also)); /* plant:off-one-person */
       if (one && !Object.keys(prev.files || {}).length) next.files = kept;
+      next = offKeeping(next, [prev, Object.assign({ at: Number(at), epoch: Number(epoch) }, also)]); /* plant:off-earlier */
       if (JSON.stringify(next) === JSON.stringify(prev)) return false;
       was[d.id] = next;
       putTeams(file, doc);
@@ -710,7 +682,7 @@ function markRemoved(file, team, desk, at, epoch, files, more) {
     if (one && !Object.keys(offWho(also)).length) Object.assign(also, offWho(prev));
     if (one && !Object.keys(kept).length) kept = prev.files || {};
   }
-  was[d.id] = Object.assign({ key: String(d.key), at: Number(at), epoch: Number(epoch), files: kept }, also);
+  was[d.id] = offKeeping(Object.assign({ key: String(d.key), at: Number(at), epoch: Number(epoch), files: kept }, also), [was[d.id] || {}, also]); /* plant:off-earlier-later */
   e.removed = was;
   putTeams(file, doc);
   return true;
@@ -817,14 +789,10 @@ function setAsideTeamKey(file, team, epoch) {
   return true;
 }
 
-/** The desks taken off `team`, by id: {key, at, epoch, files}, with `service` and `person` or `stays` where they are known (markRemoved). */
-function removedOf(file, team, opts) {
-  const strict = !!(opts && opts.strict);
-  const doc = readTeams(file, strict), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+/** The desks taken off `team`, by id: {key, at, epoch, files}, with `service`, `person` or `stays` and `before` where they are known (markRemoved). */
+function removedOf(file, team) {
+  const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   if (unreadOf(doc)) throw unreadOf(doc); /* as removalsOf */
-  if (strict && e && e.removed !== undefined && (e.removed === null || typeof e.removed !== "object" || Array.isArray(e.removed))) {
-    throw new Error(file + " has an unreadable removal record");
-  }
   const was = e && e.removed && typeof e.removed === "object" && !Array.isArray(e.removed) ? e.removed : {}, out = {};
   Object.keys(was).forEach(id => {
     const r = was[id];
@@ -842,12 +810,12 @@ function offTime(r) { return Number.isFinite(r.service) ? r.service : r.at + CLO
 /** Those of the records `removed` (removedOf) that hold for a request by desk `desk` of person `person`: that desk's own, and each that took the
  *  person off, whichever computer it was. */
 function removalsOn(removed, desk, person) {
-  return Object.keys(removed).filter((id) => id === desk || (!!person && removed[id].person === person)).map((id) => removed[id]);
+  return Object.keys(removed).filter((id) => id === desk || (!!person && removed[id].person === person)).map((id) => removed[id])
+    .concat(person ? Object.keys(removed).reduce((all, id) => all.concat(removed[id].before || []), []).filter((e) => e.person === person) : []);
 }
-
-/** Strict reader of `removedOf`: throws when the teams file exists and cannot be read or used. */
-function removedOfStrict(file, team) {
-  return removedOf(file, team, { strict: true });
+/** Every removal in `removed` (removedOf) with the earlier ones its records keep, each with its `person` where known. */
+function removalsAll(removed) {
+  return Object.keys(removed).reduce((all, id) => all.concat(removed[id], removed[id].before || []), []);
 }
 
 /** The teams the watch looks at: each team with its relay and its mirror kept. A row whose key was kept just before its relay is (a
@@ -992,5 +960,5 @@ function studioTeammates(file, opts) {
 
 export { teamsReadable, teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, madeOf, keepMade, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
-  relayMirror, folderHere, placesOf, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
+  relayMirror, folderHere, placesOf, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, offMore, offTime, removalsOn, removalsAll,
   addRemovals, removalsOf, dropRemoval, setAsideTeamKey, openOne };

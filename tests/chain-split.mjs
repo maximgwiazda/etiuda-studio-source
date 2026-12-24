@@ -79,7 +79,7 @@ const HELPERS = {
   "tests/desk-listed-stand.mjs": "the pinned desk reading a catalog Studio published from an import, which tests/catalog-use.mjs 890sq loads, not a gate",
   "tests/reg-stand.cjs": "the stand-in for reg.exe every shell-loading leg installs, not a gate",
   "tests/reg-stand-on.mjs": "the import that installs tests/reg-stand.cjs first, not a gate",
-  "tests/deny-binds.mjs": "whether a deny ACE binds the running account, which folder-check, shell-guards and stats-export ask before a deny check, not a gate",
+  "tests/deny-binds.mjs": "whether a deny ACE binds the running account, which shell-guards and stats-export ask before a deny check, not a gate",
   "tests/scratch.mjs": "the scratch-folder helper, not a gate",
   "tests/seated.mjs": "the signed-in profile every leg that loads the shell puts on it first (the gate refuses a Studio that does not work), not a gate",
   "tests/shell-shipped.mjs": "the pinned shell files Studio ships, each beside its reader, for installer 2f and shell-readers, not a gate",

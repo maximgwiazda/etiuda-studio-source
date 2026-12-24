@@ -63,8 +63,8 @@ const LAB = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, "marker-"));
 const dist = path.join(LAB, "dist");
 const cli = path.join(ROOT, "node_modules", "electron-builder", "out", "cli", "cli.js");
 if (!fs.existsSync(cli)) refuse("electron-builder is not installed; npm ci first");
-/* Through tools/package.mjs --test-identity, never electron-builder directly: the pack step makes turning.7z (generated, git-ignored)
-   and applies the NSIS template patches, which a direct call skips. */
+/* Through tools/package.mjs --test-identity, never electron-builder directly: the pack step applies
+   the NSIS template patches, which a direct call skips. */
 execFileSync(process.execPath, [path.join(ROOT, "tools", "package.mjs"), "--test-identity"],
   { cwd: ROOT, stdio: "inherit", env: Object.assign(withoutSigning(), { ETIUDA_STUDIO_DIST: dist }) });
 const setups = fs.readdirSync(dist).filter((n) => /-setup\.exe$/i.test(n));

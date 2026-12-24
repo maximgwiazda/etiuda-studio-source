@@ -67,6 +67,7 @@ import module, { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { relayTeamAt } from "./relay-team.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -352,7 +353,7 @@ async function leadWorld(lab) {
   const dir = made && made.dir ? made.dir : made;
   const shelf = (await Studio.addTag(dir, "shelf", { en: "Openers" })).tag.id;
   await Studio.addCard(dir, shelf, "Warm opening", "Good morning, and welcome to Quillmoor.");
-  Studio.setPublishFolder(dir, mirror);
+  setFolder(dir, mirror);
   /* The team at the relay mirror is made by the fixture, as relay-studio makes it. */
   await relayTeamAt(dir, { key: keyAt, passphrase: pass, teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
   const sealed = (await heldTeam(mirror, { key: keyAt })).team;

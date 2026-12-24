@@ -128,7 +128,7 @@ function bagOnly(card, catalog, splitWords) {
 }
 
 /** A sibling table of two columns, read where it is there and ignored where it is not. */
-function sibling(dir, name, keyCol, valCol) {
+function sibling(dir, name, keyCol, valCol, keep) {
   const p = path.join(dir, name);
   if (!fs.existsSync(p)) return null;
   const text = decode(fs.readFileSync(p)).text;
@@ -141,8 +141,8 @@ function sibling(dir, name, keyCol, valCol) {
   const t = table(text, delim, name);
   const out = new Map();
   t.rows.forEach(r => {
-    const k = cellText(r[keyCol] || "");
-    if (k) out.set(k, cellText(r[valCol] == null ? "" : r[valCol]));
+    const k = cellText(r[keyCol] || "", keep);
+    if (k) out.set(k, cellText(r[valCol] == null ? "" : r[valCol], keep));
   });
   return out;
 }
@@ -150,7 +150,7 @@ function sibling(dir, name, keyCol, valCol) {
 /* BOTH FORMS OF EACH SCENARIO, where intents.csv carries a topic_<primary> column (src/export-csv.mjs writes one where a scenario
    has a nominative): a Map from the name the rows use, the primary instrumental or else the primary nominative, to
    { clause, topic } by language. null where there is no such column, so an older pile is read as before. */
-function scenarioForms(dir, primary, codes) {
+function scenarioForms(dir, primary, codes, keep) {
   const p = path.join(dir, "intents.csv");
   if (!fs.existsSync(p)) return null;
   const text = decode(fs.readFileSync(p)).text;
@@ -158,7 +158,7 @@ function scenarioForms(dir, primary, codes) {
   if (!t.head.includes("topic_" + primary)) return null; /* plant:csv-read-nominative */
   const out = new Map();
   t.rows.forEach(r => {
-    const form = (field) => codes.reduce((o, code) => { const v = cellText(r["" + field + "_" + code] || ""); if (v) o[code] = v; return o; }, {});
+    const form = (field) => codes.reduce((o, code) => { const v = cellText(r["" + field + "_" + code] || "", keep); if (v) o[code] = v; return o; }, {});
     const clause = form("clause"), topic = form("topic"), key = clause[primary] || topic[primary];
     if (key && !out.has(key)) out.set(key, { clause, topic });
   });
@@ -200,8 +200,8 @@ function reportSiblingLabels(shelfOrder, catLabels, note) {
   }));
 }
 
-function splitClauses(v) {
-  return String(v || "").split(";").map(cellText).filter(Boolean);
+function splitClauses(v, keep) {
+  return String(v || "").split(";").map((s) => cellText(s, keep)).filter(Boolean);
 }
 
 /* A BODY'S SHAPE, READ OFF ITS FIRST LINE BY THE PINNED ENGINE'S OWN MARKER (`marker` is the pin's
@@ -345,7 +345,7 @@ const ENTITY = /&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i;
 /* Excel's code for a carriage return, as a CSV made from a workbook carries it. */
 const excelBreaks = (s) => (s.indexOf("_x000D_") < 0 ? s : s.replace(/_x000D_(\r?\n)?/g, "\n").replace(/\r\n?/g, "\n").trim());
 /* Studio's own export (src/export-csv.mjs) holds a reply's text as written, so nothing in it is read as markup. */
-const ownExport = (head) => ["id", "category", "keywords", "intents", "role"].every(h => head.includes(h));
+const ownExport = (head) => head.includes("id") && head.includes("category") && head.some((h) => /^body_[a-z]{2,3}(-[a-z0-9]+)*$/i.test(h));
 
 /* A name with no Latin letter or figure slugs to nothing, and takes an id from its own bytes. */
 const idOf = (F, make, prefix, text) => (F.slug(text) ? make(text)
@@ -599,8 +599,10 @@ async function importCsv(opts) {
   const idCol = one("id"), shelfCol = one("shelf"), reqCol = one("requests"), roleCol = one("role");
   const keysCol = one("keys");
 
-  const catLabels = sibling(dir, "categories.csv", "key", "label");
-  const declaredClauses = sibling(dir, "intents.csv", "clause_" + primary, "clause_" + primary);
+  /* The marker before a formula sign is Studio's own writing, in its export and its paste file. */
+  const keep = !ownExport(t.head) && !(file && isPasteFile(file));
+  const catLabels = sibling(dir, "categories.csv", "key", "label", keep);
+  const declaredClauses = sibling(dir, "intents.csv", "clause_" + primary, "clause_" + primary, keep);
   /* THE OTHER LANGUAGES' LABELS AND CLAUSES, where the two tables carry them: a `label_<code>`
      column beside `label`, keyed by the category key, and a `clause_<code>` column beside the
      primary clause, keyed by it, for each language the file speaks besides the primary. That is
@@ -608,10 +610,10 @@ async function importCsv(opts) {
      and intents in both; a table without such a column gives nothing, as before. */
   const others = spoken.filter(code => code !== primary);
   const otherLabels = catLabels
-    ? others.map(code => [code, sibling(dir, "categories.csv", "key", "label_" + code)]) : [];
+    ? others.map(code => [code, sibling(dir, "categories.csv", "key", "label_" + code, keep)]) : [];
   const otherClauses = declaredClauses
-    ? others.map(code => [code, sibling(dir, "intents.csv", "clause_" + primary, "clause_" + code)]) : [];
-  const formsOf = declaredClauses || fs.existsSync(path.join(dir, "intents.csv")) ? scenarioForms(dir, primary, [primary].concat(others)) : null;
+    ? others.map(code => [code, sibling(dir, "intents.csv", "clause_" + primary, "clause_" + code, keep)]) : [];
+  const formsOf = declaredClauses || fs.existsSync(path.join(dir, "intents.csv")) ? scenarioForms(dir, primary, [primary].concat(others), keep) : null;
 
   const seenIds = new Map();
   /* The engine's own rule for a taken id, and the engine's own reason: handing the second
@@ -633,7 +635,7 @@ async function importCsv(opts) {
   const shelfOrder = [];
   let blank = 0;
   /* The row's category: its own cell, or the sheet's name where its sheet has no category column. */
-  const written = (r) => cellText((shelfCol ? r[shelfCol] : "") || "") || r.__shelf || "";
+  const written = (r) => cellText((shelfCol ? r[shelfCol] : "") || "", keep) || r.__shelf || "";
   t.rows.forEach(r => {
     const k = written(r);
     if (!k) blank++;
@@ -676,7 +678,7 @@ async function importCsv(opts) {
 
   /* Requests from the clauses the rows actually name, in first-seen order. */
   const clauseOrder = [];
-  t.rows.forEach(r => splitClauses(reqCol ? r[reqCol] : "").forEach(cl => {
+  t.rows.forEach(r => splitClauses(reqCol ? r[reqCol] : "", keep).forEach(cl => {
     if (!clauseOrder.includes(cl)) clauseOrder.push(cl);
   }));
   const requestOf = {};
@@ -717,7 +719,7 @@ async function importCsv(opts) {
   const textIn = (r, h) => {
     /* The replies of a text already cut are its lines as they stand; no cell of a table was read. */
     if (o.pieces) return r[h];
-    const written = cellText(r[h] == null ? "" : r[h]), s = own ? written : excelBreaks(written);
+    const written = cellText(r[h] == null ? "" : r[h], keep), s = own ? written : excelBreaks(written);
     if (s !== written) recoded.add(r);
     if (!markup.has(h) || !(MARKUP.test(s) || ENTITY.test(s))) return s;
     cleaned.add(r);
@@ -781,11 +783,11 @@ async function importCsv(opts) {
        single field the engine splits at search time, so a separator this file imposed would be
        Studio holding an opinion about a rule that belongs to the engine; and an author who
        separated their keywords with slashes would find them silently rewritten. */
-    const bagRaw = cellText(keysCol ? (r[keysCol] || "") : "");
+    const bagRaw = cellText(keysCol ? (r[keysCol] || "") : "", keep);
     if (bagRaw) card.k = bagRaw;
-    const links = splitClauses(reqCol ? r[reqCol] : "").map(cl => requestOf[cl]).filter(Boolean);
+    const links = splitClauses(reqCol ? r[reqCol] : "", keep).map(cl => requestOf[cl]).filter(Boolean);
     if (links.length) card.requests = links;
-    const roleVal = cellText(roleCol ? (r[roleCol] || "") : "");
+    const roleVal = cellText(roleCol ? (r[roleCol] || "") : "", keep);
     /* A role column holding an engine token is the pile saying "the agent's own role goes
        here", not a name: {ROLE} is what the engine fills, so carrying it into the catalog's
        list of roles would offer the author a role literally called "{ROLE}". */
@@ -968,7 +970,7 @@ async function importCsv(opts) {
            textual: src.source === "text" || !!src.textual, loose: t.rows.map(r => r.__loose || 0),
            /* A table no heading of which names a language, and whose text was not surely read as one either. */
            unread: !o.primary && !readAs && !mapped.columns.some(c => c.lang),
-           first: Object.fromEntries(t.head.map(h => [h, cellText((t.rows.find(r => String(r[h] || "").trim()) || {})[h] || "")])),
+           first: Object.fromEntries(t.head.map(h => [h, cellText((t.rows.find(r => String(r[h] || "").trim()) || {})[h] || "", keep)])),
            /* Platform tokens the engine has nothing for, by the card that carries them. */
            unfilled: placeholders.filter(p => !p.to).map(p => ({ card: p.card, token: p.token })), twiceHeaded: t.duplicateHeaders.slice(),
            ownIds: t.rows.map(r => String(idCol ? (r[idCol] || "") : "").trim()),

@@ -17,6 +17,7 @@
   const IM_SEC = "import", TYPE_PAUSE = 250;
   const imNew = (key, from) => ({ key, from: from || "cards", doc: Cut.doc(""), src: "", texts: {}, file: "", base: "", pasteFile: "", wrote: null,
     R: null, real: null, read: null, known: null, tongue: null, running: null, turn: null, before: null, going: "", bad: "", badFile: "", ch: {}, past: {}, memo: {}, notes: [], anew: false, encodings: null,
+    was: "", back: 0,
     to: key ? "into" : "new", name: "", open: null, pin: null, show: "", err: "", reading: null, stale: false, busy: false, timer: 0,
     pending: false, named: false, top: 0, listTop: 0, get text() { return this.doc.text; } });
   const imKey = () => (S.screen === "project" && S.open ? S.open.dir : "");
@@ -79,7 +80,25 @@
     const r = await API.importRead(file, im.ch, imInto(im));
     if (im.stale) return;
     if (!r || r.error) { im.err = imWords(r); im.R = im.file ? im.R : null; return; }
+    const holds = r.text == null ? String(r.fingerprint || "").split(".")[0] : textMark(r.text);
+    if (im.was && file === im.file && holds !== im.was) { imAnew(im, r); return; }
+    im.was = "";
     if (r.text == null) imTook(im, r, w); else im.running = r;
+  }
+  /* What choices were made of: a table by the shell's mark of its bytes, a text by one of its own; "" for a paste or a file not read. */
+  const textMark = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; };
+  const imMark = (im) => (im.file ? (im.R && im.R.fingerprint ? im.R.fingerprint.split(".")[0] : im.was) : im.src ? textMark(im.from0) : "");
+  const imRemember = (im) => { im.past[im.base] = { ch: im.ch, mark: imMark(im) }; };
+  /** A file that holds something else than the choices were made of: nothing chosen of it is laid over what it holds, and it is read again. */
+  function imAnew(im, r) {
+    const chose = Object.keys(im.ch).length > 0;
+    Object.assign(im, { was: "", ch: {}, memo: {}, show: "", open: null, back: 0, listTop: 0, stale: true });
+    imRemember(im);
+    /* One kept as rows that is running text now stands in the field; a file being picked is put there by its taking. */
+    if (r.text != null && !im.going) { imText(im, im.file, r); im.file = ""; }
+    typingSoon();
+    /* Said on the page until the next choice; with none made there is nothing to say. */
+    if (chose) im.changed = true;
   }
   /** Whether the shell's last reading is not of the text as it stands: a letter, a mark or an answer since, or a writing refused. */
   const imBehind = (im) => { const w = im.file ? null : Cut.view(im.doc); return !!w && (im.read !== w || im.wrote !== w); };
@@ -146,7 +165,7 @@
   /** The text, a mark or the answer changed: the page shows it at once, and the shell reads it behind. */
   function imChanged(im) {
     const had = imHas(im);
-    Object.assign(im, { open: null, pin: S.q || "", bad: "", badFile: "", err: "", R: imCut(im), pending: true });
+    Object.assign(im, { open: null, pin: S.q || "", bad: "", badFile: "", err: "", changed: false, R: imCut(im), pending: true });
     imOverUndo(im);
     typingSoon();
     clearTimeout(im.timer);
@@ -169,11 +188,12 @@
     im.pending = false;
     /* A second file dropped while the first is read takes its place: what stood before the first is what a refusal brings back. */
     const turn = im.turn = {};
-    if (!im.going) { im.before = { file: im.file, base: im.base, R: im.R, real: im.real, ch: im.ch, open: im.open, memo: im.memo }; im.past[im.base] = im.ch; }
+    if (!im.going) { im.before = { file: im.file, base: im.base, R: im.R, real: im.real, ch: im.ch, open: im.open, memo: im.memo, was: im.was }; imRemember(im); }
     const prev = im.before;
     const base = String(file).split(/[\\/]/).pop();
-    Object.assign(im, { file, base, going: base, bad: "", badFile: "", err: "", R: null, show: "", open: null, memo: {},
-      ch: Object.assign({}, im.past[base] || {}) });
+    const past = im.past[base] || { ch: {}, mark: "" };
+    Object.assign(im, { file, base, going: base, bad: "", badFile: "", err: "", R: null, show: "", open: null, memo: {}, was: past.mark, back: 0, changed: false,
+      ch: Object.assign({}, past.ch) });
     if (S.undo && S.undo.im) S.undo = null;
     imRepaint(im);
     im.running = null;
@@ -183,7 +203,7 @@
     if (!running && (!R || (R.refused && !(tabled(base) && headed(R))))) {
       const why = R && R.refused && R.refused.said ? R.refused : null;
       /* A file of a kind that holds no rows is said plainly; the reading's own reason is about rows. */
-      Object.assign(im, prev, { going: "", bad: base, badWhy: tabled(base) ? (why ? imWords(why) : im.err) : "", err: "",
+      Object.assign(im, prev, { going: "", changed: false, bad: base, badWhy: tabled(base) ? (why ? imWords(why) : im.err) : "", err: "",
         badFile: /\.(txt|md)$/i.test(base) ? file : "" });
       /* A letter or a mark made just before the file was dropped was still waiting for its reading. */
       if (im.text.trim() && imBehind(im)) { im.R = imCut(im); imAgain(im); }
@@ -198,7 +218,7 @@
       im.going = "";
     }
     imRepaint(im);
-    if (im.anew && !im.file && im.src === file && imHere() === im && imOn()) sayOnly(T("The file has changed and was read again. Anything typed or marked here was removed."));
+    if (!im.changed && im.anew && !im.file && im.src === file && imHere() === im && imOn()) sayOnly(T("The file has changed and was read again. Anything typed or marked here was removed."));
     typingSoon();
   }
   /** The text shown changes to that of the file `src`, or to the pasted one: each keeps its marks while the import stands, and the steps
@@ -286,7 +306,8 @@
   const imBadHtml = (im) => (im.bad ? '<p class="im-bad" role="alert"><b>' + mix("{FILE} could not be read.", { FILE: esc(im.bad) }) + "</b> "
     + esc(capital(im.badWhy || "") || T("Studio reads Word, Excel, CSV, text and JSON files. The replies can be copied from it and pasted.")) + "</p>" : "")
     + (im.badFile && imModel(im) ? '<div class="im-ai-file">' + aiJobHtml("import", { card: im.badFile, lang: "" }) + "</div>" : "")
-    + (im.err ? '<p class="im-bad" role="alert">' + esc(im.err) + "</p>" : "");
+    + (im.err ? '<p class="im-bad" role="alert">' + esc(im.err) + "</p>" : "")
+    + (im.changed ? '<p class="im-bad" role="alert">' + esc(T("The file has changed and was read again. Anything typed or marked here was removed.")) + "</p>" : "");
   const imSendWord = (im) => (im.to === "new" ? T("Create the catalog") : imBare(im) ? T("Add to the draft") : T("Send to Review"));
   function imActs(im) {
     const n = im.R && !im.R.refused ? im.R.replies.length : 0;
@@ -624,6 +645,8 @@
     main.scrollTop = top;
     imFit(im);
     vlDraw(true);
+    /* The place an import was kept at is gone to once its replies are there to scroll. */
+    if (im.back && im.R) { main.scrollTop = im.back; im.back = 0; vlDraw(true); }
     /* Words given back after a restart, or a source not yet read, are read as the page first shows them. */
     if (!im.R && !im.reading && !im.going && !im.pending && (im.file || im.text.trim()) && !im.err) imAgain(im);
   }
@@ -839,31 +862,47 @@
   /* ---- WHAT IS KEPT ------------------------------------------------------------------------------------------------ */
 
   /** A text and its marks are typing: kept with the editors' while Studio runs, and given back at the next start, each text file's too, on
-   *  show or not, since the file on disk holds no mark. A table on show is kept too, by its file and its choices; a file never touched stays
-   *  where it is. */
+   *  show or not, since the file on disk holds no mark. A table on show is kept too, by its file, its choices and what the file held then; a
+   *  file never touched stays where it is. With each goes where the person stood on it. */
   function imKept() {
-    const one = (x) => ({ text: x.doc.text, cut: Cut.kept(x.doc), from: x.from, notes: x.notes });
+    const one = (x) => ({ text: x.doc.text, cut: Cut.kept(x.doc), from: x.from, notes: x.notes, encodings: x.encodings });
     return Object.keys(S.imps).map((k) => S.imps[k]).map((im) => {
       const texts = {}, on = !!im.text.trim(), text = on && !im.file;
       /* A file read as rows is kept by its path, its name and its choices. */
       const rows = !!im.file;
       Object.keys(im.texts).forEach((k) => { const x = im.texts[k]; if (!k || Cut.touched(x.doc, x.from)) texts[k] = one(x); });
       if (!on && !rows && !Object.keys(texts).length) return null;
-      return { dir: im.key, im: Object.assign(one({ doc: im.doc, from: im.from0, notes: im.notes }), { src: im.src, base: text || rows ? im.base : "",
-        file: rows ? im.file : "", ch: text || rows ? im.ch : im.past[""] || {}, past: im.past, to: im.to, name: im.name, named: im.named, texts }) };
+      return { dir: im.key, im: Object.assign(one({ doc: im.doc, from: im.from0, notes: im.notes, encodings: im.encodings }), { src: im.src,
+        base: text || rows ? im.base : "", file: rows ? im.file : "", ch: text || rows ? im.ch : (im.past[""] || {}).ch || {}, past: im.past, to: im.to,
+        name: im.name, named: im.named, texts, memo: im.memo, stand: imStand(im), changed: !!im.changed,
+        mark: rows ? imMark(im) : "" }) };
     }).filter(Boolean);
+  }
+  /** Where the person stands on an import: whether its page is the one its catalog shows, and what is open and scrolled there. */
+  function imStand(im) {
+    const tab = im.key ? S.tabs.find((t) => t.dir === im.key) : null, here = !!im.key && S.screen === "project" && !!S.open && S.open.dir === im.key;
+    const place = here ? { section: S.section } : (tab && tab.place) || null;
+    const on = im.key ? !!place && place.section === IM_SEC : S.home === IM_SEC;
+    const main = !on ? 0 : im.back || (imOn() && imHere() === im ? $("#main").scrollTop : place && place.scroll ? place.scroll.main : 0) | 0;
+    return { on, main, from: im.from, show: im.show, open: im.open, at: im.doc.at, sel: im.doc.sel, top: im.top, listTop: im.listTop };
   }
   function imGiveBack(x) {
     if (S.imps[x.dir]) return true;
-    const k = x.im, im = imNew(x.dir, "cards"), one = (y) => ({ doc: Cut.doc(y.text, y.cut), from: y.from || "", notes: y.notes || [] });
+    const k = x.im, st = k.stand || {}, im = imNew(x.dir, st.from || "cards");
+    const one = (y) => ({ doc: Cut.doc(y.text, y.cut), from: y.from || "", notes: y.notes || [], encodings: y.encodings || null });
     const now = one(k);
-    Object.assign(im, { doc: now.doc, from0: now.from, notes: now.notes, src: k.src || "", base: k.base || "", ch: k.ch || {}, past: k.past || {},
-      file: k.file || "", to: k.to || im.to, name: k.name || "", named: !!k.named });
+    Object.assign(im, { doc: now.doc, from0: now.from, notes: now.notes, encodings: now.encodings, src: k.src || "", base: k.base || "",
+      ch: k.ch || {}, past: k.past || {}, file: k.file || "", to: k.to || im.to, name: k.name || "", named: !!k.named, memo: k.memo || {}, changed: !!k.changed,
+      was: k.mark || "", show: st.show || "", open: st.open == null ? null : st.open, top: st.top | 0, listTop: st.listTop | 0, back: st.main | 0 });
+    if (st.sel) Object.assign(im.doc, { at: st.at | 0, sel: st.sel });
     Object.keys(k.texts || {}).forEach((src) => { im.texts[src] = one(k.texts[src]); });
     S.imps[x.dir] = im;
+    if (!st.on) return true;
+    if (!x.dir) S.home = IM_SEC;
+    else if (onDir(x.dir)) { S.section = IM_SEC; S.q = ""; paint(); }
     return true;
   }
-  /* A catalog renamed or removed takes its import with it; a sign-out the person confirmed leaves none. */
+  /* A catalog renamed or removed takes its import with it. */
   function imMoved(from, to) {
     const im = S.imps[from];
     if (!im) return;
@@ -872,7 +911,6 @@
     S.imps[to] = im;
   }
   const imForget = (dir) => { delete S.imps[dir]; typingSoon(); };
-  const imClear = () => { S.imps = {}; typingSoon(); };
 
   /* ---- ACTS AND KEYS ---------------------------------------------------------------------------------------------- */
 
@@ -881,7 +919,7 @@
     const im = imHere();
     if (!im) return;
     change(im.ch, im);
-    im.err = ""; im.bad = ""; im.badFile = "";
+    im.err = ""; im.bad = ""; im.badFile = ""; im.changed = false;
     imAgain(im);
     imPaint(true);
     typingSoon();
@@ -931,9 +969,9 @@
     "im-text": () => {
       const im = imHere();
       clearTimeout(im.timer);
-      im.past[im.base] = im.ch;
+      imRemember(im);
       imText(im, "", null);
-      Object.assign(im, { file: "", base: "", ch: im.past[""] || {}, memo: {}, pending: false, show: "", err: "", bad: "", badFile: "" });
+      Object.assign(im, { file: "", was: "", base: "", ch: (im.past[""] || {}).ch || {}, memo: {}, pending: false, show: "", err: "", bad: "", badFile: "", changed: false });
       typingSoon();
       paint();
       const t = $("#imText");
@@ -1033,6 +1071,6 @@
   }, { passive: true, capture: true });
   addEventListener("resize", () => { const im = imOn() ? imHere() : null; if (im) { vl.h = 0; vl.to = -1; imFit(im); vlDraw(true); } });
 
-  return { IM_ACTS, imBack, imCancel, imClear, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imLive, imMoved, imOn, imPaint,
+  return { IM_ACTS, imBack, imCancel, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imLive, imMoved, imOn, imPaint,
     imStart, imUndo, imWhy };
 };

@@ -1,6 +1,6 @@
 /* THE TEAM FILE: THE ROSTER OF DESKS THE LEAD HAS MET. Board 834, step 8 of the branches plan.
  *
- *     import { readTeam, heldTeam, heldCopy, newTeam, withSealed, withChannel, withDesk, withoutDesk, admit, admitRequest, admitAsked, newEpoch,
+ *     import { readTeam, heldTeam, heldCopy, newTeam, withSealed, withChannel, withDesk, withoutDesk, admit, admitAsked, newEpoch,
  *       withRecovery, openRecovery, recoveryOf, writeTeam, rosterName, revsFile, revFloor } from "./src/team.mjs";
  *
  * ONE PER TEAM, IN THE TEAM'S RELAY MIRROR BESIDE THE CATALOGS, SIGNED BY THE LEAD'S KEY. The shape, the name and the
@@ -383,7 +383,7 @@ function editsAgain(base, lost, team) {
   if (ringDoc(out.ring)) out.ring.keys = list((t) => t.ring && t.ring.keys, (k) => [k.catalog, k.keyId, k.public].join(" ")).filter(listed);
   const adopted = list((t) => t.adopted, (a) => String(a.catalog)).filter(listed);
   if (adopted.length) out.adopted = adopted; else delete out.adopted;
-  out.answers = list((t) => t.answers, (a) => [a.catalog, a.f, a.o, a.n].join(" ")); /* plant:aa-edit-again */
+  out.answers = list((t) => t.answers, (a) => [a.catalog, a.f, a.o, a.n, a.u === undefined ? "" : "u"].join(" ")); /* plant:aa-edit-again */
   answersListed(out);
   /* A member's name, which each computer fills in by itself, is nobody's edit: the standing one holds, and one side's alone is kept. */
   const idOf = (e) => e.desk.id, bare = (e) => Object.assign({}, e, { wrap: undefined }), find = (t, id) => (t.roster || []).find((e) => idOf(e) === id);
@@ -557,21 +557,6 @@ function admit(team, doc, folder, teamKey) {
   if (!Engine.deskRules().deskFileGenuine(doc, String(folder == null ? "" : folder)) || !/^[0-9a-f]{64}$/.test(String(b.box)))
     throw new Error("a desk is admitted by its own file, genuine in its own folder by the engine's desk rule, box"
       + " included; nothing was wrapped");
-  const out = placeDesk(team, b, "", true);
-  const e = out.roster.find(x => x && x.desk && x.desk.id === b.id);
-  e.wrap = Engine.hpkeRules().wrapTeamKey(teamKey, b.box, out.id, out.epoch, b.id);
-  return out;
-}
-
-/** The held team with a desk admitted by its own request to join this team, as src/join.mjs takes one once the lead has
- *  typed its code: genuine in its own folder by the pinned engine's joinGenuine, and revealed. Nothing is written. */
-function admitRequest(team, request, folder, teamKey) {
-  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing was wrapped");
-  const b = request && request.desk;
-  if (!Engine.joinRules().joinGenuine(request, String(folder == null ? "" : folder)) || request.team !== team.id
-    || request.reveal === undefined)
-    throw new Error("a desk is admitted here by its own request to join this team, genuine in its own folder and revealed;"
-      + " nothing was wrapped");
   const out = placeDesk(team, b, "", true);
   const e = out.roster.find(x => x && x.desk && x.desk.id === b.id);
   e.wrap = Engine.hpkeRules().wrapTeamKey(teamKey, b.box, out.id, out.epoch, b.id);
@@ -797,5 +782,5 @@ function rosterName(team, deskId) {
   return null;
 }
 
-export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withAnswers, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
+export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withAnswers, withHandover, admit, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
   writeTeam, landBeforeNextWrite, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };

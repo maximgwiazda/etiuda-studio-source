@@ -22,4 +22,12 @@ function unmarked(cards) {
   });
 }
 
-export { DESK_FILE_HEADER, RETIRED_MARKS, unmarked };
+/* A NEXT REPLY LISTED TWICE goes out once, its first entry, which is the one a desk would follow: no desk opens a file that lists it twice. */
+const twice = (c) => !!c && Array.isArray(c.next) && new Set(c.next.map((e) => (e && e.to) || e)).size < c.next.length;
+/** `cards` with each next reply once: the same list where none is listed twice, and anything that is no list as it is. */
+function nextOnce(cards) {
+  if (!Array.isArray(cards) || !cards.some(twice)) return cards;
+  return cards.map((c) => (twice(c) ? Object.assign({}, c, { next: c.next.filter((e, i) => c.next.findIndex((x) => ((x && x.to) || x) === ((e && e.to) || e)) === i) }) : c));
+}
+
+export { DESK_FILE_HEADER, RETIRED_MARKS, unmarked, nextOnce };

@@ -114,7 +114,7 @@
  *        Microsoft entry alone has a client id, started with the variable, offers that one alone
  *        and no preview; a press of the other is refused as not offered
  *   si50 in the preview a press of either provider opens no browser, starts no loopback, sends nothing and writes no file (the shell
- *        under its Electron stub, Not now included), answering that sign-in is not set up yet
+ *        under its Electron stub), answering that sign-in is not set up yet
  *   si51 visibly a preview: the line in the screen itself on the door, the rail's foot, Account and each paid act's sentence, and the
  *        press's line as the place's heading; Polish too
  *   si52 tools/signin-preview.cmd is outside electron-builder's files, and starts the installed Studio, per-user first, then
@@ -729,7 +729,6 @@ async function studio(held, o = {}) {
   const calls = [];
   const api = { signing: () => Promise.resolve({ error: null, signing: { keyId: "", problem: null } }),
     licence: () => Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))),
-    signinDoorClose: () => Promise.resolve({ error: null, closed: true }),
     licenceSeats: () => Promise.resolve({ error: null, seats: [], counts: null }),
     seatNames: () => Promise.resolve({ error: null, names: {} }),
     copy: () => Promise.resolve({ copied: true }) };
@@ -1179,7 +1178,6 @@ await leg("si21", async () => {
   // MOVED (one seat): const OVER = "The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.";
   const OVER = "More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.";
   const CODE_TITLE = "Named in an order paid by invoice, so the licence it pays for comes to this sign-in.";
-  const REFUSAL = "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.";
   const proved = [{ person: "f1".repeat(32), seen: "2026-11-11", proved: "2026-11-10", you: true }, { person: "f3".repeat(32), seen: "2026-11-09", proved: "2026-11-01", you: false }];
   const allFreed = [{ person: "f3".repeat(32), seen: null, proved: null, you: false }];
   const ownerHeld = Object.assign({}, SIGNED, { signinCode: CODE1, signinOwner: true });
@@ -1196,7 +1194,6 @@ await leg("si21", async () => {
   const none = await cover(allFreed, { held: 0, of: 3 });
   const pl = await cover(proved, { held: 4, of: 3 }, "pl");
 
-  const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const plFrees = "Zwolnienie miejsca działa od razu i o nic więcej nie pyta. Tamto Studio zostanie wylogowane przy najbliższym sprawdzeniu; jego katalogi i zespoły zostają na miejscu, a miejsce jest wolne dla innego konta.";
   // MOVED (wording): const plOver = "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.";
   // MOVED (one seat): the owner keeps a team leader seat
@@ -1208,11 +1205,10 @@ await leg("si21", async () => {
     notOnAccount: [within, over, pl].every((h) => saidOf(h, "data-seat-free-said") === null && saidOf(h, "data-seat-over") === null)
       && [FREES, OVER, plOver].every((w) => unesc(within + over + pl).indexOf(w) < 0),
     codeGone: !/data-signin-code/.test(within) && unesc(within).indexOf(CODE_TITLE) < 0,
-    refusal: mainText.indexOf("\"lead-seat-none\": \"" + REFUSAL + "\"") >= 0 && langText.indexOf("\"" + REFUSAL + "\":") >= 0,
   };
   check(Object.values(parts).every(Boolean),
     "si21 (MOVED, the designer's notes of 15 December) Account says neither what a release does nor the seats over the count, both Administration's now;"
-    + " no code row nor its title (moved for board 1017); the refusal said in the shell's words: "
+    + " no code row nor its title (moved for board 1017): "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -1354,28 +1350,16 @@ await leg("si22", async () => {
 await leg("si23", async () => {
   const fresh = await studio(HELD0);
   const door = fresh.main(), doorRail = fresh.rail();
-  const closedHost = await studio(HELD0, { host: { signinDoor: true } });
   const signed = await studio(SIGNED);
   const none = await studio(Object.assign({}, HELD0, { signIn: [] }));
-  /* The shell still keeps its signinDoor store/channel intact for callers that read it. */
-  const sh = await shellOn();
-  let first = null, said = null, after = null, store = {};
-  try {
-    first = (await sh.ask("studio:host")).signinDoor;
-    said = await sh.ask("studio:signin-door");
-    after = (await sh.ask("studio:host")).signinDoor;
-    store = JSON.parse(fs.readFileSync(sh.file("studio.json"), "utf8"));
-  } finally { sh.done(); }
   const parts = {
     shown: /data-signin-door/.test(door) && !/data-signin-foot/.test(doorRail),
     noNotNow: !/data-act="door-later"/.test(door) && !fresh.P.ACTS["door-later"],
-    alwaysStands: /data-signin-door/.test(closedHost.main()) && !/data-signin-foot/.test(closedHost.rail()),
     signedNoDoor: !/data-signin-door/.test(signed.main()) && !/data-signin-foot/.test(signed.rail()),
     noneNoDoor: !/data-signin-door/.test(none.main()) && !/data-signin-foot/.test(none.rail()),
-    shellKeeps: first === false && said && said.closed === true && after === true && store.signinDoor === "closed",
   };
   check(Object.values(parts).every(Boolean),
-    "si23 the door stands in place of Overview whenever a provider is configured and Studio does not work, with no Not now and ignoring host.signinDoor; signed in or no provider, none: "
+    "si23 the door stands in place of Overview whenever a provider is configured and Studio does not work, with no Not now; signed in or no provider, none: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -1398,8 +1382,7 @@ await leg("si24", async () => {
   await later.press("door-open");
   const doorText = plainText((await studio(HELD0)).main());
   const parts = {
-    pauseMarked: pauseAt > 0 && /waits\.said\.why = "paused";/.test(pause) && !/readServiceState|signinDoor/.test(pause),
-    nothingNewGated: (mainText.match(/signinDoor/g) || []).length === 4,
+    pauseMarked: pauseAt > 0 && /waits\.said\.why = "paused";/.test(pause) && !/readServiceState/.test(pause),
     besideThePause: /data-err>[^<]*waits for sign-in[^<]*<button class="btn sm" data-act="door-open">Sign in<\/button>/.test(beside),
     onlyThePause: !/data-act="door-open"/.test(otherErr) && !/data-act="door-open"/.test(signedSx),
     opensTheDoor: /data-signin-door/.test(later.main()) && !later.P.S.err && !later.P.S.cover,
@@ -2535,7 +2518,7 @@ await leg("si50", async () => {
     return JSON.stringify(out);
   };
   const realListen = wire.identityListen;
-  let listens = 0, host = null, before = "", after = "", door = null, stop = null, again = null;
+  let listens = 0, host = null, before = "", after = "", stop = null, again = null;
   const presses = [];
   const bareTree = treeWithIds("tree-bare-si50", "", "");
   const sh = await shellOn({ root: bareTree.tree, env: { ETIUDA_SIGNIN_PREVIEW: "1" } });
@@ -2546,7 +2529,6 @@ await leg("si50", async () => {
     await sh.ask("studio:licence");
     before = listFiles(sh.ud);
     for (const id of ["microsoft", "google"]) presses.push(await sh.ask("studio:licence-signin", id));
-    door = await sh.ask("studio:signin-door");
     stop = await sh.ask("studio:licence-signin-stop");
     again = await sh.ask("studio:licence-signin-again");
     after = listFiles(sh.ud);
@@ -2557,11 +2539,11 @@ await leg("si50", async () => {
     noBrowser: sh.opened.length === 0 && !!again && again.opened === false,
     noLoopback: listens === 0 && !!stop && stop.stopped === false,
     nothingSent: asked.length === 0 && runtimeFetches === 0,
-    nothingWritten: before !== "" && before === after && !!door && door.closed === true,
+    nothingWritten: before !== "" && before === after,
   };
   check(Object.values(parts).every(Boolean),
     "si50 in the preview a press of either provider is answered that sign-in is not set up yet, with no browser opened, no loopback started, no request"
-    + " sent and no file written in Studio's folder, Not now included: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
+    + " sent and no file written in Studio's folder: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
     + " " + JSON.stringify({ said: presses.map((p) => p && p.said), listens, asked: asked.length, opened: sh.opened.length }));
 });
 
@@ -7406,7 +7388,10 @@ await leg("si159", async () => {
     try {
       await sh.mod.makeKey();
       pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
-      seatState(sh.file("licence-service.json"), Object.assign({ by: "signin", provider: "microsoft", signinAdministers: ADM, signinPerson: "5d".repeat(16) }, state));
+      const kept = Object.assign({ by: "signin", provider: "microsoft", signinAdministers: ADM, signinPerson: "5d".repeat(16) }, state);
+      /* With no seat there is no certificate to write. */
+      if (state.signinSeatless) fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(kept));
+      else seatState(sh.file("licence-service.json"), kept);
       out = await sh.ask("studio:licence-signout");
       aside = (fs.existsSync(sh.file(".work-pending")) ? JSON.parse(fs.readFileSync(sh.file(".work-pending"), "utf8")) : {}).away === "5d".repeat(16) && fs.existsSync(sh.file("signing-key.json"));
     } finally { answer = was; sh.done(); }

@@ -124,6 +124,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import Module from "node:module";
 import { withGateOpen } from "./seated.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -236,7 +237,7 @@ async function child() {
     const shelf = (await S.addTag(made.dir, "shelf", { en: "General" })).tag.id;
     await S.addCard(made.dir, shelf, "Widuma tosork", "Sarnesk kelbun.");
     fs.mkdirSync(SHARE, { recursive: true });
-    await S.setPublishFolder(made.dir, SHARE);
+    await setFolder(made.dir, SHARE);
     /* THE PUBLISHER THROWING after the project is read and the key unlocked. */
     if (sc.mutate === "share-file") { fs.rmSync(SHARE, { recursive: true, force: true }); fs.writeFileSync(SHARE, "not a folder\n"); }
     /* writeWhole's sibling for project.json made to refuse: the publisher's last write (src/publish.mjs, the project's own

@@ -22,24 +22,27 @@ import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
 import { admitAsked } from "./team.mjs";
 import { shownName } from "./invite.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, readSound, heldRead, renamePatiently } from "./whole-write.cjs";
 import { parsePlain } from "./plain-json.mjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 
 
-/* A mirror file past the team-file cap is unread and counts as absent. Anything that will not parse does too. */
-function readJson(file) {
-  try {
-    const text = readWithin(file, TEAM_READ_MAX).toString("utf8").replace(/^\uFEFF/, "");
-    return parsePlain(text);
-  } catch { return null; }
+/* A mirror file past the team-file cap counts as absent, and so does one that is damaged or will not parse. A held one throws: it is
+   never passed over, nor written anew, as though it were not there. */
+const parsed = (bytes) => { try { return parsePlain(bytes.toString("utf8").replace(/^\uFEFF/, "")); } catch { return null; } };
+function mirrorRead(file) {
+  const bytes = readSound(file, null, false, () => readWithin(file, TEAM_READ_MAX));
+  return bytes ? parsed(bytes) : null;
 }
+const requestPath = (folder, id) => path.join(path.resolve(String(folder || ".")), "desks", id, "join.json");
+/* A request as a list reads it, asked once: one that does not read is passed over until the next look. */
 function requestOf(folder, id) {
-  return readJson(path.join(path.resolve(String(folder || ".")), "desks", id, "join.json"));
+  try { return parsed(readWithin(requestPath(folder, id), TEAM_READ_MAX)); } catch { return null; }
 }
 function joinsPath(folder) {
   return path.join(path.resolve(String(folder || ".")), Engine.joinRules().JOINS_NAME);
 }
+const joinsRead = (folder) => mirrorRead(joinsPath(folder));
 const SPKI_ED25519 = Buffer.from("302a300506032b6570032100", "hex");
 /* The file of openings as read, where the lead of `team` signed it; null for any other file, unsigned or signed by anyone else. */
 function joinsHeld(joins, team) {
@@ -61,9 +64,8 @@ function writeJoins(folder, team, open, signer) {
   if (!joinsHeld(doc, team)) throw new Error("the key opened is not the team leader of team " + team.id + "; the file of openings was not written");
   writeWhole(joinsPath(folder), JSON.stringify(doc, null, 1) + "\n");
 }
-/* Writes this desk's entry in the file of openings, every other desk's for the same team kept where the lead signed the file. */
-function putOpening(folder, team, entry, signer) {
-  const held = joinsHeld(readJson(joinsPath(folder)), team);
+/* Writes this desk's entry in the file of openings, every other desk's for the same team kept from `held`, what joinsHeld answered. */
+function putOpening(folder, team, entry, signer, held) {
   writeJoins(folder, team, (held ? held.open.filter(e => e && e.desk !== entry.desk) : []).concat([entry]), signer);
 }
 /* Whether the file of openings, as joinsHeld answered it, marks this very request (desk and commitment) as a removed member's old one. */
@@ -83,7 +85,7 @@ function asking(root, team) {
   const J = Engine.joinRules();
   let ids = [];
   try { ids = fs.readdirSync(path.join(root, "desks")).filter(n => /^k-[0-9a-f]{16}$/.test(n)).sort(); } catch { return []; }
-  const out = [], held = team ? joinsHeld(readJson(joinsPath(root)), team) : null;
+  const out = [], held = team ? joinsHeld(joinsRead(root), team) : null;
   for (const id of ids) {
     const doc = requestOf(root, id);
     if (!doc || !team || doc.team !== team.id || !J.joinGenuine(doc, id) || wrappedNow(team, id)) continue;
@@ -114,7 +116,10 @@ const kindOf = (doc) => (typeof doc.desk.kind === "string" && doc.desk.kind ? do
  *  here, and the old request of a member since removed, are left out. Each row also says what the desk says it is (`kind`). */
 function listJoins(folder, team) {
   const root = path.resolve(String(folder || "."));
-  const out = asking(root, team).map(({ id, doc }) => {
+  /* While the file of openings is held nobody knows which requests it marks, so none is listed, and the listing stands. */
+  let waiting = [];
+  try { waiting = asking(root, team); } catch (e) { if (!heldRead(e)) throw e; }
+  const out = waiting.map(({ id, doc }) => {
     /* THE NAME THE LEAD READS BEFORE LETTING A DESK IN (the read's R4) is the request's own text, so it is shown without the
        characters that turn or hide text, by the rule the desk's reader holds a lead's name to (src/invite.mjs shownName). */
     return { id: id, name: typeof doc.desk.name === "string" ? shownName(doc.desk.name) : "", key: doc.desk.key, asked: String(doc.date || ""),
@@ -199,22 +204,28 @@ function admitWaiting(folder, team, teamKey, now, asked, canAdmit, known, askedD
 /** Marks the request to join that desk `id` still has in the mirror, if it has one for this team, as the old request of a
  *  member since removed, keeping whatever its entry in the file of openings held where the lead signed it, the file signed by
  *  `signer`, and forgets any opening held for it.
- *  Answers {at, prev}, the file of openings and its text before (null where there was none), for a caller that must put it
- *  back, or null where nothing was written. */
+ *  Answers {at, prev, aside}, what unmarkRequest puts back: the file of openings, its text before (null where there was none) and
+ *  where a damaged one was moved; or null where nothing was written. */
 function closeRequest(folder, team, id, signer) {
-  const J = Engine.joinRules(), doc = requestOf(folder, String(id));
+  const J = Engine.joinRules(), doc = mirrorRead(requestPath(folder, String(id)));
   if (!doc || !team || doc.team !== team.id || !J.joinGenuine(doc, String(id))) return null;
   const at = joinsPath(folder);
-  let prev = null;
-  try { prev = readWithin(at, TEAM_READ_MAX).toString("utf8"); }
-  catch (e) {
-    if (e && e.code === "EFBIG") return null;
-    if (!e || e.code !== "ENOENT") throw e;
-  }
-  const held = joinsHeld(readJson(at), team);
+  let aside = "", over = false;
+  /* Read once, so what is put back is what was written over. */
+  const bytes = readSound(at, null, (to) => { aside = to; }, () => {
+    try { return readWithin(at, TEAM_READ_MAX); } catch (e) { if (e && e.code === "EFBIG") { over = true; return null; } throw e; }
+  });
+  if (over) return null;
+  const held = joinsHeld(bytes ? parsed(bytes) : null, team);
   const same = held ? held.open.find(e => !!e && e.desk === doc.desk.id && e.commit === doc.commit) : null;
-  putOpening(folder, team, Object.assign({}, same || { desk: doc.desk.id, commit: doc.commit }, { removed: true }), signer);
-  return { at, prev };
+  putOpening(folder, team, Object.assign({}, same || { desk: doc.desk.id, commit: doc.commit }, { removed: true }), signer, held);
+  return { at, prev: bytes ? bytes.toString("utf8") : null, aside };
+}
+/* Puts back what closeRequest wrote over. Only where there was no file is the one it wrote removed. */
+function unmarkRequest(mark) {
+  if (mark.prev !== null) { writeWhole(mark.at, mark.prev); return; }
+  fs.rmSync(mark.at, { force: true });
+  if (mark.aside) renamePatiently(mark.aside, mark.at);
 }
 
 /** The seat document a request to join carries inside it ({format: 2, desk, certificate}, as seat.json holds it), where the request
@@ -226,4 +237,4 @@ function seatAsked(folder, id) {
   return doc.seat;
 }
 
-export { listJoins, admitWaiting, closeRequest, seatAsked, AUTO_ADMIT_KINDS };
+export { listJoins, admitWaiting, closeRequest, unmarkRequest, seatAsked, AUTO_ADMIT_KINDS };

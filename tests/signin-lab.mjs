@@ -124,7 +124,7 @@ async function probe(spec) {
     shipped: JSON.stringify(C.SIGN_IN_PROVIDERS), now: JSON.stringify(C.PROVIDERS_NOW), same: C.PROVIDERS_NOW === C.SIGN_IN_PROVIDERS,
     offered: C.signInProviders().map((p) => p.id), hosts: JSON.stringify(wire.IDENTITY_HOSTS),
     pages: PAGES.map((u) => wire.identityAuthorize(u) !== ""), tokenAsk, requests: seen.slice(), licence: seen.slice(-2).map((x) => x.url),
-    trusted: L.trustedKeyNow(), context: JSON.stringify(L.contextFor({}, process.env, false, null, null)), roots: roots === undefined ? "(undefined)" : roots,
+    trusted: L.trustedKeyNow(), context: JSON.stringify(L.contextFor({}, process.env, false, null)), roots: roots === undefined ? "(undefined)" : roots,
   };
   /* sl3: the flow's own builders, for the provider the door offers by the lab's id (none installed). */
   const lab = C.providerOf("lab");
@@ -235,7 +235,7 @@ if (leg("sl2")) {
     "sl2 the licence door and the version note go to the lab's service: " + JSON.stringify(g.licence));
   check(g.trusted === ROOT_HEX && JSON.stringify(g.roots) === JSON.stringify([ROOT_HEX]),
     "sl2 a licence, a revoked keys' list, a note and a certificate are judged under the lab's root, and the shell's grants too: " + JSON.stringify([g.trusted, g.roots]));
-  check(g.context === JSON.stringify({ packaged: false, trustedKey: EMBEDDED, released: null }),
+  check(g.context === JSON.stringify({ packaged: false, trustedKey: EMBEDDED }),
     "sl2 contextFor with no lab handed in is as before: " + g.context);
   check(g.reads === 1 && /ETIUDA_SIGNIN_LAB taken/.test(labRun.err), "sl2 the file is read once in the thread though the door, the client, the licence and the shell take it, and the run says it is a lab's: reads=" + g.reads);
   check(g.hosts === (treeBare.got || {}).hosts, "sl2 IDENTITY_HOSTS is unchanged: " + g.hosts);

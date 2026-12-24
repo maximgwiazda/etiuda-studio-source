@@ -58,7 +58,7 @@
  *        the next below its card
  *
  * WHAT IT CANNOT SEE: the real window, how the page looks to the eye, and the real service's answers to the press
- * (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
+ * (tests/licence-service.mjs). ad43 stands in
  * for the client's directory ways; their own reading of the provider and the service is tests/managed-access.mjs ma9's and sign-in's si165.
  */
 import "./reg-stand-on.mjs";
@@ -387,7 +387,7 @@ const DIRP = await (async () => {
   const seats = Object.assign({ seats: list.seats, counts: list.counts, orgDesks: list.orgDesks },
     list.as ? { as: list.as, coadmins: list.coadmins, lapsed: list.lapsed, transfer: list.transfer || null } : {});
   const card = await C.licenceAdmin(via(R.card), open, "microsoft", "id-token", 1_800_000_000_000);
-  return { seats, teams: R.teamList.body.teams, card: card.card };
+  return { seats, teams: R.orgTeams.body.teams, card: card.card };
 })();
 Object.assign(LEGS, {
   async ad44() {
@@ -1723,7 +1723,7 @@ async function directoryShell() {
   globalThis.__adOrg = { ask: async (route, bytes) => {
     const b = JSON.parse(Buffer.from(bytes).toString("utf8")), body = (o) => ({ status: 200, bytes: Buffer.from(JSON.stringify(o)) });
     if (route === "org/teams") { D.orgRead.push("org:" + b.licence);
-      return body({ ok: true, as: "directory", counts: held, teams: DIRP.teams.map((t) => ({ team: t.team, name: t.label || null, lead: t.lead || null, size: t.size || 0 })) }); }
+      return body({ ok: true, as: "directory", counts: held, teams: DIRP.teams.map((t) => ({ team: t.team, name: t.name || null, lead: t.lead || null, size: t.size || 0 })) }); }
     if (route === "org/people") { D.orgRead.push("people:" + b.licence);
       return body({ ok: true, people: DIRP.seats.seats.map((x) => ({ person: x.person, name: x.name || null, address: x.address || null, seat: "held", proved: null, teams: [] })) }); }
     const persons = Array.isArray(b.persons) ? b.persons : Array.isArray(b.each) ? b.each.map((x) => x && x.person) : [];

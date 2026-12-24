@@ -20,6 +20,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -66,7 +67,7 @@ try {
   if (only("pnp2")) {
     const dir = await made("Own Place"), own = path.join(LAB, "own-place"), other = path.join(LAB, "other-share");
     fs.mkdirSync(own, { recursive: true }); fs.mkdirSync(other, { recursive: true });
-    S.setPublishFolder(dir, own);
+    setFolder(dir, own);
     let out = null, said = "";
     try { out = await S.publishProject(dir, { folder: other, notes: "one", now }); } catch (e) { said = String(e && e.message || e); }
     check(!!out && out.refused === null && path.resolve(out.folder) === path.resolve(own) && ecIn(own).length === 1 && ecIn(other).length === 0,

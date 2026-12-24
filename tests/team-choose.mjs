@@ -51,7 +51,7 @@ import * as Pub from "../src/publish.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
 import { seatEnv, seatState } from "./seated.mjs";
-import { publishAt } from "./plain-publish.mjs";
+import { publishAt, setFolder } from "./plain-publish.mjs";
 import { cacheMark, dropSince } from "./cache-drop.mjs";
 import { ON_RELAY, relayTeamAt } from "./relay-team.mjs";
 
@@ -122,8 +122,8 @@ async function placeWorld(tag, o) {
     return dir;
   };
   const A = await make("Alpha", "Alpha card"), B = await make("Beta", "Beta card");
-  await Studio.setPublishFolder(A, share);
-  await Studio.setPublishFolder(B, own);
+  await setFolder(A, share);
+  await setFolder(B, own);
   const tf = Store.teamsFile(ud);
   const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32);
   Store.keepTeamKey(tf, TEST_VAULT, teamId, 1, teamKey);

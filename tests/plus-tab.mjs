@@ -42,6 +42,7 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { relayTeamAt } from "./relay-team.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -383,14 +384,14 @@ async function main(argv) {
     "pt10g CONTROL: one whose draft differs by a single byte from the one \"+\" wrote stays: " + path.basename(swapped));
   /* Each differs from what "+" wrote in project.json alone, which only discardUntouched's project.json comparison sees. */
   const foldered = await older(), folderAt = path.join(SCRATCH, "share-folder");
-  S.setPublishFolder(foldered, folderAt);
+  setFolder(foldered, folderAt);
   await close(foldered);
   const sealedOnly = await older(), sealAt = path.join(SCRATCH, "share-sealed");
   const { makeKeyFile } = await import("../src/sign.mjs");
   const keyAt = path.join(SCRATCH, "lead-key.json"), PASS = "a passphrase for the lead's key in this gate";
   fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1));
   fs.mkdirSync(sealAt, { recursive: true });
-  S.setPublishFolder(sealedOnly, sealAt);
+  setFolder(sealedOnly, sealAt);
   await relayTeamAt(sealedOnly, { key: keyAt, passphrase: PASS, teamId: "t-0123456789abcdef" });
   const sealedJson = read(sealedOnly, "project.json") || {};
   await close(sealedOnly);

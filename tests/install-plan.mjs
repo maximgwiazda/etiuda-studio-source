@@ -420,18 +420,17 @@ export function readStudioRecognition(nsh, cut) {
   const block = (t, open, close) => { const m = new RegExp("^[ \\t]*" + open + "[^\\n]*\\n([\\s\\S]*?)^[ \\t]*" + close, "m").exec(t); return m ? m[1] : ""; };
   const customInit = block(own, "!macro\\s+customInit\\b", "!macroend");
   const welcome = block(own, "!macro\\s+customWelcomePage\\b", "!macroend");
-  const guiInit = block(own, "Function\\s+TurnGuiInit\\b", "FunctionEnd");
   const fn = (t, name) => block(t, "Function\\s+" + name.replace(/\./g, "\\.") + "\\b", "FunctionEnd");
   const recognise = fn(own, "RecogniseExistingInstallation");
   const outerOnly = /\$\{IfNot\}\s+\$\{Silent\}\s*\n\s*\$\{IfNot\}\s+\$\{UAC_IsInnerInstance\}\s*\n\s*Call\s+RecogniseExistingInstallation\s*\n\s*\$\{EndIf\}/.test(customInit);
-  const beforeFiles = customInit.indexOf("Call RecogniseExistingInstallation") > -1
-    && customInit.indexOf("Call RecogniseExistingInstallation") < customInit.indexOf("InitPluginsDir");
+  const asked = customInit.indexOf("Call RecogniseExistingInstallation");
+  const beforeFiles = asked > -1 && !/^\s*(File|SetOutPath)\b/m.test(customInit.slice(0, asked));
   const inserted = /!insertmacro\s+studioRecognition\b/.test(welcome) && /!macro\s+studioRecognition\b/.test(own);
   const cancelQuits = /MessageBox\s+MB_OKCANCEL[^\n]*\/SD\s+IDOK\s+IDOK\s+Proceed\s+IDCANCEL\s+Cancel\s*\n\s*Cancel:\s*\n\s*Quit\s*\n\s*Proceed:/.test(recognise);
   const outcomes = ["RecogniseOlderText", "RecogniseSameText", "RecogniseNewerText", "RecogniseUnreadableText"]
     .every(k => new RegExp("\\$\\(" + k + "\\)").test(recognise));
-  const toFront = /\$\{If\}\s+\$\{UAC_IsInnerInstance\}\s*\n\s*BringToFront\s*\n\s*\$\{EndIf\}\s*\n\s*Call\s+skipLicenseIfInner/.test(guiInit)
-    || /BringToFront/.test(fn(pinned, "skipLicenseIfInner"));
+  const toFront = /^[ \t]*!define\s+MUI_CUSTOMFUNCTION_GUIINIT\s+skipLicenseIfInner\s*$/m.test(own)
+    && /BringToFront/.test(fn(pinned, "skipLicenseIfInner"));
   /* how many times each piece reaches makensis: Studio's copy, plus the pinned one unless it stands under the define
      Studio sets */
   const guard = /^[ \t]*!define\s+INSTALL_CHECKS_OWN_COPY\b/m.test(own);

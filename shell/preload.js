@@ -140,11 +140,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   onProxyAsk: (fn) => ipcRenderer.on("studio:proxy-ask", (_e, q) => fn(q)),
   proxyAsks: () => ipcRenderer.invoke("studio:proxy-asks"),
   proxyAnswer: (id, username, password) => ipcRenderer.invoke("studio:proxy-answer", id, username, password),
-  /* Settings, Account (board 980): sign out on this computer and the door's Not now. */
+  /* Settings, Account (board 980): sign out on this computer. */
   licenceSignOut: () => ipcRenderer.invoke("studio:licence-signout"),
   /* Another account signed in while editors hold changes: "go" once they are let go, "now" without waiting for a save, "stay" where its question is cancelled. */
   accountSwitch: (act) => ipcRenderer.invoke("studio:account-switch", act),
-  signinDoorClose: () => ipcRenderer.invoke("studio:signin-door"),
   /* The owner's lead seats (decision 15), each by the person's pseudonym, never a code (board 1017). */
   licenceSeats: () => ipcRenderer.invoke("studio:licence-seats"),
   licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),

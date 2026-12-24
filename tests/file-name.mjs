@@ -32,6 +32,7 @@ import { RING_FILE } from "../src/ring.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import OffWindows from "./off-windows.cjs";
 import { writeWhole, renamePatiently, tempName, TRIES, PAUSE_MS, BUSY } from "../src/whole-write.cjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -218,7 +219,7 @@ async function main(argv) {
       "fn-2a a new project stores the typed text, trimmed and otherwise verbatim, in project.json and"
       + " answers it as its name: " + JSON.stringify(readJson(at).displayName));
     fs.writeFileSync(path.join(dir2, DRAFT_FILE), Pub.json(catalogOf(F, id2, "nonce")), "utf8");
-    S.setPublishFolder(dir2, share2);
+    setFolder(dir2, share2);
 
     const plan = await got(() => S.publishPlan(dir2, {}));
     fileName2 = "qorvath-blemish-7431-unique.ec";
@@ -326,7 +327,7 @@ async function main(argv) {
     const suggest = plant(root, "Suggest Me", "suggest-catalog");
     const sShare = path.join(SCRATCH, "s4-suggest");
     otherCatalog(path.join(sShare, "suggest-me.ec"), "another-catalog");
-    S.setPublishFolder(suggest, sShare);
+    setFolder(suggest, sShare);
     const plan = await got(() => S.publishPlan(suggest, {}));
     const pub = await got(() => S.publishProject(suggest, { now: CLOCK }));
     check(plan.v && plan.v.fileName === "suggest-me-2.ec" && pub.v
@@ -340,7 +341,7 @@ async function main(argv) {
     const acme = plant(root, "Acme Support", "acme-catalog", { displayName: "Acme Support" });
     const aShare = path.join(SCRATCH, "s4-acme");
     otherCatalog(path.join(aShare, "desk-copy.ec"), "acme-catalog");
-    S.setPublishFolder(acme, aShare);
+    setFolder(acme, aShare);
     const aPlan = await got(() => S.publishPlan(acme, {}));
     const aPub = await got(() => S.publishProject(acme, { now: CLOCK }));
     check(aPlan.v && aPlan.v.fileName === "desk-copy.ec" && aPlan.v.fileFixed === false && aPub.v
@@ -447,7 +448,7 @@ async function main(argv) {
     fs.mkdirSync(path.join(share, "desks", "k-0123456789abcdef"), { recursive: true });
     fs.writeFileSync(path.join(share, "desks", "k-0123456789abcdef", "stats.estat"), "planted answer", "utf8");
     fs.writeFileSync(path.join(share, "stats-span.json"), "planted span", "utf8");
-    S.setPublishFolder(dir, share);
+    setFolder(dir, share);
 
     const beforeShare = tree(share), beforeDir = tree(dir);
     const projectBefore = readJson(path.join(dir, PROJECT_FILE));
@@ -515,7 +516,7 @@ async function main(argv) {
       const dir = plant(root, "Change " + n, "change-" + n + "-catalog");
       const share = path.join(SCRATCH, "s9-share-" + n);
       await Pub.publishFull({ project: dir, folder: share, now: CLOCK, fileName: "orig name" });
-      S.setPublishFolder(dir, share);
+      setFolder(dir, share);
       return { dir, share };
     };
     const snap = ({ dir, share }) => ({ share: tree(share), dir: tree(dir) });
@@ -538,7 +539,7 @@ async function main(argv) {
 
     const away = await ready();
     const drive = freeDrive();
-    S.setPublishFolder(away.dir, drive + "\\share\\catalogs");
+    setFolder(away.dir, drive + "\\share\\catalogs");
     const bytes = tree(away.dir);
     r = await got(() => S.changeFileName(away.dir, "Elsewhere"));
     const said = r.e ? diskRefusal(r.e) : null;
@@ -694,7 +695,7 @@ async function main(argv) {
        name is not the typed text, and every answer is the typed text. */
     const TYPED = "Qorvath / Blemish: 7431?";
     const made = await S.newProject(root, TYPED);
-    S.setPublishFolder(made.dir, path.join(SCRATCH, "s10-share"));
+    setFolder(made.dir, path.join(SCRATCH, "s10-share"));
     const list1 = S.listProjects(root).projects.find(p => p.dir === made.dir);
     const open1 = await S.openProject(made.dir), plan1 = await S.publishPlan(made.dir, {});
     const pub1 = await got(() => S.publishProject(made.dir, { override: "an empty sample", now: CLOCK }));
@@ -749,7 +750,7 @@ async function main(argv) {
     check(landed.v && !("fileNameFrom" in readJson(path.join(dir, PROJECT_FILE))),
       "fn-11a a catalog brought in from a file records no file name to publish under: "
       + JSON.stringify(landed.v ? readJson(path.join(dir, PROJECT_FILE)).fileNameFrom : String(landed.e)));
-    S.setPublishFolder(dir, share);
+    setFolder(dir, share);
     const plan = await got(() => S.publishPlan(dir, {}));
     const pub = await got(() => S.publishProject(dir, { now: CLOCK }));
     check(plan.v && plan.v.fileName === "brought-in.ec" && plan.v.fileFixed === false && pub.v
@@ -799,7 +800,7 @@ async function main(argv) {
     const a = plant(path.join(SCRATCH, "s12-a"), "Same Words, EN plus PL", "cli-catalog");
     const b = plant(path.join(SCRATCH, "s12-b"), "Same Words, EN plus PL", "screen-catalog");
     const shareA = path.join(SCRATCH, "s12-share-a"), shareB = path.join(SCRATCH, "s12-share-b");
-    S.setPublishFolder(a, shareA); S.setPublishFolder(b, shareB);
+    setFolder(a, shareA); setFolder(b, shareB);
     const planned = await got(() => S.publishPlan(a, {}));
     const cli = spawnSync(process.execPath, ["tools/publish.mjs", a, "--folder", shareA, "--now", CLOCK],
       { cwd: ROOT, encoding: "utf8" });
@@ -820,7 +821,7 @@ async function main(argv) {
       const d = plant(path.join(SCRATCH, id + "-d"), "Noted twin", "noted-twin");
       fs.copyFileSync(path.join(c, DRAFT_FILE), path.join(d, DRAFT_FILE));
       const shareC = path.join(SCRATCH, id + "-share-c"), shareD = path.join(SCRATCH, id + "-share-d");
-      S.setPublishFolder(d, shareD);
+      setFolder(d, shareD);
       const cliN = spawnSync(process.execPath, ["tools/publish.mjs", c, "--folder", shareC, "--now", CLOCK].concat(said),
         { cwd: ROOT, encoding: "utf8" });
       const scr = await got(() => S.publishProject(d, { now: CLOCK, leadNotes }));

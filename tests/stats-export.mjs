@@ -50,6 +50,7 @@ import { asSent } from "./stats-answer.mjs";
 import { denyBinds, WRITE } from "./deny-binds.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const require = createRequire(import.meta.url);
 const sax = require("sax");
@@ -555,7 +556,7 @@ async function legPage() {
   const first = (await Studio.addCard(made.dir, shelf, TITLE, "Opis pierwszej karty.")).card.id;
   const second = (await Studio.addCard(made.dir, shelf, "Druga karta", "Opis drugiej karty.")).card.id;
   const third = (await Studio.addCard(made.dir, shelf, "Trzecia karta", "Opis trzeciej karty.")).card.id;
-  await Studio.setPublishFolder(made.dir, share);
+  await setFolder(made.dir, share);
   const keyAt = path.join(base, "lead-key.json");
   fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: pass }), null, 1) + "\n");
   const pkcs8 = Buffer.from("302e020100300506032b657004220420", "hex");
@@ -849,7 +850,7 @@ async function legPeriodTotalsAndRetired() {
   fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: first }, { id: second }, { id: retired }, { id: withdrawn }] }), "utf8");
   await Studio.retireCard(made.dir, retired);
   await Studio.retireCard(made.dir, withdrawn);
-  await Studio.setPublishFolder(made.dir, share);
+  await setFolder(made.dir, share);
 
   const keyAt = path.join(base, "lead-key.json");
   fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: pass }), null, 1) + "\n");
@@ -976,7 +977,7 @@ async function legPeriodTotalMatchesScreen() {
     const made = await Studio.newProject(projects, "Inventory", [{ code: "en", name: "English" }]);
     const shelf = (await Studio.addTag(made.dir, "shelf", { en: "Warehouse" })).tag.id;
     const first = (await Studio.addCard(made.dir, shelf, "First cargo guide", "First cargo description.")).card.id;
-    await Studio.setPublishFolder(made.dir, share);
+    await setFolder(made.dir, share);
     const keyAt = path.join(base, "lead-key.json");
     fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: pass }), null, 1) + "\n");
     const lead = JSON.parse(fs.readFileSync(keyAt, "utf8"));

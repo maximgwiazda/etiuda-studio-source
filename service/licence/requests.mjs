@@ -132,8 +132,6 @@ const DOMAINS = Object.freeze({
   moveTaken: "etiuda-licence-move-taken",
   /* A former or new team leader's Studio asking how one order of theirs stands once it can no longer read its list. */
   moveState: "etiuda-licence-move-state",
-  /* The licence's owner reading its teams, each with its team leader and members (the Administration tab). */
-  teamList: "etiuda-licence-team-list",
   /* A team leader ending a team of their own; reading the teams recorded under them; and taking one of them up on the computer that asks. */
   teamEnd: "etiuda-licence-team-end",
   teamMine: "etiuda-licence-team-mine",
@@ -485,8 +483,6 @@ const keysEndBytes = ({ key, lead, t, provider, tokenHash, seed, desks }) => lin
 /** The owner of a licence asking for its lead seats by their codes (stage H): the lead, t. Signed by the lead. */
 /* `page` only where the list is asked a page at a time (core.mjs seatPage): "" for the first, then the cursor the last page gave. */
 const seatListBytes = ({ lead, t, page, licence }) => lines(DOMAINS.seatList, (page === undefined ? [lead, t] : [lead, page, t]).concat(licenceLine(licence)));
-/** The owner of an ordinary licence asking for its teams, each with its team leader and members (team/list): the lead, t. Signed by the lead. */
-const teamListBytes = ({ lead, t, licence }) => lines(DOMAINS.teamList, ([lead, t]).concat(licenceLine(licence)));
 /** An owner or co-administrator adding a co-administrator (coadmin/add): the person's pseudonym on the licence (64 hex, as seat/list gives
  *  it), or under a line of its own an address as typed; the lead, t. Removing one (coadmin/remove): the pseudonym, or under a line of
  *  its own the handle seat/list gave a pending one; the lead, t. Each signed by the asker's key. */
@@ -603,6 +599,6 @@ const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes, personPictureBytes, personPicturesBytes, pictureShape, pictureNormalise, PICTURE_SIDE, PICTURE_BYTES,
   grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, teamLeaveBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, statsPeopleBytes, inviteDomainsBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, inviteDeclineBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
-  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, catalogOffersBytes, catalogOfferBytes, catalogOfferAlsoBytes, catalogAnswerBytes, catalogStopBytes, catalogStopAllBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
+  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, catalogOffersBytes, catalogOfferBytes, catalogOfferAlsoBytes, catalogAnswerBytes, catalogStopBytes, catalogStopAllBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
   coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes, ownerRequestBytes, orgTeamsBytes, orgPeopleBytes, seatFreeManyBytes, personRemoveManyBytes,
   licenceLine, sha256Hex, hashLine, toHex };

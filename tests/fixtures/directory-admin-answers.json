@@ -83,27 +83,38 @@
     "more": false
    }
   },
-  "teamList": {
+  "orgTeams": {
    "status": 200,
    "body": {
     "ok": true,
+    "as": "directory",
+    "you": "a54e52c6e9c43d1e5a80a3c093fc815e492cb955fa3bc91a819bfa7c2d08d741",
+    "owner": "0203f9ad8f48efdfc98c6bc62c342380380c2056547398f5fd1fafecd07d3b28",
+    "counts": {
+     "held": 3,
+     "of": 6
+    },
+    "window": 7,
+    "leaders": [
+     "75d00ced8ee748d404444523df940825c3257145c9040c3b88374890baa6c2f8",
+     "a54e52c6e9c43d1e5a80a3c093fc815e492cb955fa3bc91a819bfa7c2d08d741"
+    ],
+    "orgDesks": false,
+    "coadmins": [],
+    "lapsed": [],
+    "transfer": null,
+    "notes": [],
+    "noOwner": false,
+    "statsPeople": true,
     "teams": [
      {
       "team": "t-89044554644ca1eb",
-      "label": null,
-      "lead": null,
-      "size": 1,
-      "members": [
-       {
-        "person": "3764d2b60982e75783df75cbf8ff62e409cf9133f7aae593c7bf6ef741b2a577",
-        "name": "Colleague agent",
-        "address": "agent.da1@contoso.example"
-       }
-      ],
-      "since": 1793610000000
+      "name": null,
+      "lead": "75d00ced8ee748d404444523df940825c3257145c9040c3b88374890baa6c2f8",
+      "since": 1793610000000,
+      "size": 1
      }
-    ],
-    "more": false
+    ]
    }
   },
   "card": {

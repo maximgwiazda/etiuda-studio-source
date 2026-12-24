@@ -185,27 +185,57 @@
     "more": false
    }
   },
-  "teamList": {
+  "orgTeams": {
    "status": 200,
    "body": {
     "ok": true,
+    "as": "owner",
+    "you": "8126205caa9a5148d929beba5024f11a83967b38ae140e8f2da710c3653dfdcd",
+    "owner": "8126205caa9a5148d929beba5024f11a83967b38ae140e8f2da710c3653dfdcd",
+    "counts": {
+     "held": 5,
+     "of": 15
+    },
+    "window": 30,
+    "leaders": [
+     "1e20f3396bfe73415aab85f7685cc6e62c9c35ade7833a525252aad124b4505a",
+     "8126205caa9a5148d929beba5024f11a83967b38ae140e8f2da710c3653dfdcd"
+    ],
+    "orgDesks": false,
+    "coadmins": [
+     {
+      "coadmin": "eaa4c5e5dd6dd42505fc659ea7df2537",
+      "added": "2026-11-02",
+      "lapses": "2026-12-02"
+     },
+     {
+      "person": "4ab975f1bbf72fbe52cd694044fd49d510122db4d63b1403318e4c1bc0fb0cbe",
+      "name": "Colleague ca14-ola",
+      "address": "ca14-ola@contoso.example",
+      "since": "2026-11-02"
+     }
+    ],
+    "lapsed": [],
+    "transfer": {
+     "to": "4ab975f1bbf72fbe52cd694044fd49d510122db4d63b1403318e4c1bc0fb0cbe",
+     "name": "Colleague ca14-ola",
+     "address": "ca14-ola@contoso.example",
+     "asked": "2026-11-02",
+     "lapses": "2026-12-02"
+    },
+    "notes": [],
+    "noOwner": false,
+    "statsPeople": true,
+    "inviteDomains": [],
     "teams": [
      {
       "team": "t-07e00d337aafe64f",
-      "label": "Support north",
+      "name": "Support north",
       "lead": "1e20f3396bfe73415aab85f7685cc6e62c9c35ade7833a525252aad124b4505a",
-      "size": 1,
-      "members": [
-       {
-        "person": "57cc95ace691251f3ef8cb2d3cde89232bd1f6ae54094dea78e6bbd50e748751",
-        "name": "Colleague ca14-ida",
-        "address": "ca14-ida@contoso.example"
-       }
-      ],
-      "since": 1793610000000
+      "since": 1793610000000,
+      "size": 1
      }
-    ],
-    "more": false
+    ]
    }
   },
   "personRemoveCoadmin": {

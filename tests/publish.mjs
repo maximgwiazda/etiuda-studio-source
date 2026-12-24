@@ -46,7 +46,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { engineRepo, gitText, blob } from "../tools/engine-fetch.mjs";
 import { writeSpan } from "../src/stats.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
+import { publishAt, setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-legs");
@@ -188,7 +188,7 @@ async function legR2(cleanCsv, PASS) {
   fs.writeFileSync(first.ec, newer(5));
   /* The cover promises the rev the publish will stamp, so it counts past the folder's newer edition as the publisher does. The
      cover reads the catalog's own folder, as every publish from the screen does, so the share is recorded as that folder. */
-  Studio.setPublishFolder(pR.dir, share);
+  setFolder(pR.dir, share);
   const planR2 = await Studio.publishPlan(pR.dir);
   check(planR2.next === 6,
     "r2x the publish window promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
@@ -435,7 +435,7 @@ async function legLate(cleanCsv, F) {
 
   const bound = await project("late-bound", cleanCsv, "late-bound", null, (c) => { c.cards[2].title.en = ""; });
   const boundOut = path.join(bound.dir, "out");
-  Studio.setPublishFolder(bound.dir, boundOut);
+  setFolder(bound.dir, boundOut);
   const plan = await Studio.publishPlan(bound.dir);
   const shown = plan.lint ? plan.lint.errors : null;
   rehash(path.join(bound.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
@@ -450,7 +450,7 @@ async function legLate(cleanCsv, F) {
   /* pl1b the page: Publish answered "changed" leaves the window over a fresh plan, the draft's as it is now, with the line. */
   const seen = await project("late-cover", cleanCsv, "late-cover", null, (c) => { c.cards[2].title.en = ""; });
   const seenOut = path.join(seen.dir, "out");
-  Studio.setPublishFolder(seen.dir, seenOut);
+  setFolder(seen.dir, seenOut);
   const pg = loadPage({ api: {
     publishPlan: planOf,
     publish: (d, o) => Studio.publishProject(d, Object.assign({ now: CLOCK }, o)).then((x) => JSON.parse(JSON.stringify(x))),
@@ -479,9 +479,9 @@ async function legLate(cleanCsv, F) {
      the new one. */
   const moved = await project("late-where", cleanCsv, "late-where");
   const placeA = path.join(moved.dir, "out-a"), placeB = path.join(moved.dir, "out-b");
-  Studio.setPublishFolder(moved.dir, placeA);
+  setFolder(moved.dir, placeA);
   const planA = await Studio.publishPlan(moved.dir);
-  Studio.setPublishFolder(moved.dir, placeB);
+  setFolder(moved.dir, placeB);
   let toB = null;
   try { toB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planA.print, coverFolder: planA.place }); }
   catch (e) { toB = { threw: String(e && e.message || e) }; }
@@ -496,7 +496,7 @@ async function legLate(cleanCsv, F) {
 
   const where = await project("late-where-page", cleanCsv, "late-where-page");
   const whereA = path.join(where.dir, "out-a"), whereB = path.join(where.dir, "out-b");
-  Studio.setPublishFolder(where.dir, whereA);
+  setFolder(where.dir, whereA);
   const sent = [];
   const pw = loadPage({ api: {
     publishPlan: planOf, teams: async () => ({ error: null, teams: [] }),
@@ -505,7 +505,7 @@ async function legLate(cleanCsv, F) {
   Object.assign(pw.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(where.dir))), screen: "project", section: "cards", lang: "en" });
   await pw.page.ACTS.publish();
   const wherePlan = publishWindow(pw.page).w.plan;
-  Studio.setPublishFolder(where.dir, whereB);
+  setFolder(where.dir, whereB);
   await pw.page.ACTS["do-publish"]();
   const whereNow = publishWindow(pw.page).w.plan, whereSaid = publishWindow(pw.page).sec("changes").indexOf(MOVED) >= 0;
   check(sent.length === 1 && sent[0].coverFolder === wherePlan.place && ecsIn(whereA).length === 0 && ecsIn(whereB).length === 0
@@ -516,7 +516,7 @@ async function legLate(cleanCsv, F) {
 
   const late = await project("late-record", cleanCsv, "late-record");
   const lateOut = path.join(late.dir, "out");
-  Studio.setPublishFolder(late.dir, lateOut);
+  setFolder(late.dir, lateOut);
   const record = path.resolve(late.dir, PROJECT_FILE);
   const realRename = fs.renameSync;
   let armed = false, faulted = false;
@@ -540,7 +540,7 @@ async function legLate(cleanCsv, F) {
      project's record is written, and the fault is said with the result. The refusal is injected into the one write. */
   const marked = await project("late-marks", cleanCsv, "late-marks");
   const markedOut = path.join(marked.dir, "out");
-  Studio.setPublishFolder(marked.dir, markedOut);
+  setFolder(marked.dir, markedOut);
   const logAt = path.resolve(marked.dir, "review-log.json");
   fs.writeFileSync(logAt, JSON.stringify({ kind: "etiuda-studio-review-log", schema: 1, decided: [],
     reviews: [{ accepted: [], applied: [], by: "a", at: "2026-12-09T10:00:00.000Z" }] }));

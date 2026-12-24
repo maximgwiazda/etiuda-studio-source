@@ -1,6 +1,6 @@
 # Studio's installer script. electron-builder includes this file from packaging/.
 # It includes the installer hooks and swap helpers cut from the pinned engine script, then
-# Studio's welcome page and the turning sidebar and header. The pin is not edited, and the
+# Studio's welcome page and its own pages. The pin is not edited, and the
 # desk's shell/installer.nsh is not included: that file defines the desk's customInit and
 # welcome page. When the cut already defines customWelcomePage, the cut owns the pages
 # and the block below is skipped.
@@ -27,31 +27,12 @@
   !ifdef MUI_CUSTOMFUNCTION_GUIINIT
     !undef MUI_CUSTOMFUNCTION_GUIINIT
   !endif
-  !define MUI_CUSTOMFUNCTION_GUIINIT TurnGuiInit
-  !ifdef BUILD_UNINSTALLER
-    !define MUI_CUSTOMFUNCTION_UNGUIINIT un.TurnGuiInit
+  !define MUI_CUSTOMFUNCTION_GUIINIT skipLicenseIfInner
+  # CANCEL ENDS IN etiudaUserAbort, which MUI calls last in .onUserAbort. It and .onInstFailed are the pin's
+  # (etiudaCatchAllFunctions, which its customHeader compiles).
+  !ifndef BUILD_UNINSTALLER
+    !define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort
   !endif
-  # CANCEL STOPS THE TURNING. MUI calls these last in .onUserAbort, after any abort warning box, so none is defined
-  # (MUI_ABORTWARNING, MUI_UNABORTWARNING, MUI_FINISHPAGE_CANCEL_ENABLED): the box would run with the timer live.
-  # etiudaUserAbort and .onInstFailed are the pin's (etiudaCatchAllFunctions, which its customHeader compiles).
-  !ifdef BUILD_UNINSTALLER
-    !define MUI_CUSTOMFUNCTION_UNABORT un.TurnStill # plant:turn-unabort-still
-  !else
-    !define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort # plant:turn-abort-still
-  !endif
-
-# THE TURNING SIDEBAR AND HEADER. Looping frames, one every ${TURN_INTERVAL} ms. Frame 0 is the still
-# electron-builder shows from installerSidebar.bmp and installerHeader.bmp. The frames are
-# extracted into $PLUGINSDIR\turn from turning.7z at .onInit and un.onInit. One nsDialogs timer,
-# NSIS's own, swaps whichever image is on the page: the sidebar on Welcome and Finish, the header
-# on an inner page. Leaving a page changes that key, so the count returns to frame 0 and the
-# previous page's sequence stops. A page with no image is left on the still. .onGUIEnd removes the timer.
-# NO TICK ONCE THE PAGES ARE LEFT: a tick re-enters the script from whatever pumps messages, so every way out stops the timer
-# before the first such call: Finish's LEAVE (customFinishPage, customUninstallPage) and Cancel (MUI_CUSTOMFUNCTION_ABORT).
-!ifndef BUILD_RESOURCES_DIR
-  !define BUILD_RESOURCES_DIR "${PROJECT_DIR_BS}\packaging"
-!endif
-!include "${BUILD_RESOURCES_DIR}\installer\turning.nsh"
 
 # ONE SETUP AT A TIME, the desk's etiudaOneSetup (its shell/installer.nsh) as it stands; the cut stops before it. electron-builder's
 # guard (installer.nsi) refuses a second copy only on ERROR_ALREADY_EXISTS, and a mutex an elevated copy holds answers an unelevated
@@ -101,24 +82,12 @@
     ${IfNot} ${UAC_IsInnerInstance}
       Call RecogniseExistingInstallation
     ${EndIf}
-    InitPluginsDir
-    CreateDirectory "$PLUGINSDIR\turn"
-    Push $0
-    StrCpy $0 $OUTDIR
-    SetOutPath "$PLUGINSDIR\turn"
-    File "${BUILD_RESOURCES_DIR}\installer\turning.7z"
-    # Nsis7z::Extract answers nothing and sets no error flag; what guards a failed or partial
-    # extraction is the FileExists before the timer and before every frame, so the still stays.
-    Nsis7z::Extract "$PLUGINSDIR\turn\turning.7z"
-    Delete "$PLUGINSDIR\turn\turning.7z"
-    SetOutPath "$0"
-    Pop $0
   ${EndIf}
 !macroend
 
 !macro customUnInit
   # The folder this uninstaller was started from: un.onInit's SetOutPath took it from $INSTDIR, as the restart from the temp folder hands
-  # it over (_?=), and initMultiUser has since put the running account's own folder in $INSTDIR. Before any SetOutPath here.
+  # it over (_?=), and initMultiUser has since put the running account's own folder in $INSTDIR.
   StrCpy $UninstallerFrom $OUTDIR
   StrCpy $UnRemoveData "0"
   StrCpy $UnRemoveAsked "0"
@@ -167,20 +136,6 @@
   Pop $R2
   Pop $R1
   Pop $R0
-  ${IfNot} ${Silent}
-    InitPluginsDir
-    CreateDirectory "$PLUGINSDIR\turn"
-    Push $0
-    StrCpy $0 $OUTDIR
-    SetOutPath "$PLUGINSDIR\turn"
-    File "${BUILD_RESOURCES_DIR}\installer\turning.7z"
-    # Nsis7z::Extract answers nothing and sets no error flag; what guards a failed or partial
-    # extraction is the FileExists before the timer and before every frame, so the still stays.
-    Nsis7z::Extract "$PLUGINSDIR\turn\turning.7z"
-    Delete "$PLUGINSDIR\turn\turning.7z"
-    SetOutPath "$0"
-    Pop $0
-  ${EndIf}
 !macroend
 
 # THE RECOGNITION, the desk's (its shell/installer.nsh customHeader) as it stands: customInit calls it in the outer
@@ -461,11 +416,6 @@
   FunctionEnd
 
   Function RecogniseExistingInstallation
-    # ONE QUESTION PER RUN, whatever calls this.
-    ${If} $RecogniseAsked == "1"
-      Return # plant:recognise-once
-    ${EndIf}
-    StrCpy $RecogniseAsked "1"
     Push $0
     Push $1
     Push $R1
@@ -574,20 +524,12 @@
 !ifndef BUILD_UNINSTALLER
 Var InstalledVersion
 Var RecogniseMsg
-Var RecogniseAsked
 # THE FINISH PAGE'S TEXT, Modern UI's own unless etiudaOldUserCopy met a per-user copy. With the Run box on the page
 # the label is 195 by 40 dialog units, about five lines, so the case's text replaces the whole of it rather than adding.
 Var etiudaFinishText
 !define MUI_FINISHPAGE_TEXT "$etiudaFinishText"
 !endif
 
-Var TurnFrame
-Var TurnKey
-Var TurnNext
-Var TurnHwnd
-Var TurnKind
-Var TurnBmp
-Var TurnReady
 # The uninstaller's own: the installer pass never reads them, and makensis's warning 6001 for an unused variable
 # is an error in this build.
 !ifdef BUILD_UNINSTALLER
@@ -689,208 +631,6 @@ Var etiudaKeptFolder
 !macroend
 !endif
 
-!macro TurnEmit UN
-  !ifdef TURN_PFX
-    !undef TURN_PFX
-  !endif
-  !searchreplace TURN_PFX "${UN}" "x" ""
-
-  Function ${TURN_PFX}TurnPrepare
-    ${If} $TurnReady == "1"
-      Return
-    ${EndIf}
-    StrCpy $TurnReady "1"
-    StrCpy $TurnFrame 0
-    StrCpy $TurnKey ""
-    StrCpy $TurnNext ""
-    StrCpy $TurnHwnd 0
-    StrCpy $TurnKind ""
-    StrCpy $TurnBmp 0
-    ${If} ${FileExists} "$PLUGINSDIR\turn\sidebar-000.bmp"
-      Push $0
-      GetFunctionAddress $0 ${TURN_PFX}TurnTick
-      nsDialogs::CreateTimer $0 ${TURN_INTERVAL}
-      Pop $0
-    ${EndIf}
-  FunctionEnd
-
-  # NO TICK WHILE A SECTION RUNS: NSIS runs the sections on a second thread, and its script engine is not safe on two threads at
-  # once (one stack, one set of registers, one plug-in state). The files page stops the timer and shows the still before that
-  # thread starts, and the timer starts again only once the work is done (customPageAfterChangeDir, customUninstallPage, below).
-  Function ${TURN_PFX}TurnStill
-    Push $0
-    StrCpy $TurnReady "0"
-    GetFunctionAddress $0 ${TURN_PFX}TurnTick
-    nsDialogs::KillTimer $0 # plant:turn-still-kills
-    Pop $0
-    Call ${TURN_PFX}TurnPage
-    ${If} $TurnKind != ""
-      StrCpy $TurnKey $TurnNext
-      StrCpy $TurnFrame 0
-      Call ${TURN_PFX}TurnPaint
-    ${EndIf}
-  FunctionEnd
-
-  Function ${TURN_PFX}TurnResume
-    ${If} $TurnReady != "1"
-    ${AndIf} ${FileExists} "$PLUGINSDIR\turn\sidebar-000.bmp"
-      StrCpy $TurnReady "1"
-      Push $0
-      GetFunctionAddress $0 ${TURN_PFX}TurnTick
-      nsDialogs::CreateTimer $0 ${TURN_INTERVAL}
-      Pop $0
-    ${EndIf}
-  FunctionEnd
-
-  Function ${TURN_PFX}TurnPage
-    Push $0
-    Push $1
-    Push $2
-    Push $3
-    Push $4
-    StrCpy $TurnKind ""
-    StrCpy $TurnHwnd 0
-    StrCpy $TurnNext ""
-    GetDlgItem $0 $HWNDPARENT 1046
-    System::Call 'user32::IsWindowVisible(p r0) i.r1'
-    ${If} $1 != 0
-      StrCpy $TurnKind "h"
-      StrCpy $TurnHwnd $0
-      GetDlgItem $0 $HWNDPARENT 1037
-      System::Call 'user32::GetWindowText(p r0, t.r2, i 220)'
-      StrCpy $TurnNext "h:$2"
-    ${Else}
-      StrCpy $4 $HWNDPARENT
-      StrCpy $0 0
-      ${Do}
-        System::Call 'user32::FindWindowEx(p r4, p r0, t "#32770", p 0) p.r0'
-        ${If} $0 == 0
-          ${ExitDo}
-        ${EndIf}
-        StrCpy $1 0
-        ${Do}
-          System::Call 'user32::FindWindowEx(p r0, p r1, t "Static", p 0) p.r1'
-          ${If} $1 == 0
-            ${ExitDo}
-          ${EndIf}
-          System::Call 'user32::GetWindowLong(p r1, i -16) i.r3'
-          IntOp $3 $3 & 31
-          ${If} $3 == 14
-            System::Call 'user32::IsWindowVisible(p r1) i.r3'
-            ${If} $3 != 0
-              StrCpy $TurnKind "s"
-              StrCpy $TurnHwnd $1
-              System::Call 'user32::FindWindowEx(p r0, p r1, t "Static", p 0) p.r3'
-              System::Call 'user32::GetWindowText(p r3, t.r2, i 220)'
-              StrCpy $TurnNext "s:$2"
-              ${ExitDo}
-            ${EndIf}
-          ${EndIf}
-        ${Loop}
-        ${If} $TurnKind != ""
-          ${ExitDo}
-        ${EndIf}
-      ${Loop}
-    ${EndIf}
-    Pop $4
-    Pop $3
-    Pop $2
-    Pop $1
-    Pop $0
-  FunctionEnd
-
-  Function ${TURN_PFX}TurnPaint
-    Push $0
-    Push $1
-    Push $2
-    Push $3
-    Push $4
-    Push $5
-    Push $6
-    Push $R0
-    StrCpy $R0 $TurnHwnd
-    System::Call 'user32::GetClientRect(pR0,@r0)'
-    System::Call '*$0(i,i,i.r1,i.r2)'
-    ${If} $1 != 0
-    ${AndIf} $2 != 0
-      IntFmt $3 "%03d" $TurnFrame
-      ${If} $TurnKind == "h"
-        StrCpy $4 "$PLUGINSDIR\turn\header-$3.bmp"
-      ${Else}
-        StrCpy $4 "$PLUGINSDIR\turn\sidebar-$3.bmp"
-      ${EndIf}
-      ${If} ${FileExists} $4
-        System::Call 'user32::LoadImage(p 0, t r4, i 0, i r1, i r2, i 0x10) p.r5'
-        ${If} $5 != 0
-          SendMessage $TurnHwnd 0x172 0 $5 $6
-          ${If} $TurnBmp != 0
-          ${AndIf} $6 == $TurnBmp
-            StrCpy $1 $TurnBmp
-            System::Call 'gdi32::DeleteObject(p r1)'
-          ${EndIf}
-          StrCpy $TurnBmp $5
-        ${EndIf}
-      ${EndIf}
-    ${EndIf}
-    Pop $R0
-    Pop $6
-    Pop $5
-    Pop $4
-    Pop $3
-    Pop $2
-    Pop $1
-    Pop $0
-  FunctionEnd
-
-  Function ${TURN_PFX}TurnTick
-    # A tick already queued when TurnStill ran does nothing.
-    ${If} $TurnReady != "1"
-      Return # plant:turn-tick-stopped
-    ${EndIf}
-    Push $0
-    Push $1
-    Call ${TURN_PFX}TurnPage
-    ${If} $TurnKind != ""
-      ${If} $TurnNext != $TurnKey
-        ${If} $TurnBmp != 0
-          StrCpy $1 $TurnBmp
-          System::Call 'gdi32::DeleteObject(p r1)'
-          StrCpy $TurnBmp 0
-        ${EndIf}
-        StrCpy $TurnKey $TurnNext
-        StrCpy $TurnFrame 0
-      ${Else}
-        IntOp $TurnFrame $TurnFrame + 1
-        ${If} $TurnFrame >= ${TURN_FRAMES}
-          StrCpy $TurnFrame 0
-        ${EndIf}
-      ${EndIf}
-      Call ${TURN_PFX}TurnPaint
-    ${EndIf}
-    Pop $1
-    Pop $0
-  FunctionEnd
-
-  !if "${TURN_PFX}" == "un."
-    Function un.onGUIEnd
-  !else
-    Function .onGUIEnd
-  !endif
-    Push $0
-    Push $1
-    GetFunctionAddress $0 ${TURN_PFX}TurnTick
-    nsDialogs::KillTimer $0
-    ${If} $TurnBmp != 0
-      StrCpy $1 $TurnBmp
-      System::Call 'gdi32::DeleteObject(p r1)'
-      StrCpy $TurnBmp 0
-    ${EndIf}
-    Pop $1
-    Pop $0
-  FunctionEnd
-  !undef TURN_PFX
-!macroend
-
 # One LangString per language the installer loads, app-builder-lib's bundledLanguages.
 # 1045 is Polish. Every other language gets the English, as the licence page does.
 # THE PINNED HOOKS' OWN SENTENCES, in Studio's words: etiudaOldCopyLeft for a pin before engine 22d3af9c, whose etiudaOldUserCopy
@@ -899,7 +639,7 @@ Var etiudaKeptFolder
 # exit 2. A string no compiled line names costs nothing, so all three stand until the pin is past 22d3af9c; makensis stops on a
 # named one that is missing. tests/studio-installer-mends.mjs sm3 holds every etiuda* string the cut names.
 # A language added upstream and missing here is warning 6030, and -WX fails the build.
-!macro TurnLang ID
+!macro etiudaLang ID
   !if ${ID} == 1045
     !ifndef BUILD_UNINSTALLER
     LangString RecogniseOlderText ${ID} "Na tym komputerze jest już program ${PRODUCT_NAME} w wersji $InstalledVersion, a ten instalator zawiera nowszą wersję ${VERSION}. Zaktualizować do wersji ${VERSION}?$\r$\n$\r$\nDane na tym komputerze i licencja zostają bez zmian."
@@ -911,10 +651,10 @@ Var etiudaKeptFolder
     LangString etiudaFolderNotOurs ${ID} "Nie zainstalowano programu Etiuda Studio: w folderze $etiudaBase są już inne pliki. Program instaluje się tylko w pustym folderze albo w miejsce swojej wcześniejszej kopii, więc wystarczy uruchomić instalator ponownie i wybrać inny folder." ; the copywriter's words
     !endif
     LangString etiudaSetupNotFinished ${ID} "Instalacja programu ${PRODUCT_NAME} nie została ukończona. Pomóc może ponowne uruchomienie instalatora; jeśli znów się zatrzyma, ten kod pomoże ustalić przyczynę: $2."
-    LangString TurnWelcomeTitle ${ID} "Witamy w Etiuda Studio"
-    LangString TurnWelcomeText ${ID} "W Etiuda Studio katalog zespołu powstaje, jest sprawdzany i trafia do stanowisk.$\r$\n$\r$\nEtiudę Studio można zainstalować dla tego konta Windows, bez uprawnień administratora w folderze proponowanym przez instalator, albo dla wszystkich użytkowników tego komputera, co ich wymaga. Jeśli Etiuda Studio jest otwarta, instalator najpierw poprosi o jej zamknięcie.$\r$\n$\r$\nAby kontynuować, wystarczy nacisnąć Dalej."
-    LangString TurnUnWelcomeTitle ${ID} "Usuwanie: Etiuda Studio"
-    LangString TurnUnWelcomeText ${ID} "Program Etiuda Studio zostanie usunięty z tego komputera. Jego dane zostaną zachowane na potrzeby ponownej instalacji, chyba że na następnej stronie zostanie wybrane ich usunięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
+    LangString etiudaWelcomeTitle ${ID} "Witamy w Etiuda Studio"
+    LangString etiudaWelcomeText ${ID} "W Etiuda Studio katalog zespołu powstaje, jest sprawdzany i trafia do stanowisk.$\r$\n$\r$\nEtiudę Studio można zainstalować dla tego konta Windows, bez uprawnień administratora w folderze proponowanym przez instalator, albo dla wszystkich użytkowników tego komputera, co ich wymaga. Jeśli Etiuda Studio jest otwarta, instalator najpierw poprosi o jej zamknięcie.$\r$\n$\r$\nAby kontynuować, wystarczy nacisnąć Dalej."
+    LangString etiudaUnWelcomeTitle ${ID} "Usuwanie: Etiuda Studio"
+    LangString etiudaUnWelcomeText ${ID} "Program Etiuda Studio zostanie usunięty z tego komputera. Jego dane zostaną zachowane na potrzeby ponownej instalacji, chyba że na następnej stronie zostanie wybrane ich usunięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera wystarczy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder
     LangString RemoveDataCheckbox ${ID} "Usuń także dane z tego komputera"
     LangString RemoveDataSubtext ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
@@ -933,10 +673,10 @@ Var etiudaKeptFolder
     LangString etiudaFolderNotOurs ${ID} "Etiuda Studio was not installed: $etiudaBase already holds other files. It installs only into an empty folder or over an earlier copy of itself, so run the installer again and choose another folder." ; the copywriter's words
     !endif
     LangString etiudaSetupNotFinished ${ID} "The installation of ${PRODUCT_NAME} did not finish. Running the installer again may help; if it stops again, this code helps find the cause: $2."
-    LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Studio"
-    LangString TurnWelcomeText ${ID} "Etiuda Studio is where a team's catalog is written, checked and published to its desks.$\r$\n$\r$\nEtiuda Studio can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Studio is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
-    LangString TurnUnWelcomeTitle ${ID} "Removing Etiuda Studio"
-    LangString TurnUnWelcomeText ${ID} "This removes Etiuda Studio from this computer. Its data is kept for a later installation, unless its removal is chosen on the next page.$\r$\n$\r$\nPress Next to go on."
+    LangString etiudaWelcomeTitle ${ID} "Welcome to Etiuda Studio"
+    LangString etiudaWelcomeText ${ID} "Etiuda Studio is where a team's catalog is written, checked and published to its desks.$\r$\n$\r$\nEtiuda Studio can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Studio is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
+    LangString etiudaUnWelcomeTitle ${ID} "Removing Etiuda Studio"
+    LangString etiudaUnWelcomeText ${ID} "This removes Etiuda Studio from this computer. Its data is kept for a later installation, unless its removal is chosen on the next page.$\r$\n$\r$\nPress Next to go on."
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder
     LangString RemoveDataCheckbox ${ID} "Remove my data"
     LangString RemoveDataSubtext ${ID} "Catalogs in a folder you chose are not removed."
@@ -946,74 +686,50 @@ Var etiudaKeptFolder
     LangString etiudaDataMayBeKept ${ID} "Your data may still be on this computer."
   !endif
 !macroend
-!insertmacro TurnLang 1033
-!insertmacro TurnLang 1031
-!insertmacro TurnLang 1036
-!insertmacro TurnLang 3082
-!insertmacro TurnLang 2052
-!insertmacro TurnLang 1028
-!insertmacro TurnLang 1041
-!insertmacro TurnLang 1042
-!insertmacro TurnLang 1040
-!insertmacro TurnLang 1043
-!insertmacro TurnLang 1030
-!insertmacro TurnLang 1053
-!insertmacro TurnLang 1044
-!insertmacro TurnLang 1035
-!insertmacro TurnLang 1049
-!insertmacro TurnLang 2070
-!insertmacro TurnLang 1046
-!insertmacro TurnLang 1045
-!insertmacro TurnLang 1058
-!insertmacro TurnLang 1029
-!insertmacro TurnLang 1051
-!insertmacro TurnLang 1038
-!insertmacro TurnLang 1025
-!insertmacro TurnLang 1055
-!insertmacro TurnLang 1054
-!insertmacro TurnLang 1066
+!insertmacro etiudaLang 1033
+!insertmacro etiudaLang 1031
+!insertmacro etiudaLang 1036
+!insertmacro etiudaLang 3082
+!insertmacro etiudaLang 2052
+!insertmacro etiudaLang 1028
+!insertmacro etiudaLang 1041
+!insertmacro etiudaLang 1042
+!insertmacro etiudaLang 1040
+!insertmacro etiudaLang 1043
+!insertmacro etiudaLang 1030
+!insertmacro etiudaLang 1053
+!insertmacro etiudaLang 1044
+!insertmacro etiudaLang 1035
+!insertmacro etiudaLang 1049
+!insertmacro etiudaLang 2070
+!insertmacro etiudaLang 1046
+!insertmacro etiudaLang 1045
+!insertmacro etiudaLang 1058
+!insertmacro etiudaLang 1029
+!insertmacro etiudaLang 1051
+!insertmacro etiudaLang 1038
+!insertmacro etiudaLang 1025
+!insertmacro etiudaLang 1055
+!insertmacro etiudaLang 1054
+!insertmacro etiudaLang 1066
 
 !macro customWelcomePage
   !insertmacro studioRecognition
-  Function TurnGuiInit
-    # skipLicenseIfInner, in the pin's customHeader, presses Next twice under UAC_IsInnerInstance
-    # (this welcome page, then the licence) and calls TurnPrepare. A press here would also skip
-    # the install-mode page. TurnPrepare returns at once when the pin has already started it.
-    ${If} ${UAC_IsInnerInstance}
-      BringToFront
-    ${EndIf}
-    Call skipLicenseIfInner
-    Call TurnPrepare
-  FunctionEnd
-  !insertmacro TurnEmit "x"
-  !define MUI_PAGE_CUSTOMFUNCTION_SHOW TurnWelcomeShow
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW etiudaWelcomeShow
   !insertmacro MUI_PAGE_WELCOME
-  Function TurnWelcomeShow
-    SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnWelcomeTitle)"
-    SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnWelcomeText)"
+  Function etiudaWelcomeShow
+    SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(etiudaWelcomeTitle)"
+    SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(etiudaWelcomeText)"
   FunctionEnd
 !macroend
 
 !macro customUnWelcomePage
   !insertmacro studioStaleLinks
-  Function TurnGuiInit
-    # The uninstaller compile still inserts the pin's customHeader, which defines
-    # skipLicenseIfInner. Nothing on this pass calls it: the welcome page is shown.
-    # Taking the address keeps the function referenced, so makensis does not warn 6010,
-    # which electron-builder treats as an error. The function is not called.
-    Push $0
-    GetFunctionAddress $0 skipLicenseIfInner
-    Pop $0
-  FunctionEnd
-  Function un.TurnGuiInit
-    Call un.TurnPrepare
-  FunctionEnd
-  !insertmacro TurnEmit "un."
-  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnUnWelcomeShow
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.etiudaUnWelcomeShow
   !insertmacro MUI_UNPAGE_WELCOME
-  Function un.TurnUnWelcomeShow
-    SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeTitle)"
-    SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
+  Function un.etiudaUnWelcomeShow
+    SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(etiudaUnWelcomeTitle)"
+    SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(etiudaUnWelcomeText)"
   FunctionEnd
   # THE CHOICE STANDS ON A PAGE OF ITS OWN straight after Welcome, laid out as the desk's (shell/installer.nsh un.RemoveDataCreate): the
   # box at the top, the note under it at the page's full width, the same positions. Silent runs skip it and keep the data (the variable
@@ -1025,7 +741,7 @@ Var etiudaKeptFolder
     ${If} $UnRemoveAsked == "1"
       Abort
     ${EndIf}
-    !insertmacro MUI_HEADER_TEXT "$(TurnUnWelcomeTitle)" "$(RemoveDataCheckbox)"
+    !insertmacro MUI_HEADER_TEXT "$(etiudaUnWelcomeTitle)" "$(RemoveDataCheckbox)"
     nsDialogs::Create 1018
     Pop $0
     ${NSD_CreateCheckbox} 0 0 100% 12u "$(RemoveDataCheckbox)"
@@ -1049,9 +765,6 @@ Var etiudaKeptFolder
   FunctionEnd
   Function un.RemoveDataLeave
     Call un.RemoveDataRead
-    # The last page before the uninstall's files page, which the template's install-mode page (a custom page, no section) alone
-    # stands between: the turning stops here, as the installer's does on its files page.
-    Call un.TurnStill # plant:turn-unfiles-still
   FunctionEnd
   UninstPage custom un.RemoveDataCreate un.RemoveDataLeave
   !ifdef BUILD_UNINSTALLER
@@ -1407,12 +1120,6 @@ Var etiudaKeptFolder
   !endif
 !macroend
 
-# THE FILES PAGE RUNS WITH THE TURNING STILL (TurnStill, in TurnEmit). electron-builder inserts the first macro straight before
-# MUI_PAGE_INSTFILES and the second between MUI_UNPAGE_INSTFILES and MUI_UNPAGE_FINISH, so each define is that page's own.
-!macro customPageAfterChangeDir
-  !define MUI_PAGE_CUSTOMFUNCTION_SHOW TurnStill # plant:turn-files-still
-  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE TurnResume # plant:turn-files-resume
-!macroend
 !macro customUninstallPage
   # A folder's path in the note wraps inside its label and an & in it shows: SS_EDITCONTROL and SS_NOPREFIX on the page's statics.
   Function un.etiudaFinishShow
@@ -1431,29 +1138,8 @@ Var etiudaKeptFolder
     unShowDone:
     Pop $1
     Pop $0
-    Call un.TurnResume # plant:turn-unfinish-resume
   FunctionEnd
   !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.etiudaFinishShow
-  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.TurnStill # plant:turn-unfinish-still
-!macroend
-# THE INSTALLER'S FINISH PAGE IS THE TEMPLATE'S OWN, line for line (tests/install-plan-selftest.mjs 18b holds the copy), with a
-# LEAVE that stops the turning: MUI calls the LEAVE before the Run step, StartApp.
-!macro customFinishPage
-  !ifndef HIDE_RUN_AFTER_FINISH
-    Function StartApp
-      ${if} ${isUpdated}
-        StrCpy $1 "--updated"
-      ${else}
-        StrCpy $1 ""
-      ${endif}
-      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
-    FunctionEnd
-
-    !define MUI_FINISHPAGE_RUN
-    !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
-  !endif
-  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE TurnStill # plant:turn-finish-still
-  !insertmacro MUI_PAGE_FINISH
 !macroend
 
 # THE REMOVE MY DATA SECTION is declared from customUnWelcomePage, not here: this file is included at the very top of

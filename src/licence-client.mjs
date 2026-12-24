@@ -1801,9 +1801,6 @@ async function freeSeat(ask, open, person, now) {
   const lead = open.public, t = Math.floor(now);
   return call(ask, "seat/free", Object.assign({ person: String(person), lead, t, sig: signHex(open, Q.seatFreeBytes(Object.assign({ person: String(person), lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
-/* Free seat's refusals of its own, as the lead reads them: no such seat, and a desk seat this lead may not free (decision 46). An
-   asker with no current lead seat is "not-lead", read under its own name. */
-const SEAT_REFUSED = Object.freeze({ "no-seat": "seat-none", "lead-seat": "seat-lead", "not-yours": "seat-owner" }); /* plant:s46-free-refused */
 const STAY_REFUSED = Object.freeze({ "no-seat": "stay-none", full: "stay-full" });
 
 /** Who stays when seats in force fall below the seated (seat/stay), signed by the owner's key:
@@ -1870,18 +1867,6 @@ const parseOrders = (list) => (Array.isArray(list) ? list : []).filter((x) => x 
   .map((x) => Object.assign({ order: x.order, kind: x.kind, team: x.team, person: x.person, name: textOr(x.name, 128) || "", by: textOr(x.by, 128) || "", at: count(x.at) },
     x.quiet === true ? { quiet: true } : {}, HANDLE_RE.test(String(x.move)) ? { move: x.move } : {},
     x.invited === true && x.kind === "off" ? { invited: true, to: textOr(x.to, 128) || "" } : x.moved === true && x.kind === "off" ? { moved: true } : x.kind === "off" && count(x.left) ? { left: x.left } : {}));
-
-/** The people of this Studio's licence whose name has a word starting with each word of `q` (person/search), signed by the owner's or a
- *  team leader's key: {ok, people: [{code, name}], more} or a refusal ("no-seat": a member who leads nothing). */
-async function searchPeople(ask, open, q, now) {
-  const text = String(q == null ? "" : q).replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 254);
-  const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "person/search", Object.assign({ q: text, lead, t, sig: signHex(open, Q.personSearchBytes(Object.assign({ q: text, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-  if (a.ok !== true) return a;
-  const people = (Array.isArray(a.people) ? a.people : []).filter((x) => x && typeof x.code === "string" && /^[0-9A-HJKMNP-TV-Z]{16}$/.test(x.code))
-    .slice(0, 10).map((x) => ({ code: x.code, name: textOr(x.name, 128) }));
-  return { ok: true, people, more: a.more === true };
-}
 
 /** The lead's list, signed by the lead's key: {ok, people: [{person, signedIn, added?, waiting?, stays?}], reduction?, staysKept?, moves?, movesEnded?, orders?, ordersMore?} or a refusal.
  *  A code the service still sends is kept nowhere (board 1017). */
@@ -2184,7 +2169,7 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, PAID_ENDED,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamLeader, makeLead, stopLead,
-  invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setStatsPeople, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
+  invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, addressForm, setOrgDesks, setStatsPeople, setInviteDomains, freeSeat, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, catalogOffers, catalogOffer, catalogOfferAlso, catalogAnswer, catalogStop, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, policyRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,

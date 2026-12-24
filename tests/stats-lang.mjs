@@ -21,6 +21,7 @@ import { readStatsAll, viewsOf } from "../src/stats.mjs";
 import { asSent } from "./stats-answer.mjs";
 import { readWorkbook, sheetGrid } from "../src/workbook.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-lang");
@@ -70,7 +71,7 @@ async function exportBook(name, withLangs) {
   const shelf = (await Studio.addTag(made.dir, "shelf", { en: "Goods" })).tag.id;
   const cardX = (await Studio.addCard(made.dir, shelf, "Card X", "The text of card X.")).card.id;
   await Studio.addCard(made.dir, shelf, "Card Y", "The text of card Y.");
-  await Studio.setPublishFolder(made.dir, share);
+  await setFolder(made.dir, share);
   const pass = "stats-lang-pass";
   const keyAt = path.join(base, "lead-key.json");
   fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: pass }), null, 1) + "\n");

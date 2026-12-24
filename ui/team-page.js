@@ -510,7 +510,7 @@
       case "removed": return T("Not done: this person is no longer on the licence");
       case "administrator": return T("Not done: this person is already a co-administrator");
       case "team-unled": return T("Not done: the team has no active leader");
-      case "not-lead": case "no-seat": return T("Not done: the account signed in here has no team leader's seat");
+      case "no-seat": return T("Not done: the account signed in here has no team leader's seat");
       case "no-team": return T("This catalog has no team, so nobody is waiting to join. Give it a team on the Team page first.");
       case "no-signin": return T("Not done: no one is signed in to Studio");
       case "signin": return T("Not done: this computer must sign in again");
@@ -524,7 +524,7 @@
   /** Whether trying again can help: no answer, too many tries, the clock, or nobody signed in. */
   const waitHelps = (r) => r.state === "unanswered" || (r.state === "no" && ["slow-down", "stale", "no-signin"].indexOf(r.why) >= 0);
   /** Whether what kept a person waiting is about everyone alike, not about that person. */
-  const waitShared = (r) => r.state !== "no" || ["no-team", "team-unled", "not-lead", "no-seat", "signin", "no-signin", "no-signing", "managed", "slow-down", "stale"].indexOf(r.why) >= 0;
+  const waitShared = (r) => r.state !== "no" || ["no-team", "team-unled", "no-seat", "signin", "no-signin", "no-signing", "managed", "slow-down", "stale"].indexOf(r.why) >= 0;
   /** What became of each, over the rows of Waiting; one reason that held for several and is nobody's own is said once, under the count. */
   function waitDoneHtml() {
     const run = waitDoneHere(), rows = run ? run.rows.filter((r) => r.state) : [];
@@ -770,7 +770,7 @@
   const piKey = (dir) => String(dir == null ? "" : dir).replace(/\\/g, "/").toLowerCase();
   const piListAt = (dir) => (S.piLists && S.piLists[piKey(dir)]) || null;
   const piKeep = (dir, L) => { S.piLists = Object.assign({}, S.piLists); if (L) S.piLists[piKey(dir)] = L; else delete S.piLists[piKey(dir)]; };
-  const PI_STOPS = ["stale", "not-lead", "signin", "person-lead-invite", "no-signing", "no-relay", "untrusted", "signature"];
+  const PI_STOPS = ["stale", "signin", "person-lead-invite", "no-signing", "no-relay", "untrusted", "signature"];
   /* Try again takes the rows never asked, whatever stopped the list, and the one row a clock refused. */
   const piAgain = (o) => !!o && (o.k === "unsent" || o.k === "limit" || (o.k === "stopped" && o.again === true));
   const piBusyAt = (dir) => piRunning.has(piKey(dir));

@@ -1252,13 +1252,12 @@ let doorButtonsWere = false;
     return window.STUDIO_T.D(ms, { time: true });
   }
   /* A sign-out asked of the shell, which signs out whatever the account has or has not got and starts Studio again. */
-  async function signOutAsk(dropped) {
+  async function signOutAsk() {
     if (!API || !API.licenceSignOut) return;
     S.soBusy = true; S.err = null; paint();
     const r = await API.licenceSignOut();
     S.soBusy = false;
     if (!r || r.error) { S.err = errOf(r); paint(); return; }
-    if (dropped) dropped(); /* first, so that nothing below writes a waiting paste back */
     edDropUnsaved(); /* plant:so-drop-confirmed */
     S.lic = r; S.err = null; S.signFail = null; S.acctPop = false; S.acctUnreached = false; S.acctCheckSaid = null;
     S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.og = null; S.cover = null;

@@ -1578,9 +1578,8 @@ async function uninstallData(rec) {
     const px = (c) => c ? [c.left, c.top, c.right, c.bottom].join(",") : "none";
     /* THE SIDE PICTURE IS THE VISIBLE STATIC OF TYPE SS_BITMAP (style & 31 is 14) ON THE BOX'S OWN PARENT, never any empty Static: the first run of this
        leg took the page's 497 px wide placeholder (263 to 760, the whole page, the text column inside it) for the picture and faulted a box that stood
-       exactly in the column. MUI declares the bitmap 109u wide (packaging/installer/turning/sidebar-*.bmp are 164 by 314 px, the same at 100%), and
-       the turning code loads each frame at the control's own client size and never resizes it. The text column's left edge is the bound that holds
-       either way; the picture is checked only where it is identified, and then it must end before the column starts. */
+       exactly in the column. MUI declares the bitmap 109u wide (packaging/installer/installerSidebar.bmp is 164 by 314 px, the same at 100%) and
+       stretches it to the control. The text column's left edge is the bound that holds either way; the picture is checked only where it is identified, and then it must end before the column starts. */
     const bitmaps = (d.controls || []).filter((c) => c.class === "Static" && c.visible && (c.style & 31) === 14 && d.box && c.parent === d.box.parent).sort((a, b) => a.left - b.left);
     const pic = bitmaps[0];
     rec.f(tag + "-bitmaps", bitmaps.length);
@@ -1659,8 +1658,8 @@ async function pfDotdot() {
                               for the tray's Quit, which this runner cannot reach).
      reinstall-no-reboot-ask  the program is still running in its tray when the uninstall starts; any box the uninstaller shows about
                               it is answered as a person would (the program quit, then Retry; an OK box, OK).
-   The uninstall and the second install are repeated RNR_CYCLES times (ETIUDA_RNR_CYCLES, 5 unless set), every install interactive with the
-   turning animation running, never /S, since the fault is a race; the first cycle with a fault is the last.
+   The uninstall and the second install are repeated RNR_CYCLES times (ETIUDA_RNR_CYCLES, 5 unless set), every install interactive,
+   never /S, since the fault is a race; the first cycle with a fault is the last.
    IT FAILS ON: a Setup not finished within RNR_BOUND_S (a hang); a Setup or Uninstall window that stops responding (IsHungAppWindow,
    or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
    0xC0000000 or above, such as c000041d) or that Windows Error Reporting logs as crashed or hung (Application log, 1000 and 1002);
@@ -2094,8 +2093,8 @@ if (early.length) refuse("before anything is built: " + early.join("; "));
 try {
   const cli = path.join(ROOT, "node_modules", "electron-builder", "out", "cli", "cli.js");
   if (!fs.existsSync(cli)) refuse("electron-builder is not installed; npm ci first");
-  /* Through tools/package.mjs --test-identity, never electron-builder directly: the pack step makes turning.7z (generated, git-ignored)
-     and applies the NSIS template patches, which a direct call skips. */
+  /* Through tools/package.mjs --test-identity, never electron-builder directly: the pack step applies
+     the NSIS template patches, which a direct call skips. */
   /* Its output is kept (build-newer.log beside legs.txt) and echoed, so list-in-package can read what the build's hooks said. */
   const b = spawnSync(process.execPath, [path.join(ROOT, "tools", "package.mjs"), "--test-identity"],
     { cwd: ROOT, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, env: Object.assign(withoutSigning(), { ETIUDA_STUDIO_DIST: DIST }) });

@@ -24,6 +24,7 @@ import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { dayWords, momentWords } from "./date-words.mjs";
 import { asSent } from "./stats-answer.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-person");
@@ -82,7 +83,7 @@ async function main(argv) {
     const shelf = (await S.addTag(dir, "shelf", { en: "General", pl: "Ogólne" })).tag.id;
     const ask = (await S.addTag(dir, "request", { en: "Where is my order", pl: "Gdzie jest zamówienie" })).tag.id, id = {};
     for (const k of letters) id[k] = (await S.addCard(dir, shelf, "Card " + k.toUpperCase(), "Thank you for writing.")).card.id;
-    await S.setPublishFolder(dir, share);
+    await setFolder(dir, share);
     return { dir, ask, id, catalog: JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).id };
   };
   const one = await catalog("Lamps", ["a", "b", "c", "d", "e", "f", "g", "h"]), two = await catalog("Lanterns", ["x"]), id = one.id;

@@ -44,8 +44,8 @@ import { readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, withSealed
   rosterName, withFullNames, revsFile, conflictSiblingName, revFloor, raiseRevFloor, forkRevFloor } from "./team.mjs";
 import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
-import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
-import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile, folderHere, placesOf, placeFor, askedOf, askedLetIn, askedDoorDesks,
+import { listJoins, admitWaiting, closeRequest, unmarkRequest, seatAsked } from "./join.mjs";
+import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile, folderHere, placesOf, askedOf, askedLetIn, askedDoorDesks,
   REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam, relayTeams, madeOf } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
@@ -58,8 +58,8 @@ import { authoredHomes } from "./authored-home.mjs";
 import { PASSED_FILE, PASSED_IN, readPassedIn, passedInItems, passedUnread } from "./passed-store.mjs";
 import * as Passed from "./authored-passed.mjs";
 import * as Pass from "./authored-pass.mjs";
-import { ANSWERS_FILE, answeredElsewhere, answersKey, flagsSent, homesOf, keepFormer, setAsideAnswers } from "./authored-answers.mjs";
-import { DESK_FILE_HEADER, unmarked } from "./format-fields.mjs";
+import { ANSWERS_FILE, actAt, answeredElsewhere, answersKey, flagsSent, homesOf, keepFormer, setAsideAnswers } from "./authored-answers.mjs";
+import { DESK_FILE_HEADER, unmarked, nextOnce } from "./format-fields.mjs";
 import { OTHERS_STAY, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown, othersOf, withOthers, othersTold, othersShown } from "./on-teams.cjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf, peopleOf, personOf, rowFor, entryOf, coveredBy,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
@@ -78,7 +78,7 @@ import { readJson } from "./plain-json.mjs";
    the draft with an edition here goes through sameOf, which leaves it out (src/dated.mjs). */
 import { CHANGES_FILE, DATE_KEY, editedOf, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
-import { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, readOwn } from "./whole-write.cjs";
+import { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, readOwn, readSound } from "./whole-write.cjs";
 import { stampProject, readPatiently, napSync } from "./stamp-project.mjs";
 import { createRequire } from "node:module";
 import { HOLD_FILE } from "./root-hold.cjs";
@@ -86,7 +86,7 @@ import { HOLD_FILE } from "./root-hold.cjs";
    linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
 const requireHere = createRequire(import.meta.url);
 const { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } = requireHere("./stale-redo.cjs");
-const { cloudOf, onSystemDisk } = requireHere("./where.cjs");
+const { cloudOf } = requireHere("./where.cjs");
 import {
   publishFull, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, editionRules,
   viewInput,
@@ -244,13 +244,7 @@ function countsOf(draft) {
  * one. The declared set is open and is the manager's to choose; the engine's is closed and is
  * the pin's, and `Engine.langSupport()` reads it from the pin rather than from a copy here.
  *
- * AND WHAT THE ENGINE DOES WITH A LANGUAGE OUTSIDE ITS OWN SET DEPENDS ON WHICH PIN IS IN PLACE,
- * so it is read rather than assumed. Before board 646 it was a REFUSAL: `v2LangProblems` pushed
- * "langs: this build has no columns for de, it reads en and pl" into the errors, the reader
- * refused such a catalog outright and `publishFull` refused to write one without an override
- * note. Since 646 the column is derived from the code and nothing is refused for being unknown;
- * what is closed is the grammar alone. `readable` is therefore the pin's answer and not a
- * constant, and `grammared` is the other question, asked separately.
+ * A language outside the engine's set is carried, and `grammared` says which rows are inside it.
  *
  * THE COUNTS ARE COMPUTED ONCE, HERE, and travel with every verb that touches the draft. The
  * screen shows them on every row and the removal spends them in its warning; two
@@ -341,25 +335,15 @@ function langsHeldInArchive(home) {
   return held;
 }
 
-/** Every declared language with its counts, the totals it is counted against, and whether the
- *  pinned engine can read it at all. One call per verb, never one per row. `home` is the project
- *  directory when the caller has one, so each row can say whether an edition still holds that
- *  language; without it, `held` is false. */
+/** Every declared language with its counts and the totals it is counted against. One call per verb, never one per row. `home` is
+ *  the project directory when the caller has one, so each row can say whether an edition still holds that language; without it,
+ *  `held` is false. */
 function langState(draft, home) {
   const declared = (draft.langs || []).filter(l => l && l.code);
   const held = home ? langsHeldInArchive(home) : new Set();
-  const support = Engine.langSupport();
-  const builtIn = support.grammar;
+  const builtIn = Engine.builtInLangs();
   return {
     builtIn,
-    /* WHETHER THIS PIN REFUSES A CODE OF ITS OWN ACCORD. False since board 646, and the screen's
-       hard sentence hangs on it: on a pin that carries a catalog whatever it declares, telling
-       somebody their desk will refuse it would be a lie. */
-    refusesOthers: support.refusesOthers,
-    /* THE CODES THE ENGINE HAS OF ITS OWN, COMMA-SEPARATED AND NOT "en and pl": the list goes
-       into a sentence that is also spoken in Polish, and an English conjunction inside it would
-       be a word nobody translated. */
-    reads: builtIn.join(", "),
     commentLang: draft.commentLang || "",
     of: Object.assign(countsOf(draft), { cards: (draft.cards || []).length, vars: variablesOf(draft).length }),
     rows: declared.map((l, i) => Object.assign(langUses(draft, l.code), {
@@ -367,10 +351,6 @@ function langState(draft, home) {
       name: ownName(l.code) || String(l.label || "").trim() || String(l.code).toUpperCase(),
       label: l.label || "",
       primary: i === 0,
-      /* TWO QUESTIONS, NOT ONE. Whether a desk built from this pin will READ the catalog at all,
-         and whether the engine has grammar of its own for the language. They were one answer
-         while the storage was closed with the grammar; since board 646 they part. */
-      readable: !support.refusesOthers || builtIn.indexOf(l.code) >= 0,
       grammared: builtIn.indexOf(l.code) >= 0,
       held: held.has(l.code),
     })),
@@ -962,7 +942,7 @@ const damagedLint = () => ({ errors: 0, warnings: 0, awaiting: 0, suggestions: 0
 function findings(draft, classed, awaits, dismissed, left, changedNumbers, publishing) {
   if (notCatalog(draft)) return damagedLint();
   const held = classed || new Set();
-  const all = lintOf(withHash(draft));
+  const all = lintOf(Object.assign(withHash(draft), { cards: nextOnce(draft.cards) })); /* what goes out is what is judged */
   const tokens = Engine.cardTokens().tokens;
   /* A CATALOG WITH NO REPLIES IS NEW, NOT AT FAULT: its emptiness is no finding, save to the publish, which cannot write it. */
   const bare = !publishing && !(draft.cards || []).length; /* plant:bare-findings */
@@ -3030,9 +3010,14 @@ function logWithout(home, rec, account) {
       accepted: [], rejected: [], pending: [], applied: [], skipped: [], proved: {},
       withdrawn: (entry.accepted || []).concat(entry.rejected || []), of: entry.at }, flagKept ? { flagTakenBack: flagKept } : {}));
   });
-  const decided = decidedMap(log);
+  const decided = decidedMap(log), dated = actAt(home, log);
   rec.decided.forEach(({ key, was, now }) => {
     if (JSON.stringify(decided.get(key)) !== JSON.stringify(now)) return;
+    /* A change put aside and taken back is dated, so the leader's other computer can tell which act was later. */
+    if (now && now.decision === "reject" && now.desk && !(was && was.decision === "reject" && was.fingerprint === now.fingerprint)) {
+      const same = (u) => u.desk === now.desk && u.key === now.key && u.fingerprint === now.fingerprint;
+      log.undone = (log.undone || []).filter((u) => !same(u)).concat({ desk: now.desk, key: now.key, fingerprint: now.fingerprint, at: dated(now.desk, now.key, now.fingerprint, new Date().toISOString()) });
+    }
     if (was) decided.set(key, was); else decided.delete(key);
   });
   log.decided = Array.from(decided.values())
@@ -4120,7 +4105,7 @@ async function changesSince(dir) {
     const elsewhere = [];
     (draft.cards || []).forEach((c, i) => { if (!c || known.has(c.id)) return; const w = was.get(c.id);
       if (!w) elsewhere.push({ id: c.id, at: i, was: null, now: copyOf(c) });
-      else if (!same(w.c, c)) elsewhere.push({ id: c.id, at: i, was: copyOf(w.c), now: copyOf(c) }); });
+      else if (!sameReply(same, w.c, c)) elsewhere.push({ id: c.id, at: i, was: copyOf(w.c), now: copyOf(c) }); });
     const ids = new Set((draft.cards || []).map(c => c && c.id));
     was.forEach((w, id) => { if (!ids.has(id) && !known.has(id)) elsewhere.push({ id, at: w.i, was: copyOf(w.c), now: null }); });
     elsewhere.forEach((c, i) => list.unshift(printed({ n: -(i + 1), at: found.project.edited || "", cards: [c], hash: "", elsewhere: true })));
@@ -5730,70 +5715,6 @@ async function setCommentLang(dir, code) {
   });
 }
 
-function setPublishFolder(dir, folder, opts) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const check = folder ? folderCheck(folder, home, { probe: true }) : null;
-  /* A SHARE CAN BE OUT OF REACH WHEN IT IS CHOSEN (a drive not mapped yet, a network down): it is recorded, and its check
-     says so. What is refused is a file in a folder's place, and a folder Studio cannot write to. */
-  if (check && check.file) throw refuse("{DIR} is a file, not a folder.", { DIR: check.folder });
-  if (check && check.exists && !check.writable) throw refuse("Studio cannot write to {DIR}, so it cannot publish a revision there.",
-    { DIR: check.folder });
-  /* A catalog on teams publishes to theirs and to no folder of its own. */
-  if (teamsOf(found.project).length) throw new Error("this catalog is on a team, so it is given no folder of its own; nothing was changed");
-  const project = Object.assign({}, found.project,
-    { draft: found.draftName, folder: folder ? path.resolve(folder) : null });
-  const o = opts || {};
-  let live = o.placeFns && typeof o.placeFns.placeOf === "function" ? o.placeFns : null;
-  if (!live) {
-    try {
-      const rules = Engine.placeRules();
-      if (rules && typeof rules.placeOf === "function") live = rules;
-    } catch (e) { live = null; }
-  }
-  /* No reader yet (the pin does not carry one): a folder that did not change keeps a place already written, and a
-     different folder drops it, so a stale root is never left beside a path it no longer describes. */
-  if (!project.folder) delete project.place;
-  else if (live) {
-    const place = placeFor(project.folder, Object.assign({}, o, { placeFns: live }));
-    if (place) project.place = place;
-    else delete project.place;
-  } else if (String(found.project.folder || "") !== String(project.folder || "")) delete project.place;
-  writeProject(home, project);
-  return { folder: project.folder, check };
-}
-
-/* THE TEAM'S FOLDER CHECKED WHEN IT IS CHOSEN (start-folder-unchecked, the Studio batch of 2026-10-12): that it is a folder,
-   that Studio can write a file there and take it back (only when it is chosen, `probe`), and where it lives. `cloud` is
-   "onedrive" for a folder the OneDrive client keeps in step and "sharepoint" for a library it syncs beside its own folder,
-   by the folders Windows names for that client, and "dropbox" or "gdrive" by those clients' folders (cloudOf); `local` is a
-   folder on this computer's own system disk, which the desks on other computers read only if it is shared with them; a
-   network path, and a drive letter Studio cannot tell from a mapped share, are neither. Nothing in the folder is read.
-   THE PROBE IS WRITTEN EXCLUSIVELY AND TAKEN BACK ONLY WHEN WRITTEN (the test architect's read of studio-folder): a file of its name
-   is never overwritten or removed, and a take-back the folder refuses (a share that lets a file be made but not removed,
-   or a sync client holding it) is named in `leftover` and said, rather than left without a word. */
-function folderCheck(folder, home, o) {
-  const at = path.resolve(String(folder));
-  const out = { folder: at, exists: false, writable: false, cloud: "", local: false,
-    inside: !!home && insideOf(at, [home, path.join(home, ARCHIVE)]) };
-  try { const st = fs.statSync(at); out.exists = st.isDirectory(); out.file = !st.isDirectory(); } catch { out.exists = false; }
-  if (out.exists && o && o.probe) {
-    let wrote = "";
-    for (let n = 0; n < 3 && !wrote; n++) {
-      const probe = path.join(at, ".etiuda-probe-" + process.pid + "-" + Date.now() + "-" + crypto.randomBytes(4).toString("hex"));
-      try { fs.writeFileSync(probe, "", { flag: "wx" }); wrote = probe; }
-      catch (e) { if (!e || e.code !== "EEXIST") break; }
-    }
-    out.writable = !!wrote;
-    if (wrote) { try { fs.unlinkSync(wrote); } catch { out.leftover = path.basename(wrote); } }
-  } else out.writable = out.exists;
-  out.cloud = cloudOf(at, process.env);
-  out.local = !out.cloud && !/^[\\/]{2}/.test(at) && onSystemDisk(at, process.env);
-  return out;
-}
-/* onSystemDisk and cloudOf are src/where.cjs: the shell asks the same two questions of the projects folder (root-hold.cjs). */
-
 /* ---- the team at the folder, for the Desks screen (board 834, the sealed team) ---------------------------------------
  * teamFacts reads the folder's team file as this Studio's key judges it; setTeamSealed reads, changes, signs and writes it in
  * one call, because a held team does not cross a thread (src/team.mjs). No team key comes here but a new team's, which the
@@ -6548,12 +6469,14 @@ async function finishHandover(c) {
     const spanPath = path.join(folder, "stats-span.json");
     if (fs.existsSync(spanPath)) {
       let spanToken = "rolling-30";
+      let held = false, text = null;
+      try { text = readSound(spanPath, "utf8", true); } catch { held = true; }
       try {
-        const rawSpan = JSON.parse(fs.readFileSync(spanPath, "utf8"));
+        const rawSpan = JSON.parse(text);
         const kept = spanKept(rawSpan && rawSpan.span);
         if (kept) spanToken = kept;
       } catch { /* keep default */ }
-      writeSpan(folder, spanToken, newOpen, opts.now);
+      if (!held) writeSpan(folder, spanToken, newOpen, opts.now);
     }
   }
 
@@ -7238,7 +7161,6 @@ async function publishPlan(dir, opts) {
     /* The codes the lead's note can be written in, one box each on the cover. */
     langs: (p.draft.langs || []).map(l => l.code),
     strip: await stripFor(home, p.draft),
-    where: planFolder && !(places[0] && places[0].beside) ? folderCheck(planFolder, home) : null,
     /* Whether an edition already out was signed, so the cover can say an unsigned one will not go (src/publish.mjs signedEarlier,
        review mu). The file in the folder is read where this computer can open it, as the publisher reads it. */
     signedBefore: (stands.length ? stands : [{ ecAt: "" }]).some((x) => signedEarlier(home, x.ecAt, String(p.draft.id || ""), opts && opts.teamKeys)), /* plant:s1-plan */
@@ -7247,9 +7169,11 @@ async function publishPlan(dir, opts) {
 
 /* ONE CARD AGAINST ITS EDITION, the strip's rule and the door's (changedSince) alike, so the Publishing strip, the Changes list and the
    amber mark in an editor cannot disagree: "n" new since (or before any edition), "c" changed (by the engine's canonical form, a date
-   left out), "u" as it was, "r" live in the edition and retired or gone here, null where it is retired on both sides. */
+   and a second listing of a next reply left out), "u" as it was, "r" live in the edition and retired or gone here, null where it is retired on both sides. */
 const liveCard = (c) => !!c && !c.retired;
-const cardKind = (c, w, base, same) => (!liveCard(c) ? (liveCard(w) ? "r" : null) : !base || !liveCard(w) ? "n" : same(w, c) ? "u" : "c"); /* plant:cds-card-same */
+/* A second listing of a next reply goes out once, so by itself it is no change to a reply. */
+function sameReply(same, a, b) { return same(nextOnce([a])[0], nextOnce([b])[0]); }
+const cardKind = (c, w, base, same) => (!liveCard(c) ? (liveCard(w) ? "r" : null) : !base || !liveCard(w) ? "n" : sameReply(same, w, c) ? "u" : "c"); /* plant:cds-card-same */
 
 /* THE PRESS'S STRIP (the Publishing window): every card by its category in the draft's order,
    read against the last edition as changesSince reads it: "n" new since, "c" changed, "u" as it was, "r" live there and
@@ -8569,10 +8493,7 @@ async function removeMemberOnce(dir, keyFile, teamId, memberId, secret, o) {
     written = (await sealAfterTeam(h.folder, next.team, keyFile, secret, reseal.plan, next.teamKey)).written;
   } catch (e) {
     if (!e || !e.landed) {
-      for (let i = undone.length - 1; i >= 0; i--) {
-        if (undone[i].prev === null) fs.rmSync(undone[i].at, { force: true });
-        else writeWhole(undone[i].at, undone[i].prev);
-      }
+      for (let i = undone.length - 1; i >= 0; i--) unmarkRequest(undone[i]);
       throw e;
     }
     /* The team file has landed, so the member is off the roster whatever the reseal did. The error keeps the disk's
@@ -8829,7 +8750,7 @@ async function modelDraftAccept(dir, id, edit, o) {
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home).filter((x) => x.id !== d.id) });
 }
 
-export { listProjects, authoredCatalogs, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
+export { listProjects, authoredCatalogs, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, bringKind, addSample, sampleId, SAMPLE_REVIEW, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile,
          publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,

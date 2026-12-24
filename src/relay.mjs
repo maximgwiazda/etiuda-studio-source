@@ -29,7 +29,7 @@ import * as Store from "./team-store.mjs";
 import { editsAgain, heldTeam, relayOf, withAnswers, withAuthors, withChannel, withoutDesk, writeTeam } from "./team.mjs";
 import { readKeyFile, unlockKey, openLeadBox, keyIdFor, signatureHolds } from "./sign.mjs";
 import { RING_FILE, ringPath } from "./ring.mjs";
-import { writeWhole, refusedRead } from "./whole-write.cjs";
+import { writeWhole, refusedRead, readOwn, readSound } from "./whole-write.cjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { readJson } from "./plain-json.mjs";
 import { relayKnown } from "./relay-known.mjs";
@@ -228,9 +228,8 @@ const GRANT_SAID = {
   ended: "The licence ended on {DATE}.",
   lead: "The licence names a different signing key from this Studio's, as happens when the key is made again after the licence was issued.",
   future: "This computer's clock reads a time before the licence begins; once the clock is right, the licence holds.",
-  other: "The licence file is damaged, or was not issued by Etiuda.",
+  other: "The licence is damaged, or was not issued by Etiuda.",
 };
-const NO_GRANT_SAID = GRANT_SAID.none;
 
 /** Where the grant sits: beside the signing key file, in the folder STUDIO_SIGNING_KEY names for a gate or Studio's settings folder. */
 function grantFileOf(keyFile) { return path.join(path.dirname(path.resolve(String(keyFile || ""))), GRANT_FILE); }
@@ -617,7 +616,7 @@ function editionsLed(folder, team, keys, o) {
       best.set(catalogId, { catalog: catalogId, rev, edition, published: edition });
   }
   if (blind || doubt.size) {
-    for (const e of headNamed(folder, team, Array.isArray(opts.leads) ? opts.leads : [lead])) {
+    for (const e of headNamed(folder, team, Array.isArray(opts.leads) ? opts.leads : [lead], undefined, true)) {
       if (!led.has(e.catalog) || !(blind || doubt.has(e.catalog))) continue;
       const found = best.get(e.catalog);
       if (!found || e.rev > found.rev || (e.rev === found.rev && e.edition > found.edition)) best.set(e.catalog, e); /* plant:m9-keep-named */
@@ -630,10 +629,15 @@ function editionsLed(folder, team, keys, o) {
    (`text`, a head the channel holds back, is read in its place;
    channel.cjs headJudged: its signedBytes under HEAD_PREFIX, blob.cjs verifySigned, headEditions, which refuses the whole head for one
    entry out of shape); [] for no head, another team's, or a signature that does not hold. */
-function headNamed(folder, team, leads, text) {
+function headNamed(folder, team, leads, text, strict) {
   const C = Engine.relayRules().channel, B = Engine.relayRules().blob;
   let doc = null;
-  try { doc = JSON.parse((typeof text === "string" ? text : fs.readFileSync(path.join(folder, HEAD_NAME), "utf8")).replace(/^\uFEFF/, "")); } catch { return []; }
+  /* `strict`, for a head about to be written: a held one throws rather than name nothing, and a damaged one is moved aside. */
+  try {
+    const at = path.join(folder, HEAD_NAME);
+    const raw = typeof text === "string" ? text : strict ? readSound(at, "utf8", true) : readOwn(at, "utf8");
+    doc = JSON.parse(String(raw).replace(/^\uFEFF/, ""));
+  } catch (e) { if (strict && e && e.code) throw e; return []; }
   if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.v !== 1 || doc.team !== String(team.id) || !doc.sig || typeof doc.sig !== "object") return [];
   let bytes = null;
   try { bytes = C.signedBytes(doc); } catch { return []; }
@@ -1581,7 +1585,7 @@ function relayRunner(d) {
           rows = r.rows; kept.push([h.home, r.kept]);
         } catch (e) { say("team " + t.team + ": what was answered about " + h.catalog + " stays as it is - " + String(e && e.message || e)); }
       }
-      const said = (list) => JSON.stringify(list.map((a) => [a.catalog, a.f, a.o, a.p, a.n, a.k].join(" ")).sort());
+      const said = (list) => JSON.stringify(list.map((a) => [a.catalog, a.f, a.o, a.p, a.n, a.k, a.at, a.u].join(" ")).sort());
       if (said(rows) === said(was)) return null;
       /* Kept before the file is written, so no Undo is taken of an answer already on its way. */
       moved = kept.map(([home, k]) => Answers.keepAnswers(home, k)).some(Boolean) || moved; /* plant:aa-before */
@@ -2281,7 +2285,7 @@ async function answerDoors(runner, o) {
   return refused;
 }
 
-export { postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, NO_GRANT_SAID, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
+export { postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
   grantRefusal, devicesOf, enrol, headOf, headGone, headNamed, leadChannel, listedMetas, ringIn, editionsLed,
   relayRunner, runnersJoined, catchUpBeforeMove, handedMirror, relayHolds, invites as leadInvites, invitesSignedBytes,
   lapseRead, lapseOfHeader, owesGrant, renewGrant, handoverLead, leadSession, isDefiniteRefusal,

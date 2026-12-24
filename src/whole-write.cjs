@@ -5,6 +5,7 @@
  * CommonJS so that `shell/main.js` can require it and the modules under `src/` import it.
  */
 const fs = require("node:fs");
+const os = require("node:os");
 const crypto = require("node:crypto");
 const { threadId } = require("node:worker_threads");
 
@@ -135,6 +136,14 @@ const OWNER_ONLY = 0o600;
    empty reading gave is never written over it. */
 const UNREAD = Symbol.for("etiuda.unread");
 const refusedRead = (e) => !!(e && e.code && e.code !== "ENOENT");
+/* TWO KINDS OF FAILED READ. Held (another program has the file, or the system is short of handles or memory just now): waited for, then
+   refused. Any other failure may be a damaged file, which is read as broken text is and never written over. */
+const HELD = BUSY.concat(["EAGAIN", "EMFILE", "ENFILE", "ENOMEM"]);
+/* An error the system cannot name, met with less memory free than this, says nothing of the file. */
+const MEMORY_SHORT = 512 * 1024 * 1024;
+const heldRead = (e) => !!e && (HELD.indexOf(e.code) >= 0 || (e.code === "UNKNOWN" && os.freemem() < MEMORY_SHORT));
+/** `at` moved to another name beside it, which is answered; throws where it cannot be moved. */
+const setAside = (at) => { const to = at + ".damaged-" + Date.now(); renamePatiently(at, to); return to; };
 /* A hold of a moment is waited out: a read refused as busy is asked again for about half a second before it is a refusal, which is then
    marked `reading`, so it is said as a read. A path waited for in vain is then asked once for ASK_ONCE_MS, so one denied for good does
    not hold up every read of it. */
@@ -144,7 +153,7 @@ function patiently(at, read, clock = Date.now) {
   for (let i = 1; ; i++) {
     try { const got = read(); inVain.delete(at); return got; }
     catch (e) {
-      if (e && BUSY.indexOf(e.code) >= 0 && !(clock() < inVain.get(at))) {
+      if (heldRead(e) && !(clock() < inVain.get(at))) {
         if (i < READ_TRIES) { nap(PAUSE_MS); continue; }
         inVain.set(at, clock() + ASK_ONCE_MS);
       }
@@ -154,6 +163,21 @@ function patiently(at, read, clock = Date.now) {
   }
 }
 const readOwn = (at, enc) => patiently(at, () => fs.readFileSync(at, enc));
+/* A file is damaged only where every read over about two seconds fails. */
+const DAMAGE_TRIES = 5, DAMAGE_PAUSE_MS = 500;
+/** What `read` gives of the file at `at`: null where there is none, false where it is damaged. With `aside` a damaged one is then moved
+ *  aside, and `aside`, where it is a function, is told the new name. Throws where it is held. */
+function readSound(at, enc, aside, read = () => readOwn(at, enc)) {
+  for (let i = 1; ; i++) {
+    try { return read(); } catch (e) {
+      if (heldRead(e)) throw e;
+      if (!refusedRead(e)) return null;
+      if (i < DAMAGE_TRIES) { nap(DAMAGE_PAUSE_MS); continue; }
+      if (aside) { const to = setAside(at); if (typeof aside === "function") aside(to); }
+      return false;
+    }
+  }
+}
 /** The reading of a read that failed with `e`: `empty`, carrying the refusal where the system gave one, which Object.assign and a spread keep. */
 const unreadAs = (empty, e) => (refusedRead(e) ? Object.assign(empty, { [UNREAD]: e }) : empty);
 /** The refusal `reading` carries, or undefined. */
@@ -169,4 +193,4 @@ function mayWrite(at, next) {
 }
 
 module.exports = { writeWhole, folderNow, renamePatiently, tempName, lockOf, TRIES, PAUSE_MS, BUSY, OWNER_ONLY, LOCK_WAIT_MS, LOCK_STALE_MS,
-  refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn, READ_TRIES };
+  refusedRead, heldRead, setAside, unreadAs, unreadOf, mayWrite, patiently, readOwn, readSound, READ_TRIES };

@@ -30,6 +30,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readSound, setAside } = require("./whole-write.cjs");
 
 const LEDGER_NAME = "catalogs.json", PLACE_DIR = "catalogs";
 const BUNDLE_KIND = "etiuda-studio-catalog", BUNDLE_FORMAT = 1;
@@ -86,6 +87,11 @@ function textOf(b) {
   return Buffer.from(t, "utf8").equals(b) ? t : null;
 }
 const textAt = (at) => textOf(bytesAt(at));
+/* The text of a store about to be written from it: null where there is none, false where it is damaged; a held one throws. */
+function storeText(at) {
+  const got = readSound(at, null, false);
+  return got === false ? false : textOf(got);
+}
 /* The reader Studio opens a draft with (src/studio.mjs draftReads), loaded at its first ask. */
 const draftReads = (raw) => require("./studio.mjs").draftReads(raw);
 /* `raw` kept beside `at` as <name>.earlier-<time>.<ext>, once for the same bytes; the kept file's name. */
@@ -223,6 +229,8 @@ function landIn(home, b, o, seen) {
   const stale = (at) => { const e = new Error("changed since the merge read it: " + at); e.stale = true; return e; };
   const draftAt = path.join(home, b.draft.name);
   const was = seen && (typeof seen.draft === "string" || Buffer.isBuffer(seen.draft)) ? Buffer.from(seen.draft) : null;
+  /* The answers kept here are read before anything is written, so a landing they stop leaves the catalog as it was. */
+  const answers = b.edition ? storeText(path.join(home, FLAGS_FILE)) : null;
   keepUnread(draftAt);
   o.write(draftAt, b.draft.text, was || undefined); /* plant:ct-land-was */
   if (b.edition) {
@@ -236,15 +244,16 @@ function landIn(home, b, o, seen) {
       fs.renameSync(stage, at);
     }
   }
-  const projectAt = path.join(home, PROJECT_FILE), curText = textAt(projectAt), cur = parsePlain(curText);
+  const projectAt = path.join(home, PROJECT_FILE), read = storeText(projectAt), curText = read === false ? null : read, cur = parsePlain(curText);
   if (seen && plain(seen.project) && JSON.stringify(travellingOf(cur)) !== JSON.stringify(seen.project)) throw stale(projectAt); /* plant:ct-stale-first */
   /* After the stale check, so a refused landing writes no answers store. */
-  if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], o); /* plant:ct-answers-landed */
+  if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], answers, o); /* plant:ct-answers-landed */
   const next = Object.assign({}, b.project);
   for (const k of LOCAL_FIELDS) { delete next[k]; if (plain(cur) && has(cur, k)) next[k] = cur[k]; }
   if (Array.isArray(next.teams)) next.teams = teamsLanded(next.teams, cur); /* plant:ct-teams-landed */
   if (!has(next, "folder")) next.folder = null;
   if (typeof o.mark === "string" && o.mark) next[ACCOUNT_FIELD] = o.mark;
+  if (read === false) setAside(projectAt); /* a damaged one is kept beside, never written over */
   o.write(projectAt, jsonText(next), seen && curText !== null ? Buffer.from(curText, "utf8") : undefined);
   return home;
 }
@@ -253,8 +262,9 @@ function landIn(home, b, o, seen) {
    (src/flags.mjs: a Keep's ANSWER_EDITIONS_AFTER + 1, a change's ANSWER_EDITIONS_AFTER), so the count starts again: carried longer, never
    lost. A store holding answers, or one whose bytes are no store, is left as it is; no bundle field and no merge rule. */
 const FLAGS_FILE = "flags.json", FLAGS_KIND = "etiuda-studio-flags", CATALOG_IN_ARCHIVE = "catalog.ec", ANSWER_LEFT = { kept: 13, changed: 12 };
-function answersLanded(home, catalogText, o) {
-  const at = path.join(home, FLAGS_FILE), curText = textAt(at);
+function answersLanded(home, catalogText, curText, o) {
+  const at = path.join(home, FLAGS_FILE);
+  if (curText === false) return; /* a damaged store is left as it is, as one that is no store */
   if (curText !== null) { const cur = parsePlain(curText); if (!plain(cur) || !Array.isArray(cur.answered) || cur.answered.length) return; }
   const cat = typeof catalogText === "string" ? parsePlain(catalogText) : null;
   const list = (plain(cat) && Array.isArray(cat.answered) ? cat.answered : [])

@@ -19,7 +19,7 @@
  *   2  no shipped file, the pinned engine's included, carries a model vendor's endpoint or the
  *      header names such an endpoint wants (the two things a client cannot be written without), but on the lines claim 14
  *      holds in src/customer-ai.mjs and AI_HEADERS' one statement in src/wire.cjs, each standing exactly once
- *   3  no file of Studio's own, the files of claims 8, 10, 11, 12 and 13 apart, reaches a network or starts a program: no fetch call (the word in a
+ *   3  no file of Studio's own, the files of claims 8, 10, 11 and 13 apart, reaches a network or starts a program: no fetch call (the word in a
  *      sentence is not one), no http, https, http2, net, tls, dgram, dns or child_process module
  *      named in ANY form (`from "x"`, `import("x")`, `require("x")`, with or without `node:`, a
  *      subpath such as dns/promises included), no XMLHttpRequest, WebSocket, EventSource or
@@ -108,19 +108,10 @@
  *      roots merged into the runtime's bundle as the file loads (board 989), and the one export, each exactly once; anything
  *      else there that reaches a network, names another address, calls the bounded call again, reads another variable,
  *      requires, imports, evaluates or exports is claim 11, and the same text in any other file is claim 3
- *  12  the FOURTH exception to claim 3: (board 945, board 955)
- *      Studio's own src/sync-roots.cjs may start Windows' reg tool at its fixed system path, on Windows alone, asking the
- *      engine's six fixed reads (the two machine-wide DriveFS keys among them, query only), which share one five-second
- *      deadline, list a folder's names for the pin's driveSeen, and export the io readSyncRecords takes and that listing.
- *      Off Windows it starts nothing and that io names no root. Held as claim 10 holds its file: the one child_process
- *      require naming execFileSync, the fs require, the path, the platform test as the function's first statement, the one
- *      deadline, the six reads, the one call, the one listing and the one export, each exactly once. A seventh read,
- *      another key or verb however it is built, a second listing, or anything else there that starts a program is claim
- *      12, and the same text in any other file is claim 3
  *  13  the FIFTH exception to claim 3 (board 992, the customer's own AI service): Studio's own src/ai-policy.cjs may start
  *      Windows' reg tool at its fixed system path, on Windows alone, to export HKLM\SOFTWARE\Policies\Etiuda into a folder of
  *      its own that it removes and to list the key above, and, where reg cannot, PowerShell at its fixed path with the one constant
- *      text of src/policy-read.cjs, itself held here; each in one form that waits and one that does not. Held as claim 12 holds its
+ *      text of src/policy-read.cjs, itself held here; each in one form that waits and one that does not. Held as claim 10 holds its
  *      file; another key, verb or file written, another call or anything else there that starts a program is claim 13, and the
  *      same text in any other file is claim 3
  *  14  THE ONE ADDRESS (board 992): a request to an AI service goes only to the endpoint the person or the policy configured
@@ -368,36 +359,6 @@ const WIRE_STATEMENTS = [
   'if (!taken || landed || sent >= ONWARD_MAX || !identityAdmitted(url, true)) return null;',
   'module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
-/* THE FOURTH EXCEPTION (claim 12), held the same way: the statements below each exactly once, and nothing left beside them
-   that starts a program, asks the registry another read, or uses another verb. */
-const SYNC_FILE = "src/sync-roots.cjs";
-const SYNC_STATEMENTS = [
-  'const { execFileSync } = require("node:child_process");',
-  'const fs = require("node:fs");',
-  'const REG_TOOL = "C:\\\\Windows\\\\System32\\\\reg.exe";',
-  'function syncIo() { if (process.platform !== "win32") return { env: {}, reg: function () { return ""; }, subkeys: function () { return []; }, readFile: function () { return ""; } };',
-  'const deadline = Date.now() + 5000;',
-  '["query", "HKCU\\\\Software\\\\Microsoft\\\\OneDrive\\\\Accounts", "/s", "/v", "UserFolder"],',
-  '["query", "HKCU\\\\Software\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"],',
-  '["query", "HKLM\\\\SOFTWARE\\\\Policies\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"],',
-  '["query", "HKLM\\\\SOFTWARE\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"],',
-  '["query", "HKLM\\\\SOFTWARE\\\\WOW6432Node\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"],',
-  '["query", "HKCU\\\\Network", "/s", "/v", "RemotePath"]',
-  'execFileSync(REG_TOOL, queries[i], { windowsHide: true, timeout: left, encoding: "buffer", maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] })',
-  'fs.readFileSync(p, "utf8")',
-  'fs.promises.readdir(dir)',
-  'module.exports = { syncIo, dirList };',
-];
-/* Beside the statements, a registry path naming more than its hive, or one of reg's verbs as a word of its own, is another
-   key or another verb asked however it is built (a list changed in place, a verb held in a variable): the hive names
-   hive() maps ("HKCU\\", "HKEY_CURRENT_USER\\") end at the backslash and are not read as either. */
-const SYNC_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bREG_TOOL\b/, /\bnode:fs\b/, /\brequire\s*\(/, /\bprocess\s*\.\s*platform\b/,
-  /\["query"/, /\["(?:add|delete|export|import|copy|save|restore|flags|unload)"/,
-  /["'`](?:HK(?:CU|LM|U|CR|CC)|HKEY_[A-Z_]+):?\\\\[^"'`]/, /["'`](?:query|add|delete|export|import|copy|save|restore|load|unload|flags|compare)["'`]/i, /* plant:nm12-key */
-  /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/,
-  /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/, /powershell|pwsh|cmd\.exe|dbus-send|reg\.exe/,
-  /Date\.now\(\) \+ 5000/,
-  /\bfs\s*(?:\.|\[)/]; /* plant:nm12-fs: the one fs member held is the readFile above; any other use of fs is claim 12 */
 const WIRE_ELSEWHERE = [/child_process/, /\bnet\b\s*\./, /\bloadedNet\b/, /\bWebSocket\b/, /\bwss?:\/\//, /\bhttps?:\/\//, /\brequire\s*\(/, /\bimport\b/,
   /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bexports\b/, /\bglobalThis\b/,
   /\bredirect\s*:/, /\bAI_(?:ROUTE|HEADERS|WAIT_MS|MAX_SEND|MAX_BYTES)\s*=/, /\baiAdmitted\b/,
@@ -440,7 +401,7 @@ const PROXY_ELSEWHERE = [/child_process/, /\brequire\s*\(/, /\bnet\s*\./, /\btls
   /* beside the held statements: the race given another answer, no route used again, the walk's list or an entry changed in
      place (engine ba430728's walk). The word "waits" in the module's sentences is not a use, so only its uses are read. */
   /\bwaits\s*(?:[.[,)]|=(?!=))/, /\bNO_ROUTE\b/, /\blist\s*(?:\[|\.\s*(?:push|unshift|splice|fill|copyWithin)\b)/, /\bhop\s*\.\s*(?:host|port|type)\s*=(?!=)/];
-/* THE FIFTH EXCEPTION (claim 13), held as claim 12 holds its file: the one read of the policy key the AI service's settings
+/* THE FIFTH EXCEPTION (claim 13), held as claim 10 holds its file: the one read of the policy key the AI service's settings
    come from (board 992). */
 const PLANT_FILE = "src/win-proxy-plant.cjs";
 const PLANT_STATEMENTS = [
@@ -622,7 +583,6 @@ function scan(files) {
     if (f.rel === EXCEPTION_FILE) { if (exceptionProblems(jsWithoutComments(f.text)).length) out.push("8 " + f.rel); }
     else if (f.rel === BUS_FILE) { if (exceptionProblems(f.text, BUS_STATEMENTS, BUS_ELSEWHERE).length) out.push("10 " + f.rel); }
     else if (f.rel === WIRE_FILE) { if (exceptionProblems(f.text, WIRE_STATEMENTS, WIRE_ELSEWHERE).length) out.push("11 " + f.rel); }
-    else if (f.rel === SYNC_FILE) { if (exceptionProblems(f.text, SYNC_STATEMENTS, SYNC_ELSEWHERE).length) out.push("12 " + f.rel); }
     else if (f.rel === POLICY_FILE) { if (exceptionProblems(f.text, POLICY_STATEMENTS, POLICY_ELSEWHERE).length) out.push("13 " + f.rel); }
     else if (f.rel === PROXY_FILE) { if (exceptionProblems(jsWithoutComments(f.text), PROXY_STATEMENTS, PROXY_ELSEWHERE).length) out.push("15 " + f.rel); }
     else if (f.rel === PLANT_FILE) { if (exceptionProblems(jsWithoutComments(f.text), PLANT_STATEMENTS, PLANT_ELSEWHERE).length) out.push("16 " + f.rel); }
@@ -780,7 +740,7 @@ async function main() {
   check(leftOut("engine/pinned/shell/desk-ai.cjs") && !leftOut("engine/pinned/shell/main-not-excluded.js") && !leftOut("src/studio.mjs"),
     "2b the package's exclusions claim 2 passes over are exact: the desk's model module is left out, and a pinned file not named and Studio's own src/studio.mjs are not");
   check(byClaim(3).length === 0,
-    "3  no shipped file of Studio's own, but the ones claims 8, 10, 11 and 12 hold, reaches a network or starts a program" + say(3));
+    "3  no shipped file of Studio's own, but the ones claims 8, 10 and 11 hold, reaches a network or starts a program" + say(3));
   check(byClaim(4).length === 0,
     "4  no shipped file of Studio's own holds an API-key setting" + say(4));
   check(byClaim(14).length === 0,
@@ -1328,70 +1288,6 @@ async function main() {
   widenedPlant("16d", "a spawnSync call", t => t.replace("module.exports", 'cp.spawnSync("cmd.exe");\nmodule.exports'));
   check(!!plantFile && scan([{ rel: "src/other.cjs", text: plantReal }]).join() === "3 src/other.cjs",
     "16e the exception's own text in any other file is claim 3: the exception is the one path, not the text");
-
-  /* ---- 12. the fourth exception, held to its exact shape ---------------------------------------
-     The reg reads a shipped Studio uses for a folder's place. A fifth read, or a verb other than the four
-     fixed ones, is the widening the ruling names; the other plants keep a second program from passing quietly. */
-  const syncFile = files.find(f => f.rel === SYNC_FILE);
-  const syncReal = syncFile ? syncFile.text : "";
-  const syncSaid = exceptionProblems(syncReal, SYNC_STATEMENTS, SYNC_ELSEWHERE);
-  check(!!syncFile && scan([{ rel: SYNC_FILE, text: syncReal }]).length === 0 && byClaim(12).length === 0,
-    "12a the shipped " + SYNC_FILE + " is in the package and holds the exception's exact shape: the one require of child_process"
-    + " naming execFileSync, the reg tool's fixed path, Windows alone as the function's first statement, one five-second"
-    + " deadline, the engine's six reads, the one call, the one listing and the one export"
-    + (syncFile ? "" : " (NOT FOUND)") + (syncSaid.length ? " (problems: " + syncSaid.join("; ") + ")" : ""));
-  const rooted = (id, why, edit) => {
-    const text = edit(syncReal), got = scan([{ rel: SYNC_FILE, text }]).join();
-    check(!!syncFile && text !== syncReal && got === "12 " + SYNC_FILE, id + " " + why + " is claim 12: " + (got || "found clean"));
-  };
-  rooted("12b", "a fifth query", t => t.replace(
-    '["query", "HKCU\\\\Network", "/s", "/v", "RemotePath"]',
-    '["query", "HKCU\\\\Network", "/s", "/v", "RemotePath"],\n    ["query", "HKCU\\\\Software\\\\Elsewhere", "/v", "Elsewhere"]'));
-  rooted("12c", "an add verb", t => t.replace(
-    '["query", "HKCU\\\\Network", "/s", "/v", "RemotePath"]',
-    '["query", "HKCU\\\\Network", "/s", "/v", "RemotePath"],\n    ["add", "HKCU\\\\Network", "/s", "/v", "RemotePath"]'));
-  rooted("12d", "the Windows test taken out", t => t.replace(
-    'if (process.platform !== "win32") return { env: {}, reg: function () { return ""; }, subkeys: function () { return []; }, readFile: function () { return ""; } };',
-    ""));
-  rooted("12e", "the deadline widened", t => t.replace("Date.now() + 5000", "Date.now() + 20000"));
-  rooted("12f", "a second call of the tool", t => t + '\nexecFileSync(REG_TOOL, ["query", "HKCU\\\\Software"]);\n');
-  rooted("12g", "a shell for the call", t => t.replace("windowsHide: true", "windowsHide: true, shell: true"));
-  rooted("12h", "another program at the fixed path", t => t.replace('"C:\\\\Windows\\\\System32\\\\reg.exe"', '"C:\\\\Windows\\\\System32\\\\cmd.exe"'));
-  /* The four lists left word for word, and another key or verb asked by changing one in place before the call. */
-  rooted("12j", "another key, by a list changed in place", t => t.replace("  for (let i = 0; i < queries.length; i++) {",
-    '  queries[3][1] = "HKCU\\\\Software\\\\Elsewhere";\n  for (let i = 0; i < queries.length; i++) {'));
-  rooted("12k", "another verb, held in a variable", t => t.replace("  for (let i = 0; i < queries.length; i++) {",
-    '  const verb = "add";\n  queries[3][0] = verb;\n  for (let i = 0; i < queries.length; i++) {'));
-  rooted("12l", "a write through the one fs it holds", t => t.replace("  syncIo.cached = io;",
-    '  fs.writeFileSync("x.txt", "x");\n  syncIo.cached = io;'));
-  rooted("12m", "a second read through fs", t => t.replace("  syncIo.cached = io;",
-    '  fs.readFileSync("x.txt", "utf8");\n  syncIo.cached = io;'));
-  /* Board 955, condition 2: the two machine-wide DriveFS reads and the one listing, each held as the four were. */
-  const machineDrive = ['    ["query", "HKLM\\\\SOFTWARE\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"],\n',
-    '    ["query", "HKLM\\\\SOFTWARE\\\\WOW6432Node\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"],\n'];
-  rooted("12n", "the machine-wide DriveFS reads taken out", t => machineDrive.reduce((x, line) => x.replace(line, ""), t));
-  rooted("12o", "a write to the machine-wide DriveFS key", t => t.replace(machineDrive[0],
-    machineDrive[0] + '    ["add", "HKLM\\\\SOFTWARE\\\\Google\\\\DriveFS", "/v", "DefaultMountPoint", "/d", "G"],\n'));
-  rooted("12p", "a second listing", t => t.replace("  syncIo.cached = io;", '  fs.promises.readdir("C:\\\\");\n  syncIo.cached = io;'));
-  rooted("12q", "the listing made synchronous", t => t.replace("fs.promises.readdir(dir)", "fs.readdirSync(dir)"));
-  {
-    /* An ordinary place, OneDrive's, a mapped letter's or the user's own Drive key, is read through the four reads it was
-       read through before, word for word and in their order; the two DriveFS keys under HKLM are the only reads added. */
-    const before = ['["query", "HKCU\\\\Software\\\\Microsoft\\\\OneDrive\\\\Accounts", "/s", "/v", "UserFolder"]',
-      '["query", "HKCU\\\\Software\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"]',
-      '["query", "HKLM\\\\SOFTWARE\\\\Policies\\\\Google\\\\DriveFS", "/s", "/v", "DefaultMountPoint"]',
-      '["query", "HKCU\\\\Network", "/s", "/v", "RemotePath"]'];
-    const asked = syncReal.match(/\["query",[^\]]*\]/g) || [];
-    const added = asked.filter(q => before.indexOf(q) < 0);
-    const ordinary = asked.filter(q => before.indexOf(q) >= 0);
-    check(!!syncFile && JSON.stringify(ordinary) === JSON.stringify(before) && added.length === 2
-        && added.every(q => /^\["query", "HKLM\\\\SOFTWARE\\\\(?:WOW6432Node\\\\)?Google\\\\DriveFS", "\/s", "\/v", "DefaultMountPoint"\]$/.test(q)),
-      "12r an ordinary place's four reads are unchanged, word for word and in order, and the only reads added are the two"
-      + " machine-wide DriveFS queries: ordinary " + ordinary.length + ", added " + JSON.stringify(added));
-  }
-  check(!!syncFile && scan([{ rel: "src/other.cjs", text: syncReal }]).join() === "3 src/other.cjs"
-    && scan([{ rel: "shell/main.js", text: syncReal }]).join() === "3 shell/main.js",
-    "12i the exception's own text in any other file, Studio's shell included, is claim 3: the exception is the one path, not the text");
 
   /* ---- 11, the AI door (board 992): each way it could widen, planted on the shipped text ------------------------------------------ */
   {

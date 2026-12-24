@@ -4466,7 +4466,7 @@
          the card's text, so nothing typed in them is saved to the card. */
       const ls = ceLangs(), rows = shaped(c) && repliesOf(c) ? repliesHtml(c) : "", inPlace = rows && ls.length === 1;
       const blocks = ls.map((l) => aiDraftFor(c, l) && !shaped(c) ? aiDraftLangHtml(c, l, aiDraftFor(c, l)) : ceLangHtml(c, l, rows, inPlace)).join("");
-      return retBox(c) + (cw ? winTabsHtml(winLangTabs(langs(), cw.lang), "ce-tab", mlStale(c), "", ckLangs(c, mlLangOf(cw)), (v) => ckTabSaid(c, v)) : "")
+      return retBox(c) + (cw ? winTabsHtml(winLangTabs(langs(), cw.lang), "ce-tab", mlStale(c), ckLangs(c, mlLangOf(cw)), (v) => ckTabSaid(c, v)) : "")
         + blocks + (rows && !inPlace ? rows : "");
     }
     if (key === "cat") return edHeadHtml(T("Category"), T("Where the reply stands among the others."), edNewBtn("ce-newcat", T("New category"))) + ceCatHtml(c);
@@ -7063,12 +7063,12 @@
     const at = list.indexOf(on) >= 0 ? on : list[0];
     return { tabs: list.map((c) => ({ v: c, word: langName(c) })), shown: [at], on: at }; /* plant:twb-both */
   }
-  /** `stale` is the language whose tab carries the live note's wave under its word (mlStale); `lab`, a word standing before the tabs,
-   *  not a tab itself (the card window's "Editing", as the desk's); `marked`, the languages whose tab carries the wave for a finding there. */
-  function winTabsHtml(lt, act, stale, lab, marked, said) {
+  /** `stale` is the language whose tab carries the live note's wave under its word (mlStale); `marked`, the languages whose tab carries
+   *  the wave for a finding there. */
+  function winTabsHtml(lt, act, stale, marked, said) {
     const ck = (v) => !!marked && marked.indexOf(v) >= 0; /* plant:ck-tab */
     return !lt.tabs.length ? "" : '<div class="tw-tabs" role="radiogroup" aria-label="' + esc(T("Language")) + '">'
-      + (lab ? '<span class="tw-lab" aria-hidden="true">' + esc(lab) + "</span>" : "") + lt.tabs.map((x) => '<button type="button"'
+      + lt.tabs.map((x) => '<button type="button"'
       + saidOn("radio", x.v === lt.on, "tw-tab" + (stale && x.v === stale ? " mg-stale" : "") + (ck(x.v) ? " ck-tab" : "")) /* plant:ml-tab */
       + ' data-act="' + (act || "tw-tab") + '" data-v="' + esc(x.v) + '"' + (ck(x.v) && said && said(x.v) ? ' aria-description="' + esc(said(x.v)) + '"' : "") + ">"
       + ((stale && x.v === stale) || ck(x.v) ? '<span class="mg-w lit">' + esc(x.word) + "</span>" : esc(x.word)) + "</button>").join("") + "</div>";
@@ -8035,7 +8035,7 @@
    *  All of Studio's (`dir` null): one question over every catalog's, whose Confirm goes on (studio-close-go). */
   function edsClear(dir, how, from) {
     if (dir == null) {
-      if (!edUnsavedAll().length && !(from === "signout" && imKept().length)) return true; /* a sign-out loses a waiting paste too */
+      if (!edUnsavedAll().length) return true;
       edAskClose(how, from);
       return false;
     }
@@ -10067,7 +10067,7 @@
         + field("name", "vrCode", T("Name in replies"), s.name, ' spellcheck="false"' + (w.lost ? " readonly" : ""), '<small data-ve-name>' + veNameNote(w) + "</small>") + "</div>";
     if (!live && !veInline(w)) return top + '<p class="edp-none">' + esc(T("Etiuda fills this in by itself, so there is nothing to set.")) + "</p>" + see;
     const lack = live ? veWith(w, (key) => vnFaults(key)).langs : [];
-    return top + (live ? winTabsHtml(winLangTabs(langs(), w.lang), "ve-tab", "", "", lack, (l) => vnNoWords([l])) : "")
+    return top + (live ? winTabsHtml(winLangTabs(langs(), w.lang), "ve-tab", "", lack, (l) => vnNoWords([l])) : "")
       + '<div class="ve-rules">' + (s.rules.length > 1 ? '<p class="edp-sub">' + esc(T("What it writes: the first rule that fits")) + "</p>" : "") + '<div class="ve-rs">' + s.rules.map((r, i) => veRuleHtml(w, i, whens[i], sfx)).join("") + "</div>"
       + (live ? '<div><button type="button" class="btn sm" data-act="vr-rule-add">' + I("add") + esc(T("Add a rule")) + "</button></div>" : "") + "</div>" + see;
   }
@@ -10416,8 +10416,6 @@
       : T("Close Etiuda Studio?")) + "</h2>"
       + '<div class="body">' + (!list.length ? "" : '<p class="lede">' + esc(list.length === 1 ? T("Unsaved changes in “{TITLE}” will be lost.", { TITLE: list[0].title })
         : T("Editors with unsaved changes that will be lost: {N}.", { N: list.length })) + "</p>")
-      + (edCloseFrom === "signout" && imKept().length ? '<p class="lede">' + esc(imKept().some((x) => x.im.file)
-        ? T("An import waiting on the Import page will be lost.") : T("Pasted text waiting on the Import page will be lost.")) + "</p>" : "")
       /* the switch's question is where a refused save is said, as at the sign-in screen nothing else shows it */
       + (edCloseFrom === "switch" && (switchSlow || S.err) ? '<p class="lede" data-err>' + esc(switchSlow
         ? T("Some changes are still being saved, and Studio restarts by itself once they are. Clicking Restart does not wait, and changes not yet saved will be lost.") : errText()) + "</p>" : "") + "</div>"
@@ -11233,9 +11231,6 @@
    *
    * DRAWN WITH SETTINGS' OWN CARDS AND ROWS, the catalog first and its languages beside it. Every question the page asks hangs
    * as a bubble from the button pressed, so nothing on the page moves.
-   *
-   * A language a build of the engine has no columns for says so on its own row, in full ink, since that build refuses the whole
-   * catalog (`v2LangProblems`, engine src/modules/catalog-v2.js at the pin).
    */
   /** A language's name in the interface's language, else the catalog's own name for it where the platform knows no other. */
   const cdName = (r, inside) => (langName(r.code) === String(r.code).toUpperCase() ? r.name : (inside ? langSaid : langName)(r.code));
@@ -11280,10 +11275,7 @@
     return cdRow("lang-" + r.code, '<span class="cd-code lsk">' + esc(r.code.toUpperCase()) + "</span>",
       esc(cdName(r)) + (r.primary ? ' <span class="chip">' + esc(T("Primary")) + "</span>" : ""),
       [r.primary && n > 1 ? esc(T("Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.")) : "",
-        lack ? esc(T("No text yet: {LIST}", { LIST: lack })) : "",
-        r.readable ? "" : '<span class="hard">' + esc(T("{LANG}: a desk built from this engine has no columns for"
-          + " it and refuses a catalog that declares it. It reads {READS}. Adding a column is an"
-          + " engine release.", { LANG: cdName(r), READS: S.open.langs.reads })) + "</span>"],
+        lack ? esc(T("No text yet: {LIST}", { LIST: lack })) : ""],
       move + (n > 1 ? cdBtn("lang-rm", T("Remove"), "remove", v) : ""), "", ' data-ctx="lang"' + v);
   }
 
@@ -17246,6 +17238,7 @@
       e.preventDefault(); e.returnValue = false;
       return;
     }
+    edKept.now(); /* what was typed or chosen in the last second, and where the person stands */
     const presses = !closeSent && rvLeave(); /* plant:wy-close */
     const waiting = presses || rvSending > 0 || stkSending > 0 || pending || unsaved.size || factsPending || factsKept.size || tagPending || tagsKept.size
       || projPending || namesKept.size || S.removing || binning.size || S.saving > 0;
@@ -17307,7 +17300,7 @@
       outForced = false;
       /* an editor changed since the question was confirmed is asked about again */
       if (edUnsavedAll().length && edUnsavedMark() !== edAsked) { edAskClose("signout", "signout"); return; } /* plant:so-changed-asks */
-      await signOutAsk(imClear);
+      await signOutAsk();
     } finally { outGoing = false; }
   }
 
@@ -19078,7 +19071,7 @@
       /* what the editors hold goes only with a reset the shell has answered */
       if (how === "reset") { paint(); return resetDefaultsGo(); }
       if (how === "reset-studio") { resetStudioShow(); return; }
-      if (imKept().length) edKept.now(); /* a pasted import outlives this quit */
+      if (imKept().length) edKept.now(); /* a waiting import outlives this quit */
       edCloseOk = true; edKept.hold(); /* the shell drops what the editors held as it closes */ paint();
       if (API.closeQuit) API.closeQuit(); else API.close(); /* plant:es-confirm-quits */
     },
@@ -21161,7 +21154,7 @@
   Object.assign(ACTS, ORG_ACTS);
   /* The Import page (ui/import-page.js). */
   const {
-    IM_ACTS, imBack, imClear, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imMoved, imOn, imPaint, imStart, imUndo, imWhy
+    IM_ACTS, imBack, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imMoved, imOn, imPaint, imStart, imUndo, imWhy
   } = Object.assign(CORE, window.STUDIO_SCREENS.importing(CORE));
   Object.assign(ACTS, IM_ACTS);
   /* The publish window (ui/publish-window.js), on the teams' names of ui/catalog-teams.js. */

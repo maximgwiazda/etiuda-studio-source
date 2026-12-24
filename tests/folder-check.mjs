@@ -1,4 +1,4 @@
-/* THE TEAM'S FOLDER, CHECKED WHEN IT IS CHOSEN.
+/* WHERE A CATALOG'S FOLDER LIVES: THE CLOUD CLIENT THAT KEEPS IT IN STEP, AND WHAT STUDIO SAYS OF A PROJECT THERE.
  *
  *     node tests/folder-check.mjs
  *
@@ -7,47 +7,25 @@
  *        a OneDrive moved to a folder of another name is still OneDrive; the tenant's own folder, and a folder of the
  *        person's own named like the tenant, are not SharePoint; a second tenant's library is; Dropbox and Google Drive are
  *        named, and a Polish Drive folder is Google Drive
- *   fc2  a network path is not "this computer only", and neither is another drive letter, which may be a mapped share; a
- *        folder on the system disk is
- *   fc3  a file in a folder's place is refused and writes nothing to project.json; a folder out of reach (a share not
- *        mounted) is recorded and its check says so; a folder Studio cannot write to is refused in those words and left
- *        empty; a real one is written and answers with its check, the probe gone
- *   fc4  the publish plan carries the folder's check, without writing to the folder or touching it
- *   fc5  the page: with no folder, the main button is Publish, and the Desks and Statistics screens, in each of
- *        Statistics' views, still offer the folder press; a folder chosen sends Desks and Statistics to be read again
- *   fc6  the page: the cover says where a synced folder lives, Dropbox and Google Drive included, and Plain there warns,
- *        while Sealed does not
- *   fc7  the page: Desks does not offer Sealed for a folder inside the project, and says why
- *   fc9  a probe the folder will not let Studio take back is named and said, not left without a word
- *   fc11 a file already at the probe's name is left as it was and never removed, and the folder is still writable
- *   fc10 the Plain warning never refuses: the seal gate passes, the count of passing gates is the local folder's, the
- *        Publish press stands, and a Plain edition publishes into a folder OneDrive keeps
  *   fc12 rule 17 leg: Studio says, when a project folder itself is opened on a cloud path (cloudOf non-empty), that the
- *        project should live on the local disk with only its team folder on Drive; control: local project has no warning
+ *        catalog is safer on this computer's own disk; control: a local project has no warning
  *   fc13 unit leg: openProject direct unit check returns cloud
  *   fc8  every leg ran
  *
  * Node only, no window. What the words look like is checked by eye.
  */
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import * as S from "../src/studio.mjs";
 import { loadPage } from "./page-stand-in.mjs";
-import { denyBinds, WRITE, REMOVE } from "./deny-binds.mjs";
 
-const EXPECTED = 8; /* 14 less fc5, fc6, fc7, fc9, fc10 and fc14, retired with the chosen folder */
-let asserted = 0, failed = 0, skipped = 0;
+const EXPECTED = 4;
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stdout.write("  FAIL " + line + "\n"); }
-}
-/* A check this machine cannot make (a deny that does not bind its account, tests/deny-binds.mjs) is said and not counted. */
-function skip(line) {
-  skipped++;
-  process.stdout.write("  SKIP " + line + "\n");
 }
 
 async function main() {
@@ -70,104 +48,8 @@ async function main() {
     + kinds.join(",") + "; moved " + moved.join(",") + "; the tenant's own folders " + notLib.join(",") + "; Dropbox and Google"
     + " Drive " + others.join(",") + "; a second tenant's library and folder " + second.join(","));
 
-  const unc = S.folderCheck("//server/share/team"), local = S.folderCheck(LAB);
-  const sysDrive = String(process.env.SystemDrive || "C:").slice(0, 2).toUpperCase();
-  const otherLetter = process.platform === "win32" ? (sysDrive === "Z:" ? "Y:" : "Z:") + "/team" : null;
-  const mapped = otherLetter ? S.folderCheck(otherLetter) : { local: false };
-  check(unc.local === false && local.local === true && local.cloud === "" && mapped.local === false,
-    "fc2 a network path is not this computer's alone, nor another drive letter, which may be a mapped share; a folder on its"
-    + " own disk is: " + JSON.stringify([unc.local, mapped.local, local.local]));
-
   const made = await S.newProject(path.join(LAB, "projects"), "Folder check", [{ code: "en", name: "English" }]);
-  const dir = made.dir, projAt = path.join(dir, "project.json");
-  const before = fs.readFileSync(projAt, "utf8");
-  const refused = async (f) => { try { S.setPublishFolder(dir, f); return null; } catch (e) { return e; } };
-  const aFile = path.join(LAB, "a-file.txt");
-  fs.writeFileSync(aFile, "x");
-  const r2 = await refused(aFile);
-  const untouched = fs.readFileSync(projAt, "utf8") === before;
-  const away = S.setPublishFolder(dir, path.join(LAB, "nowhere"));
-  /* a folder Studio cannot write to: its own ACL, or its mode elsewhere, taken back in a finally */
-  const shut = path.join(LAB, "shut");
-  fs.mkdirSync(shut);
-  const me = process.env.USERNAME || "";
-  let shutRefused = null, shutEmpty = false, shutUntouched = false;
-  const beforeShut = fs.readFileSync(projAt, "utf8");
-  /* Where a deny of (WD) does not stop this account, the folder is not shut, and that part is said and left out of fc3. */
-  const shutBinds = denyBinds(LAB, me, ["(WD)"], WRITE);
-  if (shutBinds.binds) {
-    try {
-      if (process.platform === "win32") execFileSync("icacls", [shut, "/deny", me + ":(WD)"], { stdio: "ignore" });
-      else fs.chmodSync(shut, 0o555);
-      shutRefused = await refused(shut);
-      shutUntouched = fs.readFileSync(projAt, "utf8") === beforeShut;
-      shutEmpty = fs.readdirSync(shut).length === 0;
-    } finally {
-      if (process.platform === "win32") execFileSync("icacls", [shut, "/remove:d", me], { stdio: "ignore" });
-      else fs.chmodSync(shut, 0o755);
-    }
-  } else {
-    /* A part of fc3, not a check of its own, so it is said and not counted. */
-    process.stdout.write("  SKIP fc3's part: a folder Studio cannot write to is refused in those words and left empty: "
-      + shutBinds.why + "; the rest of fc3 is still checked\n");
-  }
-  const shutOk = !shutBinds.binds || (!!shutRefused && /cannot write to/.test(shutRefused.message) && shutEmpty && shutUntouched);
-  const share = path.join(LAB, "share");
-  fs.mkdirSync(share);
-  const set = S.setPublishFolder(dir, share);
-  check(!!r2 && /is a file, not a folder/.test(r2.message) && untouched && away.check.exists === false
-        && set.folder === path.resolve(share) && set.check && set.check.writable === true && set.check.local === true
-        && fs.readdirSync(share).length === 0 && shutOk,
-    "fc3 a file in a folder's place is refused and project.json is untouched, a folder out of reach is recorded with a check"
-    + " that says so, a folder Studio cannot write to is refused in those words and left empty, and a real one is written,"
-    + " checked writable and left empty: "
-    + JSON.stringify([!!r2, away.check.exists, shutRefused && shutRefused.message, set.check && set.check.writable, fs.readdirSync(share)]));
-
-  const shareWas = fs.statSync(share).mtimeMs;
-  await new Promise((r) => setTimeout(r, 30));
-  const plan = await S.publishPlan(dir, {});
-  check(plan.where && plan.where.folder === path.resolve(share) && plan.where.local === true && fs.readdirSync(share).length === 0
-        && fs.statSync(share).mtimeMs === shareWas,
-    "fc4 the publish plan carries the folder's check and writes nothing into the folder, nor touches it: " + JSON.stringify(plan.where));
-
-  /* fc5, fc6, fc7, fc9, fc10 and fc14 retired with the folder a person chose for a team to read from (a ruling: retire it):
-     the page's press that chose it, its word beside Statistics and Desks, the cover's line about a synced folder and the Plain warning, Desks' refusal
-     of Sealed for a folder inside the project, the leftover probe the page said, and the Plain edition published into a folder OneDrive keeps. fc1 to fc4,
-     fc11 to fc13 stay: the check itself, the place's own words and the project's cloud warning belong to the folder the check still reads. */
-
-
-  /* fc11: a file of the probe's name is never overwritten and never removed. The check's own write and unlink are the
-     ones watched; the file is planted on the first probe path before that write, and both are put back in a finally. */
-  const own = path.join(LAB, "own");
-  fs.mkdirSync(own);
-  const writeWas = fs.writeFileSync, unlinkWas = fs.unlinkSync;
-  const unlinked = [];
-  let planted = "";
-  let ownCheck = null;
-  try {
-    fs.writeFileSync = function (target, data, opts) {
-      const name = path.basename(String(target));
-      if (!planted && name.indexOf(".etiuda-probe-") >= 0) {
-        planted = String(target);
-        writeWas(target, "USER DATA");
-      }
-      return writeWas(target, data, opts);
-    };
-    fs.unlinkSync = function (target) {
-      unlinked.push(path.resolve(String(target)));
-      return unlinkWas(target);
-    };
-    ownCheck = S.folderCheck(own, null, { probe: true });
-  } finally {
-    fs.writeFileSync = writeWas;
-    fs.unlinkSync = unlinkWas;
-  }
-  const body11 = planted && fs.existsSync(planted) ? fs.readFileSync(planted, "utf8") : "";
-  const keptPath = planted !== "" && unlinked.indexOf(path.resolve(planted)) < 0;
-  check(body11 === "USER DATA" && keptPath && !!ownCheck && ownCheck.writable === true,
-    "fc11 a file already at the probe's name keeps its body and is never removed, and the folder is still writable: "
-    + JSON.stringify([body11, keptPath, ownCheck && ownCheck.writable, unlinked.map((p) => path.basename(p))]));
-
+  const dir = made.dir;
 
   /* fc12: rule 17 leg: opening a project folder itself on a cloud path says the project should live on the local disk with only its team folder on Drive */
   const gdriveDir = path.join(LAB, "Google Drive", "Projects");
@@ -218,12 +100,11 @@ async function main() {
     && openDirectLocal.cloud === "" && !("cloudNotice" in openDirectLocal);
   check(unitOk, "fc13 openProject direct unit check: " + JSON.stringify([openDirectCloud.cloud, openDirectLocal.cloud]));
 
-  check(asserted + skipped === EXPECTED - 1, "fc8 every leg ran: " + (asserted + 1) + " of " + EXPECTED
-    + (skipped ? ", " + skipped + " said SKIP for this machine's reason" : ""));
+  check(asserted === EXPECTED - 1, "fc8 every leg ran: " + (asserted + 1) + " of " + EXPECTED);
 }
 
 main().then(() => {
-  console.log("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=" + EXPECTED);
+  console.log("#counts checks=" + asserted + " skipped=0 failed=" + failed + " expected=" + EXPECTED);
   console.log(failed ? "RESULT: FAIL " + failed + " failed" : "RESULT: ok " + asserted + " check(s)");
   process.exit(failed ? 1 : 0);
 }, (e) => { console.log("  FAIL " + (e && e.stack || e)); console.log("RESULT: FAIL the leg did not complete"); process.exit(1); });

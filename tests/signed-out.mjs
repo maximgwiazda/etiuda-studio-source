@@ -48,7 +48,7 @@
  *        hand it over the switch waits; with no page left there is nothing to wait for
  *   so28 typing handed back where one catalog's folder is gone: the rest comes back, the page tells the shell what is still due by its place in
  *        the list, and a start after a quit is handed that typing again, the rest not twice
- *   so29 Sign out over a pasted import and no editor asks first and says the text will be lost; confirmed, it is gone
+ *   so29 Sign out over a pasted import and no editor asks nothing, and keeps it for the person who signs in again
  *   so30 a sign-out from outside keeps a pasted import: it is in what the shell is given, and on the page after the sign-in
  *   soE  no page error
  *   so0  every leg ran
@@ -645,16 +645,16 @@ leg("so29", async (id) => {
   const page = await boot(browser);
   await pasted(page);
   await account(page);
+  const had = keptNow();
   CALLS.length = 0;
   await signOut(page);
-  const ask = await cover(page), shell = called("licenceSignOut").length;
-  const want = await T(page, "Pasted text waiting on the Import page will be lost.");
-  await tap(page, '#dlg [data-act="studio-close-go"]'); await atDoor(page); await settle(page, 900);
-  const outs = called("licenceSignOut").length, last = keptNow();
-  await signIn(page); await toCatalog(page);
+  const ask = await cover(page), outs = called("licenceSignOut").length;
+  await atDoor(page); await settle(page, 900);
+  const after = called("editorsKept");
+  await signIn(page); await tap(page, '#tabs [data-act="to-project"]'); await settle(page, 600);   /* the tab may stand on the Import page */
   const box = await boxNow(page);
-  check(id, !!ask && ask.p === want && shell === 0 && outs === 1 && last.indexOf("Parking") < 0 && box === "",
-    "Sign out over a pasted import asks first and says it will be lost; confirmed, it is gone", { ask, shell, outs, last: last.slice(0, 80), box });
+  check(id, !ask && outs === 1 && had.indexOf("Parking") >= 0 && after.every((c) => c.indexOf("Parking") >= 0) && box === PASTED,
+    "Sign out over a pasted import asks nothing, and the import is kept, for the shell and on the page", { ask, outs, had: had.slice(0, 80), after: after.map((c) => c.slice(0, 80)), box });
   await page.close();
 });
 leg("so30", async (id) => {

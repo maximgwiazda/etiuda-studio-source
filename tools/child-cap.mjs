@@ -239,11 +239,6 @@ export function findChildCalls(source) {
   return calls.map(c => c.name);
 }
 
-/* Statically count the child process starting call sites in a JavaScript source. */
-export function countChildren(source) {
-  return findChildCalls(source).length;
-}
-
 /* List added test files under tests/ matching .js, .mjs or .cjs from git diff. */
 export function addedTestFiles(base, cwd) {
   const target = base || "main";

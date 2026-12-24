@@ -14,7 +14,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   const {
     $, ACTS, API, I, S, T, dated, edDay, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
-    onlyOf, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
+    onlyOf, saidText, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
   } = core;
 
   const isPublished = (p) => !!(p.rev | 0);
@@ -853,7 +853,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     if (!o || !o.strip) return "";
     return '<div class="up-strip"><b>' + esc(T("Etiuda Studio {VERSION} is available", { VERSION: o.version })) + "</b>"
       + '<span class="sp"></span>' + updateSeeHtml("btn sm")
-      + '<button type="button" class="btn sm" data-act="update-later">' + esc(T("Later")) + "</button></div>";
+      + '<button type="button" class="btn sm" data-act="update-later">' + esc(T("Later")) + "</button></div>"
+      + (S.laterSaid ? '<div class="dashed" role="alert" style="margin-top:8px">' + esc(saidText(S.laterSaid)) + "</div>" : "");
   }
 
   /* THE ACTS ONLY THE OVERVIEW AND THE LIBRARY WRITE, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
@@ -877,6 +878,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       if (!API || !API.updateLater) return;
       const r = await API.updateLater();
       if (r && !r.error && typeof r.about === "string") S.update = r;
+      S.laterSaid = r && r.error ? r.said || r.error : null;
       paint();
       /* The strip and its buttons are gone, so the keyboard's place goes to the Menu's button, where the offer's row stays while the offer does. */
       try { const menu = document.querySelector("#btnMenu"); if (menu) menu.focus({ preventScroll: true }); } catch { /* no button: nothing to hold */ }

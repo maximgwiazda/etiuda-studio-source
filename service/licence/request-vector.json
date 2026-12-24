@@ -400,13 +400,6 @@
    "sig": "8237b721ef088671c7db12a13f58c310ce0d25755b5f80929e6aa78d36e64624c438b12f9731feb561de79b65173d4037fb172d41822cd18bf27e8a13d71140d"
   },
   {
-   "route": "team/list",
-   "domain": "etiuda-licence-team-list",
-   "signer": "lead",
-   "text": "etiuda-licence-team-list\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
-   "sig": "c5bfe57b9781f97ee505ad1c66c020705d664b00a2d67823825d0185159145c54e1be4874e88f77e24222f279300086bd23c294da75cf42e711a223cb6608804"
-  },
-  {
    "route": "team/end",
    "domain": "etiuda-licence-team-end",
    "signer": "lead",

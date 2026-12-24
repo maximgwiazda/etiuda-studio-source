@@ -325,15 +325,14 @@ function table(text, delim, name) {
  * so a file written here comes back through the reader above whatever a person's editor does
  * to it on the way.
  */
-/* A SPREADSHEET RUNS A CELL WHOSE TEXT STARTS WITH ONE OF THESE, quotes or no quotes.
-   The apostrophe is the text marker those programs strip on opening, so what they show is
-   the text that was written. rows() does not strip it: a parser that did would be unable
-   to tell a marker from a text that begins with an apostrophe, and the two are one string. */
-const FORMULA_LEAD = /^[=+\-@\t\r]/;
+/* A SPREADSHEET RUNS A CELL WHOSE TEXT STARTS WITH ONE OF THESE, quotes or no quotes, so an
+   apostrophe goes before it, and before apostrophes that already lead one, so that the one
+   taken off on the way back is always ours. rows() does not strip it. */
+const GUARDED = /^'*[=+\-@\t\r]/;
 
 function csvText(value) {
   const s = value == null ? "" : String(value);
-  if (FORMULA_LEAD.test(s)) return "'" + s; /* plant:csv-formula */
+  if (GUARDED.test(s)) return "'" + s; /* plant:csv-formula */
   return s;
 }
 
@@ -345,14 +344,11 @@ function csvField(v) {
   return (s !== raw || /[",\r\n]/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
-/** The text a content cell holds once an export's marker has done its job. Trimmed, as
- *  every content cell already was. The apostrophe comes off only when the next character
- *  is one of the six, which is what csvText writes. A cell whose own text is an apostrophe
- *  and then one of the six loses that apostrophe: the marker and the text are the same
- *  bytes, and the marker is the one this side can recognise. */
-function cellText(value) {
+/** The text of a content cell, trimmed, its marker taken off. `keep` for a table Studio did not
+ *  write (its export, its paste file), whose cells keep every apostrophe they show. */
+function cellText(value, keep) {
   const s = String(value == null ? "" : value).trim();
-  if (s.length > 1 && s[0] === "'" && FORMULA_LEAD.test(s[1])) return s.slice(1);
+  if (!keep && s[0] === "'" && GUARDED.test(s.slice(1))) return s.slice(1);
   return s;
 }
 

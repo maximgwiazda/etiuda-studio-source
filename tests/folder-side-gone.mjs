@@ -8,9 +8,7 @@
  * fsg1 no list, reader or leg of Studio names the syncer: tools/engine-modules.txt, tests/shell-shipped.mjs, src/engine.mjs and
  *      tests/desk-listed-stand.mjs say nothing of shell/folder, and the folder checks (folderRules) carry no syncer and no paths
  * fsg2 on a pin with no shell/folder/ at all (a scratch copy of src/ and engine/pinned/ without it), the folder checks, the
- *      invitation's name rule, the place rules and the join rules still load
- * fsg4 the place rules hand back what Studio calls and nothing else (placeOf, placeResolve, syncRootsFrom, readSyncRecords,
- *      driveSeen): placeCandidates, placeKept and placeJoin are the pin's own business inside placeResolve
+ *      invitation's name rule and the join rules still load
  * fsg5 nothing Studio ships or runs names a team's shared folder: no file of src/, shell/, ui/ or tools/ says the words in code, a comment or a
  *      sentence, in English or in Polish. A person's own catalogs folder on a synced drive or a network share is another matter and is said
  *      in other words
@@ -27,7 +25,7 @@ import { copyPlants } from "./plant-copy.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
-const EXPECTED = 6;
+const EXPECTED = 5;
 const ONLY = process.env.FOLDER_SIDE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0;
@@ -63,27 +61,18 @@ try {
       'import path from "node:path";',
       "const E = await import(pathToFileURL(" + JSON.stringify(path.join(tree, "src", "engine.mjs")) + ").href);",
       "const out = {};",
-      "const F = E.folderRules(), I = E.inviteRules(), P = E.placeRules(), J = E.joinRules();",
+      "const F = E.folderRules(), I = E.inviteRules(), J = E.joinRules();",
       "out.folder = typeof F.teamWhole === 'function' && typeof F.catalogSigValid === 'function';",
       "out.join = typeof J.joinGenuine === 'function';",
-      "out.place = !!P && typeof P.placeResolve === 'function';",
       "out.read = I.INVITE_HIDDEN_RE instanceof RegExp && I.INVITE_HIDDEN_RE.test('\u200b');",
       "console.log(JSON.stringify(out));",
     ].join("\n"), "utf8");
     const run = spawnSync(process.execPath, [child], { cwd: tree, encoding: "utf8", timeout: 60000 });
     let got = null;
     try { got = JSON.parse(String(run.stdout || "").trim().split("\n").pop()); } catch (e) { got = null; }
-    check(run.status === 0 && !!got && got.folder === true && got.join === true && got.place === true && got.read === true,
-      "fsg2 on a pin with no shell/folder, folderRules, inviteRules, placeRules and joinRules load, and the name rule reads: "
+    check(run.status === 0 && !!got && got.folder === true && got.join === true && got.read === true,
+      "fsg2 on a pin with no shell/folder, folderRules, inviteRules and joinRules load, and the name rule reads: "
       + (got ? JSON.stringify(got) : "status " + run.status + " " + String(run.stderr || "").split("\n").filter((l) => /Error|Cannot/.test(l)).slice(0, 2).join(" / ").slice(0, 300)));
-  }
-
-  /* fsg4 */
-  if (only("fsg4")) {
-    const P = Engine.placeRules();
-    const keys = P ? Object.keys(P).filter((k) => k !== "from").sort() : [];
-    check(!!P && JSON.stringify(keys) === JSON.stringify(["driveSeen", "placeOf", "placeResolve", "readSyncRecords", "syncRootsFrom"]),
-      "fsg4 the place rules hand back what Studio calls (placeOf, placeResolve, syncRootsFrom, readSyncRecords, driveSeen) and no other: " + JSON.stringify(keys));
   }
 
   /* fsg5 */

@@ -227,6 +227,31 @@ fs.rmSync(ud, { recursive: true, force: true });
   check(all4 === 4 && file.length === 4 && !/k-|card|title|fp1/.test(JSON.stringify(file)), "au14 then it goes, once, and the team's file names no desk and no change", file);
   writes(one, [["card:c:body.en", 5]], [[f2, 0.5]]); pass(one, T0 + 120000); const undone = file.length; pass(two, T0 + 120000); pass(one, T0 + 120000);
   check(undone === 2 && file.length === 2 && Said.answeredElsewhere(two).flags.join() === f2 && !Said.answeredElsewhere(two).aside(D1, "card:c:title.en", "fp1"), "au14 what was undone waits again on both, and the other computer does not put it back", file);
+  /* Both put one change aside and one takes it back: the later act by its time stands on both. */
+  const R = "card:c:body.en", takesBack = (h, m) => { writes(h, [], []); const at = path.join(h, "review-log.json"), log = JSON.parse(fs.readFileSync(at, "utf8")); log.undone = [{ key: R, desk: D1, fingerprint: "fp1", at: ago(m) }]; fs.writeFileSync(at, JSON.stringify(log)); };
+  const asideOn = () => [one, two].map((h) => Said.answeredElsewhere(h).aside(D1, R, "fp1")), was = file;
+  file = []; for (const h of [one, two]) for (const n of fs.readdirSync(h)) fs.rmSync(path.join(h, n));
+  writes(one, [[R, 5]], []); writes(two, [[R, 4]], []); pass(one); pass(two); pass(one);
+  takesBack(one, -1); pass(one, T0 + 120000); pass(two, T0 + 120000); pass(one, T0 + 180000); pass(two, T0 + 180000);
+  const back = [...asideOn(), Said.answeredElsewhere(two).undone(D1, R, "fp1", ago(4)), file.length, !!file[0].u];
+  writes(two, [[R, -5]], []); pass(two, T0 + 600000); pass(one, T0 + 660000); pass(two, T0 + 720000);
+  const anewer = [...asideOn(), Said.answeredElsewhere(two).undone(D1, R, "fp1", ago(-5)), file.length, !!file[0].u];
+  check(back.join() === "false,false,true,1,true" && anewer.join() === "true,false,false,1,false", "au14 of one computer's Undo and the other's answer about the same change, the later by its time stands on both", [back, anewer, file]);
+  /* Put aside, undone, then passed on and answered by its author: the answer is the later act, though the Undo is remembered on both computers. */
+  const clear = () => { file = []; for (const h of [one, two]) for (const n of fs.readdirSync(h)) fs.rmSync(path.join(h, n)); };
+  clear(); writes(one, [[R, 5]], []); pass(one); pass(two); takesBack(one, -1); pass(one, T0 + 120000); pass(two, T0 + 120000);
+  const sends = (said) => fs.writeFileSync(path.join(one, "passed.json"), JSON.stringify({ items: [Object.assign({ id: "c".repeat(32), offer: "o", sha: "s", sent: true, at: T0, rows: [{ desk: D1, key: R, fingerprint: "fp1" }] }, said ? { said } : {})] }));
+  sends(""); pass(one, T0 + 180000); pass(two, T0 + 180000); sends("no"); pass(one, T0 + 240000); pass(two, T0 + 240000); pass(one, T0 + 300000);
+  check(file.length === 1 && !file[0].u && !file[0].p && Said.answeredElsewhere(two).aside(D1, R, "fp1"), "au14 an author's answer to a change once undone stands, on both of the leader's computers", file);
+  /* What an Undo heard from the other computer changes is told to the page, and both kinds of date are kept for the acts to come. */
+  clear(); writes(two, [[R, 5]], []); pass(two); takesBack(one, -8); pass(one, T0 + 480000);
+  const toldOf = pass(two, T0 + 240000);
+  check(toldOf === true, "au14 a change put aside here and undone on the other computer is told to the open page", [toldOf, file]);
+  clear(); writes(one, [[R, 5]], []); pass(one); pass(two); takesBack(one, -8); pass(one, T0 + 480000); pass(two, T0 + 240000);
+  const acted = Said.actAt && Date.parse(Said.actAt(two, { decided: [] })(D1, R, "fp1", ago(-4)));
+  check(acted === T0 + 480001, "au14 and an act there is dated after it, though that computer never put the change aside and its clock reads earlier", [acted, fs.readFileSync(path.join(two, "answers.json"), "utf8")]);
+  file = was; for (const h of [one, two]) for (const n of fs.readdirSync(h)) fs.rmSync(path.join(h, n));
+  writes(one, [["card:c:body.en", 5]], [[f2, 0.5]]); pass(one, T0 + 120000); pass(two, T0 + 120000);
   check(Said.answersKey(other, TEAM, CAT) !== key && Said.answersKey(leader, TEAM, OWN) !== key, "au14 the changes put aside are named by a key of this leader's, this team's and this catalog's");
 
   const base = withCatalog(newTeam({ id: TEAM, catalogs: [], lead: leader, sealed: true }), CAT), mine = withAnswers(base, file), met = editsAgain(base, mine, withAnswers(base, [{ catalog: CAT, f: "3".repeat(64), o: "kept" }])).team;

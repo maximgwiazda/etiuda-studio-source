@@ -53,7 +53,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-fields");
-const EXPECTED = 32 + 1;
+const EXPECTED = 33 + 4;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -425,6 +425,33 @@ async function main(argv) {
         && J(page22) === J(module22) && J(opening22) === J(["English", "Polski"]),
     "cfl22 a language added by its code alone is called what it calls itself, its capitals where the platform has no such name, the same on the page: "
     + J({ module: module22, page: page22, opening: opening22 }));
+
+  /* A next reply listed twice, as a draft may hold it: the desk refuses such a file, so it goes out once and is no finding. */
+  const two = readJson(file);
+  two.cards.find((c) => c.id === ca).next = [{ to: cb }, { to: cb }];
+  delete two.hash;
+  two.hash = F0.contentHash(two);
+  fs.writeFileSync(file, J(two));
+  const said24 = (await S.openProject(dir)).lint.rows.filter((r) => /a second time/.test(J(r))).length;
+  const pub24 = await publishAt(S, dir, share, { notes: "next once" }), ed24 = pub24 && pub24.ec ? readJson(pub24.ec) : { cards: [] };
+  const out24 = [ed24, (await catalogAsItStands(dir)).catalog].map((d) => (d.cards.find((c) => c.id === ca) || {}).next);
+  const read24 = pub24 && pub24.ec ? lintCatalog(loadCatalog(pub24.ec)).errors : ["unread"];
+  check(said24 === 0 && J(out24) === J([[{ to: cb }], [{ to: cb }]]) && !read24.length,
+    "cfl24 a next reply listed twice is published and exported once, with no finding about it: " + J([said24, out24, read24, pub24 && pub24.error]));
+  /* The draft comes to hold what went out, and a second listing alone is no change to the reply. */
+  const held25 = (readJson(file).cards.find((c) => c.id === ca) || {}).next, marked25 = (await S.changedSince(dir)).cards;
+  const again25 = readJson(file);
+  again25.cards.find((c) => c.id === ca).next = [{ to: cb }, { to: cb }];
+  delete again25.hash;
+  again25.hash = F0.contentHash(again25);
+  fs.writeFileSync(file, J(again25));
+  const twice25 = (await S.changedSince(dir)).cards;
+  check(J(held25) === J([{ to: cb }]) && !marked25.some((x) => x.id === ca) && !twice25.some((x) => x.id === ca),
+    "cfl25 after publishing the reply holds its next reply once and counts as unchanged: " + J([held25, marked25, twice25]));
+  const listed26 = (await S.changesSince(dir)).list.filter((e) => e.elsewhere && e.cards.some((c) => c.id === ca));
+  check(!listed26.length, "cfl26 the Changes list has no line for a reply whose next reply is only listed a second time: " + J(listed26));
+  const items27 = (await S.diffEditions(dir, (await S.changedSince(dir)).edition, "draft")).items.filter((x) => x.id === ca);
+  check(!items27.length, "cfl27 and the draft compared with its revision has nothing of that reply: " + J(items27));
 
   copyPlants({
     root: ROOT, self: SELF, label: "card-fields", onlyVar: "CARD_FIELDS_ONLY", check, skip,

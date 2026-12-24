@@ -3,16 +3,9 @@
  *
  *     node tests/langs.mjs [--keep]
  *
- * WHAT IS BEING PROVED, and one of the four claims the brief asked for turned out to be false.
- * The brief's first leg was that a project declared with three languages "round-trips through
- * publish and the pinned engine's reader". It does not, and cannot: `v2LangProblems` in the
- * engine's src/modules/catalog-v2.js refuses a declared code the build has no column for, as an
- * ERROR rather than a warning, so the pinned reader will not load such a catalog and
- * `publishFull` will not write one without an override note. Section 1 therefore proves what
- * actually happens, which is more useful than what was hoped for: the bytes carry every one of
- * the three languages faithfully, the reader refuses them by name, and the screen says so on the
- * row before anybody publishes. Section 1's control removes the third language and watches both
- * the publish and the load come clean.
+ * WHAT IS BEING PROVED. A project declared with three languages round-trips through publish and the pinned engine's reader:
+ * the code outside the engine's own set is carried. Section 1's control removes the third language and watches the publish and
+ * the load again.
  *
  * THE COUNTS ARE THE ORACLE FOR THEMSELVES AND THAT IS NOT CIRCULAR. What the removal warning
  * says and what the removal does come from one function in src/studio.mjs, on purpose; so
@@ -129,36 +122,16 @@ async function main(argv) {
     + " its own, read out of the pin rather than from a copy here, and each is offered by its own name "
     + JSON.stringify(built.endonyms));
 
-  /* WHICH PIN IS IN PLACE IS READ, NOT ASSUMED (board 646). Previously the engine's storage was
-     closed with its grammar and a code with no field column was refused at load, so one
-     declaration answered both questions; now the column is derived and V2_GRAMMAR_LANGS is
-     the closed half alone. Studio has to be right on either side of the pin moving, so the
-     reading is driven over BOTH shapes here - the pin's own text, and the same text with the
-     newer declaration spliced in - rather than over whichever one happens to be fetched. */
-  const PIN = path.join(ROOT, "engine", "pinned");
-  const pinV2 = fs.readFileSync(path.join(PIN, "src", "modules", "catalog-v2.js"), "utf8");
-  const pinCM = fs.readFileSync(path.join(PIN, "src", "modules", "content-model.js"), "utf8");
-  const chr10 = String.fromCharCode(10);
-  /* THE PIN CROSSED 646 AT 32af894 AND THIS LEG TURNED OVER WITH IT, which is the whole reason
-     it was written this way. The pin's own answer is now the open one, so the CLOSED shape is
-     the spliced one: the declaration is renamed out of the pin's text - every occurrence, so
-     nothing downstream finds it either - and langSupportFrom falls back to CONTENT_LANGS in
-     content-model.js exactly as it did while the pin was older. Before this commit `older` was
-     the pin and `newer` was the splice; the claim is the same claim either way round, that the
-     reading follows the text and not the pin's hash. */
-  const asIs = Engine.langSupportFrom(pinV2, pinCM);
-  const closed = Engine.langSupportFrom(
-    pinV2.split("const V2_GRAMMAR_LANGS").join("const V2_GRAMMAR_WAS"), pinCM);
-  const foreign = Engine.langSupportFrom(
-    'const V2_GRAMMAR_LANGS=["pl"];' + chr10 + pinV2, pinCM);
-  check(asIs.refusesOthers === false && asIs.grammar.join(",") === "en,pl"
-        && closed.refusesOthers === true && closed.grammar.join(",") === "en,pl"
-        && foreign.refusesOthers === false && foreign.grammar.join(",") === "pl"
-        && Engine.langSupport().refusesOthers === asIs.refusesOthers,
-    "0b and WHETHER it refuses a code outside that set is the pin's answer rather than a"
-    + " constant: this pin " + JSON.stringify(asIs) + ", the same pin with the declaration"
-    + " renamed away " + JSON.stringify(closed) + ". The screen's hard sentence hangs on the"
-    + " second, so on this pin it is not said at all");
+  /* The set is read off the pin's own text, and a pin without the declaration is refused rather than guessed at. */
+  const pinV2 = fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", "catalog-v2.js"), "utf8");
+  const asIs = Engine.langSupportFrom(pinV2);
+  const foreign = Engine.langSupportFrom('const V2_GRAMMAR_LANGS=["pl"];' + String.fromCharCode(10) + pinV2);
+  let refused = "";
+  try { Engine.langSupportFrom(pinV2.split("const V2_GRAMMAR_LANGS").join("const V2_GRAMMAR_WAS")); } catch (e) { refused = e.message; }
+  check(asIs.grammar.join(",") === "en,pl" && foreign.grammar.join(",") === "pl"
+        && /has no "const V2_GRAMMAR_LANGS=" in src\/modules\/catalog-v2\.js/.test(refused),
+    "0b the set follows the pin's text, and a pin without the declaration is refused: this pin " + JSON.stringify(asIs)
+    + ", another declaration " + JSON.stringify(foreign) + ", none " + JSON.stringify(refused.slice(0, 90)));
 
   /* ---- 1. a project born in three languages -------------------------------------------------
    *
@@ -181,13 +154,7 @@ async function main(argv) {
     + " src/studio.mjs: " + JSON.stringify((draftD.langs || []).map((l) => l.code)) + " against"
     + " the engine's " + JSON.stringify(builtIn));
 
-  /* THE BRIEF'S FIRST LEG IS TRUE AT THIS PIN AND WAS FALSE AT THE LAST, and the swap is the
-     engine's 646, carried into this tree by the pin move to 32af894. While the storage was
-     closed with the grammar, `v2LangProblems` refused a declared code the build had no column
-     for, as an error, and 1c and 1d proved that and said so. The column is derived from the code
-     now, so the same three-language project lints clean and publishes with no override. Nothing
-     in Studio changed for it: `readable` at src/studio.mjs already asked the pin. What changed
-     is what is true, so the legs say the other thing and 1f keeps them from saying nothing. */
+  /* The same three-language project lints clean and publishes with no override; 1f keeps that from saying nothing. */
   const lint3 = lintOf(draft3);
   const langErrs = (lint3.errors || []).filter((e) => /^langs: /.test(e));
   check(langErrs.length === 0,
@@ -463,25 +430,12 @@ async function main(argv) {
       codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent),
       chip: (document.querySelector("#main .ls .chip") || {}).textContent || "",
       chips: document.querySelectorAll("#main .ls .chip").length,
-      hard: Array.from(document.querySelectorAll("#main .ls .hard")).length,
-      firstHard: (document.querySelector("#main .ls .hard") || {}).textContent || "",
       primaryMoves: !!document.querySelector('#main [data-act="lang-up"][data-v="en"]'),
     }`);
     check(screen.codes.join(",").slice(0, 11) === "EN,PL,DE,UK" && screen.chips === 1
           && screen.chip === "Primary" && screen.primaryMoves === false,
       "5a the section lists every declared language in order with the first marked primary and"
       + " no move on its row: " + screen.codes.length + " row(s), " + screen.chips + " chip");
-    /* AT THIS PIN THE SENTENCE IS NOT SAID, AND THAT IS THE POINT OF IT. Until 32af894 the pin
-       refused fourteen of these sixteen at load and every one of those rows carried the refusal;
-       the storage is open now, the desk reads all sixteen, and a screen still promising a
-       refusal would be telling the customer a lie about their own catalog. Nothing in ui/app.js
-       moved for it: the paragraph hangs on `r.readable` and `r.readable` asks the pin. */
-    check(screen.hard === 0,
-      "5b and none of the " + screen.codes.length + " carries the engine's refusal, "
-      + screen.hard + " of " + screen.codes.length + ", because this pin reads every code a"
-      + " catalog declares"
-      + (screen.hard ? ": " + JSON.stringify(screen.firstHard.slice(0, 70)) : ""));
-
     /* EVERY CONTROL OF A LANGUAGE'S ROW IS INSIDE ITS PANE (polish 04, item 10): the primary's
        row carries a chip more than the others and put Remove past the pane's edge. */
     const pastPane = [];
@@ -497,20 +451,13 @@ async function main(argv) {
       "5b1 every button on the " + screen.codes.length + " rows ends inside the card at 1280, 1180"
       + " and 1100px: " + pastPane.length + " past it " + JSON.stringify(pastPane));
 
-    /* THE CONTROL FOR 5b, AT THE LAYER WHERE 646 ACTUALLY LANDED. An empty screen would pass
-       5b, and so would a Studio that had quietly decided every language is the engine's own. So
-       the model behind the rows is read: all sixteen READABLE, and exactly the two the engine
-       has grammar of its own for GRAMMARED. Those two flags were one answer while the storage
-       was closed with the grammar and they part at 646, which is the whole of what the pin move
-       changed here and the one thing the screen does not show. */
+    /* Behind the rows: all sixteen listed, and exactly the two the engine has grammar of its own for grammared. */
     const wideDraft = read(path.join(wide.dir, DRAFT_FILE));
     const L16 = S.langState(wideDraft);
-    const readable = L16.rows.filter((r) => r.readable).length;
     const grammared = L16.rows.filter((r) => r.grammared).map((r) => r.code);
-    check(readable === 16 && grammared.join(",") === "en,pl" && L16.refusesOthers === false,
-      "5b2 CONTROL: behind those rows the two questions have parted - " + readable + " of "
-      + L16.rows.length + " readable by this pin, and " + JSON.stringify(grammared)
-      + " with grammar of the engine's own");
+    check(L16.rows.length === 16 && grammared.join(",") === "en,pl",
+      "5b2 CONTROL: behind those rows " + L16.rows.length + " languages are listed and " + JSON.stringify(grammared)
+      + " have grammar of the engine's own");
 
     /* THE ROW, AT STUDIO'S OWN MINIMUM AND NOT THE ENGINE'S. Every child's right edge against
        the row's content box, because scrollWidth is the row's own arithmetic and a child that

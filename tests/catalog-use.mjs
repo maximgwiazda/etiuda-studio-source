@@ -1054,10 +1054,21 @@ async function check962b0e() {
     if (o.withdrawn) { Use.writeAsk(share, desk.id, ask); Use.withdrawAsk(share, desk.id, lead); }
     Use.writeAsk(share, desk.id, ask);
     writeEc(path.join(share, "desks", desk.id, "catalog-answer.ec"), team, signedAnswer(desk, ask.id, team.id, pin, own));
-    const refused = [];
-    const due = Use.answersDue(share, keysOf(team), {}, Object.assign({ lead, roster: [desk.id], refused }, judged(team, [desk], ["north-quay"])));
-    return { due: due.length, why: refused.map((r) => r.why).join("|") };
+    const refused = [], listAt = path.resolve(share, "catalog-asks", desk.id + ".withdrawn.json"), real = fs.readFileSync;
+    if (o.damaged) fs.mkdirSync(listAt);
+    if (o.held) fs.readFileSync = (p, ...a) => { if (path.resolve(String(p)) === listAt) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", path: listAt }); return real(p, ...a); };
+    let due, row;
+    try {
+      due = Use.answersDue(share, keysOf(team), {}, Object.assign({ lead, roster: [desk.id], refused }, judged(team, [desk], ["north-quay"])));
+      if (o.held) row = rowOf(listed(share, "", team, [desk], Object.assign({ lead, projectId: "north-quay" }, judged(team, [desk], ["north-quay"]))), desk.id);
+    } catch (e) { return { thrown: e.code || e.message }; } finally { fs.readFileSync = real; }
+    return { due: due.length, why: refused.map((r) => r.why).join("|"), row: row && { importable: row.importable, waiting: row.waiting, refused: row.refused } };
   };
+  /* A list that cannot be read, held or damaged (a folder in its place), is a reason of its own, never the lead's withdrawal: nothing is
+     landed under it, and a held one's row keeps waiting. */
+  const held = run("held", { held: true }), damaged = run("damaged", { damaged: true });
+  if (!(held.due === 0 && /^Could not read /.test(held.why) && held.row && held.row.waiting === true && !held.row.refused && damaged.due === 0 && /^Could not read /.test(damaged.why)))
+    return no("962b0e-list", JSON.stringify({ held, damaged }));
   const live = run("live", {}), expired = run("expired", { expired: true }), withdrawn = run("withdrawn", { withdrawn: true });
   if (!(live.due === 1 && expired.due === 0 && expired.why === "an ask past its seven days"
     && withdrawn.due === 0 && withdrawn.why === "an ask the lead has withdrawn"))

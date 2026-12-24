@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -116,7 +117,7 @@ async function runStudioAndUiChecks(ck = check) {
     { code: "pl", name: "Polish" },
   ]);
   const dir = made.dir;
-  await S.setPublishFolder(dir, pubDir);
+  await setFolder(dir, pubDir);
   const shelf = (await S.addTag(dir, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
 
   const id = {};

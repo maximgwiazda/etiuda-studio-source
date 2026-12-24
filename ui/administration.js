@@ -25,7 +25,7 @@
   const todayDay = () => new Date().toISOString().slice(0, 10);
   const addressTyped = (q) => { const a = String(q || "").trim(); return a.length <= 254 && /^[^\s@]{1,64}@[^\s@]+\.[^\s@.]+$/.test(a) ? a : ""; };
   /* A refusal that trying again cannot change: its bubble holds the refusal alone and Close. */
-  const REFUSED_FOR_GOOD = new Set(["owner", "no-seat", "lead-seat-none", "not-coadmin", "trial", "no-transfer", "no-team", "not-leader", "no-leader", "moving", "same", "moved", "present", "asked", "transfer", "unreachable"]);
+  const REFUSED_FOR_GOOD = new Set(["owner", "no-seat", "not-coadmin", "trial", "no-transfer", "no-team", "not-leader", "no-leader", "moving", "same", "moved", "present", "asked", "transfer", "unreachable"]);
   /* The result of an act is not known (the service failed, or its answer never came). The lists are read again; what is said depends on whether that worked. */
   const notConfirmed = (what) => (what === "co-add" ? T("The licence service did not confirm the change. The list of administrators shows whether this person was added.")
     : what === "release" ? T("The licence service did not confirm the change. The list shows whether this person still has a seat.")

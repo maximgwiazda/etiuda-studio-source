@@ -55,7 +55,7 @@ const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "update-note-legs");
 const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 52;
+const EXPECTED = 53;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -366,7 +366,7 @@ function shellLegs(ck) {
     && reader.indexOf("U.noUpdateFrom(aiPolicyText())") > 0 && /const NO_UPDATE_READ_MS = 600000;/.test(main),
     "un12e under machine policy's StudioNoUpdateCheck the look returns before it asks the service, and what stands offers nothing");
   /* un12f: a failed write of update-note.json is caught, and the page is still told the look ended */
-  const writeCatch = /try\s*\{\s*writeUpdateState\(got\.state\);\s*\}\s*catch/.test(once);
+  const writeCatch = /try\s*\{\s*writeUpdateState\(got\.state, was\);\s*\}\s*catch/.test(once);
   const toldAfter = once.indexOf('webContents.send("studio:update-looked")') > once.indexOf("writeUpdateState");
   ck(writeCatch && toldAfter,
     "un12f a write that throws leaves the previous state, and the page still hears the look ended");
@@ -408,7 +408,7 @@ async function pageLegs(ck) {
     if (!noApi) P.S.update = update;
     P.S.projects = [{ dir: "C:/stand-in/a", name: "A", counts: { cards: 3 }, editions: 1 }];
     P.paint();
-    return { home, P };
+    return { home, P, api };
   };
   const OFFER = { running: "0.1.0", about: "offer", offer: { version: "0.2.0", strip: true } };
   const en = pageWith(OFFER);
@@ -451,6 +451,13 @@ async function pageLegs(ck) {
   ck(none.home.node("#main").innerHTML.indexOf("up-strip") < 0 && text(none.P.menuHtml()).indexOf("available") < 0 && none.P.menuHtml().indexOf("update-open") < 0
     && dlg.indexOf("newest") < 0 && dlg.indexOf("could not be checked") < 0,
     "un13g with no answer from the shell, nothing anywhere");
+  const held = pageWith(OFFER);
+  const HELD = "Could not read {P}, perhaps because another program has it open. Once it is free, try again.";
+  held.api.updateLater = () => Promise.resolve({ error: "EBUSY", said: { frame: HELD, vars: { P: "update-note.json" } } });
+  await held.P.ACTS["update-later"]();
+  const stayed = held.home.node("#main").innerHTML;
+  ck(stayed.indexOf("up-strip") >= 0 && text(stayed).indexOf("Could not read update-note.json, perhaps") >= 0,
+    "un13h a Later that could not be kept is said under the strip, which stays");
 }
 
 async function main() {

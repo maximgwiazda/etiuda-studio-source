@@ -37,6 +37,7 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { publishFull } from "../src/publish.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -114,7 +115,7 @@ for (const [t, tp, b, bp] of [
   CDC.push((await S.addCard(cd, cdShelf, t, b, "plain", { title: { en: t, pl: tp }, body: { en: b, pl: bp } })).card.id);
 const cdShare = path.join(root, "share");
 fs.mkdirSync(cdShare, { recursive: true });
-await S.setPublishFolder(cd, cdShare);
+await setFolder(cd, cdShare);
 await S.publishProject(cd, { now: "2026-12-09T10:20:00.000Z" });
 await S.saveCard(cd, CDC[0], { body: { en: "We will refund the delivery cost if it does not arrive by Saturday.", pl: "Zwrócimy koszt dostawy, jeśli nie dotrze do soboty." } });
 await S.saveCard(cd, CDC[1], { body: { en: "We will send a new shade free of charge next week.", pl: "Wyślemy nowy klosz bezpłatnie w przyszłym tygodniu." } });

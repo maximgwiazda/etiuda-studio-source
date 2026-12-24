@@ -108,6 +108,7 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -854,7 +855,7 @@ async function main(argv) {
   await carded(east.dir);
   const share = path.join(SCRATCH, "east-share");
   fs.mkdirSync(share, { recursive: true });
-  await S.setPublishFolder(east.dir, share);
+  await setFolder(east.dir, share);
   await S.publishProject(east.dir, { now: "2026-12-09T10:20:00.000Z" });
   const F = await Engine.format();
   const hoursOf = () => ((read(east.dir, DRAFT_FILE) || {}).cards || []).find((c) => (c.title || {}).en === HELD);
@@ -904,7 +905,7 @@ async function main(argv) {
     const a = (await S.addCard(p.dir, shelf, "Alpha", "Alpha text.")).card.id, b = (await S.addCard(p.dir, shelf, "Beta", "Beta text.")).card.id;
     if (share) {
       fs.mkdirSync(share, { recursive: true });
-      await S.setPublishFolder(p.dir, share);
+      await setFolder(p.dir, share);
       await S.publishProject(p.dir, { now: "2026-12-09T10:20:00.000Z" });
     }
     const doc = read(p.dir, DRAFT_FILE);

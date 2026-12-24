@@ -565,11 +565,14 @@ export function childCapStep(root, base) {
 }
 
 /* The release profile's steps, nightly's alike: the whole chain with every FLOOR entry it does not already run,
-   then the nightly-only legs. */
-export function profileSteps(root, pkg) {
+   then the nightly-only legs. The release profile (`release` true) ends with every step of package.json's `windows` script
+   it does not already run: where the window wall refuses one it exits 78, so the profile is not green there. */
+export function profileSteps(root, pkg, release) {
   const testSteps = parseStepsFromScript(pkg, "test");
   const baseSteps = testSteps.length ? testSteps : Object.keys(pkg.scripts || {}).flatMap(s => parseStepsFromScript(pkg, s));
-  return [...withFloor(root, baseSteps), ...NIGHTLY_LEGS.filter(n => fs.existsSync(path.join(root, n.file)))];
+  const steps = [...withFloor(root, baseSteps), ...NIGHTLY_LEGS.filter(n => fs.existsSync(path.join(root, n.file)))];
+  for (const w of release ? parseStepsFromScript(pkg, "windows") : []) if (!steps.some(s => s.cmd === w.cmd)) steps.push(w); /* plant:release-windows */
+  return steps;
 }
 
 function normRel(file) {
@@ -2008,7 +2011,7 @@ async function main() {
     isHeavy = true;
     gateLabel = "release";
     customEnv.ETIUDA_PROFILE = "release";
-    steps = profileSteps(ROOT, pkg);
+    steps = profileSteps(ROOT, pkg, true);
     allProfileSteps = steps.slice();
   } else if (mode === "nightly") {
     isHeavy = true;

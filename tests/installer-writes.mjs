@@ -97,34 +97,15 @@ async function main() {
         && fs.existsSync(pinned) && fs.existsSync(hooks),
     "1b the include electron-builder reads is packaging/installer-pages.nsh, which includes the five-hook cut and not the desk's shell/installer.nsh: "
     + (refused || path.relative(ROOT, got.include) + (hookInc && !fullInc ? " -> engine/pinned/.installer-hooks.nsh" : " -> include line missing")));
-  /* THE TURNING'S CARRIAGE (board 954): a silent run unpacks no
-     frames, a failed or partial unpack never stops an install or an uninstall, and the pages keep the still. */
-  const turn = (text) => {
-    const macro = (name) => (new RegExp("!macro " + name + "\\r?\\n([\\s\\S]*?)!macroend").exec(text) || [])[1] || "";
-    const guarded = (m) => /\$\{IfNot\} \$\{Silent\}[\s\S]*Nsis7z::Extract[\s\S]*\$\{EndIf\}/.test(m)
-      && m.indexOf("${IfNot} ${Silent}") < m.indexOf("Nsis7z::Extract") && !/\bAbort\b|\bQuit\b/.test(m);
-    return [guarded(macro("customInit")), guarded(macro("customUnInit")),
-      /\$\{If\} \$\{FileExists\} "\$PLUGINSDIR\\turn\\sidebar-000\.bmp"\r?\n[^\n]*\r?\n[^\n]*\r?\n\s*nsDialogs::CreateTimer/.test(text),
-      /\$\{If\} \$\{FileExists\} \$4\r?\n\s*System::Call 'user32::LoadImage/.test(text),
-      !/\$\{If\} \$\{Errors\}/.test(macro("customInit") + macro("customUnInit"))];
-  };
-  const turned = turn(wrapText);
-  check(turned.every(Boolean),
-    "1g the turning's frames unpack only when the run is not silent, in the installer and the uninstaller, with no Abort or Quit; the timer starts only once the first frame exists; each frame is read only if it exists; no inert error check: "
-    + JSON.stringify(turned));
-
-  const guiAt = wrapText.search(/Function TurnGuiInit/);
-  const guiEnd = guiAt < 0 ? -1 : wrapText.indexOf("FunctionEnd", guiAt);
-  const gui = guiAt < 0 ? "" : wrapText.slice(guiAt, guiEnd);
-  const guiPress = (gui.match(/SendMessage\s+\$HWNDPARENT\s+0x408\b/g) || []).length;
   const pinFn = ((fs.existsSync(hooks) ? fs.readFileSync(hooks, "utf8") : "")
     .match(/Function skipLicenseIfInner[\s\S]*?FunctionEnd/) || [""])[0];
   const pinPress = (pinFn.match(/SendMessage\s+\$HWNDPARENT\s+0x408\b/g) || []).length;
-  check(guiPress === 0 && pinPress === 2 && /Call skipLicenseIfInner/.test(gui)
-        && /Call TurnPrepare/.test(gui) && /!macro customWelcomePage/.test(wrapText)
+  const ownPress = (wrapText.match(/SendMessage\s+\$HWNDPARENT\s+0x408\b/g) || []).length;
+  const chained = /^[ \t]*!define MUI_CUSTOMFUNCTION_GUIINIT skipLicenseIfInner[ \t]*\r?$/m.test(wrapText);
+  check(ownPress === 0 && pinPress === 2 && chained && /!macro customWelcomePage/.test(wrapText)
         && !/!macro customHeader/.test(wrapText),
-    "1f the pin's skipLicenseIfInner presses Next twice (welcome, then licence) and the wrapper adds none, then calls it and TurnPrepare, and does not redefine the pin's macros: "
-    + "wrapper " + guiPress + ", pin " + pinPress);
+    "1f the pin's skipLicenseIfInner presses Next twice (welcome, then licence) and is the wizard's start function, the wrapper adds no press and does not redefine the pin's macros: "
+    + "wrapper " + ownPress + ", pin " + pinPress + ", chained " + chained);
 
   const classes = refused ? [] : got.writes.filter(w => /^Software\\Classes(\\|$)/i.test(w.key) || /^(HKCR|HKEY_CLASSES_ROOT)(32|64)?$/i.test(w.root));
   check(!refused && classes.length === 0,
@@ -143,9 +124,8 @@ async function main() {
   check(/const studioRuns = theOnlyOne && !updateClose\(process\.argv\);/.test(mainText) && /if \(studioRuns\) app\.whenReady\(\)/.test(mainText)
         && /if \(updateClose\(argv\)\) \{\s*quitting = true;\s*app\.quit\(\);\s*return;\s*\}/.test(mainText),
     "1e2 Studio reads the --update-close the pin's hook sends: no window for a first copy, and a running one quits rather than coming forward");
-  /* The build includes the five-hook cut, not the desk's whole script. The pin's shell/installer.nsh now also
-     defines the desk's turning (customInit and the welcome page) and includes its turning script. A macro
-     beyond that list, or a hook whose body changed, turns 1e red to be read again. The behaviours below are
+  /* The build includes the five-hook cut, not the desk's whole script. The pin's shell/installer.nsh also
+     defines the desk's own init and pages. A macro beyond that list, or a hook whose body changed, turns 1e red to be read again. The behaviours below are
      read from the cut, which is what makensis compiles. */
   const nsh = fs.existsSync(pinned) ? fs.readFileSync(pinned, "utf8") : "";
   const hookText = fs.existsSync(hooks) ? fs.readFileSync(hooks, "utf8") : "";
@@ -168,7 +148,7 @@ async function main() {
   };
   const HOOKS = ["customHeader", "customInstall", "customCheckAppRunning", "customRemoveFiles", "customUnInstall"];
   /* The cut from shell/installer.nsh also carries the swap macros and board 995's etiudaAsUser / etiudaRemoveTree /
-     etiudaOldUserCopy helpers; Studio's own turning, customInit and customWelcomePage stay out in packaging/installer-pages.nsh. */
+     etiudaOldUserCopy helpers; the desk's customInit and pages stay out, Studio's own being packaging/installer-pages.nsh's. */
   const SWAP_HOOKS = [
     "etiudaAskCloseRun", "etiudaAskClose", "etiudaTrimSlashes", "etiudaFailBox", "etiudaStageAbort",
     "etiudaStageBegin", "etiudaStageEnd", "etiudaRenameRetry", "etiudaSwap", "etiudaOldFolder",
@@ -191,17 +171,10 @@ async function main() {
     /* A pin whose stage carries a mark, so a person's folder of that name is left: the mark, and its return after a removal cut short. */
     nsh.indexOf("!macro etiudaStageMark") > -1 ? ["etiudaStageMark", "etiudaStageLeft"] : []);
   const INCLUDED_HOOKS = HOOKS.concat(SWAP_HOOKS);
-  /* From engine 86c4cf78 the desk's turning block also defines the one-Setup guard and the two files-page hooks that stop the turning
-     while a section runs. Was: the six. Now, for such a pin: those and these three, none of them in the cut. */
-  const DESK = ["customInit", "customUnInit", "TurnEmit", "TurnLang", "customWelcomePage", "customUnWelcomePage"].concat(
-    nsh.indexOf("!macro customPageAfterChangeDir") > -1 ? ["etiudaOneSetup", "customPageAfterChangeDir", "customUninstallPage"] : []).concat(
-    /* From engine ed3ac19f the desk's turning block also defines its Finish page, the template's own with a LEAVE that stops the turning
-       timer before the Run step. Was: those above. Now, for such a pin: those and this one, not in the cut; Studio's own is
-       packaging/installer-pages.nsh's. */
-    nsh.indexOf("!macro customFinishPage") > -1 ? ["customFinishPage"] : []).concat(
-    /* A pin whose uninstaller clears the desk's data in the profile of the person who started it: both macros stand by the turning block,
-       and only the desk's data step, which Studio's OWN_UNINSTALL_DATA_STEP leaves out, names them. Not in the cut. */
-    nsh.indexOf("!macro etiudaDeskDataRun") > -1 ? ["etiudaDeskDataClear", "etiudaDeskDataRun"] : []);
+  /* The desk's own init and pages, past the cut's last heading: none of them in the cut. The two etiudaDeskData macros are
+     named only by the desk's data step, which Studio's OWN_UNINSTALL_DATA_STEP leaves out. */
+  const DESK = ["etiudaOneSetup", "customInit", "customUnInit", "etiudaLang", "customWelcomePage", "customUnWelcomePage",
+    "customUninstallPage", "etiudaDeskDataClear", "etiudaDeskDataRun"];
   const KNOWN = INCLUDED_HOOKS.concat(DESK);
   const run = bodyOf(hookText, "customCheckAppRunning") || [];
   const kills = run.filter(l => /taskkill/i.test(l));
@@ -279,10 +252,10 @@ async function main() {
   check(cut && hookText === cut && same
         && defined.length === KNOWN.length && KNOWN.every(m => defined.indexOf(m) > -1)
         && hookDefined.length === INCLUDED_HOOKS.length && INCLUDED_HOOKS.every(m => hookDefined.indexOf(m) > -1)
-        && included.length === 2 && /turning\.nsh/.test(included[0]) && /allusers-folder\.nsh/.test(included[1])
+        && included.length === 1 && /allusers-folder\.nsh/.test(included[0])
         && !/!include\b/.test(hookText.replace(/^#.*$/gm, ""))
         && runOk && rmOk && unOk && dataOk,
-    "1e the pin's script defines the five hooks, the swap macros and the desk's turning, and the build's cut includes the hooks and the swap,"
+    "1e the pin's script defines the five hooks, the swap macros and the desk's own init and pages, and the build's cut includes the hooks and the swap,"
     + " customCheckAppRunning asks ${APP_EXECUTABLE_FILENAME} to close and never with /F (" + runOk + "),"
     + " customRemoveFiles removes $INSTDIR only on a fresh install, through the walk (" + rmOk + "), customUnInstall writes the"
     + " registry only under !ifmacrodef unregisterFileAssociations, which Studio never defines (" + unOk + "),"

@@ -56,7 +56,7 @@ function typingKept(o) {
   }
   return {
     put,
-    /** The window closes with the person's leave to lose what the editors hold: a paste waiting to be imported and a
+    /** The window closes, or the person signs out, with their leave to lose what the editors hold: a waiting import and a
      revision's note are no editor's, and stay. */
     closing: () => put(last.filter((x) => x.im || x.pb)), /* plant:pb-closing */
     /** A page starts: what an earlier one held is due from here, read again from the file. */

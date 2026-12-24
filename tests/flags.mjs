@@ -22,7 +22,7 @@ import { loadPage, publishAnswered } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { createRequire } from "node:module";
 
-import { publishAt } from "./plain-publish.mjs";
+import { publishAt, setFolder } from "./plain-publish.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
 const ROOT = path.resolve(HERE, "..");
@@ -608,7 +608,7 @@ async function main(argv) {
     const b = CT.bundleRead(made.text, made.id);
     const root2 = path.join(path.dirname(p.dir), "second-computer");
     const landed = CT.landBundle(root2, "", b, landWrite);
-    await S.setPublishFolder(landed, p.share);
+    await setFolder(landed, p.share);
     return { p, f1: Flags.flagDigest(r1), b, root2, landed };
   };
   await leg("fl9t a catalog landed on a second computer takes its answers from the travelled last edition: an answered proposal is not waiting"
@@ -841,7 +841,7 @@ async function main(argv) {
     return bad.length === 0;
   });
 
-  await leg("fl15 a failed read of the settlement store refuses the next Keep and leaves the store as it was", async () => {
+  await leg("fl15 a settlement store held by another program refuses the next Keep and leaves the store as it was", async () => {
     if (!Flags) return false;
     const p = await makeCatalog("fl15");
     const draft = readJson(path.join(p.dir, DRAFT_FILE));
@@ -853,35 +853,32 @@ async function main(argv) {
     const keptA = Flags.flagKeep(p.dir, p.c1);
     const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
     const before = fs.readFileSync(storeAt, "utf8");
-    /* One read of the store fails as a share or a scanner can make it fail; every other read is the disk's own. */
+    /* Held as a scanner holds it, for as many reads as a reader makes before it gives up; every read after that is the disk's own,
+       so a reader that took the refusal for an empty store would go on to write over what was kept. */
     const realRead = fs.readFileSync;
-    let failedOnce = false, threw = null, keptB = null;
-    fs.readFileSync = function (at, ...rest) {
-      if (!failedOnce && path.resolve(String(at)) === path.resolve(storeAt)) {
-        failedOnce = true;
-        throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
-      }
-      return realRead.call(this, at, ...rest);
+    const held = (act) => {
+      let refused = 0, threw = null, got = null;
+      fs.readFileSync = function (at, ...rest) {
+        if (refused < 10 && path.resolve(String(at)) === path.resolve(storeAt)) {
+          refused++;
+          throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
+        }
+        return realRead.call(this, at, ...rest);
+      };
+      try { got = act(); } catch (e) { threw = e; } finally { fs.readFileSync = realRead; }
+      return { refused, threw, got };
     };
-    try { keptB = Flags.flagKeep(p.dir, p.c2); } catch (e) { threw = e; } finally { fs.readFileSync = realRead; }
+    const keep = held(() => Flags.flagKeep(p.dir, p.c2));
     const after = fs.readFileSync(storeAt, "utf8");
     /* The same after an edition has landed: the commit leaves the store as it was and does not throw. */
-    let failedTwice = false, commitThrew = null;
-    fs.readFileSync = function (at, ...rest) {
-      if (!failedTwice && path.resolve(String(at)) === path.resolve(storeAt)) {
-        failedTwice = true;
-        throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
-      }
-      return realRead.call(this, at, ...rest);
-    };
-    try { Flags.commitPublishedFlags(p.dir, [Flags.flagDigest(rB)]); } catch (e) { commitThrew = e; } finally { fs.readFileSync = realRead; }
+    const commit = held(() => Flags.commitPublishedFlags(p.dir, [Flags.flagDigest(rB)]));
     const afterCommit = fs.readFileSync(storeAt, "utf8");
     const bad = [];
     if (!(keptA && keptA.settled === 1)) bad.push("A was not kept first");
-    if (!failedOnce) bad.push("the store was never read");
+    if (!keep.refused) bad.push("the store was never read");
     if (after !== before) bad.push("the store changed");
-    if (!threw && !(keptB && keptB.ok === false)) bad.push("the Keep was not refused");
-    if (!failedTwice || commitThrew || afterCommit !== before) bad.push("the commit after an edition " + (commitThrew ? "threw" : "changed the store"));
+    if (!keep.threw && !(keep.got && keep.got.ok === false)) bad.push("the Keep was not refused");
+    if (!commit.refused || commit.threw || afterCommit !== before) bad.push("the commit after an edition " + (commit.threw ? "threw" : "changed the store"));
     if (bad.length) process.stderr.write("       fl15 failed: " + bad.join(", ") + " (store after: " + after.replace(/\s+/g, " ") + ")\n");
     return bad.length === 0;
   });
@@ -909,7 +906,7 @@ async function main(argv) {
     return bad.length === 0;
   });
 
-  await leg("vx1 a second read failing inside the write after an edition has landed does not throw and leaves the store as it was", async () => {
+  await leg("vx1 a store held from the write's own read, after an edition has landed, does not throw and leaves the store as it was", async () => {
     if (!Flags) return false;
     const p = await makeCatalog("vx1");
     const draft = readJson(path.join(p.dir, DRAFT_FILE));
@@ -922,7 +919,7 @@ async function main(argv) {
     const realRead = fs.readFileSync;
     let n = 0, threw = null;
     fs.readFileSync = function (at, ...rest) {
-      if (path.resolve(String(at)) === path.resolve(storeAt) && ++n === 2) throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+      if (path.resolve(String(at)) === path.resolve(storeAt) && ++n >= 2) throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
       return realRead.call(this, at, ...rest);
     };
     try { Flags.commitPublishedFlags(p.dir, []); } catch (e) { threw = e; } finally { fs.readFileSync = realRead; }

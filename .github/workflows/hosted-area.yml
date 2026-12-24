@@ -80,7 +80,7 @@ env:
   #   2x and every other surface pass. How a hairline is antialiased is the machine's raster path, and the desk, whose screen is
   #   the eye's, is the oracle for it.
   # Read off the first run and mended in the legs instead, so the desk keeps them whole: a deny ACE that does not stop the
-  # runner's account (tests/deny-binds.mjs: tests/folder-check.mjs fc3 and fc9, tests/shell-guards.mjs 7g, tests/stats-export.mjs
+  # runner's account (tests/deny-binds.mjs: tests/shell-guards.mjs 7g, tests/stats-export.mjs
   # sxe4 say SKIP with why there), and a machine with animations off reporting reduced motion (a test that reads motion states its own preference).
   # Looked for and not entered: no node gate reads the real .git/etiuda-names (tests/scan-date.mjs writes its own list in a lab
   # repository); tests/import.mjs reads ETIUDA_FIXTURES and says its catalog halves NOT RUN without it, green in gates.yml;

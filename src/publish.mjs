@@ -60,7 +60,7 @@ import { acceptancesSince, markPublished, parseKey, teamKeyOf, readLog,
          ACCOUNT_STATEMENT } from "./review.mjs";
 import { readTeam, heldTeam, conflictSiblingName } from "./team.mjs";
 import { clearKeyPending, teamsFile, teamForFolder, relayTeams, keptTeam } from "./team-store.mjs";
-import { unmarked } from "./format-fields.mjs";
+import { unmarked, nextOnce } from "./format-fields.mjs";
 import { rowsOf, teamsOf, teamRow, withRow, owedOf, owedByAll, sentRow, owingRow, plainRow, othersOf, withOthers } from "./on-teams.cjs";
 /* THE REFUSALS A PERSON MEETS AT A SCREEN GO THROUGH refuse(), which keeps the English as
    the Error's message and carries the frame and its variables beside it so the page can say
@@ -1012,7 +1012,7 @@ async function editionContent(c) {
      own content hash recomputed last, because the hash covers everything but itself. */
   const catalog = Object.assign({}, draft, { rev, date: edition });
   delete catalog.hash; delete catalog.sig;
-  if (catalog.cards) catalog.cards = unmarked(catalog.cards); /* a draft may still hold them; no edition does */
+  if (catalog.cards) catalog.cards = nextOnce(unmarked(catalog.cards)); /* a draft may still hold them; no edition does */
   /* DATE MODIFIED (board 982, src/dated.mjs): each card, shelf and request new or changed against the edition before is
      dated from what Studio recorded, never from this clock, before the lint, the hash and the signature, which cover it.
      The journal counts only while it is this edition's: Studio starts it again at each publish of its own (journalFrom,
@@ -1525,8 +1525,8 @@ async function draftTakes(draftAt, published, F) {
       draftHash = await redoOnStale(() => {
         const raw = fs.readFileSync(draftAt);
         const was = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
-        /* The draft comes to hold what the edition holds, so the retired marks leave it too. */
-        const cards = was && unmarked(was.cards), held = was && cards !== was.cards ? Object.assign({}, was, { cards }) : was;
+        /* The draft comes to hold what the edition holds, so the retired marks and a second listing of a next reply leave it too. */
+        const cards = was && nextOnce(unmarked(was.cards)), held = was && cards !== was.cards ? Object.assign({}, was, { cards }) : was;
         let next = held && typeof held === "object" ? datesIntoDraft(held, published, F) || (held !== was ? held : null) : null;
         if (was && typeof was === "object" && JSON.stringify(was.answered) !== JSON.stringify(published.answered)) { /* plant:fl13-draft-answered */
           next = Object.assign({}, next || was);

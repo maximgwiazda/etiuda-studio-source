@@ -434,7 +434,7 @@ async function surfaces(lic, o = {}) {
   const held = JSON.parse(JSON.stringify(lic));
   const api = { signing: () => Promise.resolve({ error: null, signing: held.signing }), licence: () => Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))),
     licenceSeats: () => Promise.resolve({ error: null, seats: SEATS, counts: { lead: { held: 2, of: 3 } } }), seatNames: () => Promise.resolve({ error: null, names: {} }),
-    signinDoorClose: () => Promise.resolve({ error: null, closed: true }), copy: () => Promise.resolve({ copied: true }) };
+    copy: () => Promise.resolve({ copied: true }) };
   const home = loadPage({ api, uiLang: o.lang || "en", source: o.source || TEXT.app });
   const P = home.page, get = (n) => { try { return P.__get(n); } catch { return null; } };
   P.S.host = { version: "0.1.0", tour: { offered: true }, langs: [], signing: held.signing, signIn: held.signIn, signinDoor: !!o.doorClosed };

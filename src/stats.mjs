@@ -34,7 +34,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { parsePlain, jsonText as json } from "./plain-json.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, readSound } from "./whole-write.cjs";
 
 const RULED = [
   "format", "kind", "desk", "engine", "period", "period.from", "period.to", "sync",
@@ -254,8 +254,9 @@ function spanAt(folder) { return path.join(path.resolve(String(folder || ".")), 
 /** The span file when spanDocument accepts it and spanGenuine verifies it under `lead`. Otherwise null.
  *  `now` is the clock spanCounted reads, so a caller that fixed the day and the file agree. */
 function readSpan(folder, lead, now) {
-  let text = null;
-  try { text = fs.readFileSync(spanAt(folder), "utf8"); } catch { return null; }
+  /* A held one throws, so it is never written over; a damaged one is moved aside and names no period. */
+  const text = readSound(spanAt(folder), "utf8", true);
+  if (!text) return null;
   const R = Engine.statsRules();
   const doc = R.spanDocument(text);
   if (!doc || !lead || !R.spanGenuine(doc, lead)) return null;

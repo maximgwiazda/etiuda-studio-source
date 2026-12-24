@@ -349,9 +349,11 @@ legs.review = async () => {
   await ada.works("Warm opening");
   const flagged = await ada.page.evaluate(() => { const b = document.querySelector('#list .card[data-id] [data-act="flag"]'); if (b) b.click(); return !!b; });
   await ada.closes(); await ada.page.evaluate(() => { bumpUseCount(document.querySelector("#list .card[data-id]").dataset.id, "en", 0); });
-  const waits = async (dir) => { const n = good(await boris.ask("studio:review-count", dir), "the count"); return n.files + n.flags + n.findings; };
+  const counted = async (dir) => good(await boris.ask("studio:review-count", dir), "the count");
+  const waits = async (dir) => { const n = await counted(dir); return n.files + n.flags + n.findings; };
   const listed = async () => (good(await boris.ask("studio:projects"), "the catalogs").authored || []).find((x) => x.id === A.catalog && x.team === B.id) || null;
-  r = await w.until(async () => { const h = await listed(); return !!h && (await waits(h.dir)) > 1; }, { within: HOUR });
+  /* The change and the flag, each by itself: a total is reached before the flag has come. */
+  r = await w.until(async () => { const h = await listed(), n = h ? await counted(h.dir) : null; return !!n && n.files > 0 && n.flags > 0; }, { within: HOUR });
   const at = await listed();
   check(flagged && r.ok && at.rev === 1 && at.author && !at.ended, "the leader's Studio lists the catalog with its author, and what waits in it", { at, flagged, why: r, said: boris.said.slice(-6) });
   if (!at) return c;
@@ -379,6 +381,13 @@ legs.review = async () => {
   check(r.ok && (await waits(at.dir)) === 0, "the author's next revision takes its place there, and what was put aside stays aside", await listed());
   return c;
 };
+/* What a computer of the leader's holds of the team's answers, for the catalog in `dir`. */
+function heldBy(s, dir) {
+  const read = (...p) => { try { return JSON.parse(fs.readFileSync(path.join(...p), "utf8")); } catch { return null; } };
+  const relay = path.join(s.dir, "ud", "relay"), answers = read(dir, "answers.json") || {}, passed = read(dir, "passed.json") || {};
+  const teams = fs.readdirSync(relay).map((n) => read(relay, n, "etiuda-team.json")).filter(Boolean).map((t) => ({ epoch: t.epoch, rev: t.rev, answers: t.answers || [] }));
+  return { teams, list: passed.list || [], there: answers.there || [], said: s.said.slice(-12) };
+}
 /* The team's agent has the author's catalog open, has changed one reply of it and says the same one is wrong, and each computer of `who` shows both. */
 async function suggested(c, who) {
   const { w, ada, A, B } = c;
@@ -410,7 +419,9 @@ async function another(c) {
 legs.answers = async () => {
   const c = await company("answers"), { w, boris, anna, ada, A } = c, second = await another(c);
   await accepted(c);
-  const { card, home, waits, told: tells, answers } = await suggested(c, [boris, second]), { at, rows, no, kept } = await answers(boris);
+  const { card, home, waits, told: tells, answers, shown } = await suggested(c, [boris, second]), { at, rows, no, kept } = await answers(boris);
+  /* The second computer puts the same change aside before it hears of the first's answer: the Undo below, the later act, stands on both. */
+  const too = await shown(second); good(await second.ask("studio:proposal-decide", too.at, too.file, Object.fromEntries(too.rows.map((x) => [x.key, "reject"])), ""), "the rejection there");
   let r = null;
   r = await w.until(async () => (await waits(second)) === 0, { within: 2 * HOUR });
   check(r.ok, "what the leader answered on one computer waits no longer on their other one", [await waits(boris), await waits(second)]);
@@ -444,7 +455,8 @@ legs.passed = async () => {
   const there = await shown(second), too = await second.ask("studio:pass-on", there.at, { file: there.file, seen: Object.fromEntries(there.rows.map((x) => [x.key, x.fingerprint])) });
   check(too.ok === true && same((await mine(second)).rows, rows.map(() => "with")), "a press there for a row passed on here ends as with the author", [too, await mine(second)]);
   let r = await w.until(async () => (await waits(second)) === 0 && (await mine(second)).flags.length === 1, { within: 2 * HOUR });
-  check(r.ok && same(await mine(second), await mine(boris)), "and so on the leader's other computer", [await waits(second), await mine(second)]);
+  if (!check(r.ok && same(await mine(second), await mine(boris)), "and so on the leader's other computer", [await waits(second), await mine(second)]))
+    for (const [who, s, dir] of [["first", boris, at], ["other", second, there.at]]) console.log("    the " + who + " computer holds " + JSON.stringify(heldBy(s, dir)));
   const heardBy = async (what) => { const x = await w.until(async () => { const f = (await told()).flag || {}; return Object.entries(what).every(([k, v]) => f[k] === v); }, { within: 2 * HOUR }); return [x.ok, await told()]; };
   let [ok, desk] = await heardBy({ state: "sent", passed: true });
   check(ok, "the agent's desk says the leader passed the flag on to the author", desk);

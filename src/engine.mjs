@@ -176,42 +176,21 @@ function cardTokens() {
   return { tokens: Array.from(seen).sort(), from: "src/modules/rail-list.js TOKEN_CANARY" };
 }
 
-/* WHICH LANGUAGES THE ENGINE HAS OF ITS OWN, AND WHETHER IT REFUSES ANY OTHER. Two different
- * sets, which a ruling says must not be confused: a catalog DECLARES a
- * language, and a build of the engine HAS something of its own for one.
- *
- * AND WHICH PIN THIS IS, IS READ OFF THE PIN RATHER THAN ASSUMED. Before board 646 the storage
- * was closed with the grammar: a code with no field column was refused at load, so
- * `CONTENT_LANGS` answered both questions at once. Now the storage is open - the column is
- * derived from the code - and `V2_GRAMMAR_LANGS` in catalog-v2.js is the closed half by itself,
- * so a code outside it is carried rather than refused. This reads the newer declaration where
- * the pin has it and falls back to the older one where it does not, which is what lets Studio
- * be right on either side of the pin moving.
- *
- * `CONTENT_LANGS` is declared with the pair and then REWRITTEN IN PLACE by setContentLangs when
- * a catalog is adopted, which is why `BUILT_IN_LANGS` sits beside it holding a copy. */
-function langSupportFrom(v2Src, contentSrc) {
-  const gm = "const V2_GRAMMAR_LANGS=";
-  const codesIn = (src, marker) => {
-    const i = src.indexOf(marker);
-    if (i < 0) return null;
-    const line = src.slice(i, src.indexOf("\n", i));
-    const codes = (line.match(/"[a-z]{2,8}"/g) || []).map(x => x.slice(1, -1));
-    if (!codes.length) throw new Error("the declaration carries no language code: " + line);
-    return codes;
-  };
-  const newer = codesIn(String(v2Src || ""), gm);
-  if (newer) return { grammar: newer, refusesOthers: false };
-  const older = codesIn(String(contentSrc || ""), "const CONTENT_LANGS=");
-  if (!older) throw new Error("the pinned engine has neither " + JSON.stringify(gm)
-    + " in src/modules/catalog-v2.js nor " + JSON.stringify("const CONTENT_LANGS=")
-    + " in src/modules/content-model.js; the language declaration has moved and this slice"
+/* WHICH LANGUAGES THE ENGINE HAS OF ITS OWN. Two different sets, which a ruling says must not be confused: a catalog
+ * DECLARES a language, and a build of the engine HAS something of its own for one. The second is closed and is read off
+ * the pin, `V2_GRAMMAR_LANGS` in catalog-v2.js; a code outside it is carried. */
+function langSupportFrom(v2Src) {
+  const gm = "const V2_GRAMMAR_LANGS=", src = String(v2Src || ""), i = src.indexOf(gm);
+  if (i < 0) throw new Error("the pinned engine has no " + JSON.stringify(gm)
+    + " in src/modules/catalog-v2.js; the language declaration has moved and this slice"
     + " must follow it rather than guess");
-  return { grammar: older, refusesOthers: true };
+  const line = src.slice(i, src.indexOf("\n", i));
+  const codes = (line.match(/"[a-z]{2,8}"/g) || []).map(x => x.slice(1, -1));
+  if (!codes.length) throw new Error("the declaration carries no language code: " + line);
+  return { grammar: codes };
 }
 function langSupport() {
-  return langSupportFrom(fs.readFileSync(at("src", "modules", "catalog-v2.js"), "utf8"),
-                         fs.readFileSync(at("src", "modules", "content-model.js"), "utf8"));
+  return langSupportFrom(fs.readFileSync(at("src", "modules", "catalog-v2.js"), "utf8"));
 }
 /** The engine's own languages. The importer needs them to tell a language a catalog has not
  *  promised from one it has, and taking them from the pin means the day the engine learns one,
@@ -486,61 +465,6 @@ function inviteRules() {
   return INVITE;
 }
 
-/* A folder's place, as the shell resolves it (board 945, item 4): the kind and the path relative to a sync root.
-   The pure rules, from placeKindOk through placeKept, and readSyncRecords, are sliced. The io readSyncRecords
-   takes when none is given is Studio's own src/sync-roots.cjs, injected as the liveSyncIo the slice calls.
-   The slice never carries liveSyncIo, the execFile destructure or the shell's fs require. A pin that does not
-   carry the declarations yet leaves placeRules() null, and callers keep the absolute path. driveTops names Drive's
-   folders and driveSeen is the desk's own look for Drive's roots (board 955, condition 2), run by driveLook below. */
-const { syncIo, dirList } = require("./sync-roots.cjs");
-const PLACE_DECLS = ["function placeKindOk(", "function driveTops(", "function placeSlash(", "function placeLeaf(", "function placeJoin(",
-  "function placeUnder(", "function placeRest(", "function syncRootsFrom(", "function placeOf(",
-  "function placeCandidates(", "function placeResolve(", "function placeKept(", "function readSyncRecords(",
-  "async function driveSeen("];
-const PLACE_NAMES = ["placeOf", "placeResolve", "syncRootsFrom", "readSyncRecords", "driveSeen"];
-function placeRulesFrom(src, where) {
-  return rulesFrom(src, PLACE_DECLS, { where, file: "shell/main.js",
-    inject: Object.assign(NODE(), { liveSyncIo: syncIo }),
-    names: PLACE_NAMES });
-}
-let PLACE;
-/** The place rule as the PINNED engine states it, or null where this pin does not carry it yet. */
-function placeRules() {
-  if (PLACE !== undefined) return PLACE;
-  try { PLACE = placeRulesFrom(shellText(), "the pinned engine"); }
-  catch (e) { PLACE = null; }
-  return PLACE;
-}
-/* DRIVE'S ROOTS, LOOKED FOR AS THE DESK LOOKS (board 955, condition 2): the pin's driveSeen, over the letters D to Z
-   that no record names as a mapped network letter, through src/sync-roots.cjs's one listing, within the desk's 3 s and
-   one folder at a time. What it finds is kept on syncIo for the place rules' synchronous readers; a later look replaces
-   it. Off Windows, or on a pin without driveSeen, nothing is looked at. */
-let LOOKING = null;
-function driveLook() {
-  if (LOOKING) return LOOKING;
-  const rules = placeRules();
-  if (process.platform !== "win32" || !rules || typeof rules.driveSeen !== "function") return Promise.resolve([]);
-  let rec = null;
-  try { rec = rules.readSyncRecords(Object.assign({}, syncIo(), { drives: null })); } catch (e) { rec = null; }
-  if (!rec) return Promise.resolve([]);
-  LOOKING = rules.driveSeen(rec, dirList, 3000)
-    .then(found => { syncIo.drives = found; return found; }, () => syncIo.drives || []) /* plant:st-drive-keep */
-    .then(found => { LOOKING = null; return found; });
-  return LOOKING;
-}
-/** A look before `folder`'s place is written, only where it could be on Drive: a path on a letter D to Z that no root
- *  already places under another kind. A OneDrive, Dropbox, mapped or network folder is placed as before, nothing looked at. */
-async function driveLookFor(folder) {
-  const rules = placeRules();
-  if (!rules) return [];
-  const f = String(folder || "");
-  if (!/^[D-Zd-z]:([\\/]|$)/.test(f)) return [];
-  let place = null;
-  try { place = rules.placeOf(f, rules.syncRootsFrom(rules.readSyncRecords(null))); } catch (e) { place = null; }
-  if (place && place.kind !== "gdrive") return []; /* plant:st-look-skip */
-  return driveLook();
-}
-
 /* THE TEAM FILE'S REVISION AND CHANNEL AS THE DESK READS THEM (board 900, the relay's step 1): the pinned shell's teamRevOf
  * and teamChannelOf, which src/team.mjs restated until the pin carried them, so a team file Studio writes names a channel
  * and a rev by the very rule the desk heeds it by. A pin without them is refused, naming the declaration. */
@@ -695,19 +619,19 @@ const FOLDER_TRUST_DECLS = ["const SPKI_ED25519 =", "function canonJson(", "func
   "function handoverSignedBytes(", "function handoverGenuine(", "function handedTo(", "function handedPath(", "function forkIn("];
 const SHELL_RULES = [
   { decls: DESK_DECLS }, { decls: COUNT_DECLS, constByLine: true }, { decls: HPKE_DECLS.concat(WRAP_DECLS) },
-  { decls: SEAL_DECLS }, { decls: JOIN_DECLS }, { decls: INVITE_DECLS }, { decls: PLACE_DECLS },
+  { decls: SEAL_DECLS }, { decls: JOIN_DECLS }, { decls: INVITE_DECLS },
   { decls: STATS_SPAN_DECLS }, { decls: STATS_LEAD_DECLS }, { decls: STATS_ANSWER_DECLS },
   { decls: TEAMFILE_DECLS }, { decls: FOLDER_TRUST_DECLS }, { decls: ANSWER_LEAD_DECLS },
   { decls: BRANCH_LEAD_DECLS },
 ];
 const SHELL_SLICES = ".shell-slices.js";
 /* THE INSTALLER HOOKS AND SWAP HELPERS STUDIO'S INSTALLER RUNS, cut from the pin's shell/installer.nsh.
- * From engine 071aa623 that file also defines the desk's customInit and customWelcomePage and
- * includes the desk's turning script. Including the file whole would compile those, and Studio's own
- * customInit would then be skipped because the desk's welcome macro is already defined. The cut is
- * the five hooks (with the cache-dir guard between them) plus the staged-upgrade swap macros and
- * board-995 helpers up to the desk's turning block. The desk's turning macros stay in the pinned
- * file, which the package does not ship, and out of the NSIS build. */
+ * From engine 071aa623 that file also defines the desk's customInit and customWelcomePage.
+ * Including the file whole would compile those, and Studio's own customInit would then be skipped
+ * because the desk's welcome macro is already defined. The cut is the five hooks (with the cache-dir
+ * guard between them) plus the staged-upgrade swap macros and board-995 helpers, up to the heading of
+ * the desk's own init and pages. Those stay in the pinned file, which the package does not ship, and
+ * out of the NSIS build. */
 const INSTALLER_HOOKS = ".installer-hooks.nsh";
 const INSTALLER_HOOK_MACROS = ["customHeader", "customInstall", "customCheckAppRunning", "customRemoveFiles", "customUnInstall"];
 function installerHooksFrom(src, pin) {
@@ -721,8 +645,7 @@ function installerHooksFrom(src, pin) {
   for (let i = 0; i < lines.length; i++) {
     const name = macroAt(lines[i]);
     if (seen.length === INSTALLER_HOOK_MACROS.length && (
-      /^#\s*THE TURNING SIDEBAR\b/.test(lines[i])
-      || /^[ \t]*!ifndef[ \t]+BUILD_RESOURCES_DIR\b/.test(lines[i])
+      /^#\s*THE DESK'S OWN INIT AND PAGES\b/.test(lines[i])
       || /^[ \t]*!include\b/.test(lines[i])
       || name === "customInit" || name === "customWelcomePage"
     )) break;
@@ -763,7 +686,7 @@ function installerHooksFrom(src, pin) {
     + " by Studio's tools/engine-fetch.mjs. The hooks and swap helpers only: the desk's customInit and welcome stay out.\n"
     + body + "\n";
   if (/!macro[ \t]+customInit\b/.test(text) || /!include\b/.test(text) || /customWelcomePage/.test(text))
-    throw new Error("the installer hooks cut still carries the desk's turning");
+    throw new Error("the installer hooks cut still carries the desk's own init or pages");
   if (text.indexOf("UPDATER_CACHE_DIR") < 0)
     throw new Error("the installer hooks cut lost the updater cache guard");
   return text;
@@ -899,15 +822,6 @@ function catLooks() {
   return { lookOf, offered, from: "src/modules/icons.js" };
 }
 
-/* THE FORMS A CARD'S OWN ADDRESS MAY TAKE (board 1018, piece B), by grammar language: the team's choices in the pinned
- * variables.js, sliced, bar the first name, which a card writes as no form at all. */
-function addressForms() {
-  const v = rulesFrom(fs.readFileSync(at("src", "modules", "variables.js"), "utf8"),
-    ["const VAR_ADDRESS_PL=", "const VAR_ADDRESS_EN="],
-    { where: "the pinned engine", file: "src/modules/variables.js", names: ["VAR_ADDRESS_PL", "VAR_ADDRESS_EN"] });
-  return { en: v.VAR_ADDRESS_EN.filter((k) => k !== "first"), pl: v.VAR_ADDRESS_PL.filter((k) => k !== "first") };
-}
-
 /** The languages the pinned engine greets in with no words from the catalog. */
 function greetLangs() {
   return Object.keys(rulesFrom(fs.readFileSync(at("src", "modules", "variables.js"), "utf8"), ["const VAR_GREETINGS="],
@@ -1027,5 +941,5 @@ export { format, formatNow, lint, converter, readCatalogV1, cardTokens, builtInL
   langSupportFrom,
          editionRules, sigRules, sigRulesFrom, ringRules, ringRulesFrom, wordRules, fileStem,
          deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, teamNameRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,
-         teamFileRules, teamFileRulesFrom, relayRules, storeRules, relayStatusNames, relayStatusNamesFrom, placeRules, placeRulesFrom, driveLook, driveLookFor, folderRules, folderRulesFrom,
-         pin, policyTemplate, sampleCatalog, PINNED, ROOT, v2BodyTools, polishRules, catLooks, addressForms, variableNames };
+         teamFileRules, teamFileRulesFrom, relayRules, storeRules, relayStatusNames, relayStatusNamesFrom, folderRules, folderRulesFrom,
+         pin, policyTemplate, sampleCatalog, PINNED, ROOT, v2BodyTools, polishRules, catLooks, variableNames };

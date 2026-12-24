@@ -13,7 +13,7 @@
  *      or another format, is not a licence
  *   2  a tampered licence fails verification
  *   4  a copy with no root key refuses a genuine licence as its own fault
- *   6  in a packaged build nothing but the embedded key and the build's own date is honoured
+ *   6  in a packaged build nothing but the embedded key is honoured
  *   7  the release date is fixed at packaging, into the packaged package.json
  *   9  the vendor root key is embedded, byte for byte, and a licence whose delegation any other key signed is refused (board 742)
  *  12  a licence signed by a key the root's delegation certifies for "licence" is accepted when it was issued inside the
@@ -89,7 +89,7 @@ async function main(argv) {
   const keep = argv.includes("--keep");
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
-  delete process.env.STUDIO_VENDOR_KEY; delete process.env.STUDIO_RELEASED;
+  delete process.env.STUDIO_VENDOR_KEY;
 
   /* A throwaway root, made here and gone with the scratch folder, and the service key it certifies. The real root is embedded in
      src/licence.mjs (board 742) and its private half lives offline, so this one is handed in as the key to check with. */
@@ -192,18 +192,16 @@ async function main(argv) {
   /* ---- 6. A PACKAGED BUILD HONOURS NOTHING INJECTED (finding 31) ---------------------------- */
 
   await leg("6", async () => {
-    const env = { STUDIO_VENDOR_KEY: rootPub, STUDIO_RELEASED: "2020-01-01" };
-    const opts = { trustedKey: rootPub, released: "2020-01-01" };
-    const dev = L.contextFor(opts, env, false, "2027-12-31");
-    const dEnv = L.contextFor({}, env, false, null);
-    const shipped = L.contextFor(opts, env, true, "2027-12-31");
-    check(dev.trustedKey === rootPub && dev.released === "2020-01-01"
-          && dEnv.trustedKey === rootPub && dEnv.released === "2020-01-01",
-      "6a CONTROL: a development tree takes the key and the release date from a caller or from"
-      + " STUDIO_VENDOR_KEY and STUDIO_RELEASED, which is how every gate reaches the lock");
-    check(shipped.trustedKey === L.EMBEDDED_VENDOR_ROOT_KEY && shipped.released === "2027-12-31",
-      "6b a packaged build takes neither: only the embedded key and the date it was packaged"
-      + " with: " + JSON.stringify(shipped));
+    const env = { STUDIO_VENDOR_KEY: rootPub };
+    const opts = { trustedKey: rootPub };
+    const dev = L.contextFor(opts, {}, false);
+    const dEnv = L.contextFor({}, env, false);
+    const shipped = L.contextFor(opts, env, true);
+    check(dev.trustedKey === rootPub && dEnv.trustedKey === rootPub,
+      "6a CONTROL: a development tree takes the key from a caller or from STUDIO_VENDOR_KEY, which is how every gate"
+      + " reaches the lock");
+    check(shipped.trustedKey === L.EMBEDDED_VENDOR_ROOT_KEY,
+      "6b a packaged build takes neither: only the embedded key: " + JSON.stringify(shipped));
     const inAsar = path.join("C:", "Program Files", "Etiuda Studio", "resources", "app.asar", "src");
     check(L.packagedAt(inAsar) === true && L.packagedAt(path.join(ROOT, "src")) === false
           && L.PACKAGED === false,
@@ -231,11 +229,6 @@ async function main(argv) {
     try { load("next tuesday"); } catch (e) { bad = e.message; }
     check(bad && /ETIUDA_STUDIO_RELEASED/.test(bad),
       "7b and a release date that is not a date refuses the build: " + JSON.stringify(bad));
-    const pkgAt = path.join(SCRATCH, "package.json");
-    fs.writeFileSync(pkgAt, JSON.stringify({ name: "x", released: "2027-03-04" }));
-    check(L.releasedIn(pkgAt) === "2027-03-04"
-          && L.releasedIn(path.join(ROOT, "package.json")) === null,
-      "7c the running build reads it back from its own package.json, and this tree's has none");
   });
 
   /* ---- 9. THE VENDOR ROOT KEY IS EMBEDDED, AND ONLY IT (board 742) --------------------------- */
@@ -248,8 +241,8 @@ async function main(argv) {
     check(L.EMBEDDED_VENDOR_ROOT_KEY === ROOT_PUBLIC,
       "9a the embedded vendor root key is the root's public half, byte for byte: "
       + JSON.stringify(L.EMBEDDED_VENDOR_ROOT_KEY));
-    const packaged = L.contextFor({ trustedKey: rootPub }, { STUDIO_VENDOR_KEY: rootPub }, true, null);
-    const bare = L.contextFor({}, {}, false, null);
+    const packaged = L.contextFor({ trustedKey: rootPub }, { STUDIO_VENDOR_KEY: rootPub }, true);
+    const bare = L.contextFor({}, {}, false);
     check(packaged.trustedKey === ROOT_PUBLIC && bare.trustedKey === ROOT_PUBLIC,
       "9b a packaged build checks against it whatever is handed in, and a development tree with"
       + " nothing handed in does too: " + JSON.stringify([packaged.trustedKey, bare.trustedKey]));

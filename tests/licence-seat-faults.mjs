@@ -202,7 +202,7 @@ async function deskSignin(w, sub, hd, desk) {
     sig: desk.sign(RQ.signinDeskBytes({ provider: "google", tokenHash: await RQ.tokenHash(idToken), desk: desk.pub, t })) });
 }
 /* An act on a route that names its licence names the asking key's own, by its public reference (the service's NAMES_LICENCE). */
-const NAMES_LICENCE = new Set(["person/admit", "person/list", "seat/list", "person/search", "team/list", "coadmin/add", "coadmin/remove", "person/remove",
+const NAMES_LICENCE = new Set(["person/admit", "person/list", "seat/list", "person/search", "coadmin/add", "coadmin/remove", "person/remove",
   "owner/transfer", "owner/transfer/cancel", "lapse/dismiss", "seat/free", "seat/stay", "lead/make", "lead/stop", "licence/set", "ask/refuse",
   "invite", "invite/withdraw", "team/leader", "move/team"]);
 const refOfKey = (w, lead) => { const r = w.db.raw.prepare("SELECT licence FROM bindings WHERE lead = ?").get(lead.pub);

@@ -1561,7 +1561,7 @@ async function pinPlanLegs() {
   const c3 = commit({ "src/a.js": "a2\n" }, "fetched and read");
   const c4 = commit({ "src/b.js": "b2\n" }, "fetched and unread");
 
-  for (const rel of ["tools/engine-fetch.mjs", "src/engine.mjs", "src/plain-json.mjs", "src/refusal.mjs", "src/sync-roots.cjs", "src/whole-write.cjs"]) {
+  for (const rel of ["tools/engine-fetch.mjs", "src/engine.mjs", "src/plain-json.mjs", "src/refusal.mjs", "src/whole-write.cjs"]) {
     put(l.lab, rel, fs.readFileSync(path.join(ROOT, rel)));
   }
   const head = 'import fs from "node:fs";\nimport path from "node:path";\nimport { fileURLToPath } from "node:url";\n'
@@ -2919,6 +2919,14 @@ async function main() {
     "16n the release profile runs every FLOOR entry and every FLOOR file exists: "
     + (relMissing.length ? "release misses " + relMissing.join("; ") : (gr.FLOOR || []).length + " entries among " + relSteps.length + " release steps")
     + (floorAbsent.length ? "; absent " + floorAbsent.join(", ") : "; all present"));
+
+  /* The release profile runs every window leg once, and the nightly, which runs unattended, none it did not run before. */
+  const winCmds = String((closedPkg.scripts || {}).windows || "").split("&&").map(s => s.trim()).filter(Boolean);
+  const relAll = typeof gr.profileSteps === "function" ? gr.profileSteps(ROOT, closedPkg, true) : [];
+  const winOff = winCmds.filter(c => relAll.filter(s => s.cmd === c).length !== 1);
+  check(winCmds.length > 0 && winOff.length === 0 && relAll.length === relSteps.length + winCmds.filter(c => !relSteps.some(s => s.cmd === c)).length,
+    "16n2 the release profile runs every window leg once and the nightly gains none: " + winCmds.length + " window legs, " + relAll.length
+    + " release steps, " + relSteps.length + " nightly" + (winOff.length ? "; not once: " + winOff.join("; ") : ""));
 
   /* And not by luck: a chain holding no floor file at all gets every entry from withFloor, before plant-compare. */
   const bare = typeof gr.withFloor === "function" ? gr.withFloor(ROOT, [{ cmd: "node tests/plant-compare.mjs", file: "tests/plant-compare.mjs", args: [] }]) : [];

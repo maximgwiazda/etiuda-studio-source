@@ -96,6 +96,52 @@ const cardOf = (cat, id) => (cat.cards || []).find(c => c.id === id);
 const cli = (args) => spawnSync(process.execPath, ["tools/review.mjs"].concat(args),
                                 { cwd: ROOT, encoding: "utf8" });
 
+/* AN ACT ON A DESK'S CHANGE (putting it aside, undoing that) is dated after every act on it known here, so that a clock running ahead on the leader's
+   other computer, or set back on this one, does not decide which act was the later. */
+async function datedActs() {
+  const Studio = await import("../src/studio.mjs"), Said = await import("../src/authored-answers.mjs");
+  const root = path.join(SCRATCH, "dated");
+  fs.mkdirSync(root, { recursive: true });
+  const p = await Studio.newProject(root, "Dated", [{ code: "en", name: "English" }]), dir = p.dir;
+  const own = (await Studio.addTag(dir, "shelf", { en: "Delivery" })).tag.id, mine = (await Studio.addCard(dir, own, "Courier", "The courier comes.")).card.id;
+  const D = Engine.deskRules(), pair = crypto.generateKeyPairSync("ed25519"), pub = pair.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+  const desk = D.branchIdOf(pub), file = path.join(root, "desks", desk, "theirs.ec"), key = "a".repeat(64), answers = path.join(dir, "answers.json");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const says = (text) => {
+    const doc = readJson(path.join(dir, DRAFT_FILE));
+    delete doc.hash; delete doc.sig;
+    doc.cards.find((c) => c.id === mine).body.en = text;
+    doc.desk = { id: desk, key: pub, box: "cd".repeat(32), name: "Ada desk" };
+    doc.grew = { id: doc.id, rev: Number(doc.rev) || 0, sha: "" };
+    doc.sig = { alg: "Ed25519", keyId: desk };
+    doc.sig.value = crypto.sign(null, D.branchSignedBytes(doc), pair.privateKey).toString("hex");
+    fs.writeFileSync(file, JSON.stringify(doc));
+  };
+  const row = async () => (await reviewProposal({ project: dir, file, rules: [], write: false })).changes[0];
+  const reject = async () => Studio.decideProposal(dir, file, { [(await row()).key]: "reject" }, "Desk four");
+  const ahead = (m) => Date.now() + m * 60000, last = (list) => Date.parse(((list || []).slice(-1)[0] || {}).at || "") || 0;
+  /* What another computer of the leader's is heard to have done, by a clock ahead of this one. */
+  const heard = async (more) => { const r = await row(), id = "n:" + Said.nameOf(key, desk, r.key, r.fingerprint);
+    fs.writeFileSync(answers, JSON.stringify(Object.assign({ kind: "etiuda-studio-answers", schema: 1, key, own: [], there: [] }, more(id)))); };
+
+  says("The courier comes at noon.");
+  const undoneThere = ahead(10);
+  await heard((id) => ({ void: { [id]: undoneThere } }));
+  const one = await reject(), rejectedAt = last(readLog(dir).decided);
+  check(one.ok && rejectedAt > undoneThere, "22a a change put aside after an Undo known from another computer is dated after it: " + (rejectedAt - undoneThere));
+  const asideThere = ahead(20);
+  await heard((id) => ({ at: { [id]: asideThere } }));
+  await Studio.undoAnswer(dir, one.answer);
+  const undoneAt = last(readLog(dir).undone);
+  check(undoneAt > asideThere && undoneAt > rejectedAt, "22b an Undo is dated after every putting aside of that change known here: " + (undoneAt - asideThere));
+  await reject();
+  says("The courier comes at one.");
+  const later = (await row()).fingerprint, two = await reject();
+  await Studio.undoAnswer(dir, two.answer);
+  const dated = (readLog(dir).undone || []).filter((u) => u.fingerprint === later);
+  check(dated.length === 1, "22c an Undo of a later wording's rejection is dated, though an earlier wording stays put aside: " + JSON.stringify(readLog(dir).undone));
+}
+
 /* ---- 20. A REPLY BRINGS ITS CATEGORY AND SCENARIOS ----
    A new reply accepted while its category or scenario is new and undecided takes them in with it; where they were rejected it
    comes in without them, a category's reply going to "No category"; the same whatever the order, and Undo takes a category back
@@ -295,6 +341,14 @@ async function removesOnlyWhatItHeld() {
 
 async function main(argv) {
   const only = process.env.REVIEW_LEG || "";
+  if (only === "22") {
+    clearScratch(SCRATCH);
+    fs.mkdirSync(SCRATCH, { recursive: true });
+    await datedActs();
+    process.stdout.write("\nreview  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
+    process.exit(failed ? 1 : 0);
+  }
   if (only === "20") {
     clearScratch(SCRATCH);
     fs.mkdirSync(SCRATCH, { recursive: true });
@@ -686,6 +740,7 @@ async function main(argv) {
   await acceptMeetsASave();
   await acceptOverSameField();
   await bringsItsCategory();
+  await datedActs();
   await removesOnlyWhatItHeld();
   copyPlants({
     root: ROOT, self: fileURLToPath(import.meta.url), label: "review", onlyVar: "REVIEW_LEG",

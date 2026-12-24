@@ -180,5 +180,22 @@ const row = (w, id) => w.one("SELECT * FROM catalog_offers WHERE id = ?", id);
   w.relayDown = false; w.pass(2 * 60000); await w.list(w.boris);
   check(queued === 1 && w.ends().length === 1 && w.one("SELECT COUNT(*) AS n FROM author_ends").n === 0, "19 a relay that does not answer is told again until it takes the notice, and then no more", { queued, ends: w.ends() });
 }
+{
+  /* The room for offers: one author's own, and the whole licence's, each with a reason that blames no team. */
+  const fill = (w, p, n) => { w.db.raw.exec("BEGIN"); for (let i = 0; i < n; i++) w.run("INSERT INTO catalog_offers (id, licence, catalog, sealed, sealed_by, author, author_person, box, team, via, at) VALUES (?, ?, ?, 'x', 1, ?, ?, ?, ?, 'author', 1)",
+    hex(16), w.lic, "filler", p.pub, p.person, p.box, "t-" + hex(8)); w.db.raw.exec("COMMIT"); };
+  const w = await world(), first = await w.offer(w.anna, w.B);
+  fill(w, w.anna, 998);
+  const last = await w.offer(w.anna, w.B, { catalog: "harbour-nets" }), over = await w.offer(w.anna, w.B2), also = await w.also(w.olga, first.offer, w.B2, w.ref), same = await w.offer(w.anna, w.B), wrong = await w.offer(w.anna, w.A), other = await w.offer(w.boris, w.A);
+  await w.stop(w.anna, last.offer);
+  const again = await w.offer(w.anna, w.B2);
+  check(last.ok && over.status === 409 && over.reason === "offers-full" && also.reason === "offers-full" && same.offer === first.offer && wrong.reason === "team" && other.ok && again.ok,
+    "25 one author has room for 1,000 standing offers, an administrator's offer of their catalog counted: the next is refused for want of room, one that stands is answered as before, a wrong team is still the team's, another author offers on, and one stopped makes room", { last, over, also, same: same.offer === first.offer, wrong, other, again });
+  const v = await world();
+  fill(v, v.olga, 1000); fill(v, v.cora, 1000); fill(v, v.anna, 999);
+  const fits = await v.offer(v.boris, v.A), full = await v.offer(v.boris, v.A, { catalog: "harbour-nets" }), taken = await v.offer(v.olga, v.A), team = await v.offer(v.boris, v.B);
+  check(fits.ok && full.status === 409 && full.reason === "offers-full" && taken.reason === "offered" && team.reason === "team",
+    "26 a licence whose room is taken says so to every author, never that the team is at fault, and another author's catalog on that team is still said as such", { fits, full, taken, team });
+}
 console.log((failed ? "RESULT: FAIL " + failed : "RESULT: PASS") + " of " + asserted);
 process.exit(Math.min(failed, 63));

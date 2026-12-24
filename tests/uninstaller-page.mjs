@@ -8,7 +8,7 @@
  * is the template's, its text at its normal size, and carries no control.
  *
  *   uw1 THE CHOICE IS ON A PAGE OF ITS OWN, an UninstPage custom registered after MUI_UNPAGE_WELCOME in customUnWelcomePage, made by
- *       nsDialogs (not CreateWindowEx or FindWindow), under the header "$(TurnUnWelcomeTitle)" with "$(RemoveDataCheckbox)" beneath it
+ *       nsDialogs (not CreateWindowEx or FindWindow), under the header "$(etiudaUnWelcomeTitle)" with "$(RemoveDataCheckbox)" beneath it
  *   uw2 ITS CONTROLS STAND WHERE THE DESK'S DO: the box at 0 0 100% 12u, the note at 0 18u 100% 60u, the note at the page's full width
  *   uw3 THE WELCOME PAGE HOLDS NO CHECKBOX AND NO NOTE, and its text label is left at MUI's own size (no MapDialogRect or MoveWindow
  *       shortening it, no leave function of its own)
@@ -100,10 +100,10 @@ function model(nsh) {
     un, create, welcomeAt, pageAt,
     box: rect(create, "Checkbox", "UnRemoveCheckbox"),
     note: note.length ? { l: +note[1], t: +note[2], w: note[3], h: +note[4] } : null,
-    header: /!insertmacro MUI_HEADER_TEXT "\$\(TurnUnWelcomeTitle\)" "\$\(RemoveDataCheckbox\)"/.test(create),
+    header: /!insertmacro MUI_HEADER_TEXT "\$\(etiudaUnWelcomeTitle\)" "\$\(RemoveDataCheckbox\)"/.test(create),
     nsd: /nsDialogs::Create 1018\n\s*Pop \$0/.test(create) && /nsDialogs::Show$/.test(create),
     raw: /CreateWindowEx|FindWindow/.test(create),
-    show: fn(nsh, "un.TurnUnWelcomeShow"),
+    show: fn(nsh, "un.etiudaUnWelcomeShow"),
   };
 }
 
@@ -111,7 +111,7 @@ const base = model(PAGES);
 /* uw1 */
 const ownPage = m => m.welcomeAt > -1 && m.pageAt > m.welcomeAt && m.header && m.nsd && !m.raw && !!m.box && !!m.note;
 check(ownPage(base), "uw1 the choice is an UninstPage custom of its own, registered after MUI_UNPAGE_WELCOME, made by nsDialogs under the header"
-  + " \"$(TurnUnWelcomeTitle)\" with \"$(RemoveDataCheckbox)\" beneath it", JSON.stringify({ welcomeAt: base.welcomeAt, pageAt: base.pageAt, header: base.header, nsd: base.nsd, raw: base.raw }));
+  + " \"$(etiudaUnWelcomeTitle)\" with \"$(RemoveDataCheckbox)\" beneath it", JSON.stringify({ welcomeAt: base.welcomeAt, pageAt: base.pageAt, header: base.header, nsd: base.nsd, raw: base.raw }));
 /* uw2 */
 const placedLikeDesk = m => same(m.box, DESK.box) && same(m.note, DESK.note);
 check(placedLikeDesk(base), "uw2 the box stands at 0 0, 100% by 12u, and the note at 0 18u, 100% by 60u: the desk's positions, the note at the page's full width",
@@ -440,8 +440,7 @@ const regsBack = V => REGS.every(r => V[r] === r.slice(1).toLowerCase());
 /* uw10 */
 const flagHolds = nsh => {
   const skips = /\$\{If\} \$UnRemoveAsked == "1"\nAbort\n\$\{EndIf\}/.test(fn(nsh, "un.RemoveDataCreate"));
-  const init = macroBody(nsh, "customUnInit").split("\n"), end = init.indexOf("${IfNot} ${Silent}");
-  const lines = init.slice(0, end < 0 ? 0 : end).map(l => l.replace("${GetParameters} $R0", "StrCpy $R0 $CMDLINE").replace(/\$\\t/g, "\t")
+  const lines = macroBody(nsh, "customUnInit").split("\n").map(l => l.replace("${GetParameters} $R0", "StrCpy $R0 $CMDLINE").replace(/\$\\t/g, "\t")
     .replace(/^\$\{IfNot\} \$\{Errors\}$/, "IfErrors unLogicEnd").replace(/^\$\{EndIf\}$/, "unLogicEnd:"));
   const asks = params => { try { const r = nsisRun(lines, { V: Object.assign(regsIn(), { $CMDLINE: params, $UnRemoveData: "was", $OUTDIR: "I" }) });
     if ((r.V.$UnRemoveAsked === "1") !== (r.V.$UnRemoveData === "1")) return "the page's skip and the data step disagree";
@@ -569,7 +568,7 @@ const scanHolds = nsh => {
   const kept1 = init[1] === "SetOutPath $INSTDIR" && init.filter(l => /SetOutPath|\$OUTDIR/.test(l)).length === 1
     && init.indexOf("!insertmacro initMultiUser") > 1 && init.indexOf("!insertmacro customUnInit") > init.indexOf("!insertmacro initMultiUser")
     && !/SetOutPath|\$OUTDIR/.test(TEMPLATE_MODE) && TEMPLATE_MODE.indexOf("StrCpy $INSTDIR $perUserInstallationFolder") > -1
-    && kept > -1 && kept < hook.findIndex(l => /^SetOutPath\b/.test(l)) && (nsh.match(/StrCpy \$UninstallerFrom\b/g) || []).length === 1;
+    && kept > -1 && !hook.slice(0, kept).some(l => /^SetOutPath\b/.test(l)) && (nsh.match(/StrCpy \$UninstallerFrom\b/g) || []).length === 1;
   out.keptBeforeReplaced = kept1;
   return { ok: Object.values(out).every(Boolean) && s.guarded, out, guarded: s.guarded };
 };
@@ -882,9 +881,9 @@ const finishLabel = nsh => {
   return /^!define MUI_PAGE_CUSTOMFUNCTION_SHOW un\.etiudaFinishShow$/m.test(m)
     && show.includes("FindWindow $0 \"#32770\" \"\" $HWNDPARENT $0") && show.includes("FindWindow $1 \"Static\" \"\" $0 $1")
     /* SS_EDITCONTROL 0x2000, which breaks a word longer than the line, and SS_NOPREFIX 0x80. */
-    && show.includes("${NSD_AddStyle} $1 0x2080") && show.includes("Call un.TurnResume");
+    && show.includes("${NSD_AddStyle} $1 0x2080");
 };
-check(finishLabel(PAGES), "uw26 the uninstaller's last page wraps a long path inside its label and shows an & in it, the turning resumed as before");
+check(finishLabel(PAGES), "uw26 the uninstaller's last page wraps a long path inside its label and shows an & in it");
 
 if (PLANTS) {
   const sub = (text, from, to) => { const n = text.split(from).length - 1; return n === 1 ? text.replace(from, to) : null; };
@@ -894,14 +893,14 @@ if (PLANTS) {
     /* uw1 controls: the page not registered; the box raw; the page registered before Welcome. */
     gone(ownPage(model(must(PAGES, "  UninstPage custom un.RemoveDataCreate un.RemoveDataLeave\n", ""))), "uw1 control: no UninstPage of its own reads red");
     gone(ownPage(model(must(PAGES, "${NSD_CreateCheckbox} 0 0", "System::Call 'user32::CreateWindowEx(i 0, t \"BUTTON\"' ${NSD_CreateCheckbox} 0 0"))), "uw1 control: a CreateWindowEx in the create function reads red");
-    gone(ownPage(model(must(must(PAGES, "  UninstPage custom un.RemoveDataCreate un.RemoveDataLeave\n", ""), "  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnUnWelcomeShow\n", "  UninstPage custom un.RemoveDataCreate un.RemoveDataLeave\n  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnUnWelcomeShow\n"))), "uw1 control: the page registered before Welcome reads red");
+    gone(ownPage(model(must(must(PAGES, "  UninstPage custom un.RemoveDataCreate un.RemoveDataLeave\n", ""), "  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.etiudaUnWelcomeShow\n", "  UninstPage custom un.RemoveDataCreate un.RemoveDataLeave\n  !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.etiudaUnWelcomeShow\n"))), "uw1 control: the page registered before Welcome reads red");
     /* uw2 controls: the box moved; the note narrowed to the old column; the note lowered. */
     gone(placedLikeDesk(model(must(PAGES, "${NSD_CreateCheckbox} 0 0 100%", "${NSD_CreateCheckbox} 120 108u 195u"))), "uw2 control: the box back in the welcome column reads red");
     gone(placedLikeDesk(model(must(PAGES, "${NSD_CreateLabel} 0 18u 100% 60u", "${NSD_CreateLabel} 0 18u 195u 60u"))), "uw2 control: the note narrower than the page reads red");
     gone(placedLikeDesk(model(must(PAGES, "${NSD_CreateLabel} 0 18u 100% 60u", "${NSD_CreateLabel} 0 24u 100% 60u"))), "uw2 control: the note lowered reads red");
     /* uw3 controls: a box left on the Welcome page; the text label shortened again. */
-    gone(welcomeBare(model(must(PAGES, '"STR:$(TurnUnWelcomeText)"\n  FunctionEnd', '"STR:$(TurnUnWelcomeText)"\n    ${NSD_CreateCheckbox} 120u 108u 195u 12u "$(RemoveDataCheckbox)"\n  FunctionEnd'))), "uw3 control: a checkbox on the Welcome page reads red");
-    gone(welcomeBare(model(must(PAGES, '"STR:$(TurnUnWelcomeText)"\n  FunctionEnd', '"STR:$(TurnUnWelcomeText)"\n    System::Call \'user32::MoveWindow(p $mui.WelcomePage.Text, i 1, i 2, i 3, i 4, i 1)\'\n  FunctionEnd'))), "uw3 control: the welcome text shortened again reads red");
+    gone(welcomeBare(model(must(PAGES, '"STR:$(etiudaUnWelcomeText)"\n  FunctionEnd', '"STR:$(etiudaUnWelcomeText)"\n    ${NSD_CreateCheckbox} 120u 108u 195u 12u "$(RemoveDataCheckbox)"\n  FunctionEnd'))), "uw3 control: a checkbox on the Welcome page reads red");
+    gone(welcomeBare(model(must(PAGES, '"STR:$(etiudaUnWelcomeText)"\n  FunctionEnd', '"STR:$(etiudaUnWelcomeText)"\n    System::Call \'user32::MoveWindow(p $mui.WelcomePage.Text, i 1, i 2, i 3, i 4, i 1)\'\n  FunctionEnd'))), "uw3 control: the welcome text shortened again reads red");
     /* uw3b control: the silent skip removed. */
     gone(silentSkips(model(must(PAGES, "    ${If} ${Silent}\n      Abort\n    ${EndIf}\n    ${If} $UnRemoveAsked == \"1\"", "    ${If} $UnRemoveAsked == \"1\""))), "uw3b control: no silent skip reads red");
     /* uw5 control: one place spelled out as the shipped folder. */

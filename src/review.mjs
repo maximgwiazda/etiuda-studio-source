@@ -57,14 +57,14 @@ import { diffCatalogs, excerpt, readCatalogDocument as readDocument, catalogFrom
    names a flag or reports a fault in this program, and stays English on purpose. */
 import { refusalOf, noteOf, counted } from "./refusal.mjs";
 import { plainMarkerAmong, replyName, MARKER_THERE } from "./plain-marker.mjs";
-import { writeWhole, renamePatiently } from "./whole-write.cjs";
+import { writeWhole, renamePatiently, readOwn } from "./whole-write.cjs";
 import { HOSTILE, readJson, jsonText as json } from "./plain-json.mjs";
 import { DESK_FILE_HEADER, RETIRED_MARKS, unmarked } from "./format-fields.mjs";
 /* A DATE IS NEVER A ROW (board 982, src/dated.mjs): a desk dates the agent's own cards, so its file differs from the
    edition by those dates; the diff leaves them out, and so does every comparison below that reads a whole card or tag. */
 import { undated } from "./dated.mjs";
 import { baseHeld } from "./authored-place.cjs";
-import { answeredElsewhere } from "./authored-answers.mjs";
+import { answeredElsewhere, actAt } from "./authored-answers.mjs";
 import { passedFileIn } from "./passed-store.mjs";
 /* THE ONE THING THIS FILE TAKES FROM THE TEXT IMPORTER: the name its report goes out
    under. A sidecar this file read without checking the kind would be any JSON file
@@ -940,7 +940,7 @@ function declareSpoken(catalog, proposal, applied) {
 function readLog(dir) {
   const at = path.join(dir, REVIEW_LOG);
   if (!fs.existsSync(at)) return { kind: LOG_KIND, schema: 1, reviews: [], decided: [] };
-  const log = JSON.parse(fs.readFileSync(at, "utf8").replace(/^\uFEFF/, ""));
+  const log = JSON.parse(readOwn(at, "utf8").replace(/^\uFEFF/, ""));
   log.reviews = Array.isArray(log.reviews) ? log.reviews : [];
   log.decided = Array.isArray(log.decided) ? log.decided : [];
   return log;
@@ -1199,10 +1199,13 @@ async function reviewProposal(o) {
     .forEach(c => namedBy(c).forEach(t => wanted.add(t)));
   const known = [], fresh = [], there = deskId ? answeredElsewhere(dir) : null;
   changes.forEach(c => {
-    const was = before.get(c.key), on = !opts.again && there ? there.passed(deskId, c.key, c.fingerprint) : null;
+    let was = before.get(c.key);
+    const on = !opts.again && there ? there.passed(deskId, c.key, c.fingerprint) : null;
     if (on) { c.passed = on; known.push({ c, was: { key: c.key, decision: "passed", fingerprint: c.fingerprint, from: "", by: "", at: "", desk: deskId } }); return; } /* plant:pa-row */
     const came = there ? there.came(deskId, c.key, c.fingerprint) : "";
     if (came) c.came = came;
+    /* Put aside here and undone since on the leader's other computer: it waits again. */
+    if (was && was.decision === "reject" && there && there.undone(deskId, c.key, was.fingerprint, was.at)) was = null; /* plant:aa-undone-there */
     const back = !!was && was.decision === "accept" && c.scope === "tag" && c.op === "add"
       && (lost.has(String(c.id)) || wanted.has(String(c.id)));
     if (!opts.again && !back && was && was.fingerprint === c.fingerprint) known.push({ c, was });
@@ -1331,9 +1334,10 @@ async function reviewProposal(o) {
   };
   log.reviews.push(entry);
   const decided = new Map((log.decided || []).map(d => [(d.desk || "") + " " + d.key, d]));
+  const dated = deskId && rejected.length ? actAt(dir, log) : null;
   accepted.concat(rejected).forEach(c => decided.set((under || "") + " " + c.key, Object.assign({
     key: c.key, decision: acceptedKeys.has(c.key) ? "accept" : "reject",
-    fingerprint: c.fingerprint, from, by, at, source: entry.source,
+    fingerprint: c.fingerprint, from, by, at: dated && !acceptedKeys.has(c.key) ? dated(deskId, c.key, c.fingerprint, at) : at, source: entry.source, /* plant:aa-act-reject */
   }, under ? { desk: under } : {})));
   /* A reply landed without its category or scenario still differs from the file there: that is settled with its acceptance. */
   if (without.size) {

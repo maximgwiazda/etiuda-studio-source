@@ -127,12 +127,7 @@ if (LINUX) {
   }
 }
 
-/* 2. the build. Pack the turning frames into solid 7z and generate turning.nsh at build time. */
-const turningTool = join(ROOT, "tools", "turning.mjs");
-if (existsSync(turningTool)) {
-  const { prepareTurning } = await import("./turning.mjs");
-  await prepareTurning(ROOT, "packaging");
-}
+/* 2. the build. */
 /* The two template patches the desk's installer carries (tools/patch-nsis.cjs): applied, then read back, or no build. */
 if (!LINUX) {
   const { applyNsisPatches, verifyNsisPatches } = (await import("node:module")).createRequire(import.meta.url)("./patch-nsis.cjs");

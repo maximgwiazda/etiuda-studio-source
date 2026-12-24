@@ -64,8 +64,7 @@ tools/catalog-v2/
 # The desk's own NSIS additions. The fetch cuts the five hooks into engine/pinned/.installer-hooks.nsh
 # and Studio's installer includes that cut (the licence page shown once on an
 # all-users install, InstallLocation written, the updater's copy of the setup taken back). The file
-# itself is not included and is not shipped: it also carries the desk's customInit, welcome page
-# and turning script.
+# itself is not included and is not shipped: it also carries the desk's own customInit and pages.
 shell/installer.nsh
 shell/installer/allusers-folder.nsh
 

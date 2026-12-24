@@ -127,6 +127,7 @@ import { denyBinds, LIST } from "./deny-binds.mjs";
 import { textHolder, uiSources } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
 import { dropEntry } from "./cache-drop.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -709,7 +710,7 @@ async function main() {
     const s = await loadShell("paths", { picks: [
       { canceled: false, filePath: P("a.ec") }, open(P("pack")),
       open(P("rows.csv")), { canceled: true, filePaths: [] }, open("relative-v1.js")] });
-    const verbs = () => s.calls.map(c => c[0] + ":" + c[c[0] === "exportAuditPack" ? 3 : c[0] === "setPublishFolder" ? 2 : c[0] === "exportEdition" ? 3 : 2]);
+    const verbs = () => s.calls.map(c => c[0] + ":" + c[c[0] === "exportAuditPack" ? 3 : c[0] === "exportEdition" ? 3 : 2]);
     const run = async (steps) => { s.calls.length = 0; const out = [];
       for (const [ch, ...a] of steps) { const r = await s.ask(ch, ...a); out.push(r === null ? "null" : "ok"); }
       return out.join(",") + " " + JSON.stringify(verbs()); };
@@ -982,7 +983,7 @@ async function main() {
     await St2.addCard(made.dir, shelf, "Widuma tosork", "Sarnesk kelbun.");
     const share = path.join(SCRATCH, name, "share");
     fs.mkdirSync(share, { recursive: true });
-    await St2.setPublishFolder(made.dir, share);
+    await setFolder(made.dir, share);
     return made.dir;
   };
   {
@@ -1359,7 +1360,7 @@ async function main() {
     const keyAt = Sg.defaultKeyFile(ud);
     fs.writeFileSync(keyAt, JSON.stringify(Sg.osFile(pair, FAKE_VAULT_STORAGE.encryptString(pair.der)), null, 1) + "\n");
     const opened = await St.newProject(path.join(ud, "projects"), "Cedar press", [{ code: "en", name: "English" }]);
-    St.setPublishFolder(opened.dir, share);
+    setFolder(opened.dir, share);
     const nia = newDesk("Nia");
     const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
     const key1 = crypto.randomBytes(32);
@@ -1442,7 +1443,7 @@ async function main() {
     const keyAt = Sg.defaultKeyFile(ud);
     fs.writeFileSync(keyAt, JSON.stringify(Sg.osFile(pair, FAKE_VAULT_STORAGE.encryptString(pair.der)), null, 1) + "\n");
     const opened = await St.newProject(path.join(ud, "projects"), "Juniper press", [{ code: "en", name: "English" }]);
-    St.setPublishFolder(opened.dir, share);
+    setFolder(opened.dir, share);
     const ivo = newDesk("Ivo"), ema = newDesk("Ema");
     const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
     const key1 = crypto.randomBytes(32);
@@ -1544,7 +1545,7 @@ async function main() {
     const keyAt = Sg.defaultKeyFile(ud);
     fs.writeFileSync(keyAt, JSON.stringify(Sg.osFile(pair, FAKE_VAULT_STORAGE.encryptString(pair.der)), null, 1) + "\n");
     const opened = await St.newProject(path.join(ud, "projects"), "Rowan press", [{ code: "en", name: "English" }]);
-    St.setPublishFolder(opened.dir, share);
+    setFolder(opened.dir, share);
     const ivo = newDesk("Ivo"), ema = newDesk("Ema");
     const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
     const key1 = crypto.randomBytes(32);
@@ -2626,23 +2627,22 @@ async function main() {
     const uncalled = (text) => Object.keys(bridge || {})
       .filter(k => !new RegExp("\\b(?:API|STUDIO)\\." + k + "\\b").test(text));
     const indexed = /\b(?:API|STUDIO)\s*\[/.test(page);
-    const dead = uncalled(page).filter(k => k !== "signinDoorClose");
+    const dead = uncalled(page);
     check(!!bridge && Object.keys(bridge).length > 40 && !indexed && dead.length === 0,
-      "12a every one of the bridge's " + Object.keys(bridge || {}).length + " members (save retired signinDoorClose) is called by the page, which"
+      "12a every one of the bridge's " + Object.keys(bridge || {}).length + " members is called by the page, which"
       + " never indexes it" + (dead.length ? "; called by nothing: " + JSON.stringify(dead) : ""));
-    const planted = uncalled(page.split(/\bAPI\.projects\b/).join("API.elsewhere")).filter(k => k !== "signinDoorClose");
+    const planted = uncalled(page.split(/\bAPI\.projects\b/).join("API.elsewhere"));
     check(JSON.stringify(planted) === JSON.stringify(dead.concat(["projects"]).sort((a, b) =>
       Object.keys(bridge).indexOf(a) - Object.keys(bridge).indexOf(b))),
       "12b CONTROL: the page's calls of projects taken out, 12a names it: " + JSON.stringify(planted));
     /* The host answer is the same question one level down: each key the shell puts into it is read
-       by the page off the answer (h.<key>, host.<key> or S.host.<key>); it once carried trialFrom, for a store write that is gone,
-       and signinDoor for the door's retired first-time memory. */
+       by the page off the answer (h.<key>, host.<key> or S.host.<key>). */
     const hostSrc = (/answer\("studio:host", async \(\) => \(\{([\s\S]*?)\n\}\)\);/.exec(fs.readFileSync(MAIN, "utf8")) || [])[1] || "";
     const hostKeys = Array.from(hostSrc.matchAll(/^ {2}(\w+):/gm), m => m[1]);
-    const unread = (text) => hostKeys.filter(k => k !== "signinDoor" && !new RegExp("\\b(?:h|host|S\\.host)\\." + k + "\\b").test(text));
+    const unread = (text) => hostKeys.filter(k => !new RegExp("\\b(?:h|host|S\\.host)\\." + k + "\\b").test(text));
     const idle = unread(page);
     check(hostKeys.length >= 10 && hostKeys.indexOf("trialFrom") < 0 && idle.length === 0,
-      "12c every key of the host answer, " + JSON.stringify(hostKeys) + " (none of them trialFrom; retired signinDoor excepted), is read by the page"
+      "12c every key of the host answer, " + JSON.stringify(hostKeys) + " (none of them trialFrom), is read by the page"
       + (idle.length ? "; read by nothing: " + JSON.stringify(idle) : ""));
     const hostPlanted = unread(page.split(/\bh\.backdrop\b/).join("h.elsewhere"));
     check(hostPlanted.slice().sort().join() === idle.concat(["backdrop"]).sort().join(),
@@ -3370,7 +3370,7 @@ async function main() {
     const other = await Sg2.makePair(), otherAt = path.join(SCRATCH, "first-key-other.json");
     fs.writeFileSync(otherAt, JSON.stringify(Sg2.osFile(other, FAKE_VAULT_STORAGE.encryptString(other.der)), null, 1));
     const leadB = await St2.newProject(path.join(SCRATCH, "first-key-theirs-project", "lead"), "Lead", [{ code: "en", name: "English" }]);
-    await St2.setPublishFolder(leadB.dir, shareB);
+    await setFolder(leadB.dir, shareB);
     await relayTeamAt(leadB.dir, { key: otherAt, passphrase: String(other.der), teamId: "t-" + crypto.randomBytes(8).toString("hex") });
     /* The other lead's team is Plain, so an edition of a catalog it does not list may go out in the clear there: since board 962
        stage 6 (U1) a sealed team's folder refuses one (src/publish.mjs clearRefused, tests/team-leave.mjs 962s6d). */
@@ -3414,7 +3414,7 @@ async function main() {
       const pair = await Sg2.makePair(), otherKey = path.join(SCRATCH, tag + "-other.json");
       fs.writeFileSync(otherKey, JSON.stringify(Sg2.osFile(pair, FAKE_VAULT_STORAGE.encryptString(pair.der)), null, 1));
       const lead = await St2.newProject(path.join(SCRATCH, tag + "-lead"), "Lead", [{ code: "en", name: "English" }]);
-      await St2.setPublishFolder(lead.dir, share);
+      await setFolder(lead.dir, share);
       const before = new Set(fs.readdirSync(share));
       await relayTeamAt(lead.dir, { key: otherKey, passphrase: String(pair.der), teamId: "t-" + crypto.randomBytes(8).toString("hex") });
       const name = fs.readdirSync(share).find((f) => !before.has(f));
@@ -3575,7 +3575,7 @@ async function main() {
       await St2.addCard(dir, shelf, "Glass ferry", "A short reply for the gate.");
       const share = path.join(SCRATCH, "a3-share");
       fs.mkdirSync(share, { recursive: true });
-      await St2.setPublishFolder(dir, share);
+      await setFolder(dir, share);
       const keyMade = await s.mod.makeKey();
       /* The team is made by the fixture under the
          key the shell just made: its secret is what the stand-in vault sealed. */
@@ -3951,7 +3951,7 @@ async function main() {
       const a = await mk("Alpha"), b = await mk("Beta");
       const share = path.join(SCRATCH, "gate-share-" + tag);
       fs.mkdirSync(share, { recursive: true });
-      await St2.setPublishFolder(b, share);
+      await setFolder(b, share);
       const pub = await St2.publishProject(b, { userData: path.join(SCRATCH, "gate-pub-" + tag) });
       return { root, a, b, edition: pub.edition };
     };

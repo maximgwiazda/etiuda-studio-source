@@ -412,7 +412,6 @@ const LIMITS = Object.freeze({
   /* A former or new team leader's Studio asking how an order of theirs stands, at most a few orders at each of its ten-minute reads. */
   "move/state": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
   /* The owner's teams, read by the Administration tab. */
-  "team/list": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
   /* A team leader ending a team of their own. */
   "team/end": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
   /* A team leader reading their own recorded teams, and taking one up. */
@@ -768,8 +767,6 @@ const LIST_DAYS = 30, LIST_MAX = 100;
 /* A SEAT THAT LEFT AT ITS PERSON'S OWN PURCHASE (departures): told to the person and to the leaders of the licence it left for LEFT_SHOWN_DAYS,
    at most LEFT_MAX to the person and LIST_MAX to a leader, newest first. */
 const LEFT_SHOWN_DAYS = 30, LEFT_MAX = 5;
-/* The members team/list names of one team; its `size` counts them all. */
-const TEAM_MEMBERS_MAX = 60;
 /* A lead's own list where it is paged (core.mjs memberList): LIST_PAGE members and LIST_PAGE invitations a page, LIST_PAGES pages at most. */
 const LIST_PAGE = 1000, LIST_PAGES = 100;
 /* The seats' list read a page at a time (core.mjs seatPage): SEAT_PAGE rows a page. */
@@ -1950,6 +1947,20 @@ function makeService(o) {
     return { ok, row, spent, displaced, desks: opt.deskKey ? res[at.desks].results[0] : null };
   }
 
+  /* A SIGN-IN'S PROOF OF ITS KEY, IN THE BATCH THAT SPENDS ITS TOKEN, so that a Sign out everywhere or a removal landing after it finds the proof and ends
+     it, and bindPerson, which reads it, writes none again. A key another person signed in on passes to this one, named freed where it was; one of
+     the person's own stays on its licence until bindPerson moves it with the others. The administrator's proofs go with it (`admins`). */
+  const keyProved = (person, lead, licence, now, spend, admins) => cond => {
+    const on = q => cond(q) + " AND " + unspent(spend)(q), own = "bindings.person IS excluded.person";
+    return [
+      q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, lead, " + q(now) + ", " + q(now + KEY_FREED_MS) + " FROM bindings WHERE lead = " + q(lead) + " AND person IS NOT " + q(person)
+        + " AND licence <> " + q(licence) + " AND " + on(q) + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED, /* plant:key-taken-freed */
+      q => "INSERT INTO bindings (lead, licence, bound_at, seen_at, person, proved_at) SELECT " + [q(lead), q(licence), q(now), q(now), q(person), q(now)].join(", ") + " WHERE " + on(q)
+        + " ON CONFLICT (lead) DO UPDATE SET licence = CASE WHEN " + own + " THEN bindings.licence ELSE excluded.licence END, "
+        + "bound_at = CASE WHEN " + own + " OR bindings.licence = excluded.licence THEN bindings.bound_at ELSE excluded.bound_at END, "
+        + "cert_until = CASE WHEN " + own + " THEN bindings.cert_until ELSE 0 END, seen_at = excluded.seen_at, person = excluded.person, proved_at = excluded.proved_at",
+    ].concat(admins ? adminProofs(person, lead, now, on) : []); /* plant:admin-proof-spend */
+  };
   /* THE KEY, BOUND THROUGH THE PERSON'S SEAT, IN ONE BATCH: this key bound (or moved) to `licence`, a binding a purchase
      key made before taken over; every key of the person follows to it; and of the person's keys only the DEVICES_PER_SEAT
      seen latest stay, the rest released (recorded, so their check says so). Each key leaving a licence is named freed there first, and a
@@ -1973,9 +1984,10 @@ function makeService(o) {
     /* A former key's renewal is this key's alone: its computer, under the key in place, is neither proved by it nor counted again. */
     const former = !!comp && own.former === true && !!own.row && own.row.lead !== lead;
     const stands = comp && proved === "renew" ? " AND EXISTS (SELECT 1 FROM computers hc WHERE hc.key = '" + comp + "' AND hc.ended_at = 0 AND hc.proved_at > 0)" : "";
-    const held = (L, P) => (proved === "renew" ? "EXISTS (SELECT 1 FROM bindings h WHERE h.lead = " + L + " AND h.person = " + P
-      + " AND h.proved_at > 0)" /* plant:key-renew-batch */ : "1") + stands;
-    const heldKey = proved === "renew" ? [lead] : [];
+    /* A sign-in's proof was written as its token was spent (keyProved), so one ended since is not written again here. */
+    const held = (L, P) => (!proves ? "1" : "EXISTS (SELECT 1 FROM bindings h WHERE h.lead = " + L + " AND h.person = " + P
+      + (proved === true ? " AND h.proved_at >= " + now + ")" /* plant:key-signin-batch */ : " AND h.proved_at > 0)" /* plant:key-renew-batch */)) + stands;
+    const heldKey = proves ? [lead] : [];
     /* A proof records on this key alone the end its certificate is given (certificateFor: PROOF_DAYS ahead, cut at the licence's end), which
        followSeat reads to ask this key a fresh proof once the licence runs past it; another computer's proof never writes it. */
     const certUntil = proves ? "MIN(?5 + " + PROOF_MS + ", (SELECT COALESCE(trial_ends, paid_until) FROM licences WHERE id = ?2))" : "0"; /* plant:cert-until-kept */
@@ -2011,7 +2023,7 @@ function makeService(o) {
     ].concat(!comp ? [] : [former ? leftRow(db, person, lead, now) : proved === "renew"
       ? db.prepare("UPDATE computers SET proved_at = ?1, seen_at = ?1, platform = COALESCE(?2, platform), cert_until = (SELECT cert_until FROM bindings WHERE lead = ?3) "
         + "WHERE key = ?5 AND person = ?4 AND " + held("?3", "?4")).bind(now, os, lead, person, comp)
-      : computerSigned(db, comp, person, lead, now, os)], former ? [] : [
+      : computerSigned(db, comp, person, lead, now, os, held("?3", "?2"))], former ? [] : [
       db.prepare("UPDATE computers SET ended_at = ?1, fresh_at = 0 WHERE key IN (SELECT key FROM " + DEVICES("?2") + " ORDER BY seen DESC, at DESC, key DESC LIMIT -1 OFFSET ?3) AND "
         + held("?4", "?2")).bind(now, person, DEVICES_PER_SEAT, ...heldKey),
       db.prepare("DELETE FROM proofs WHERE computer IN (SELECT key FROM computers WHERE person = ?1 AND ended_at = ?2)").bind(person, now),
@@ -2034,11 +2046,11 @@ function makeService(o) {
      leader's key it signs under. */
   const DEVICES = P => "(SELECT k.key AS key, k.seen_at AS seen, k.proved_at AS at FROM computers k WHERE k.person = " + P + " AND k.ended_at = 0 AND k.proved_at > 0 "
     + "UNION ALL SELECT d.lead, d.seen_at, d.bound_at FROM bindings d WHERE d.person = " + P + " AND " + NO_COMPUTER("d.lead") + " AND NOT " + LEFT_STANDING("d") + ")";
-  /* A computer's row, written by a sign-in in the browser alone; an ended one is left ended. */
-  const computerSigned = (db, key, person, lead, now, os) => db.prepare("INSERT INTO computers (key, person, lead, platform, fresh_at, proved_at, cert_until, seen_at) "
-    + "VALUES (?1, ?2, ?3, ?4, ?5, ?5, COALESCE((SELECT cert_until FROM bindings WHERE lead = ?3 AND person = ?2), 0), ?5) ON CONFLICT (key) DO UPDATE SET person = excluded.person, lead = excluded.lead, "
+  /* A computer's row, written by a sign-in in the browser alone, while `cond` holds; an ended one is left ended. */
+  const computerSigned = (db, key, person, lead, now, os, cond, ...more) => db.prepare("INSERT INTO computers (key, person, lead, platform, fresh_at, proved_at, cert_until, seen_at) "
+    + "SELECT ?1, ?2, ?3, ?4, ?5, ?5, COALESCE((SELECT cert_until FROM bindings WHERE lead = ?3 AND person = ?2), 0), ?5 WHERE " + cond + " ON CONFLICT (key) DO UPDATE SET person = excluded.person, lead = excluded.lead, "
     + "platform = COALESCE(excluded.platform, computers.platform), fresh_at = excluded.fresh_at, proved_at = excluded.proved_at, cert_until = excluded.cert_until, "
-    + "seen_at = excluded.seen_at WHERE computers.ended_at = 0").bind(key, person, lead, os || null, now);
+    + "seen_at = excluded.seen_at WHERE computers.ended_at = 0").bind(key, person, lead, os || null, now, ...more);
   /* A LEADER'S KEY NO COMPUTER STANDS UNDER ANY MORE, released as one past the cap is, with its administrator's proofs and card; nothing where one
      still does. Where a team's door stands under it the key stays for the door, recorded as left by an ended row of its own under its own name,
      which LEFT_STANDING reads, so it is never counted as a computer. */
@@ -2359,26 +2371,33 @@ function makeService(o) {
     const res = await c.db.batch([personRow(c.db, s, c.now, spend.digest)]
       .concat(s.keep ? [statementOf(c.db, q => identStatement(q, s, c.now, unspent(spend)(q)))] : [])
       .concat(terms)
+      .concat(adminProofs(s.person, b.lead, c.now, unspent(spend)).map(x => statementOf(c.db, x))) /* plant:seatless-proof */
+      /* The gate reads the older of that proof and the key's own, so a key still bound to a licence they left is proved with it, by the sign-in on it.
+         It opens nothing there: a seat's own proof, and the licence's own end, are read beside it. */
+      .concat([statementOf(c.db, q => "UPDATE bindings SET proved_at = " + q(c.now) + " WHERE lead = " + q(b.lead) + " AND person = " + q(s.person) + " AND " + unspent(spend)(q))]) /* plant:seatless-key-proof */
+      .concat(computerProof(c, s.person, b.lead, true, b.platform, spend))
       .concat([c.db.prepare("INSERT INTO seen (digest, until) VALUES (?1, ?2) ON CONFLICT (digest) DO NOTHING").bind(spend.digest, spend.until)]));
     if (res[res.length - 1].meta.changes !== 1) return badToken();
     await ownerMoved(c, s.person);
-    await adminProved(c, s.person, b.lead); /* plant:seatless-proof */
-    /* The gate reads the older of that proof and the key's own, so a key still bound to a licence they left is proved with it, by the sign-in on it.
-       It opens nothing there: a seat's own proof, and the licence's own end, are read beside it. */
-    await c.db.prepare("UPDATE bindings SET proved_at = ?3 WHERE lead = ?1 AND person = ?2").bind(b.lead, s.person, c.now).run(); /* plant:seatless-key-proof */
-    if (!await computerKept(c, s.person, b.lead, true, b.platform)) return signinAgain();
+    /* Signed out everywhere since the token was spent, they sign in afresh. */
+    if (!await computerStands(c, s.person, b.lead, true)
+      || !await c.db.prepare("SELECT 1 AS p FROM admin_proofs WHERE lead = ?1 AND person = ?2 AND proved_at > 0 LIMIT 1").bind(b.lead, s.person).first() /* plant:seatless-ended */) return signinAgain();
     const me = await c.db.prepare("SELECT code FROM persons WHERE person = ?1").bind(s.person).first();
     return answer(200, Object.assign({ ok: true, licence: null, grant: null, me: me.code, owner: false }, await buyerOf(c.db, c.env, s.person, c.now), await administersOf(c.cfg, c.db, b.lead, c.now, s.person)));
   }
   /* THE COMPUTER OF A PERSON WITH NO SEAT, an administrator's: kept by a sign-in in the browser (`fresh`), and proved by any later token of that same
-     person's. False where the computer does not stand; true where the request names none. */
-  async function computerKept(c, person, lead, fresh, platform) {
+     person's, as statements for the batch that spends it. */
+  const SPENT_NOT = n => "NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?" + n + ")";
+  const computerProof = (c, person, lead, fresh, platform, spend) => (!c.own || !c.own.computer ? []
+    : [fresh ? computerSigned(c.db, c.own.computer, person, lead, c.now, PLATFORMS.includes(platform) ? platform : null, SPENT_NOT(6), spend.digest)
+      : c.db.prepare("UPDATE computers SET proved_at = ?1, seen_at = ?1 WHERE key = ?2 AND person = ?3 AND lead = ?4 AND ended_at = 0 AND proved_at > 0 AND " + SPENT_NOT(5))
+        .bind(c.now, c.own.computer, person, lead, spend.digest)]);
+  const COMPUTER_STANDS = (key, person, lead) => "EXISTS (SELECT 1 FROM computers cs WHERE cs.key = " + key + " AND cs.person = " + person + " AND cs.lead = " + lead + " AND cs.ended_at = 0 AND cs.proved_at > 0)";
+  /* ...and, once it has run, whether that computer stands: false where it was ended or signed out, true where the request names none. */
+  async function computerStands(c, person, lead, fresh) {
     const own = c.own;
     if (!own || !own.computer) return true;
-    const res = await (fresh ? computerSigned(c.db, own.computer, person, lead, c.now, PLATFORMS.includes(platform) ? platform : null)
-      : c.db.prepare("UPDATE computers SET proved_at = ?1, seen_at = ?1 WHERE key = ?2 AND person = ?3 AND lead = ?4 AND ended_at = 0 AND proved_at > 0")
-        .bind(c.now, own.computer, person, lead)).run();
-    if (res.meta.changes !== 1) return false;
+    if (!(await c.db.prepare("SELECT " + COMPUTER_STANDS("?1", "?2", "?3") + " AS s").bind(own.computer, person, lead).first()).s) return false;
     if (fresh && own.row && own.row.lead !== lead) await leadGone(c.db, own.row.person, own.row.lead, c.now);
     return true;
   }
@@ -2860,10 +2879,10 @@ function makeService(o) {
   }
   /* A TRUE REFUSAL OF A PROVED PERSON SPENDS THE TOKEN AND WRITES NOTHING ELSE (decision 32, superseding decision
      15 item 5 for "full" and "desks": a token left unspent stayed replayable): false where another request spent it first. */
-  async function spendOnly(db, spend, now) {
-    const res = await db.batch([db.prepare("DELETE FROM seen WHERE until < ?1").bind(now),
-      db.prepare("INSERT INTO seen (digest, until) VALUES (?1, ?2) ON CONFLICT (digest) DO NOTHING").bind(spend.digest, spend.until)]);
-    return res[1].meta.changes === 1;
+  async function spendOnly(db, spend, now, also) { /* `also`: what an administrator's card writes with it, each on the token unspent */
+    const res = await db.batch([db.prepare("DELETE FROM seen WHERE until < ?1").bind(now)].concat(also || [],
+      [db.prepare("INSERT INTO seen (digest, until) VALUES (?1, ?2) ON CONFLICT (digest) DO NOTHING").bind(spend.digest, spend.until)]));
+    return res[res.length - 1].meta.changes === 1;
   }
 
   /* NO ROLE FOR THIS SEAT on a licence whose seats follow Entra (decision 49, sections 11.8 and 11.9): the person's seat of `kind` there,
@@ -2935,7 +2954,7 @@ function makeService(o) {
   const roleLost = (person, ent, roles, now) => cond => (seatRoleOf(roles) && !roles.has(ROLE.lead) ? [removedFromEnt(person, ent, now, q => "EXISTS (SELECT 1 FROM persons lp WHERE lp.person = " + q(person)
     + " AND (IFNULL(lp.roles, 0) & " + ROLE_BITS.lead + ") <> 0) AND " + cond(q))] : []); /* plant:role-lost */
   /* `roles`, where given, the token's roles as persons.roles keeps them, written in the same batch (keepRoles). */
-  async function noRole(db, spend, person, licence, now, roles) {
+  async function noRole(db, spend, person, licence, now, roles, also) {
     const UNSPENT = " AND NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?3)";
     /* AN ENTRA REMOVAL IS A REMOVAL (decision 50, the erasure's section 13): the seat this frees is stamped removed in the same batch, by
        removalStamp, which never stamps the owner; only where a seat was held here. */
@@ -2954,6 +2973,7 @@ function makeService(o) {
       .concat(roles === undefined ? [] : [db.prepare("DELETE FROM directory_cards WHERE person = ?1 AND (?2 & " + ROLE_BITS.admin + ") = 0" + UNSPENT)
         .bind(person, roles, spend.digest)]) /* plant:no-role-cards */
       .concat([endedLeadKeys(db, person, licence, now, "NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?4)", [spend.digest])]) /* plant:no-role-ends-keys */
+      .concat(also || []) /* the administrator's computer, after the keys' end, which ends the computers under them */
       .concat([db.prepare("INSERT INTO seen (digest, until) VALUES (?1, ?2) ON CONFLICT (digest) DO NOTHING").bind(spend.digest, spend.until)]));
     return res[res.length - 1].meta.changes === 1;
   }
@@ -2968,9 +2988,10 @@ function makeService(o) {
     const release = seatRoleOf(roles) ? ent : null; /* plant:release-before */
     /* Beside the refusal, that the tenant is managed, why, and that the token holds the Administrator's role, for Studio's view. */
     if (!mine && !seatRoleOf(roles)) {
-      if (!await noRole(c.db, spend, s.person, ent.id, c.now, s.roles)) return badToken(); /* plant:entra-lead-role */
       /* The administrator's card follows with a refreshed token, which makes no computer known, so this sign-in does. */
-      if (!renew && roles && roles.has(ROLE.admin) && !await computerKept(c, s.person, b.lead, true, b.platform)) return signinAgain();
+      const known = !renew && !!roles && roles.has(ROLE.admin);
+      if (!await noRole(c.db, spend, s.person, ent.id, c.now, s.roles, known ? computerProof(c, s.person, b.lead, true, b.platform, spend) : [])) return badToken(); /* plant:entra-lead-role */
+      if (known && !await computerStands(c, s.person, b.lead, true)) return signinAgain();
       return answer(403, Object.assign({ ok: false, reason: "no-role", managed: true }, cause ? { cause } : {}, roles && roles.has(ROLE.admin) ? { admin: true } : {}));
     }
     const row = mine ? own : ent;
@@ -2979,7 +3000,8 @@ function makeService(o) {
     /* A person who keeps no seat role and moves to their own licence leaves the company's: their seat is the one row that moves, and bindPerson
        frees its keys. A sign-in refused for no seat free on their own licence writes nothing but the spent token, and the seat stays. */
     const left = mine && !!(await c.db.prepare("SELECT 1 AS h FROM seats WHERE person = ?1 AND licence = ?2 AND proved_at > 0").bind(s.person, ent.id).first());
-    const also = mine ? cond => [stayGone(s.person, ent.id, cond)].concat(left ? [removedFromEnt(s.person, ent, c.now, cond)] : []) /* plant:own-lead-removed */ : roleLost(s.person, ent, roles, c.now); /* plant:role-lost-studio */
+    const gone = mine ? cond => [stayGone(s.person, ent.id, cond)].concat(left ? [removedFromEnt(s.person, ent, c.now, cond)] : []) /* plant:own-lead-removed */ : roleLost(s.person, ent, roles, c.now); /* plant:role-lost-studio */
+    const also = renew ? gone : cond => gone(cond).concat(keyProved(s.person, b.lead, row.id, c.now, spend)(cond)); /* plant:key-spend-entra */
     const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, renew: !!renew, window: windowOf(row), release, also }, spend));
     if (!got.ok) return got.spent ? badToken() : renew && (got.displaced /* plant:seat-stay-entra-lead-refusal */ || (got.row && !(got.row.proved_at > 0))) ? signinAgain()
       : await spendOnly(c.db, spend, c.now) ? noSeat() : badToken();
@@ -2988,6 +3010,7 @@ function makeService(o) {
     if (!proved) return signinAgain(); /* plant:entra-renew-key-batch */
     if (mine) await unmarkOwn(c.db, s.person);
     await leadGivenBack(c.db, s.person, row.id, c.now); /* plant:back-entra */
+    if (!mine && roles && roles.has(ROLE.lead)) await ledAgain(c.db, row.id, s.person); /* plant:led-again-studio */
     /* A LEAD SEAT ON A LICENCE WHOSE SEATS FOLLOW ENTRA carries the seat certificate a desk's is, named for the Studio's signing key, which its
        own team's relay session carries, marked a lead seat's and running the window from this proof; it is the Studio's own certificate too.
        One on a licence of the person's own is an ordinary seat and carries the Studio's own alone. */
@@ -3057,6 +3080,8 @@ function makeService(o) {
      own paid desk-only licence has room; among licences with room, team licences still precede desk-only; a desk-only trial stays the
      fallback after every team's (s54a), and with no room anywhere the order above picks the wait (decision 32), save where a
      licence of the person's own runs, which comes before any other's with no room, or ownTrialFirst (below) gives the choice to their own desk trial.
+     THE PERSON'S OWN PAID LICENCE BEFORE ANOTHER'S AT A FRESH SIGN-IN, in both programs, whatever else names them or is paid for longer; a desk's moves
+     no seat they have on another's paid licence that still has it for them.
      THE PERSON'S OWN PAID LICENCE BEFORE A TRIAL OF THEIR OWN (the decision, the vendor's to overturn: "a person who bought
      reads 'a seat on your licence, paid until', never 'trial'; the trial's clock runs on unseen"): among licences with room, the person's own
      Studio trial comes after every other, so a desk-only licence they bought is chosen before it, and so never gives way to their desk trial.
@@ -3124,7 +3149,9 @@ function makeService(o) {
       + "AND proved_at > ?1 - ?7 AND seen_at > ?1 - licences.grace_days * ?6)) DESC, " /* plant:desk-renew-stays */ /* plant:desk-renew-window */
       /* Studio's sign-in, as before the one seat, takes a paid licence the person owns first, where it has a seat free. */
       + "(?10 = 1 AND trial_ends IS NULL AND IFNULL(owner = ?5, 0) AND " + room + ") DESC, " /* plant:studio-own-paid-first */
-      /* A desk's, where the ownership passed to them and no seat of theirs stays elsewhere, alike. */
+      /* A desk's, where no seat of theirs on another's paid licence would be moved by it (stays), alike... */
+      + "(?8 = 0 AND ?10 = 0 AND trial_ends IS NULL AND IFNULL(owner = ?5, 0) AND " + room + " AND IFNULL(id = " + stays + ", 1)) DESC, " /* plant:desk-own-paid-first */
+      /* ...and where the ownership passed to them and no seat of theirs stays elsewhere, at a renewal too. */
       + "(" + took + " AND " + room + ") DESC, " /* plant:desk-took-first */
       + "(NOT (trial_ends IS NOT NULL AND owner = ?5) AND " + room + ") DESC, " /* plant:desk-room-first */
       + "(?8 = 1 AND " + DESK_TRIAL_ROW + " AND owner = ?5 AND id IN (SELECT licence FROM seats WHERE person = ?5 AND proved_at > 0)) DESC, " /* plant:desk-renew-stays-trial */
@@ -3280,17 +3307,21 @@ function makeService(o) {
   /* AN ADMINISTRATOR'S OWN PROOF, written at their Studio sign-in or renewal on key `lead`: one row per paid licence that person owns
      or co-administers, proved now. */
   /* A key proves one person at a time: another person's proofs on it go first, so a shared computer's next sign-in never acts as the last. */
-  /* A renewal (`renewing`) proves again only a proof that stands: one Sign out everywhere ended (proved_at 0) waits for an interactive sign-in. */
-  const adminProved = async (c, person, lead, renewing) => (await c.db.prepare("DELETE FROM admin_proofs WHERE lead = ?1 AND person <> ?2").bind(lead, person).run(), /* plant:admin-proof-one-person */
-    c.db.prepare("INSERT INTO admin_proofs (lead, licence, person, proved_at) SELECT ?1, l.id, ?2, ?3 FROM licences l "
-    + "WHERE l.seat_source = 'admit' AND l.refunded = 0 AND l.trial_ends IS NULL AND (l.owner = ?2 OR EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = l.id AND a.person = ?2 "
-    + "AND a.became_at IS NOT NULL))"
-    /* A renewal writes a proof only for a key still held, by its binding or a proof of its own: one ended since the renewal read it gains none
-       (ownership 18). */
-    + (renewing ? " AND (EXISTS (SELECT 1 FROM bindings WHERE lead = ?1) OR EXISTS (SELECT 1 FROM admin_proofs p WHERE p.lead = ?1))" : "") /* plant:admin-proof-key-held */
+  /* A sign-in's are written in the batch that spends its token (`on`), those Sign out everywhere ended (proved_at 0) among them. */
+  const ADMINISTERED = P => "l.seat_source = 'admit' AND l.refunded = 0 AND l.trial_ends IS NULL AND (l.owner = " + P + " OR EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = l.id AND a.person = " + P
+    + " AND a.became_at IS NOT NULL))";
+  const adminProofs = (person, lead, now, on) => [
+    q => "DELETE FROM admin_proofs WHERE lead = " + q(lead) + " AND (person <> " + q(person) + " OR proved_at = 0) AND " + on(q), /* plant:admin-proof-one-person */
+    q => { const P = q(person); return "INSERT INTO admin_proofs (lead, licence, person, proved_at) SELECT " + q(lead) + ", l.id, " + P + ", " + q(now) + " FROM licences l WHERE " + ADMINISTERED(P) + " AND " + on(q)
+      + " ON CONFLICT (lead, licence) DO UPDATE SET person = excluded.person, proved_at = excluded.proved_at"; }];
+  /* What follows it, and a renewal, proves again only a proof that stands, and adds one for a licence administered since. */
+  const adminProved = (c, person, lead) => c.db.prepare("INSERT INTO admin_proofs (lead, licence, person, proved_at) SELECT ?1, l.id, ?2, ?3 FROM licences l "
+    + "WHERE " + ADMINISTERED("?2")
+    /* Only for a key still proved: one ended since the call read it gains none. */
+    + " AND EXISTS (SELECT 1 FROM bindings WHERE lead = ?1 AND person = ?2 AND proved_at > 0)" /* plant:admin-proof-key-held */
     + " ON CONFLICT (lead, licence) DO UPDATE SET person = excluded.person, proved_at = excluded.proved_at"
-    + (renewing ? " WHERE admin_proofs.proved_at > 0" : "")) /* plant:admin-proof-ended-stays */
-    .bind(lead, person, c.now).run()); /* plant:admin-proof-written */
+    + " WHERE admin_proofs.proved_at > 0") /* plant:admin-proof-ended-stays */
+    .bind(lead, person, c.now).run(); /* plant:admin-proof-written */
   /* THE OWNER'S OWN, the one test of it: an act only the owner takes (`whom` undefined: renewing, transferring, paying for or closing the
      licence) passes for the owner alone, and an act on a person (`whom`, as the service keys them) passes unless a co-administrator takes it
      on the owner. The directory's administrator, on a licence with no co-administrators, is judged as before. */
@@ -3334,7 +3365,7 @@ function makeService(o) {
   /* IN WHOSE NAME AN ACT IS WRITTEN: a co-administrator's in the owner's, so each row naming a lead (an admission, a team falling to the
      owner, a seat freed as the owner frees one) reads as the owner's own act leaves it; adminAct records who took it. */
   const actsAs = (mine, admin) => (admin && admin.via === "coadmin" ? { licence: mine.licence, person: admin.owner } : mine);
-  /* THE DIRECTORY'S ADMINISTRATOR, READING (seat/list, its find, team/list): on the licence the request names, whose seats follow Entra and
+  /* THE DIRECTORY'S ADMINISTRATOR, READING (seat/list, its find, org/teams, org/people): on the licence the request names, whose seats follow Entra and
      which runs, the key keySeated admits there whose person's latest proved sign-in held Etiuda.Admin (persons.roles), or a key bound to
      nothing holding that licence's administrator's card proved within ENTRA_PROOF_DAYS (directory_cards). It admits one act, the choice of whose
      figures team leaders see (statsByEntra); every other takes a fresh token (adminByToken). {licence, person, via: "directory", owner} or null. */
@@ -3501,8 +3532,8 @@ function makeService(o) {
     return answer(200, Object.assign({ ok: true, seats }, first, got.length > SEAT_PAGE ? { next: await cursorSeal(c.cfg.hmac, [L, "seat/list", last.person]) } : {}));
   }
 
-  /* THE ORGANISATION'S READS (org/teams, org/people): the gate team/list keeps, the owner, a co-administrator or the directory's administrator
-     reading, never a team leader; then the page asked, its cursor sealed for this licence and this route. {admin, after} or {no}. */
+  /* THE ORGANISATION'S READS (org/teams, org/people): for the owner, a co-administrator or the directory's administrator reading, never a team
+     leader; then the page asked, its cursor sealed for this licence and this route. {admin, after} or {no}. */
   async function orgGate(c, bytesOf) {
     const b = c.body;
     if (!exactly(b, ["lead", "page", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
@@ -3518,7 +3549,7 @@ function makeService(o) {
     if (b.page !== "" && (!after || after[0] !== admin.licence || after[1] !== c.route)) return { no: malformed() };
     return { admin, after };
   }
-  /* THE TEAMS OF LICENCE L as team/list lists them, read so that no statement pairs every team with every admission: each team recorded
+  /* THE TEAMS OF LICENCE L, read so that no statement pairs every team with every admission: each team recorded
      there, or brought by a leader who sets its door there, not ended, with a door, a left team or an admission; and each whole team's order
      that still names no team, by the order. `looseOf` gives each former leader's teams on which their admissions naming no team count, as
      Change team leader's ON counts them (moveMembers): a team no order waits on, on a licence not following Entra, whose leader sets no door
@@ -4352,6 +4383,12 @@ function makeService(o) {
   /* A leader chooses catalog ids freely, so a licence's standing offers are capped: the cap bounds its rows and the list answered, which
      Studio reads only so far (LIST_ANSWER_MAX). 3,000 is 1,000 teams with 3 catalogs each. */
   const OFFERS_MAX = 3000, OFFERS_SHOWN = OFFERS_MAX + 500;
+  /* One author has room for a third of them, one catalog on each of 1,000 teams, so nobody fills a licence alone. */
+  const OFFERS_AUTHOR_MAX = 1000;
+  /* TEAM `t` CAN BE OFFERED A CATALOG by the key `author` on licence `l` (SQL): it stands there with a door and a leader who is somebody else, and waits for no new one. */
+  const OFFER_TEAM = (l, t, author) => "EXISTS (SELECT 1 FROM teams t JOIN doors d ON d.team = t.team AND d.licence = " + l + " WHERE t.team = " + t + " AND t.licence = " + l + " AND t.ended_at = 0 AND t.person IS NOT NULL " /* plant:offer-licence */
+    + "AND NOT EXISTS (SELECT 1 FROM bindings ab WHERE ab.lead = " + author + " AND ab.person = t.person) " /* plant:offer-other */
+    + "AND NOT EXISTS (SELECT 1 FROM move_orders o WHERE o.team = " + t + " AND o.whole = 1 AND o.to_team IS NULL))";
   const OFFER_ROWS = "SELECT o.*, t.rt AS rt, t.url AS url, t.person AS person, (t.ended_at > 0) AS team_ended, lp.name AS leader, ap.name AS author_name, op.name AS offered_name, "
     + "(SELECT group_concat(d.lead) FROM doors d WHERE d.team = o.team AND d.licence = o.licence AND d.rt = t.rt) AS leads FROM catalog_offers o "
     + "LEFT JOIN teams t ON t.team = o.team LEFT JOIN persons lp ON lp.person = t.person LEFT JOIN persons ap ON ap.person = o.author_person LEFT JOIN persons op ON op.person = o.offered_by ";
@@ -4492,6 +4529,12 @@ function makeService(o) {
   const placeOf = (db, P) => db.prepare("SELECT p.provider AS provider, p.signed_at AS proved, p.address AS address, (SELECT d.org FROM person_desks d WHERE d.person = p.person "
     + "ORDER BY d.signed_at DESC LIMIT 1) AS org FROM persons p WHERE p.person = ?1").bind(P).first();
 
+  /* WHEN A PERSON JOINED, written beside each of their own Joins while `when(q)` holds: their place is dated by the invitation, so that a leader's removal
+     made since stands over it, and only this says that the Join came later than their own word of having left (teamLeft). An ask answered at once, by the
+     key it was pressed on, kept as long as that place stands (purgeRetention) and gone with the person's data as any ask. */
+  const joinSaid = (db, o, when) => statementOf(db, q => "INSERT INTO asks (id, licence, person, lead, team, key, source, at, state, answered_at) SELECT " + [q(randomHex(16)), q(o.L), q(o.P), q(o.lead), q(o.team), q(o.key), "'org'", q(o.now), "'accepted'", q(o.now)].join(", ")
+    + (when ? " WHERE " + when(q) : ""));
+
   /* A JOIN WHERE THE SEATS FOLLOW ENTRA (the ruling on joining a team there: "joining touches no seat"): the person's own press, from a desk, on
      an invitation to them from the lead it names that the safeguard lets them take (inviteSafe) and that still stands (inviteStands) puts them
      on that lead's team in one batch: their membership (admitted_by, on the invitation's team, which a press naming a team must name), any
@@ -4514,7 +4557,7 @@ function makeService(o) {
     const team = inv.team;
     const still = q => "NOT " + LEADER(q, P, L) + " AND EXISTS (SELECT 1 FROM invites i JOIN licences l ON l.id = i.licence WHERE " + takes(q) + " AND " + MEMBER_JOINABLE(q, now) /* plant:member-still-joinable */
       + " AND " + MEMBER_OF(q, who, "l") + ")"; /* plant:member-still-of */
-    const spent = [
+    const said = { L, P, lead, team, key: b.key, now }, spent = [joinSaid(c.db, said),
       statementOf(c.db, q => "DELETE FROM asks WHERE licence = " + q(L) + " AND person = " + q(P) + " AND state IN ('open', 'offered')"),
       statementOf(c.db, q => "DELETE FROM invites WHERE licence = " + q(L) + " AND " + inviteFor(q, who, "invites"))];
     const moved = await joinMoves(c, { L, P, lead, team, named: true, put: inv.at, go: still, after: spent });
@@ -4525,6 +4568,7 @@ function makeService(o) {
         + " WHERE " + still(q) + " ON CONFLICT (licence, person, lead) DO UPDATE SET team = excluded.team, " + PUT_LATEST), /* plant:join-put-invited */
       statementOf(c.db, q => "DELETE FROM asks WHERE licence = " + q(L) + " AND person = " + q(P) + " AND state IN ('open', 'offered') AND " + still(q)),
       liftedWhen(c.db, L, P, still),
+      joinSaid(c.db, said, still), /* plant:join-said-entra */
       statementOf(c.db, q => "DELETE FROM invites WHERE licence = " + q(L) + " AND " + inviteFor(q, who, "invites") + " AND " + still(q)),
     ]);
     /* D1 counts a trigger's rows in `changes`, and admitted_by has triggers: a row that landed there is "> 0", never "=== 1". */
@@ -4585,8 +4629,9 @@ function makeService(o) {
         if (await statementOf(c.db, q => "SELECT 1 AS f WHERE " + place.freed(q) + " AND " + still(q) + " AND " + place.room(q)).first()) return signinAgain(); /* plant:press-freed-signin */
         return noSeat();
       };
+      const said = { L, P, lead: pending.lead, team, key: b.key, now };
       if (invited || offered.source === "unconfirmed") {
-        const moved = await joinMoves(c, { L, P, lead: pending.lead, team, named: lead === pending.lead && (b.team === undefined || b.team === pending.team), put: pending.put, go: still, place, provider: p.provider, after: [
+        const moved = await joinMoves(c, { L, P, lead: pending.lead, team, named: lead === pending.lead && (b.team === undefined || b.team === pending.team), put: pending.put, go: still, place, provider: p.provider, after: [joinSaid(c.db, said), /* plant:join-said-moved */
           statementOf(c.db, q => "UPDATE asks SET state = 'accepted', answered_at = " + q(now) + " WHERE licence = " + q(L) + " AND person = " + q(P) + " AND state IN ('open', 'offered')"),
           statementOf(c.db, q => "DELETE FROM invites WHERE licence = " + q(L) + " AND " + inviteFor(q, who, "invites"))] });
         if (moved !== null) return moved === "moved" ? answer(200, { ok: true, state: "accepted" }) : moved === "full" ? why() : heldBack();
@@ -4594,7 +4639,8 @@ function makeService(o) {
       const answered = statementOf(c.db, q => "UPDATE asks SET state = 'accepted', answered_at = " + q(now) + " WHERE licence = " + q(L)
         + " AND person = " + q(P) + " AND state IN ('open', 'offered') AND " + place.done(q));
       /* The guard reads the invitation, so it is spent last; or the waiting Accept, so that is answered last. */
-      const res = await c.db.batch(place.stmts.concat(offered ? [place.spend, answered] : [answered, place.spend])); /* plant:press-spend-order */
+      const res = await c.db.batch(place.stmts.concat(typeof team === "string" ? [joinSaid(c.db, said, place.done)] : [], /* plant:join-said */
+        offered ? [place.spend, answered] : [answered, place.spend])); /* plant:press-spend-order */
       return res[place.admitted].meta.changes > 0 ? answer(200, { ok: true, state: "accepted" }) : why();
     }
     /* A JOIN ON AN INVITATION THE SAFEGUARD CANNOT TAKE (board 1017's rule 1, the word: "Not vouched: their
@@ -5065,7 +5111,7 @@ function makeService(o) {
       + "p.address AS address, CASE WHEN a.source = 'unconfirmed' THEN NULL ELSE p.picture_hash END AS picture, p.vouched AS vouched, p.provider AS provider, p.domain AS domain, COALESCE((SELECT d.org FROM person_desks d WHERE d.person = a.person "
       + "ORDER BY d.signed_at DESC LIMIT 1), (SELECT s.org FROM seats s WHERE s.person = a.person)) AS org "
       + "FROM asks a LEFT JOIN persons p ON p.person = a.person WHERE a.licence = ?1 AND a.state = 'open' AND a.at > ?2 "
-      + "AND (?4 = 1 OR " + ASK_FOR("a", "?3") + ") AND NOT (" + AGAIN("a") + " AND EXISTS (SELECT 1 FROM admitted_by ae WHERE ae.licence = a.licence AND ae.person = a.person AND ae.team IS NOT NULL)) " + (againOnly ? "AND " + AGAIN("a") + " " : "")
+      + "AND (?4 = 1 OR " + ASK_FOR("a", "?3") + ")" + ASK_SHOWN("a") + " " + (againOnly ? "AND " + AGAIN("a") + " " : "")
       + (at ? "AND a.id > ?6 ORDER BY a.id" : "ORDER BY (a.lead = ?3) DESC, a.at DESC, a.id") + " LIMIT ?5")
       .bind(mine.licence, cut, mine.person, own, at ? at.n + 1 : LIST_MAX, ...(at ? [at.after] : [])).all(); /* plant:list-asks */
     return askRows.results;
@@ -5156,15 +5202,17 @@ function makeService(o) {
       moves.length ? { moves } : {})); /* plant:list-moves-managed */
   }
 
-  /* A LEAD'S CHECK CARRIES THE COUNT (the design's 1.2): the open asks naming the key's person, or every open ask on the licence for its owner,
-     where the key leads the licence its check answers for and there is one; nothing otherwise, so such a check is answered as before. */
+  /* A CHECK CARRIES THE COUNT of the open asks its list shows (listAsks): those naming the key's person where they lead the licence the check answers
+     for, every one there for its owner or a co-administrator, whether or not they lead. Read here, not by adminOf: a check names no licence. */
   async function asksFor(db, lead, h, now) {
     if (!h.row || h.row.refunded) return {};
-    const mine = await leadOf(db, lead, now);
+    const mine = await keySeated(db, lead, now);
     if (!mine || mine.licence !== h.row.id) return {};
-    const admin = await adminOf({ db, now }, lead, mine);
-    const n = await db.prepare("SELECT COUNT(*) AS n FROM asks a WHERE a.licence = ?1 AND a.state = 'open' AND a.at > ?2 AND (?4 = 1 OR " + ASK_FOR("a", "?3") + ")") /* plant:check-asks */
-      .bind(mine.licence, now - ASK_MS, mine.person, admin ? 1 : 0).first();
+    const as = await db.prepare("SELECT EXISTS (SELECT 1 FROM licences l WHERE l.id = ?1 AND l.seat_source = 'admit' AND l.owner IS NOT NULL AND (l.owner = ?2 " /* plant:check-asks-admin */
+      + "OR EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = l.id AND a.person = ?2 AND a.became_at IS NOT NULL))) AS admin, " + leadsOn("?2", "?1") + " AS leads").bind(mine.licence, mine.person).first();
+    if (!as.admin && !as.leads) return {}; /* plant:check-asks-whose */
+    const n = await db.prepare("SELECT COUNT(*) AS n FROM asks a WHERE a.licence = ?1 AND a.state = 'open' AND a.at > ?2 AND (?4 = 1 OR " + ASK_FOR("a", "?3") + ")" + ASK_SHOWN("a")) /* plant:check-asks */
+      .bind(mine.licence, now - ASK_MS, mine.person, as.admin).first();
     return n.n > 0 ? { asks: n.n } : {};
   }
 
@@ -5340,7 +5388,7 @@ function makeService(o) {
       }
       /* The seat, proved now, and the token's first use, in one batch (decision 15 item 5): a refusal leaves it unspent. */
       const spend = await tokenSpend(c.cfg, tokenHash, j.exp);
-      const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true }, spend));
+      const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, also: keyProved(s.person, b.lead, row.id, c.now, spend, true) /* plant:key-spend-signin */ }, spend));
       /* No seat free, and the person is or becomes an administrator: administration takes no seat, so they sign in as one without. */
       if (!got.ok && !got.spent) { /* plant:full-admin-seatless */
         await coadminsBecome(c, s);
@@ -5349,7 +5397,7 @@ function makeService(o) {
       /* No seat free is a true refusal at Studio (decision 32; an owner's seat always finds room, takeSeat): the token spent, nothing else. */
       if (!got.ok) return got.spent ? badToken() : await spendOnly(c.db, spend, c.now) ? (await trialFull(c.db, s.person, row.id, c.now) ? trialFullNo : noSeat)(await toldOf(c.cfg, c.db, s.person, true)) : badToken(); /* plant:lead-full-spent */
       const signed = await bindPerson(c.db, b.lead, s.person, row.id, c.now, true, b.platform, c.own); /* plant:key-proved-signin */
-      if (!signed && c.own && c.own.computer) return signinAgain();
+      if (!signed) return signinAgain(); /* plant:signin-key-ended */
       await coadminsBecome(c, s);
       const movedHere = (await ownerMoved(c, s.person)).has(row.id);
       await adminProved(c, s.person, b.lead);
@@ -5410,7 +5458,7 @@ function makeService(o) {
       const movedHere = (await ownerMoved(c, s.person)).has(row.id);
       /* A former key administers nothing by its renewal. */
       if (!(c.own && c.own.former)) {
-        await adminProved(c, s.person, b.lead, true); /* plant:admin-proof-renew */
+        await adminProved(c, s.person, b.lead); /* plant:admin-proof-renew */
       }
       await leadGivenBack(c.db, s.person, row.id, c.now); /* plant:back-renew */
       const studio = await studioCertificate(c, row, b.lead, s.person, got.row.code); /* plant:studio-renew */
@@ -5702,13 +5750,12 @@ function makeService(o) {
         return answer(200, { ok: true, certificate: null, code: await codeOf(), reason: why, trials, revoked, storeOffer, pays: bPays, held: bHeld });
       }
       /* Where the seats follow Entra the role comes and goes with the directory's, read here first: gone, the team they led keeps them, once, unless they
-         left it or were moved off it since; back, that place goes. Asked first, so a sign-in with nothing to change writes nothing after its own batch;
+         left it or were moved off it since (formerOff), or wait to be; back, that place goes. Asked first, so a sign-in with nothing to change writes nothing after its own batch;
          one cut here is made good by the next. */
       const led = ent && await c.db.prepare("SELECT " + leadsOn("?2", "?1") + " AS leads FROM teams WHERE person = ?2 AND ended_at = 0 LIMIT 1").bind(row.id, s.person).first(); /* plant:entra-own-asked */
       if (led && led.leads === 0) await ownPlace(c.db, row.id, s.person, s.person, "NOT " + leadsOn("?2", "?1") + " AND NOT EXISTS (SELECT 1 FROM people_orders o WHERE o.team = t.team AND o.person = ?2 AND o.kind = 'off')" /* plant:entra-own-place */
-        + " AND NOT EXISTS (SELECT 1 FROM move_orders o JOIN move_persons p ON p.id = o.id WHERE o.team = t.team AND p.person = ?2)" /* plant:entra-own-moved */).run();
-      if (led && led.leads === 1 && await c.db.prepare("SELECT 1 AS a FROM admitted_by a JOIN teams t ON t.team = a.team WHERE a.licence = ?1 AND a.person = ?2 AND a.lead = ?2 AND a.came_from IS NULL AND t.person = ?2 LIMIT 1").bind(row.id, s.person).first())
-        await ownPlaceGone(c.db, row.id, s.person, s.person).run(); /* plant:entra-own-gone */
+        + " AND NOT EXISTS (SELECT 1 FROM move_orders o JOIN move_persons p ON p.id = o.id WHERE o.team = t.team AND o.to_team IS NULL AND p.person = ?2)" /* plant:entra-own-moved */).run();
+      if (led && led.leads === 1) await ledAgain(c.db, row.id, s.person); /* plant:entra-own-gone */
       await carryAsked();
       /* The doors on that licence ride with the certificate (the door-finding), so a new computer finds its team, signed by the key
          that signed the certificate, over seatDoorsBytes, so a desk takes no door this service did not hand it (decision 35). */
@@ -5768,7 +5815,7 @@ function makeService(o) {
       const rows = (await c.db.prepare("SELECT person, signed_at FROM person_desks WHERE desk_key = ?1 AND (out_at < signed_at OR (signed_at = 0 AND out_at = 0)) ORDER BY signed_at DESC LIMIT 2").bind(b.desk).all()).results; /* plant:leave-out */
       const P = rows.length && (rows[0].signed_at > 0 || rows.length === 1) ? rows[0].person : null; /* plant:leave-one */
       if (P === null) return answer(403, { ok: false, reason: "signin" }); /* plant:leave-nobody */
-      if (!await teamLeft(c, P, b.team, Math.min(b.left, c.now))) return slowDown(); /* plant:leave-time */
+      if (!await teamLeft(c, P, b.team, Math.min(b.left, c.now), b.desk)) return slowDown(); /* plant:leave-time */
       return answer(200, { ok: true });
     },
 
@@ -5853,19 +5900,21 @@ function makeService(o) {
         if (g.no) return g.no;
         /* Without a team, out of the whole licence: every admission they hold here ends, whoever made it; the seat stays the directory's. */
         if (b.team === undefined) {
-          const held = await c.db.prepare("SELECT DISTINCT person FROM admitted_by WHERE licence = ?1").bind(g.admin.licence).all();
+          const held = await c.db.prepare("SELECT person FROM admitted_by WHERE licence = ?1 UNION SELECT t.person FROM teams t WHERE t.person IS NOT NULL AND t.ended_at = 0 AND " + TEAM_HERE).bind(g.admin.licence).all(); /* plant:gate-led-whole */
           for (const r of held.results) if (await personOutOf(c.cfg, g.admin.licence, r.person) === b.person) {
-            await c.db.batch([c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2").bind(g.admin.licence, r.person), /* plant:gate-admin-whole */
-              adminAct(c, g.admin, "person/withdraw", { whom: r.person, when: "changes() > 0" })].concat(await invitesSpent(c, g.admin.licence, r.person, null, undefined, c.now)));
+            const tag = randomHex(8);
+            await c.db.batch([ledOff(c, g.admin.licence, r.person, undefined, g.admin.person, tag), c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2").bind(g.admin.licence, r.person), /* plant:gate-admin-whole */
+              adminAct(c, g.admin, "person/withdraw", { whom: r.person, when: LED_LOGGED, vals: [tag] })].concat(await invitesSpent(c, g.admin.licence, r.person, null, undefined, c.now)));
             break;
           }
           await leftNoMore(c, g.admin.licence, b.person); /* plant:gate-left */
           return answer(200, { ok: true });
         }
-        const rows = await c.db.prepare("SELECT DISTINCT person FROM admitted_by WHERE licence = ?1 AND team = ?2").bind(g.admin.licence, b.team).all();
+        const rows = await c.db.prepare("SELECT person FROM admitted_by WHERE licence = ?1 AND team = ?2 UNION SELECT t.person FROM teams t WHERE t.team = ?2 AND t.person IS NOT NULL AND t.ended_at = 0 AND " + TEAM_HERE).bind(g.admin.licence, b.team).all(); /* plant:gate-led-team */
         for (const r of rows.results) if (await personOutOf(c.cfg, g.admin.licence, r.person) === b.person) {
-          await c.db.batch([c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2 AND team = ?3").bind(g.admin.licence, r.person, b.team), /* plant:gate-admin-off-team */
-            adminAct(c, g.admin, "person/withdraw:team", { whom: r.person, team: b.team, when: "changes() > 0" })].concat(await invitesSpent(c, g.admin.licence, r.person, null, b.team, c.now)));
+          const tag = randomHex(8);
+          await c.db.batch([ledOff(c, g.admin.licence, r.person, b.team, g.admin.person, tag), c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2 AND team = ?3").bind(g.admin.licence, r.person, b.team), /* plant:gate-admin-off-team */
+            adminAct(c, g.admin, "person/withdraw:team", { whom: r.person, team: b.team, when: LED_LOGGED, vals: [tag] })].concat(await invitesSpent(c, g.admin.licence, r.person, null, b.team, c.now)));
           break;
         }
         await leftNoMore(c, g.admin.licence, b.person, b.team);
@@ -6358,69 +6407,8 @@ function makeService(o) {
       return answer(200, { ok: true, people: named.slice(0, FIND_MAX).map(r => ({ code: r.code, name: r.name })), more: named.length > FIND_MAX });
     },
 
-    /* THE OWNER'S TEAMS (the Administration tab): on an ordinary licence, each team recorded there that has not ended and has a door or a
-       member, one whose leader signed out or was erased too, with its name; its team leader by the pseudonym on the licence, where the person its record names is one an order
-       may move members to (the owner, or a lead the owner named, their lead seat proved), else null; and its members as an order would move
-       them (moveMembers' ON), each by pseudonym with the name and address the service keeps, at most TEAM_MEMBERS_MAX, `size` counting all.
-       A team ended, or one a whole team's order took and its new leader's Studio named a team for, is not listed. A team a whole team's
-       order still waits on (Change team leader, naming no team yet) is listed from the order, with its former leader as `lead` under the
-       same rule and `waiting`: the order, the new leader by pseudonym and the name kept for them, and when it was ordered; its members are
-       those the order moved. Every team's members are read in one statement, so the reads do not grow with the teams. For the owner
-       alone: anyone else is answered as a key with no seat, and nothing is written. */
-    async "team/list"(c) {
-      const b = c.body;
-      if (!exactly(b, ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.teamListBytes({ lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
-      if (no) return unsigned(c, no);
-      if (await keyOver(c, b.lead)) return slowDown();
-      const dir = await directoryOf(c, b.lead); /* plant:dir-team-list */
-      if (!dir && await managedKey(c.db, b.lead)) return managed();
-      const admin = dir || await adminOf(c, b.lead, undefined, READS); /* plant:team-list-owner */
-      if (!admin) return gateRefused(c);
-      const L = admin.licence;
-      const rows = (await c.db.prepare("SELECT t.team AS team, t.person AS person, t.at AS since FROM teams t WHERE " + TEAM_HERE
-        + " AND t.ended_at = 0 " /* plant:team-list-gone */
-        + "AND (EXISTS (SELECT 1 FROM doors d WHERE d.licence = ?1 AND d.team = t.team) OR EXISTS (SELECT 1 FROM teams_left tl WHERE tl.licence = ?1 AND tl.team = t.team) "
-        + "OR EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = ?1 AND (a.team = t.team OR (a.team IS NULL AND a.lead = t.person))))").bind(L).all()).results
-        .filter(r => DOOR_TEAM_RE.test(String(r.team)));
-      const waits = (await c.db.prepare("SELECT o.id AS id, o.team AS team, o.from_person AS person, o.to_person AS toPerson, o.at AS at, "
-        + "p.name AS toName, (SELECT t.at FROM teams t WHERE t.team = o.team) AS since FROM move_orders o LEFT JOIN persons p ON p.person = o.to_person WHERE o.licence = ?1 AND o.whole = 1 AND o.to_team IS NULL "
-        + "ORDER BY o.at, o.id").bind(L).all()).results.filter(r => DOOR_TEAM_RE.test(String(r.team))); /* plant:team-list-waiting */
-      const waiting = new Map(waits.map(r => [r.team, r]));
-      const leads = new Set((await c.db.prepare("SELECT s.person AS person FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ?1 "
-        + "AND s.proved_at > 0 AND (s.person = l.owner OR EXISTS (SELECT 1 FROM lead_names n WHERE n.licence = ?1 AND n.person = s.person))").bind(L).all())
-        .results.map(r => r.person)); /* plant:team-list-lead */
-      const all = rows.filter(r => !waiting.has(r.team)).concat(waits), named = await teamNames(c.db, c.env, all.map(r => [L, r.team])), nameFor = r => named(L, r.team);
-      const live = all.sort((x, y) => String(nameFor(x) || "").localeCompare(String(nameFor(y) || "")) || (x.team < y.team ? -1 : 1));
-      const shown = live.slice(0, LIST_MAX);
-      /* ON THE TEAM, as moveMembers' ON reads it, for every team shown at once: ?2 a JSON list of {t: the team, p: its former leader, l: whether
-         that leader's admissions naming no team count}, which a waiting order's never do, for its order moved them. */
-      const each = JSON.stringify(shown.map(r => ({ t: r.team, p: r.person, l: r.person !== null && !waiting.has(r.team) ? 1 : 0 })));
-      const held = (await c.db.prepare("SELECT x.team AS team, x.person AS person, p.name AS name, p.address AS address FROM (SELECT DISTINCT "
-        + "json_extract(j.value, '$.t') AS team, a.person AS person FROM json_each(?2) j JOIN admitted_by a ON a.licence = ?1 "
-        + "AND (a.team = json_extract(j.value, '$.t') OR (json_extract(j.value, '$.l') = 1 AND a.team IS NULL AND a.lead = json_extract(j.value, '$.p') " /* plant:team-list-members */
-        + "AND NOT EXISTS (SELECT 1 FROM doors od JOIN bindings ob ON ob.lead = od.lead AND ob.licence = od.licence WHERE od.licence = ?1 "
-        + "AND ob.person = json_extract(j.value, '$.p') AND od.team <> json_extract(j.value, '$.t'))))) x "
-        + "LEFT JOIN persons p ON p.person = x.person ORDER BY x.team, p.name, x.person").bind(L, each).all()).results;
-      const byTeam = new Map();
-      for (const m of held) { if (!byTeam.has(m.team)) byTeam.set(m.team, []); byTeam.get(m.team).push(m); }
-      const teams = [];
-      for (const r of shown) { /* plant:team-list-batch */
-        const mine = byTeam.get(r.team) || [], w = waiting.get(r.team);
-        const members = [];
-        for (const m of mine.slice(0, TEAM_MEMBERS_MAX)) members.push({ person: await personOutOf(c.cfg, L, m.person),
-          name: typeof m.name === "string" ? m.name : null, address: typeof m.address === "string" ? m.address : null });
-        teams.push(Object.assign({ team: r.team, label: nameFor(r),
-          lead: r.person !== null && leads.has(r.person) ? await personOutOf(c.cfg, L, r.person) : null, size: mine.length, members },
-          /* The day the team was first recorded, where the record holds one: a Studio that does not know the field leaves it. */
-          Number.isSafeInteger(r.since) && r.since > 0 ? { since: r.since } : {},
-          w ? { waiting: { order: w.id, to: await personOutOf(c.cfg, L, w.toPerson), name: typeof w.toName === "string" ? w.toName : null, at: w.at } } : {}));
-      }
-      return answer(200, { ok: true, teams, more: live.length > LIST_MAX });
-    },
-
     /* THE ORGANISATION'S TEAMS (the Administration tab), for the owner, a co-administrator or the directory's administrator (orgGate): the
-       teams team/list lists, ORG_PAGE a page by team id, each with its name, its team leader by pseudonym where they lead now (leadsOn, as
+       teams orgTeamsOf reads, ORG_PAGE a page by team id, each with its name, its team leader by pseudonym where they lead now (leadsOn, as
        Change team leader takes one), the day it was recorded, how many people are on it (ORG_ON), and a change of team leader it waits on or,
        within ORG_LAPSED_DAYS and with none waiting, the one that lapsed; and how many people orders wait on it (ORDER_SHOWN), since when, and when
        the oldest lapsed. Members are org/people's. The first page also carries the frame:
@@ -7070,13 +7058,16 @@ function makeService(o) {
           adminAct(c, mine, "licence/set", { what: b.statsPeople ? "statsPeople:on" : "statsPeople:off" })]);
         return answer(200, { ok: true, statsPeople: b.statsPeople });
       }
-      const SEATED = "FROM seats s WHERE s.licence = ?1 AND s.proved_at > 0 "
+      const BY_ORG = "FROM seats s WHERE s.licence = ?1 AND s.proved_at > 0 "
         + "AND s.seen_at > ?2 - (SELECT grace_days FROM licences WHERE id = ?1) * ?3 "
         + "AND EXISTS (SELECT 1 FROM admits a WHERE a.licence = ?1 AND a.provider = s.provider AND a.org = s.org AND substr(a.org, 1, ?4) <> ?5) "
-        + "AND NOT EXISTS (SELECT 1 FROM admitted_by x WHERE x.licence = ?1 AND x.person = s.person) "
         + "AND NOT EXISTS (SELECT 1 FROM persons g WHERE g.person = s.person AND g.guest = 1) " /* plant:set-keep-guest */
-        + "AND EXISTS (SELECT 1 FROM licences WHERE id = ?1 AND org_desks = 1)";
+        + "AND EXISTS (SELECT 1 FROM licences WHERE id = ?1 AND org_desks = 1) ";
+      const SEATED = BY_ORG + "AND NOT EXISTS (SELECT 1 FROM admitted_by x WHERE x.licence = ?1 AND x.person = s.person)";
       const keep = b.orgDesks ? [] : [
+        /* Whom an administrator's order named, and the organisation seats too, is named from now on as the others are: that order withdrawn takes it back no more (namedGone). */
+        c.db.prepare("UPDATE people_orders SET was = json_remove(was, '$.n', '$.f.was.n', '$.t.was.n') WHERE licence = ?1 AND instr(was, '\"n\":true') > 0 AND person IN (SELECT s.person " + BY_ORG + ")")
+          .bind(mine.licence, c.now, DAY, PERSON.length, PERSON), /* plant:set-names-ordered */
         c.db.prepare("INSERT INTO admits (licence, provider, org) SELECT ?1, s.provider, ?5 || s.person " + SEATED + " ON CONFLICT DO NOTHING")
           .bind(mine.licence, c.now, DAY, PERSON.length, PERSON), /* plant:set-keep */
         c.db.prepare("INSERT INTO admitted_by (licence, person, lead, placed_at, put_at) SELECT ?1, s.person, ?6, ?2, ?2 " + SEATED + " ON CONFLICT DO NOTHING")
@@ -7251,14 +7242,17 @@ function makeService(o) {
       const r = ent ? await rolesIn(b, p, j, c.now) : null;
       if (r && r.no) return r.no;
       const spentId = await tokenSpend(c.cfg, tokenHash, j.exp);
-      if (!await spendOnly(c.db, spentId, c.now)) return badToken();
+      /* The card's proof on this key (directoryOf), kept while the role holds, and written with the token's spending, so that a sign-out landing after it ends
+         it. A refreshed token makes no computer known (computerProof), so one this person never signed in on in the browser gets no card. */
+      const card = !!ent && !!r.roles && r.roles.has(ROLE.admin), fresh = b.seed !== undefined, named = !!c.own && !!c.own.computer;
+      if (!await spendOnly(c.db, spentId, c.now, !card ? [] : computerProof(c, s.person, b.lead, fresh, undefined, spentId).concat([statementOf(c.db, q => {
+        const K = q(b.lead), P = q(s.person);
+        return "INSERT INTO directory_cards (lead, licence, person, proved_at) SELECT " + [K, q(ent.id), P, q(c.now)].join(", ") + " WHERE " + unspent(spentId)(q) + (named ? " AND " + COMPUTER_STANDS(q(c.own.computer), P, K) : "")
+          + " ON CONFLICT (lead) DO UPDATE SET licence = excluded.licence, person = excluded.person, proved_at = excluded.proved_at"; })]))) return badToken();
       if (!ent) return noLicence();
-      /* A refreshed token makes no computer known (computerKept), so one this person never signed in on in the browser gets no card. */
-      if (r.roles && r.roles.has(ROLE.admin) && !await computerKept(c, s.person, b.lead, b.seed !== undefined)) return signinAgain();
-      /* The card's proof on this key (directoryOf): kept while the role holds; where it does not, every card of the person ends, on any key. */
-      await (r.roles && r.roles.has(ROLE.admin) ? c.db.prepare("INSERT INTO directory_cards (lead, licence, person, proved_at) VALUES (?1, ?2, ?3, ?4) "
-        + "ON CONFLICT (lead) DO UPDATE SET licence = excluded.licence, person = excluded.person, proved_at = excluded.proved_at").bind(b.lead, ent.id, s.person, c.now)
-        : c.db.prepare("DELETE FROM directory_cards WHERE person = ?1").bind(s.person)).run(); /* plant:card-kept */
+      if (card && !await computerStands(c, s.person, b.lead, fresh)) return signinAgain();
+      /* Where the role does not hold, every card of the person ends, on any key. */
+      if (!card) await c.db.prepare("DELETE FROM directory_cards WHERE person = ?1").bind(s.person).run(); /* plant:card-kept */
       if (!r.roles || !r.roles.has(ROLE.admin)) return answer(403, { ok: false, reason: "no-role" }); /* plant:admin-role */
       const waiting = await c.db.prepare("SELECT COUNT(DISTINCT d.person) AS n FROM person_desks d WHERE d.signed_at > ?2 "
         + "AND d.org IN (SELECT org FROM admits WHERE licence = ?1 AND substr(org, 1, ?4) <> ?5) "
@@ -7793,7 +7787,8 @@ function makeService(o) {
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
       if (c.ref !== null && mine.licence !== await namedOf(c, b.lead)) return noSeatHere(); /* plant:move-team-named */
-      const o = await c.db.prepare("SELECT team, to_team, rt, url, whole FROM move_orders WHERE id = ?1 AND licence = ?2 AND to_person = ?3").bind(b.order, mine.licence, mine.person).first(); /* plant:move-team-own */
+      const o = await c.db.prepare("SELECT o.team AS team, o.to_team AS to_team, o.whole AS whole, o.from_person AS former, CASE l.seat_source WHEN 'entra' THEN o.from_person ELSE l.owner END AS placed "
+        + "FROM move_orders o JOIN licences l ON l.id = o.licence WHERE o.id = ?1 AND o.licence = ?2 AND o.to_person = ?3").bind(b.order, mine.licence, mine.person).first(); /* plant:move-team-own */
       if (!o || !await leadsNow(c.db, mine.licence, mine.person, b.team) || b.team === o.team) return noSeatHere(); /* plant:move-team-leads */
       if (o.to_team !== null) return o.to_team === b.team ? answer(200, { ok: true }) : answer(409, { ok: false, reason: "named", team: o.to_team });
       /* Named only while the order stands naming this team as the batch runs: one named elsewhere, put back or replaced meanwhile writes
@@ -7804,11 +7799,15 @@ function makeService(o) {
         c.db.prepare("SELECT json(CASE WHEN EXISTS (SELECT 1 FROM move_orders WHERE id = ?1 AND to_team = ?2) THEN '0' ELSE 'named elsewhere meanwhile' END) AS ok")
           .bind(b.order, b.team), /* plant:move-team-back */
         c.db.prepare("DELETE FROM move_kept WHERE id = ?1").bind(b.order), /* plant:move-team-kept */
+        /* Whoever leads the team left again goes nowhere with it; a whole team's keeps no row of theirs, as it ends. */
+        leaderOff(c, mine.licence, o.team, o.whole === 1 ? null : mine.person), /* plant:move-team-led */
+        ...["move_desks", "move_persons"].map(t => c.db.prepare("DELETE FROM " + t + " WHERE id = ?1 AND " + LEADS_IT(t + ".person", "?2", "?3")).bind(b.order, o.team, mine.licence)), /* plant:move-team-led-order */
+        ...(o.whole === 1 && o.former !== null && o.former !== mine.person ? formerAlong(c, mine.licence, b.order, o, mine.person) : []), /* plant:move-team-former */
         c.db.prepare("UPDATE admitted_by SET team = ?4, placed_at = ?6 WHERE licence = ?1 AND lead = ?2 AND team = ?3 AND person IN (SELECT person FROM move_persons WHERE id = ?5)") /* plant:move-team-scope */
           .bind(mine.licence, mine.person, o.team, b.team, b.order, c.now), /* plant:move-team-members */
       ].concat(o.whole === 1 ? [c.db.prepare("UPDATE invites SET team = ?4 WHERE licence = ?1 AND lead = ?2 AND team = ?3").bind(mine.licence, mine.person, o.team, b.team), /* plant:move-team-invites */
         ...teamEnded(c, { licence: mine.licence, team: o.team, order: b.order, into: b.team }), /* plant:move-team-named-end */
-        ...takesOnward(c, { licence: mine.licence, team: o.team, order: b.order, into: b.team, to: mine.person })] : []));
+        ...takesOnward(c, { licence: mine.licence, team: o.team, order: b.order, into: b.team, to: mine.person })] : [formerOff(c, mine.licence, o.team, b.order, mine.person)])); /* plant:move-team-off */
       } catch (e) {
         if (!/JSON/i.test(String(e && e.message))) throw e;
       }
@@ -7900,7 +7899,8 @@ function makeService(o) {
     },
     /* A CATALOG OFFERED: by its author, a team leader, under the name and the box their Studio gives; or by an administrator, who names an offer of
        that catalog its author has already made, so the key that publishes it is never an administrator's to say. The team stands on the same licence,
-       is led by somebody else and has a door. One standing offer a team and catalog: the author's own is answered again, another's is "offered". */
+       is led by somebody else and has a door. One standing offer a team and catalog: the author's own is answered again, another's is "offered".
+       With no room left, the author's own (OFFERS_AUTHOR_MAX) or the licence's, the answer is "offers-full", which blames no team. */
     async "catalog/offer"(c) {
       const b = c.body, also = b.offer !== undefined;
       if (!exactly(b, also ? ["offer", "team", "lead", "t", "sig"] : ["catalog", "name", "team", "box", "lead", "t", "sig"]) || !DOOR_TEAM_RE.test(String(b.team)) || !HEX64.test(String(b.lead))
@@ -7920,16 +7920,16 @@ function makeService(o) {
       if (typeof name !== "string") return unavailable();
       const id = randomHex(16), made = await sealKeep(keep, catalogNameBound({ id }), name);
       const res = await c.db.batch([
-        c.db.prepare("INSERT INTO catalog_offers (id, licence, catalog, sealed, sealed_by, author, author_person, box, team, via, at, offered_by) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?11, ?7, ?8, ?9, ?10, ?12 WHERE EXISTS (SELECT 1 FROM teams t "
-          + "JOIN doors d ON d.team = t.team AND d.licence = ?2 WHERE t.team = ?8 AND t.licence = ?2 AND t.ended_at = 0 AND t.person IS NOT NULL " /* plant:offer-licence */
-          + "AND NOT EXISTS (SELECT 1 FROM bindings ab WHERE ab.lead = ?6 AND ab.person = t.person) " /* plant:offer-other */
-          + "AND NOT EXISTS (SELECT 1 FROM move_orders o WHERE o.team = ?8 AND o.whole = 1 AND o.to_team IS NULL)) "
+        c.db.prepare("INSERT INTO catalog_offers (id, licence, catalog, sealed, sealed_by, author, author_person, box, team, via, at, offered_by) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?11, ?7, ?8, ?9, ?10, ?12 WHERE " + OFFER_TEAM("?2", "?8", "?6") + " "
+          + "AND (SELECT COUNT(*) FROM catalog_offers WHERE licence = ?2 AND author_person = ?11 AND ended_at = 0) < " + OFFERS_AUTHOR_MAX + " " /* plant:offers-author-max */
           + "AND (SELECT COUNT(*) FROM catalog_offers WHERE licence = ?2 AND ended_at = 0) < " + OFFERS_MAX + " ON CONFLICT DO NOTHING")
           .bind(id, mine.licence, catalog, made.sealed, made.by, author, from ? from.box : b.box, b.team, also ? "admin" : "author", c.now, from ? from.author_person : mine.person, also ? mine.person : null), /* plant:offer-author-person */
       ].concat(also ? [adminAct(c, mine, "catalog/offer", { team: b.team, what: id, when: "changes() > 0" })] : [],
-        [c.db.prepare("SELECT id, author FROM catalog_offers WHERE team = ?1 AND catalog = ?2 AND ended_at = 0").bind(b.team, catalog)]));
+        [c.db.prepare("SELECT o.id AS id, o.author AS author, " + OFFER_TEAM("?3", "?1", "?4") + " AS fits FROM (SELECT 1) LEFT JOIN catalog_offers o ON o.team = ?1 AND o.catalog = ?2 AND o.ended_at = 0")
+          .bind(b.team, catalog, mine.licence, author)]));
       const held = res[res.length - 1].results[0];
-      if (!held) return answer(409, { ok: false, reason: "team" });
+      /* None stands: the team takes none, or it does and the room is taken. */
+      if (!held.id) return answer(409, { ok: false, reason: held.fits === 1 ? "offers-full" : "team" }); /* plant:offers-full */
       return held.author === author ? answer(200, { ok: true, offer: held.id }) : answer(409, { ok: false, reason: "offered" }); /* plant:offer-one */
     },
     /* THE TEAM LEADER'S ANSWER to an offer on a team of theirs, once: accepting it lets that leader's Studio sign the permission, declining it ends the
@@ -8459,7 +8459,7 @@ function makeService(o) {
       /* Nothing of the former leader's is left for the next: their key and its lists go. */
       ...["team_key_people", "team_key_removed", "team_keys"].map(x => c.db.prepare("DELETE FROM " + x + " WHERE team = ?1").bind(b.team)),
       c.db.prepare("UPDATE invites SET lead = ?5, team = ?6 WHERE licence = ?1 AND " + ON("invites")).bind(L, b.team, door.person, loose, to, dest), /* plant:move-invites */
-    ] : [], whole && b.target !== undefined ? [...teamEnded(c, { licence: L, team: b.team }), ...takesOnward(c, { licence: L, team: b.team, into: b.target, to })] : [], [ /* plant:move-end-readable */
+    ] : [], whole && b.target !== undefined && !own ? [leaderOff(c, L, b.team, null)] /* plant:move-ended-leader */ : [], whole && b.target !== undefined ? [...teamEnded(c, { licence: L, team: b.team }), ...takesOnward(c, { licence: L, team: b.team, into: b.target, to })] : [], whole || b.target === undefined ? [] : [formerOff(c, L, b.team, id, admin.person)], [ /* plant:move-end-readable */
       adminAct(c, admin, own ? "team/take" : whole ? "team/leader" : "team/move", { whom: own ? null : to, team: b.team, what: id }), /* plant:move-row */
       c.db.prepare("SELECT COUNT(*) AS n FROM move_desks WHERE id = ?1 AND added = 0").bind(id),
     ])); } catch (e) {
@@ -8528,9 +8528,50 @@ function makeService(o) {
     + " ORDER BY EXISTS (SELECT 1 FROM admitted_by s WHERE s.licence = ?1 AND s.person = ?2 AND s.team = t.team) DESC, t.at DESC, t.team LIMIT 1 ON CONFLICT (licence, person, lead) DO UPDATE SET team = excluded.team, "
     + "came_from = CASE WHEN team IS excluded.team THEN came_from END, " /* plant:own-place-came */ + PUT_LATEST).bind(L, P, lead);
   /* ...and goes when the role comes back, for a leader is no member of the team they lead: the admission ownPlace wrote under ?3. One a change of leader
-     carried stays as it came, and one of a team whose change of leader still waits is that order's. Only where the role is held. */
+     carried stays as it came, and so does one of a change of leader that still waits with them among its people. Only where the role is held. */
   const ownPlaceGone = (db, L, P, lead) => db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2 AND lead = ?3 AND came_from IS NULL AND " + leadsOn("?2", "?1")
-    + " AND team IN (SELECT t.team FROM teams t WHERE t.person = ?2 AND t.ended_at = 0 AND NOT EXISTS (SELECT 1 FROM move_orders o WHERE o.team = t.team AND o.whole = 1 AND o.to_team IS NULL))").bind(L, P, lead);
+    + " AND team IN (SELECT t.team FROM teams t WHERE t.person = ?2 AND t.ended_at = 0 AND NOT EXISTS (SELECT 1 FROM move_orders o JOIN move_persons p ON p.id = o.id AND p.person = ?2 WHERE o.team = t.team AND o.whole = 1 AND o.to_team IS NULL))").bind(L, P, lead); /* plant:own-place-gone */
+  /* WHERE THE SEATS FOLLOW ENTRA A FORMER LEADER MOVED BY NAME off the team its record still says they lead is written off it, as an administrator's order of
+     one person is: their every sign-in asks whether that team keeps them (ownPlace), and the move itself is forgotten at the nightly clean-up. Quiet, so
+     nobody is told of it; it waits, and so stands as long as the team does. For the batch in which the order `order` names a team. */
+  const formerOff = (c, L, team, order, by) => c.db.prepare("INSERT OR REPLACE INTO people_orders (id, licence, team, person, kind, other, by, at, quiet) SELECT ?1, ?2, ?3, t.person, 'off', o.to_team, ?5, ?6, 1 "
+    + "FROM teams t JOIN move_orders o ON o.id = ?4 AND o.whole = 0 AND o.to_team <> t.team JOIN move_persons p ON p.id = o.id AND p.person = t.person JOIN licences l ON l.id = ?2 AND l.seat_source = 'entra' "
+    + "WHERE t.team = ?3 AND t.ended_at = 0 AND NOT " + leadsOn("t.person", "?2")).bind(randomHex(16), L, team, order, by, c.now); /* plant:former-off */
+  /* The same by a directory administrator's own removal of person P, from `team` or, with none, from every team recorded as theirs; led again, it is over (ledAgain). `tag`, 16 hex,
+     begins the id of each row written; one that waits already is left as it is. */
+  const ledOff = (c, L, P, team, by, tag) => c.db.prepare("INSERT OR REPLACE INTO people_orders (id, licence, team, person, kind, by, at, quiet) SELECT ?6 || lower(hex(randomblob(8))), ?1, t.team, ?2, 'off', ?4, ?5, 1 FROM teams t "
+    + "WHERE t.person = ?2 AND t.ended_at = 0 AND " + TEAM_HERE + " AND (?3 IS NULL OR t.team = ?3) "
+    + "AND NOT EXISTS (SELECT 1 FROM people_orders o WHERE o.team = t.team AND o.person = ?2 AND o.kind = 'off' AND o.done_at = 0)" /* plant:led-off-once */).bind(L, P, team === undefined ? null : team, by, c.now, tag); /* plant:led-off */
+  /* When such a removal is logged: where the statement before the log's own took an admission, or ledOff wrote a row under the `tag` that is the log's ?9. */
+  const LED_LOGGED = "(changes() > 0 OR EXISTS (SELECT 1 FROM people_orders WHERE licence = ?1 AND person = ?5 AND substr(id, 1, 16) = ?9))"; /* plant:led-logged */
+  /* WHERE THE SEATS FOLLOW ENTRA, A SIGN-IN OF A LEADER'S, on their desk or in Studio: the place kept for them while the role was gone goes, and with it what took them off
+     the team as anyone else is, so the next time the role goes the team keeps them. Nothing is written where there is neither. */
+  async function ledAgain(db, L, P) {
+    if (!await db.prepare("SELECT 1 AS a FROM admitted_by a JOIN teams t ON t.team = a.team WHERE a.licence = ?1 AND a.person = ?2 AND a.lead = ?2 AND a.came_from IS NULL AND t.person = ?2 "
+      + "UNION ALL SELECT 1 FROM people_orders r JOIN teams t ON t.team = r.team WHERE r.licence = ?1 AND r.person = ?2 AND r.kind = 'off' AND t.person = ?2 AND t.ended_at = 0 LIMIT 1").bind(L, P).first()) return;
+    await db.batch([ownPlaceGone(db, L, P, P),
+      db.prepare("DELETE FROM people_orders WHERE licence = ?1 AND person = ?2 AND kind = 'off' AND team IN (SELECT team FROM teams WHERE person = ?2 AND ended_at = 0) AND " + leadsOn("?2", "?1")).bind(L, P)]); /* plant:entra-led-again */
+  }
+  /* WHO LEADS TEAM `team` NOW IS NO MEMBER OF IT (SQL over `P`, the team and the licence as given): the role came back while an order that had them among its people waited, or
+     the team goes to another leader and an admission of their own names it still. */
+  const LEADS_IT = (P, team, L) => "EXISTS (SELECT 1 FROM teams lt WHERE lt.team = " + team + " AND lt.person = " + P + " AND lt.ended_at = 0 AND " + leadsOn(P, L) + ")";
+  /* That leader's rows on it gone, those under `lead` alone where one is given. For the batch before the team ends. */
+  const leaderOff = (c, L, team, lead) => c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND team = ?2 AND (?3 IS NULL OR lead = ?3) AND " + LEADS_IT("admitted_by.person", "?2", "?1")).bind(L, team, lead); /* plant:leader-off */
+  /* THE FORMER LEADER OF A WHOLE TEAM WHOSE ROLE WENT WHILE ITS ORDER `o` WAITED: made while they led, it moves everyone but them, and ownPlace has put them
+     on that team since. Statements for the batch that names the new team, before its members move: they are one of them, their desks too, under the new
+     leader `to`; holding the role, that place goes instead (?1 the licence, ?2 the person, ?3 the team, ?4 the order, ?5 the new leader). */
+  function formerAlong(c, L, order, o, to) {
+    const said = (sql, more) => c.db.prepare(sql).bind(L, o.former, o.team, ...(more || []));
+    const ALONG = "licence = ?1 AND person = ?2 AND team = ?3 AND EXISTS (SELECT 1 FROM move_persons p WHERE p.id = ?4 AND p.person = ?2)";
+    return [ownPlaceGone(c.db, L, o.former, o.placed),
+      said("INSERT OR IGNORE INTO move_persons (id, person) SELECT ?4, ?2 WHERE NOT " + leadsOn("?2", "?1") + " AND EXISTS (SELECT 1 FROM admitted_by WHERE licence = ?1 AND person = ?2 AND team = ?3)", [order]), /* plant:former-role */
+      c.db.prepare("INSERT OR IGNORE INTO move_desks (id, desk_key, person) SELECT ?3, desk_key, person FROM desk_keys WHERE licence = ?1 AND person = ?2 AND seen_at > 0 AND EXISTS (SELECT 1 FROM move_persons p WHERE p.id = ?3 AND p.person = ?2)")
+        .bind(L, o.former, order), /* plant:former-desks */
+      c.db.prepare("UPDATE admitted_by SET team = ?3 WHERE licence = ?1 AND person = ?2 AND lead = ?5 AND team IS NULL AND EXISTS (SELECT 1 FROM admitted_by s WHERE s.licence = ?1 AND s.person = ?2 AND s.team = ?3) "
+        + "AND EXISTS (SELECT 1 FROM move_persons p WHERE p.id = ?4 AND p.person = ?2)").bind(L, o.former, o.team, order, to), /* plant:former-own */
+      said("UPDATE OR IGNORE admitted_by SET lead = ?5 WHERE lead <> ?5 AND " + ALONG, [order, to]), /* plant:former-lead */
+      said("DELETE FROM admitted_by WHERE lead <> ?5 AND " + ALONG, [order, to])];
+  }
   /* AN ORDER STANDS, over people_orders `r`, while who is on the team is as it left it: a later act by any route that changed that is the one
      that stands, and the order says nothing more. */
   const ORDER_STANDS = r => "(CASE " + r + ".kind WHEN 'on' THEN " + PLACED(r + ".licence", r + ".person", r + ".team") + " ELSE NOT " + PLACED(r + ".licence", r + ".person", r + ".team") + " END)";
@@ -8551,14 +8592,15 @@ function makeService(o) {
   const teamsRead = (c, L, ids) => c.db.prepare("SELECT t.team AS team, t.rt AS rt, t.url AS url, t.person AS person, t.ended_at AS ended, " + CHANGE_WAITS("t.team") + " AS waits, "
     + "EXISTS (SELECT 1 FROM seats s WHERE s.licence = ?1 AND s.person = t.person AND s.proved_at > 0) AND " + leadsOn("t.person", "?1") + " AS leads, " + leadsOn("t.person", "?1") + " AS role "
     + "FROM teams t WHERE " + TEAM_HERE + " AND t.team IN (SELECT value FROM json_each(?2))").bind(L, JSON.stringify(ids));
-  /* A person's admissions and orders on licence ?1 as text, so a batch can hold itself to what its reads saw. */
+  /* A person's admissions and orders on licence ?1 as text, so a batch can hold itself to what its reads saw: of an order also whether it, or one it keeps to bring
+     back, wrote the person's name, which the company's switch turned off meanwhile makes their own (licence/set). */
   const ADMITTED_TEXT = P => "(SELECT json_group_array(x) FROM (SELECT lead || '|' || COALESCE(team, '') AS x FROM admitted_by WHERE licence = ?1 AND person = " + P + " ORDER BY x))";
-  const ORDERS_TEXT = P => "(SELECT json_group_array(x) FROM (SELECT id || '|' || done_at AS x FROM people_orders WHERE licence = ?1 AND person = " + P + " ORDER BY x))";
-  /* What is read of the persons `named` before an order on them: their admissions and orders, the key's lists they are on, their live desks, and
-     the doors an earlier move order was to hand those. */
+  const ORDERS_TEXT = P => "(SELECT json_group_array(x) FROM (SELECT id || '|' || done_at || '|' || (COALESCE(instr(was, '\"n\":true'), 0) > 0) AS x FROM people_orders WHERE licence = ?1 AND person = " + P + " ORDER BY x))";
+  /* What is read of the persons `named` before an order on them: their admissions and orders, the key's lists they are on, their live desks,
+     the doors an earlier move order was to hand those, and whether they are let in by name. */
   async function peopleRead(c, L, named) {
     const N = JSON.stringify(named), by = rows => { const m = new Map(named.map(p => [p, []])); for (const r of rows) m.get(r.person).push(r); return p => m.get(p); };
-    const [admits, orders, keyed, desks, trail] = (await c.db.batch([
+    const [admits, orders, keyed, desks, trail, names] = (await c.db.batch([
       c.db.prepare("SELECT person, lead, team FROM admitted_by WHERE licence = ?1 AND person IN (SELECT value FROM json_each(?2)) ORDER BY person, lead").bind(L, N),
       c.db.prepare("SELECT o.*, " + ORDER_STANDS("o") + " AS stands FROM people_orders o WHERE o.licence = ?1 AND o.person IN (SELECT value FROM json_each(?2)) ORDER BY o.at, o.id").bind(L, N),
       c.db.prepare("SELECT p.person AS person, p.team AS team, k.epoch AS epoch, k.rev AS rev FROM team_key_people p JOIN team_keys k ON k.team = p.team "
@@ -8566,8 +8608,9 @@ function makeService(o) {
       c.db.prepare("SELECT DISTINCT person, desk_key AS desk FROM desk_keys WHERE licence = ?1 AND seen_at > 0 AND person IN (SELECT value FROM json_each(?2)) ORDER BY desk_key").bind(L, N),
       c.db.prepare("SELECT k.person AS person, k.desk_key AS desk, k.froms AS froms, k.hands AS hands, o.rt AS rt, o.to_team AS into_team, t.rt AS into_rt FROM move_desks k "
         + "JOIN move_orders o ON o.id = k.id JOIN teams t ON t.team = o.to_team WHERE o.licence = ?1 AND k.person IN (SELECT value FROM json_each(?2)) ORDER BY o.at DESC, o.id").bind(L, N),
+      c.db.prepare("SELECT j.value AS person FROM json_each(?2) j WHERE EXISTS (SELECT 1 FROM admits a WHERE a.licence = ?1 AND a.org = ?3 || j.value)").bind(L, N, PERSON),
     ])).map(r => r.results);
-    return { admits: by(admits), orders: by(orders), keyed: by(keyed), desks: by(desks), trail: by(trail) };
+    return { admits: by(admits), orders: by(orders), keyed: by(keyed), desks: by(desks), trail: by(trail), named: by(names) };
   }
   /* THE DOOR A MOVED PERSON'S DESKS ARE HANDED, as a move order of the one person into team `to` naming it at once: each live desk with the relay
      teams it may be on (`fromsOf`), so one off through two moves walks straight to the last. Those one act takes from one team to another share an
@@ -8585,6 +8628,10 @@ function makeService(o) {
   }
   /* ...and let in by name, as every other placing writes it: the owner's choice to seat everyone at the company may not reach them (guestOf). */
   const namedPut = (c, L, P) => c.db.prepare("INSERT INTO admits (licence, provider, org) SELECT ?1, p.provider, ?3 || p.person FROM persons p WHERE p.person = ?2 ON CONFLICT DO NOTHING").bind(L, P, PERSON);
+  /* ...and that name taken back with the order made at `at` that wrote it, before the admissions it made go: not from one who leads there now, nor where an
+     admission of theirs says they were named since, on no team, on another, or by the leader of `team` themselves (put_at alone moves then). */
+  const namedGone = (c, L, P, at, team) => c.db.prepare("DELETE FROM admits WHERE licence = ?1 AND org = ?3 || ?2 AND NOT " + leadsOn("?2", "?1") + " AND NOT EXISTS (SELECT 1 FROM admitted_by a "
+    + "WHERE a.licence = ?1 AND a.person = ?2 AND a.put_at > ?4 AND NOT (a.team IS ?5 AND a.placed_at = a.put_at))").bind(L, P, PERSON, at, team); /* plant:named-gone */
   const orderPut = (c, o) => c.db.prepare("INSERT OR REPLACE INTO people_orders (id, licence, team, person, kind, pair, other, by, at, done_at, quiet, why, move, was, invited, left_at) "
     + "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)").bind(o.id, o.licence, o.team, o.person, o.kind, o.pair || null, o.other || null, o.by, o.at, o.done_at || 0,
     o.quiet ? 1 : 0, o.why || null, o.move || null, o.was ? (typeof o.was === "string" ? o.was : JSON.stringify(o.was)) : null, o.invited ? 1 : 0, o.left_at || 0);
@@ -8623,6 +8670,8 @@ function makeService(o) {
     const key = from ? x.keyed(P).find(k => k.team === from.team) : null, prior = t => (t ? keptOrder(orders.find(o => o.team === t.team)) : null);
     const was = { a: left.concat(met).map(a => [a.lead, a.team]), from: from ? from.team : null, lead: from ? from.person : null, key: key ? [key.epoch, key.rev] : null,
       o: [...on].filter(t => !from || t !== from.team), f: prior(from), t: prior(to) };
+    /* Let in by name by this order alone, so a withdrawal takes that back too (namedGone). */
+    if (to && by.own !== true && !invited && !x.named(P).length) was.n = true; /* plant:ordered-names */
     const off = randomHex(16), into = randomHex(16);
     /* A desk may still be on a team they were taken off whose leader's Studio has not done it, or on one an earlier move was to bring it from. */
     const waits = orders.filter(o => o.kind === "off" && o.stands && o.done_at === 0 && (!to || o.team !== to.team)), last = waits.length ? x.team(waits[waits.length - 1].team) : null;
@@ -8655,6 +8704,7 @@ function makeService(o) {
     const now = c.now, had = x.admits(P), stmts = [], redone = off && off.done_at > 0;
     if (into) {
       const door = into.move, prior = was.t;
+      if (was.n === true) stmts.push(namedGone(c, L, P, into.at, into.team));
       stmts.push(admitsGone(c, L, P, had.filter(a => a.team === into.team)), unkeyed(c, into.team, P));
       if (door) stmts.push(...["move_desks", "move_persons"].map(t => c.db.prepare("DELETE FROM " + t + " WHERE id = ?1 AND person = ?2").bind(door, P)),
         c.db.prepare("DELETE FROM move_orders WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM move_persons WHERE id = ?1)").bind(door));
@@ -8698,7 +8748,7 @@ function makeService(o) {
   const peopleGuard = (c, L, P, by, still, x, dest) => c.db.prepare("SELECT json(CASE WHEN " + still + " AND " + ADMITTED_TEXT("?2") + " = ?4 AND " + ORDERS_TEXT("?2") + " = ?5 "
     + "AND NOT EXISTS (SELECT 1 FROM licence_exclusions WHERE licence = ?1 AND person = ?2) AND (?6 IS NULL OR (EXISTS (SELECT 1 FROM teams WHERE team = ?6 AND person = ?7 AND ended_at = 0) "
     + "AND NOT " + CHANGE_WAITS("?6") + ")) THEN '0' ELSE 'changed meanwhile' END) AS ok")
-    .bind(L, P, by, JSON.stringify(x.admits(P).map(a => a.lead + "|" + (a.team || "")).sort()), JSON.stringify(x.orders(P).map(o => o.id + "|" + o.done_at).sort()), dest && dest.team, dest && dest.person);
+    .bind(L, P, by, JSON.stringify(x.admits(P).map(a => a.lead + "|" + (a.team || "")).sort()), JSON.stringify(x.orders(P).map(o => o.id + "|" + o.done_at + "|" + (String(o.was).includes('"n":true') ? 1 : 0)).sort()), dest && dest.team, dest && dest.person);
   const changedSince = e => /JSON/i.test(String(e && e.message));
 
   /* A JOIN ON AN INVITATION BY SOMEONE ON ANOTHER TEAM OF THE LICENCE: an administrator's move (peopleOrdered), the inviting leader `lead` in the
@@ -8796,23 +8846,30 @@ function makeService(o) {
       + "AND team = ?4 AND put_at = ?5) THEN '0' ELSE 'changed meanwhile' END) AS ok").bind(L, r.person, r.lead, r.team, r.put)],
     stmts: r.lead === r.person || d.did === "kept" ? [] : d.stmts || [r.own ? offTeam(c, L, r.person, r.lead) : admitsGone(c, L, r.person, [r])] };
   }
-  /* PERSON P OFF THE TEAM `team` THEY LEFT AT `at`, or off the one a change of leader made since has carried them to, on each licence: true once that stands,
+  /* PERSON P OFF THE TEAM `team` THEY LEFT AT `told` as their computer `desk` says, or off the one a change of leader made since has carried them to, on each licence: true once that stands,
      false where it changed under two reads. Whom a later act put on it since stays (PUT_ON), and nobody leaves a team they lead. */
-  async function teamLeft(c, P, team, at) {
+  async function teamLeft(c, P, team, told, desk) {
     const read = async () => (await c.db.prepare("SELECT licence, lead, team, came_from, put_at AS put, " + PUT_ON("a") + " AS made, (SELECT t.team FROM teams t WHERE t.person = a.lead AND t.team = ?2) AS theirs "
       + "FROM admitted_by a WHERE person = ?1").bind(P, team).all()).results;
-    const off = [...new Set((await read()).flatMap(r => [team].concat(r.team !== null && r.team !== team && JSON.parse(r.came_from || "[]").some(h => h[1] === team && at <= h[3] + skew) /* plant:leave-carried */ ? [r.team] : [])
+    const off = [...new Set((await read()).flatMap(r => [team].concat(r.team !== null && r.team !== team && JSON.parse(r.came_from || "[]").some(h => h[1] === team && told <= h[3] + skew) /* plant:leave-carried */ ? [r.team] : [])
       .map(t => r.licence + "|" + t)))];
     for (const x of off) for (let n = 0; ; n++) {
       const L = Number(x.split("|")[0]), t = x.split("|")[1], all = (await read()).filter(r => r.licence === L), mine = all.filter(r => r.team === t || (r.team === null && r.theirs === t));
+      const teams = JSON.stringify([...new Set([t, team].concat(mine.flatMap(r => JSON.parse(r.came_from || "[]").map(h => h[1]))))]), OF = "FROM asks WHERE licence = ?1 AND person = ?2 AND state = 'accepted' ";
+      /* Never older than a Join pressed on the computer that says it, though it says so: that computer sends what it owes before it joins, but counts on from its last
+         certificate, and after a restart from that alone. */
+      const at = Math.max(told, (await c.db.prepare("SELECT MAX(answered_at) AS at " + OF + "AND key = ?3 AND team IN (SELECT value FROM json_each(?4))").bind(L, P, desk, teams).first()).at || 0); /* plant:leave-own-join */
       if (!await statementOf(c.db, q => "SELECT 1 AS p WHERE " + ADMITTED(q(L), q(P), q(t))).first() || mine.some(r => r.made > at)) break; /* plant:leave-since */
+      /* ...nor anyone who has joined since themselves, on this team or on one it came from (joinSaid). */
+      const joined = "EXISTS (SELECT 1 " + OF + "AND answered_at > ?3 AND team IN (SELECT value FROM json_each(?4)))"; /* plant:leave-joined */
+      if (await c.db.prepare("SELECT 1 AS j WHERE " + joined).bind(L, P, at, teams).first()) break;
       const entra = !!(await c.db.prepare("SELECT 1 AS e FROM licences WHERE id = ?1 AND seat_source = 'entra'").bind(L).first()), book = teamBook(c, L);
       await book.learn([t]);
       const now = await peopleNow(c, L, entra, [P], book, new Map(), [t]), from = book.get(t);
       const d = from ? peopleOrdered(c, { licence: L, person: P, left: at }, "off", P, from, null, now.on(P), now) : { stmts: [admitsGone(c, L, P, mine.filter(r => r.team === t))] };
       if (!d.stmts) break;
       /* Held to the times read too: someone put on it again meanwhile has the same row, newer. */
-      const same = c.db.prepare("SELECT json(CASE WHEN (SELECT MAX(put_at) FROM admitted_by WHERE licence = ?1 AND person = ?2) = ?3 THEN '0' ELSE 'changed meanwhile' END) AS ok").bind(L, P, Math.max(...all.map(r => r.put)));
+      const same = c.db.prepare("SELECT json(CASE WHEN (SELECT MAX(put_at) FROM admitted_by WHERE licence = ?1 AND person = ?2) = ?5 AND NOT " + joined + " THEN '0' ELSE 'changed meanwhile' END) AS ok").bind(L, P, at, teams, Math.max(...all.map(r => r.put)));
       try { await c.db.batch([peopleGuard(c, L, P, P, "?3 = ?3", now, null), same].concat(d.stmts)); break; } catch (e) { if (!changedSince(e)) throw e; if (n) return false; }
     }
     return true;
@@ -8824,6 +8881,8 @@ function makeService(o) {
   const AGAIN = a => "(" + a + ".source <> 'unconfirmed' AND EXISTS (SELECT 1 FROM people_orders ar WHERE ar.licence = " + a + ".licence AND ar.person = " + a + ".person AND ar.team = " + a + ".team AND " + LEFT_STANDS("ar") + "))"; /* plant:again-left */
   /* Whether the ask `a` is for the person `who` to answer: the one it names, or for one made on a leaving whoever leads its team now. */
   const ASK_FOR = (a, who) => "CASE WHEN " + AGAIN(a) + " THEN EXISTS (SELECT 1 FROM teams t WHERE t.team = " + a + ".team AND t.person = " + who + " AND t.ended_at = 0) ELSE " + a + ".lead = " + who + " END"; /* plant:ask-for */
+  /* Whether the list shows the open ask `a` still: one by someone on a team since they asked again is not. */
+  const ASK_SHOWN = a => " AND NOT (" + AGAIN(a) + " AND EXISTS (SELECT 1 FROM admitted_by ae WHERE ae.licence = " + a + ".licence AND ae.person = " + a + ".person AND ae.team IS NOT NULL))"; /* plant:ask-shown */
   /* The teams person P left on licence L that they may ask for, newest first: led now, its door live, and only while they sit there and are on no team of it. */
   async function againOf(db, L, P, now) {
     const here = await standing(db, L, P);
@@ -9101,7 +9160,7 @@ function makeService(o) {
 
   /* The routes on which a request may name the licence it acts on (named, namedOf): an act with the licence's own authority is admitted
      (adminOf) only on the licence it names, and a team leader's own act on their own licence names it or none. */
-  const NAMES_LICENCE = new Set(["team/dismiss", "team/people", "people/done", "person/admit", "person/list", "person/pictures", "seat/list", "person/search", "team/list", "coadmin/add", "coadmin/remove",
+  const NAMES_LICENCE = new Set(["team/dismiss", "team/people", "people/done", "person/admit", "person/list", "person/pictures", "seat/list", "person/search", "coadmin/add", "coadmin/remove",
     "person/remove", "owner/transfer", "owner/transfer/cancel", "lapse/dismiss", "seat/free", "seat/stay", "lead/make", "lead/stop", "licence/set",
     "ask/refuse", "invite", "invite/withdraw", "team/leader", "move/team", "team/move", "person/signout", "owner/take", "owner/request", "org/teams", "org/people",
     "catalog/offers", "catalog/offer", "catalog/stop"]);
@@ -9449,8 +9508,11 @@ async function purgeRetention(db, now) {
        one is: its ownership, a seat there, or an admission by name there (a naming always writes one, lead/name), on a licence
        that is not desk-only and not a trial of their own. A trial or a desk-only licence of their own alone is acceptance by nobody. (A licence whose seats follow Entra needs
        no word here: a sign-in there clears what is kept, identStatement.) The row keeps its own end (above). */
-    /* An ask and an invitation live ASK_DAYS and INVITE_DAYS, answered or not (the design's 2.1). */
-    db.prepare("DELETE FROM asks WHERE at < ?1").bind(now - ASK_MS), /* plant:asks-cut */
+    /* An ask and an invitation live ASK_DAYS and INVITE_DAYS, answered or not (the design's 2.1); but the latest that put its person on a team, as long as they are
+       on it, or on the one a change of leader made of it: only that says they joined after an older word of their leaving, however late it comes (teamLeft). */
+    db.prepare("DELETE FROM asks WHERE at < ?1 AND NOT (state = 'accepted' AND EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = asks.licence AND a.person = asks.person "
+      + "AND (a.team = asks.team OR instr(a.came_from, asks.team) > 0)) " /* plant:asks-joined */
+      + "AND NOT EXISTS (SELECT 1 FROM asks n WHERE n.licence = asks.licence AND n.person = asks.person AND n.team = asks.team AND n.state = 'accepted' AND n.answered_at > asks.answered_at))").bind(now - ASK_MS), /* plant:asks-cut */
     db.prepare("DELETE FROM invites WHERE at < ?1").bind(now - INVITE_MS), /* plant:invites-cut */
     /* A move order goes once every desk it wrote has been handed its door and MOVE_SAID_DAYS have passed, and at MOVE_KEEP_DAYS whatever
        stands; its desks with it; but one by which a leader took up their own team stands as long as the team it leads to, for a desk off until then. A team kept for an erased leader goes once no admission names it, or at MOVE_KEEP_DAYS, and the members

@@ -257,7 +257,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     // itself, and then Studio's welcome page. The pin is not edited, and tests/installer-writes.mjs
     // leg 1e still reads both.
     include: "installer-pages.nsh",
-    // Frame 0 of the turning sidebar and header. The uninstaller's sidebar is the same still.
+    // The installer's two still pictures, which NSIS shows itself. The uninstaller's sidebar and header are the same.
     // No icon key is set in this block.
     installerSidebar: "installer/installerSidebar.bmp",
     uninstallerSidebar: "installer/installerSidebar.bmp",

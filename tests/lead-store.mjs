@@ -66,7 +66,7 @@
  *        what only this computer held are both there after it; a teams file that does not read, or is damaged while being read (le62); another account's folder with no store; a team
  *        that will not land; two keys on one account (le28), and an older key
  *        replaced by the account's (le31); an administrator with no seat; work with no account recorded
- *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account takes the open editors' typing aside with the person, a page that does not hand it over holding it, le33k typing kept while it is typed outlives Studio ended with no close and no Sign out; le36 is made once, le37 and never brings back a window closed to the tray; le34 a
+ *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account takes the open editors' typing aside with the person, a page that does not hand it over holding it, le33k typing kept while it is typed outlives Studio ended with no close, and a Sign out keeps the waiting import alone; le36 is made once, le37 and never brings back a window closed to the tray; le34 a
  *        set-aside key that no longer opens lets its owner in; le35 work with no account known is set aside under no account's name; le38 a
  *        computer taken off the account's list and signed in again sends its whole place again; le39 one newly on the list tells the relay its
  *        whole place is there only once it is
@@ -156,6 +156,7 @@ import http from "node:http";
 import module, { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -489,7 +490,7 @@ async function computerA(world, svc, lab, unpublished) {
   const dir = made && made.dir ? made.dir : made;
   const shelf = (await Studio.addTag(dir, "shelf", { en: "Openers" })).tag.id;
   await Studio.addCard(dir, shelf, "Warm opening", "Good morning, and welcome to Quillmoor.");
-  Studio.setPublishFolder(dir, mirror);
+  setFolder(dir, mirror);
   await relayTeamAt(dir, { key: keyAt, passphrase: pass, teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
   /* The catalog names its relay team, as one started on the relay does, so each computer it travels to publishes into its own mirror
      (src/team-store.mjs folderHere) whatever folder the shared project.json last recorded. */
@@ -2184,7 +2185,9 @@ async function heldAndShort() {
     /* le29: an administrator with no seat who led a team here. */
     const S = await computerOf(w.world, w.svc, w.lab, "e", "quill-lead", { leads: true, used: true });
     w.shells.push(S.shell);
-    seatState(path.join(S.ud, "licence-service.json"), Object.assign({}, svcState(S), { signinSeatless: true }));
+    const bare = Object.assign({}, svcState(S), { signinSeatless: true });
+    delete bare.seatCerts; /* no seat, so no certificate */
+    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify(bare));
     w.svc.busy.add("quill-lead");
     await lookUntil(S, async () => false, 1);
     const sOut = await S.shell.ask("studio:licence-signout");
@@ -2295,23 +2298,26 @@ async function switchAndRepair() {
       + "the next account is handed none of it, before or after a quit, and this person back is handed it until their page says it was given back; a page that does not hand it over holds the switch, neither store asked, "
       + "and left alone it changes nothing: " + short({ waits, rests, stays, went, stored, forB: typedIn(forB), aside, inB, forB2: typedIn(forB2), back, forA: typedIn(forA), once, mine: mine() }));
     /* The same while it is typed: a Studio ended with no close and started again hands it over, and so is one put by with it; a Sign out,
-       whose question said that it is lost, leaves none of it, here or in the person's folder. */
-    const sentKept = await A.shell.ask("studio:editors-kept", TYPED), kept33 = !!sentKept && sentKept.kept === true && fileTyped(at("editors-typing.json"));
+       whose question said that it is lost, leaves none of the editors', here or in the person's folder; a waiting import goes aside with them. */
+    const IMPORT = { dir: "catalog", im: { text: "Pasted import words" } }, HELD = TYPED.concat([IMPORT]);
+    const imported = (v) => JSON.stringify(v === undefined ? null : v).indexOf(IMPORT.im.text) >= 0, fileImports = (f) => { try { return fs.readFileSync(f, "utf8").indexOf(IMPORT.im.text) >= 0; } catch { return false; } };
+    const sentKept = await A.shell.ask("studio:editors-kept", HELD), kept33 = !!sentKept && sentKept.kept === true && fileTyped(at("editors-typing.json"));
     fs.writeFileSync(at("editors-typing.unread.json"), "Berth typed aside, cut sho");
     await w.again(A, "a");
     let killed = null;
     await lookUntil(A, async () => { killed = killed || (await handed()); return !!killed; }, 20);
-    const inEditors = await A.shell.ask("studio:editors-aside", [], TYPED), stillKept = !!inEditors && inEditors.kept === 0 && fileTyped(at("editors-typing.json"));
+    const inEditors = await A.shell.ask("studio:editors-aside", [], HELD), stillKept = !!inEditors && inEditors.kept === 0 && fileTyped(at("editors-typing.json"));
     await A.shell.ask("studio:licence-signout");
-    const outGone = !fileTyped(at("editors-typing.json"));
+    const outGone = !fileTyped(at("editors-typing.json")) && fileImports(at("editors-typing.json"));
     await w.again(A, "a");
     const awayToo = !fs.existsSync(at("editors-typing.unread.json")) && fileTyped(path.join(home, "editors-typing.unread.json")), noneAside = !fileTyped(path.join(home, "editors-typing.json"));
+    const importAside = fileImports(path.join(home, "editors-typing.json")) && !imported(await handed());
     await signs("quill-lead");
     await w.again(A, "a");
-    const backIn = await lookUntil(A, async () => mine() && (await heldNow(A)()), 20), noneBack = !typedIn(await handed());
-    check(kept33 && typedIn(killed) && stillKept && outGone && awayToo && noneAside && backIn && noneBack,
-      "le33k typing kept while it is typed is handed over by a Studio ended with no close, and stays kept while the editors hold it; Sign out leaves none of it, and a record put by goes aside with its person: "
-      + short({ kept33, killed: typedIn(killed), stillKept, outGone, awayToo, noneAside, backIn, noneBack }));
+    const backIn = await lookUntil(A, async () => mine() && (await heldNow(A)()), 20), handedBack = await handed(), noneBack = !typedIn(handedBack), importBack = imported(handedBack);
+    check(kept33 && typedIn(killed) && stillKept && outGone && awayToo && noneAside && importAside && backIn && noneBack && importBack,
+      "le33k typing kept while it is typed is handed over by a Studio ended with no close, and stays kept while the editors hold it; Sign out leaves none of the editors', keeps a waiting import for that person alone, and a record put by goes aside with its person: "
+      + short({ kept33, killed: typedIn(killed), stillKept, outGone, awayToo, noneAside, importAside, backIn, noneBack, importBack }));
     if (ONLY === "le33") return;
 
     /* le36: a switch held by a save the page could not make, and the page's Restart: Studio starts again once, the typing handed over. */

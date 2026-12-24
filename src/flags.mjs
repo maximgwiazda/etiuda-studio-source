@@ -12,7 +12,7 @@ import { folderHere, placesOf } from "./team-store.mjs";
 import { answeredElsewhere } from "./authored-answers.mjs";
 import { flagsPassedIn, passedFlagIds } from "./passed-store.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, readOwn } from "./whole-write.cjs";
 import { catalogFromText } from "./diff.mjs";
 import { refuse } from "./refusal.mjs";
 
@@ -134,7 +134,7 @@ function readFlagStore(dir) {
   const empty = { kind: FLAGS_KIND, schema: 1, answered: [], ...more };
   if (!fs.existsSync(at)) return empty;
   let text;
-  try { text = fs.readFileSync(at, "utf8"); }
+  try { text = readOwn(at, "utf8"); }
   catch (e) { if (e && e.code === "ENOENT") return empty; throw e; } /* plant:flag-store-read */
   const store = storeOf(text);
   return store ? Object.assign(store, more) : empty;
@@ -146,7 +146,7 @@ function writeFlagStore(dir, store) {
   const home = path.resolve(String(dir || ""));
   const at = path.join(home, FLAGS_FILE);
   let text = null;
-  try { text = fs.readFileSync(at, "utf8"); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
+  try { text = readOwn(at, "utf8"); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
   if (text !== null && !storeOf(text)) {
     const name = "flags.unreadable-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
     fs.copyFileSync(at, path.join(home, name), fs.constants.COPYFILE_EXCL); /* plant:flag-store-aside */

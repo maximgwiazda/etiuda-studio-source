@@ -648,10 +648,9 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     walkDir(to);
   } catch (e) { status = { error: e.message }; }
   fs.rmSync(lab, { recursive: true, force: true });
-  const PAGES = "packaging/installer-pages.nsh", CUT = "engine/pinned/.installer-hooks.nsh", TURN = "packaging/installer/turning.nsh";
+  const PAGES = "packaging/installer-pages.nsh", CUT = "engine/pinned/.installer-hooks.nsh";
   const NSH = fs.readFileSync(path.join(ROOT, PAGES), "utf8");
   const HOOKS = fs.existsSync(path.join(ROOT, CUT)) ? fs.readFileSync(path.join(ROOT, CUT), "utf8") : "";
-  const TURNING = fs.existsSync(path.join(ROOT, TURN)) ? fs.readFileSync(path.join(ROOT, TURN), "utf8") : "";
   const macro = (text, name) => (new RegExp("!macro " + name + "(?: [^\\r\\n]*)?\\r?\\n([\\s\\S]*?)!macroend").exec(String(text)) || [])[1] || "";
   const code = text => String(text).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^[#;]/.test(l));
   /* The template files Studio's assisted build compiles: portable.nsi is another target, oneClick.nsh another mode. */
@@ -682,7 +681,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     return out;
   };
   const builtOf = tpl => Object.fromEntries(built(tpl).map(f => [f, tpl[f]]));
-  const own = (nsh, hooks) => ({ [PAGES]: nsh, [CUT]: hooks, [TURN]: TURNING });
+  const own = (nsh, hooks) => ({ [PAGES]: nsh, [CUT]: hooks });
   const live = (tpl, nsh, hooks) => liveLines(builtOf(tpl), satisfiedBy(nsh + "\n" + hooks))
     .concat(liveLines(own(nsh, hooks), satisfiedBy(hooks)));
   if (!HOOKS) skip("14", CUT + " is not fetched (node tools/engine-fetch.mjs)");
@@ -733,7 +732,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
         if (f === "include/installUtil.nsh" && /^ExecWait '"\$uninstallerFileName(Temp)?" \/S \/KEEP_APP_DATA \$0 _\?=\$installationDir' \$R0$/.test(l)) continue;
         if ((f === PAGES && asUserOwn.has(i)) || (f === CUT && (asUserHooks.has(i) || handoff.has(i)))) continue;
         if (/^nsExec::Exec `"\$(SYSDIR\\[\w.]+\.exe|CmdPath|PowerShellPath)"/.test(l)) continue;
-        if ((f === PAGES || f === CUT || f === TURN)
+        if ((f === PAGES || f === CUT)
           && /^nsExec::Exec(\s+\/TIMEOUT=\d+)? `"\$(SYSDIR\\[\w.]+\.exe|INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}|etiudaStage\\\$\{APP_EXECUTABLE_FILENAME\})"/.test(l)) continue;
         stray.push(f + ":" + i + " " + l.slice(0, 70));
       }
@@ -848,7 +847,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       const at = lines.findIndex(l => l.trim() === "!define MUI_FINISHPAGE_TEXT \"$etiudaFinishText\"");
       const guard = at > -1 ? lines.slice(0, at).reverse().find(x => /^\s*!(ifndef|ifdef|endif)\b/.test(x)) || "" : "";
       const init = code(macro(nsh, "customInit"));
-      const lang = macro(nsh, "TurnLang ID") || (/!macro TurnLang ID\r?\n([\s\S]*?)!macroend/.exec(nsh) || [])[1] || "";
+      const lang = macro(nsh, "etiudaLang ID") || (/!macro etiudaLang ID\r?\n([\s\S]*?)!macroend/.exec(nsh) || [])[1] || "";
       const langLines = lang.split(/\r?\n/);
       const defs = langLines.map((l, i) => ({ l: l.trim(), guarded: langLines.slice(0, i).reverse().find(x => /^\s*!(ifndef|endif)\b/.test(x)) }))
         .filter(x => new RegExp("^LangString " + name + " \\$\\{ID\\} \"[^\"]+\"(?: ; the copywriter's words)?$").test(x.l));
@@ -888,9 +887,6 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
         .filter(n => !new RegExp("!insertmacro " + n + "\\b").test(combined));
       return { nsh: macroLines(NSH, onlyVia), hooks: macroLines(HOOKS, onlyVia) };
     })();
-    /* The Finish page's Run step, the template's own line copied into customFinishPage: it opens the shortcut the installer wrote ($launchLink),
-       never a program by name, and 18b holds the copy equal to the template's. Only that line, exactly. */
-    const START_APP = '${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"';
     /* The hand-off's run (14a, handoffLines): $R0 is the UninstallString that account's HKCU holds, which the template writes as
        the uninstaller's full path in quotes, run as that account without administrator rights. Only that line, held as 14a holds it. */
     const handoffRuns = files => handoffLines(files[CUT] || "");
@@ -899,7 +895,6 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       for (const [f, text] of Object.entries(files)) String(text).split(/\r?\n/).forEach((raw, i) => {
         const l = raw.trim();
         if (!l || /^[#;]/.test(l) || /^!(define|macro)\b/.test(l) || !RUNS.test(l)) return;
-        if (f === PAGES && l === START_APP) return;
         const after = l.slice(l.search(RUNS)).replace(/^\S+\s*/, "").replace(/^\/TIMEOUT=\d+\s+/i, "").replace(/^\/OEM\s+/i, "");
         const cmd = after.replace(/^`/, "").replace(/`.*$/, "");
         const first = (/^("[^"]*"|'[^']*'|\S+)/.exec(cmd) || [""])[0];
@@ -933,8 +928,6 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       "14e control: a bare program after a pipe reads red");
     ok(unnamed(own(NSH.replace("!macro customInit\n", "!macro customInit\n  ExecWait '\"$TEMP\\x.exe\"'\n"), HOOKS)).length === 1,
       "14e control: a program in a folder its user can write, from Studio's own file, reads red");
-    ok(NSH.includes(START_APP) && unnamed(own(NSH.replace(START_APP, START_APP.replace('"$launchLink"', '"x.exe"')), HOOKS)).length === 1,
-      "14e control: the Run step's launch line given any other program reads red");
     ok(unnamed(own(NSH, HOOKS.replace("    ${AndIfNot} ${UAC_IsAdmin}\n      DeleteRegValue HKCU", "      DeleteRegValue HKCU"))).length === 1,
       "14e control: the hand-off's run of the program HKCU names, no longer held to an account without administrator rights, reads red");
 
@@ -1930,11 +1923,10 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     }
     return out;
   };
-  let TURN = "", ALLUSERS = "";
-  try { TURN = fs.readFileSync(path.join(ROOT, "packaging", "installer", "turning.nsh"), "utf8").replace(/\r\n/g, "\n"); } catch (e) { TURN = ""; }
+  let ALLUSERS = "";
   try { ALLUSERS = fs.readFileSync(path.join(ROOT, "packaging", "installer", "allusers-folder.nsh"), "utf8").replace(/\r\n/g, "\n"); } catch (e) { ALLUSERS = ""; }
   const pf = pluginAtFileLevel([["engine/pinned/.installer-hooks.nsh", HOOKS], ["packaging/installer-pages.nsh", PAGES],
-    ["packaging/installer/turning.nsh", TURN], ["packaging/installer/allusers-folder.nsh", ALLUSERS]]);
+    ["packaging/installer/allusers-folder.nsh", ALLUSERS]]);
   ok(pf.length === 0 && /!insertmacro etiudaDropOldFilesFunction/.test(macro(HOOKS, "customHeader")),
     "16u no plug-in command is compiled where the include is read, before electron-builder's !addplugindir (makensis 3.12"
     + " refuses every later one); etiudaDropOldFiles compiles from customHeader: " + JSON.stringify(pf));
@@ -1958,7 +1950,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
   } catch (e) { assisted = ""; }
   const modeOffered = c => !!c && !!c.nsis && c.nsis.oneClick === false && c.nsis.perMachine !== true
     && /!ifndef INSTALL_MODE_PER_ALL_USERS\r?\n\s*!insertmacro PAGE_INSTALL_MODE/.test(assisted);
-  const welcomes = nsh => (String(nsh).match(/^\s*LangString TurnWelcomeText \$\{ID\} "[^"\n]*"/gm) || []);
+  const welcomes = nsh => (String(nsh).match(/^\s*LangString etiudaWelcomeText \$\{ID\} "[^"\n]*"/gm) || []);
   const honest = (nsh, c) => {
     const w = welcomes(nsh);
     const pl = w.filter(l => /Dalej/.test(l)), en = w.filter(l => !/Dalej/.test(l));
@@ -1969,278 +1961,11 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
   ok(honest(NSH, cfg), "17a the welcome names both installs the next page offers, this account or everyone on this computer, and no"
     + " \"only\", in English and Polish: " + JSON.stringify({ modeOffered: modeOffered(cfg), welcomes: welcomes(NSH).map(l => l.slice(0, 170)) }));
   const ONE = "Setup installs it for this Windows account only, so no administrator rights are needed for the folder it suggests. ";
-  ok(!honest(NSH.replace(/(LangString TurnWelcomeText \$\{ID\} "Etiuda Studio is[^"\n]*?\$\\r\$\\n\$\\r\$\\n)[^"\n]*?(If Etiuda Studio is open)/, "$1" + ONE + "$2"), cfg),
+  ok(!honest(NSH.replace(/(LangString etiudaWelcomeText \$\{ID\} "Etiuda Studio is[^"\n]*?\$\\r\$\\n\$\\r\$\\n)[^"\n]*?(If Etiuda Studio is open)/, "$1" + ONE + "$2"), cfg),
     "17a control: the English sentence of 2026-11-10 put back reads red");
   ok(!!cfg && !honest(NSH, Object.assign({}, cfg, { nsis: Object.assign({}, cfg.nsis, { perMachine: true }) })),
     "17a control: with perMachine true there is no choice to name, and the leg reads red rather than pass on words alone");
 }
-
-/* ---- 18. no installer script on the window thread while a section runs --------------------------------------------
-   The turning sidebar and header run a timer (nsDialogs::CreateTimer, TurnTick) on the window thread, and NSIS runs the install and
-   uninstall sections on a second thread over the same stack and registers; with a long loop in the section the two collide (the desk's
-   Setup hung, Studio's re-entered the "already installed" box until it crashed). Held by reading, timing-free: in the installer and in
-   the uninstaller, every timer the script creates is killed by a callback that runs before the section starts (the Installing page's
-   PRE or SHOW, set by the defines left at the end of customPageAfterChangeDir for the installer or customUnWelcomePage for the
-   uninstaller, or the LEAVE of the last page those macros insert), nothing a section runs creates one, and the "already installed"
-   question is asked at most once per run (a variable of its own, not a register, tested at its first use and set before the MessageBox). Restarting on the Finish page (customFinishPage,
-   customUninstallPage) is read and reported. Comment lines are skipped; ${TURN_PFX} is read as "" and "un.", as TurnEmit inserts it. */
-function turnParse(src) {
-  const lines = String(src).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^[#;]/.test(l));
-  const macros = {}, funcs = {}, sections = [];
-  for (let i = 0; i < lines.length; i++) {
-    let m = /^!macro\s+(\S+)/.exec(lines[i]);
-    if (m) { const body = []; for (i++; i < lines.length && !/^!macroend\b/.test(lines[i]); i++) body.push(lines[i]); macros[m[1]] = body; }
-  }
-  const addFunc = (name, body) => {
-    const variants = /\$\{TURN_PFX\}/.test(name + body.join("\n")) ? ["", "un."] : [null];
-    for (const v of variants) {
-      const sub = (s) => (v === null ? s : s.replace(/\$\{TURN_PFX\}/g, v));
-      funcs[sub(name)] = body.map(sub);
-    }
-  };
-  for (let i = 0; i < lines.length; i++) {
-    let m = /^Function\s+(\S+)/.exec(lines[i]);
-    if (m) { const body = []; for (i++; i < lines.length && !/^FunctionEnd\b/.test(lines[i]); i++) body.push(lines[i]); addFunc(m[1], body); continue; }
-    m = /^Section\b/.exec(lines[i]);
-    if (m) { const body = []; for (i++; i < lines.length && !/^SectionEnd\b/.test(lines[i]); i++) body.push(lines[i]); sections.push(body); }
-  }
-  /* What a body reaches: its lines, the functions it calls and the macros it inserts, transitively. */
-  const reach = (body, seen) => {
-    const s = seen || new Set(), out = [];
-    for (const l of body) {
-      out.push(l);
-      const c = /^Call\s+(\S+)/.exec(l), mi = /^!insertmacro\s+(\S+)/.exec(l);
-      const key = c ? "f:" + c[1] : mi ? "m:" + mi[1] : "";
-      if (!key || s.has(key)) continue;
-      s.add(key);
-      const next = c ? funcs[c[1]] : macros[mi[1]];
-      if (next) out.push(...reach(next, s));
-    }
-    return out;
-  };
-  /* The pages a hook macro inserts, in order, each with its callbacks, and the defines left after the last one (they go to the next page). */
-  const pagesOf = (macro) => {
-    const pages = [];
-    let pend = {};
-    for (const l of macros[macro] || []) {
-      const d = /^!define\s+MUI_PAGE_CUSTOMFUNCTION_(PRE|SHOW|LEAVE)\s+(\S+)/.exec(l);
-      if (d) { pend[d[1].toLowerCase()] = d[2]; continue; }
-      if (/^!insertmacro\s+MUI_(UN)?PAGE_(?!INIT\b)\w+/.test(l)) { pages.push(pend); pend = {}; continue; }
-      const c = /^(?:Uninst)?Page\s+custom\s+(\S+)(?:\s+(\S+))?/.exec(l);
-      if (c) { pages.push({ pre: c[1], leave: c[2] }); pend = {}; }
-    }
-    return { pages, trailing: pend };
-  };
-  return { lines, macros, funcs, sections, reach, pagesOf };
-}
-function turnHazard(src) {
-  const { lines, macros, funcs, sections, reach, pagesOf } = turnParse(src);
-  const kills = (name) => !!funcs[name] && reach(funcs[name]).some((l) => /nsDialogs::KillTimer\b/.test(l));
-  const creates = (body) => reach(body).some((l) => /nsDialogs::CreateTimer\b|user32::SetTimer\b/i.test(l));
-  const killersBefore = (macro) => {
-    const p = pagesOf(macro), cands = [p.trailing.pre, p.trailing.show];
-    if (p.pages.length) cands.push(p.pages[p.pages.length - 1].leave);
-    return cands.filter(Boolean).filter(kills);
-  };
-  const finishRestarts = (macro, trailingToo) => {
-    const p = pagesOf(macro), cands = [];
-    for (const pg of p.pages) cands.push(pg.pre, pg.show);
-    if (trailingToo) cands.push(p.trailing.pre, p.trailing.show);
-    return cands.filter(Boolean).some((n) => funcs[n] && creates(funcs[n]));
-  };
-  const timer = lines.some((l) => /nsDialogs::CreateTimer\b|user32::SetTimer\b/i.test(l));
-  const r = { timer, installerKill: killersBefore("customPageAfterChangeDir"), uninstallerKill: killersBefore("customUnWelcomePage"),
-    sectionCreates: [], finishRestart: { installer: finishRestarts("customFinishPage", false), uninstaller: finishRestarts("customUninstallPage", true) },
-    guard: "n/a", faults: [] };
-  const sectionSide = sections.map((b, i) => ["Section#" + (i + 1), b])
-    .concat(Object.keys(macros).filter((n) => /^custom(Install|UnInstall|RemoveFiles|CheckAppRunning|UnInstallCheck\w*)$/.test(n)).map((n) => [n, macros[n]]));
-  for (const [n, b] of sectionSide) if (creates(b)) r.sectionCreates.push(n);
-  if (timer) {
-    if (!r.installerKill.length) r.faults.push("the installer's timer runs on into the Installing page: no callback before the section kills it");
-    if (!r.uninstallerKill.length) r.faults.push("the uninstaller's timer runs on into the Uninstalling page: no callback before the section kills it");
-  }
-  if (r.sectionCreates.length) r.faults.push("a section starts a timer: " + r.sectionCreates.join(", "));
-  const rec = funcs.RecogniseExistingInstallation;
-  if (rec) {
-    const box = rec.findIndex((l) => /^MessageBox\b/.test(l));
-    let guarded = false;
-    if (box > -1) for (let i = 0; i < box && !guarded; i++) {
-      const set = /^StrCpy\s+(\$\w+)\s+"?[^"\s]+"?\s*$/.exec(rec[i]);
-      if (!set) continue;
-      if (/^\$R?\d$/.test(set[1])) continue;
-      const v = set[1].replace(/\$/g, "\\$"), test = new RegExp("^(\\$\\{(If|IfNot|OrIf|AndIf)\\}\\s+" + v + "\\s|StrCmp\\s+" + v + "\\s)");
-      const first = rec.findIndex((l) => new RegExp(v + "(?!\\w)").test(l));
-      guarded = first > -1 && first < i && test.test(rec[first]);
-      if (guarded) r.guardVar = set[1];
-    }
-    r.guard = guarded ? "guarded" : "unguarded";
-    if (!guarded) r.faults.push("the \"already installed\" question is not guarded to once per run");
-  }
-  r.ok = !r.faults.length;
-  return r;
-}
-/* The script under test less one part of the mend, whatever its form: the defines and custom-page LEAVE that attach the kill in the hook
-   macro (installer: customPageAfterChangeDir; uninstaller: customUnWelcomePage), or every line of RecogniseExistingInstallation that names
-   the guard's variable. Read from what turnHazard found, so a mend in another form is stripped as surely as the synthetic one. */
-function turnStrip(src, part) {
-  const r = turnHazard(src);
-  const lines = String(src).split(/\r?\n/), out = [];
-  const macro = part === "installer" ? "customPageAfterChangeDir" : part === "uninstaller" ? "customUnWelcomePage" : "";
-  const names = part === "installer" ? r.installerKill : part === "uninstaller" ? r.uninstallerKill : [];
-  const v = part === "guard" ? r.guardVar : "";
-  let inMacro = false, inRec = false;
-  for (const raw of lines) {
-    const l = raw.trim();
-    if (/^!macro\s+/.test(l)) inMacro = macro && l.split(/\s+/)[1] === macro;
-    else if (/^!macroend\b/.test(l)) inMacro = false;
-    if (/^Function\s+RecogniseExistingInstallation\b/.test(l)) inRec = true;
-    else if (/^FunctionEnd\b/.test(l)) inRec = false;
-    if (inMacro) {
-      const d = /^!define\s+MUI_PAGE_CUSTOMFUNCTION_(PRE|SHOW|LEAVE)\s+(\S+)/.exec(l);
-      if (d && names.indexOf(d[2]) > -1) continue;
-      const c = /^((?:Uninst)?Page\s+custom\s+\S+)\s+(\S+)/.exec(l);
-      if (c && names.indexOf(c[2]) > -1) { out.push(c[1]); continue; }
-    }
-    if (inRec && v && raw.indexOf(v) > -1 && new RegExp(v.replace(/\$/g, "\\$") + "(?!\\w)").test(raw)) continue;
-    out.push(raw);
-  }
-  return out.join("\n");
-}
-/* A mended copy of a script, for the rows' controls: the timer killed on the Installing and Uninstalling pages and restarted on Finish,
-   and the question asked once. Written here, not taken from any mend. */
-function turnMended(src, drop) {
-  const d = drop || {};
-  let s = String(src);
-  const KILL = ["Function RnrStopTurn", "Push $0", "GetFunctionAddress $0 TurnTick", "nsDialogs::KillTimer $0", "Pop $0", "FunctionEnd",
-    "Function un.RnrStopTurn", "Push $0", "GetFunctionAddress $0 un.TurnTick", "nsDialogs::KillTimer $0", "Pop $0", "FunctionEnd",
-    "Function RnrRestartTurn", "StrCpy $TurnReady \"\"", "Call TurnPrepare", "FunctionEnd"];
-  s += "\n" + KILL.join("\n") + "\n";
-  if (!d.installer) s += "!macro customPageAfterChangeDir\n!define MUI_PAGE_CUSTOMFUNCTION_SHOW RnrStopTurn\n!macroend\n";
-  s += "!macro customFinishPage\n!define MUI_PAGE_CUSTOMFUNCTION_SHOW RnrRestartTurn\n!insertmacro MUI_PAGE_FINISH\n!macroend\n";
-  if (!d.uninstaller) s = s.replace(/(!macro customUnWelcomePage[\s\S]*?)(\n\s*!macroend)/, "$1\n!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.RnrStopTurn$2");
-  if (!d.guard) s = s.replace(/(\n\s*Function RecogniseExistingInstallation\s*\n)/, "$1${If} $RnrAsked == \"1\"\nReturn\n${EndIf}\nStrCpy $RnrAsked \"1\"\n");
-  if (d.sectionTimer) s += "!macro customInstall\nGetFunctionAddress $0 TurnTick\nnsDialogs::CreateTimer $0 33\n!macroend\n";
-  return s;
-}
-const T18_FILE = path.join(HERE, "..", "packaging", "installer-pages.nsh"), T18_NAME = "packaging/installer-pages.nsh";
-{
-  const T18 = fs.readFileSync(T18_FILE, "utf8");
-  const r = turnHazard(T18);
-  ok(r.ok, "18a " + T18_NAME + ": the turning timer is killed before the install and the uninstall sections start, no section starts one, and the"
-    + " \"already installed\" question is guarded to once per run: " + JSON.stringify({ timer: r.timer, installerKill: r.installerKill, uninstallerKill: r.uninstallerKill,
-      sectionCreates: r.sectionCreates, finishRestart: r.finishRestart, guard: r.guard, faults: r.faults }));
-  /* The controls start from the script under test where it is mended, or from a synthetic mend of it where it is not, and take each part
-     out of that script itself. */
-  const base = r.ok ? T18 : turnMended(T18), b = turnHazard(base);
-  ok(b.ok, "18a control: the base the controls cut from reads green (" + (r.ok ? "the script under test" : "a synthetic mend of it") + ")");
-  const cut = (part) => turnHazard(turnStrip(base, part));
-  ok(!cut("installer").ok && cut("installer").faults.length === 1, "18a control: the installer's kill taken out of it (" + b.installerKill.join(",") + "), red in that row alone");
-  ok(!cut("uninstaller").ok && cut("uninstaller").faults.length === 1, "18a control: the uninstaller's kill taken out of it (" + b.uninstallerKill.join(",") + "), red in that row alone");
-  ok(!cut("guard").ok && cut("guard").faults.length === 1, "18a control: the once-per-run guard taken out of it (" + (b.guardVar || "-") + "), red in that row alone");
-  ok(!turnHazard(base + "\n!macro customInstall\nGetFunctionAddress $0 TurnTick\nnsDialogs::CreateTimer $0 33\n!macroend\n").ok, "18a control: a timer started from customInstall reads red");
-}
-
-/* ---- 18b. no turning tick once the pages are left ------------------------------------------------------------------
-   A tick re-enters the script from whatever pumps messages: an Exec, nsExec, ExecShell, a MessageBox, a plug-in that waits. Held by
-   reading, timing-free: on every way out of the installer's and the uninstaller's pages, the timer is killed, unconditionally, before
-   the first such call. Finish: the page's LEAVE, which MUI's finish page runs before its Run step (MUI_FUNCTION_FINISHPAGE in
-   Finish.nsh), so one kill serves Finish with Run ticked and without; the installer's page is the template's own otherwise, line for
-   line. Cancel: MUI_CUSTOMFUNCTION_ABORT and _UNABORT, which MUI's .onUserAbort calls last, after any abort warning box, so no such box
-   may be defined. The close-ask is asked inside the sections only (the templates are read for it), where 18a's kill already holds.
-   Each kill carries a plant, and lifting one reddens its own row alone. */
-const PUMP_LINE = (l) => /^(Exec|ExecWait|ExecShell|ExecShellWait|MessageBox)\b/.test(l) || /`MessageBox\b/.test(l) || /\$\{StdUtils\./.test(l)
-  || /^!insertmacro\s+UAC_/.test(l) || (/\b\w+::\w+/.test(l) && !/^\S*\b(System::\w+|nsDialogs::(KillTimer|CreateTimer))\b/.test(l.replace(/^\$\{\w+\}\s*/, "")));
-const BRANCH_LINE = (l) => /^\$\{(If|IfNot|Unless|Select|Switch|Do|DoWhile|DoUntil|While|For|ForEach)\}/.test(l) || /^(StrCmp|StrCmpS|IntCmp|IntCmpU|Goto|Return|Abort|IfErrors|IfFileExists)\b/.test(l);
-function turnExits(src, tpl) {
-  const P = turnParse(src), t = tpl || {};
-  const killsFirst = (name) => {
-    if (!name || !P.funcs[name]) return { ok: false, fn: name || "-", why: "no such function" };
-    const r = P.reach(P.funcs[name]);
-    const k = r.findIndex((l) => /nsDialogs::KillTimer\b/.test(l)), p = r.findIndex(PUMP_LINE), b = r.findIndex(BRANCH_LINE);
-    const ok = k > -1 && (p < 0 || k < p) && (b < 0 || k < b);
-    return { ok, fn: name, why: ok ? "" : k < 0 ? "no KillTimer" : p > -1 && p < k ? "pumps first: " + r[p] : "branches first: " + r[b] };
-  };
-  const defined = (name) => { for (const l of P.lines) { const m = new RegExp("^!define\\s+" + name + "\\s+(\\S+)").exec(l); if (m) return m[1]; } return ""; };
-  const fin = P.pagesOf("customFinishPage"), finPage = fin.pages[fin.pages.length - 1] || {};
-  const rows = {
-    finish: killsFirst(P.macros.customFinishPage ? finPage.leave : ""),
-    unfinish: killsFirst(P.pagesOf("customUninstallPage").trailing.leave),
-    abort: killsFirst(defined("MUI_CUSTOMFUNCTION_ABORT")),
-    unabort: killsFirst(defined("MUI_CUSTOMFUNCTION_UNABORT")),
-  };
-  /* The installer's Finish page as the template draws it when no customFinishPage is defined, against ours less its callback defines. */
-  const norm = (text) => String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^[#;]/.test(l));
-  const theirs = (/!ifmacrodef customFinishPage\s*\n\s*!insertmacro customFinishPage\s*\n\s*!else\s*\n([\s\S]*?\n\s*!insertmacro MUI_PAGE_FINISH)\b/.exec(String(t.assisted || "")) || [])[1];
-  const ours = (P.macros.customFinishPage || []).filter((l) => !/^!define\s+MUI_PAGE_CUSTOMFUNCTION_/.test(l));
-  rows.same = { ok: !!theirs && ours.length > 0 && JSON.stringify(norm(theirs)) === JSON.stringify(ours), why: theirs ? "" : "the template's finish page not found" };
-  /* A box MUI would show before the abort kill, defined here or in the templates. */
-  const boxDefs = [[T18_NAME, src]].concat(Object.entries(t.files || {})).filter(([, x]) => /^\s*!define\s+MUI_(UN)?(ABORTWARNING|FINISHPAGE_CANCEL_ENABLED)\b/m.test(String(x))).map(([n]) => n);
-  rows.nobox = { ok: boxDefs.length === 0 && !!t.files && Object.keys(t.files).length > 0, why: boxDefs.length ? "defined in " + boxDefs.join(", ") : t.files ? "" : "no templates read" };
-  /* The close-ask, CHECK_APP_RUNNING, inserted only by installSection.nsh, which installer.nsi includes inside its install Section, and
-     by un.checkAppRunning, called from the uninstall Section or, outside it, only under ${Silent} or ONE_CLICK (no pages, no timer). */
-  const f = t.files || {}, inserts = [], unCalls = [];
-  for (const [name, text] of Object.entries(f)) {
-    const ls = String(text).split(/\r?\n/).map((l) => l.trim());
-    let fn = "", sec = false, oneClick = 0, prev = "";
-    ls.forEach((l) => {
-      if (/^Function\s+(\S+)/.test(l)) fn = /^Function\s+(\S+)/.exec(l)[1]; else if (/^FunctionEnd\b/.test(l)) fn = "";
-      if (/^Section\b/.test(l)) sec = true; else if (/^SectionEnd\b/.test(l)) sec = false;
-      if (/^!ifdef\s+ONE_CLICK\b/.test(l)) oneClick++; else if (oneClick && /^!endif\b/.test(l)) oneClick--;
-      if (/^!insertmacro\s+CHECK_APP_RUNNING\b/.test(l)) inserts.push(name + (fn ? ":" + fn : ""));
-      if (/^call\s+un\.checkAppRunning\b/i.test(l)) unCalls.push({ name, ok: sec || oneClick > 0 || /^\$\{If\}\s+\$\{Silent\}$/.test(prev) });
-      if (l && !/^[#;]/.test(l)) prev = l;
-    });
-  }
-  const nsi = String(f["installer.nsi"] || ""), sAt = nsi.search(/^\s*Section\s+"install"/m), incAt = nsi.search(/^\s*!include\s+"installSection\.nsh"/m);
-  const sEnd = sAt > -1 ? nsi.indexOf("SectionEnd", sAt) : -1;
-  const h = turnHazard(src);
-  const askOk = inserts.length > 0 && inserts.every((n) => n === "installSection.nsh" || n === "uninstaller.nsh:un.checkAppRunning")
-    && sAt > -1 && incAt > sAt && incAt < sEnd && unCalls.length > 0 && unCalls.every((c) => c.ok) && h.installerKill.length > 0 && h.uninstallerKill.length > 0
-    && !/!insertmacro\s+customCheckAppRunning\b/.test(src);
-  rows.closeask = { ok: askOk, why: askOk ? "" : JSON.stringify({ inserts, unCalls, inSection: incAt > sAt && incAt < sEnd, installerKill: h.installerKill, uninstallerKill: h.uninstallerKill }) };
-  const red = Object.keys(rows).filter((k) => !rows[k].ok);
-  return { rows, red, ok: red.length === 0 };
-}
-function turnTemplates() {
-  const out = { assisted: "", files: {} };
-  try {
-    const dir = path.join(path.dirname(require.resolve("app-builder-lib/package.json", { paths: [ROOT] })), "templates", "nsis");
-    const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(nsh|nsi)$/i.test(e.name)) out.files[e.name] = fs.readFileSync(p, "utf8"); } };
-    walk(dir);
-    out.assisted = out.files["assistedInstaller.nsh"] || "";
-  } catch (e) { out.files = {}; }
-  return out;
-}
-{
-  /* Cancel's function is the pin's, in the macro its customHeader compiles into this installer: read beside Studio's own file. */
-  const CATCH_ALL = (/^!macro etiudaCatchAllFunctions[^\n]*\n[\s\S]*?\n!macroend/m.exec(fs.readFileSync(path.join(ROOT, "engine", "pinned", ".installer-hooks.nsh"), "utf8")) || [""])[0];
-  const T = fs.readFileSync(T18_FILE, "utf8") + "\n" + CATCH_ALL + "\n", TPL = turnTemplates();
-  const r = turnExits(T, TPL);
-  const say = (k) => r.rows[k].ok ? "ok" : (r.rows[k].fn ? r.rows[k].fn + ": " : "") + r.rows[k].why;
-  ok(r.rows.finish.ok, "18b Finish, Run ticked or not: the page's LEAVE kills the timer before anything that pumps (" + say("finish") + ")");
-  ok(r.rows.same.ok, "18b the installer's Finish page is the template's own, StartApp and the Run box line for line, with only that LEAVE added (" + say("same") + ")");
-  ok(r.rows.abort.ok, "18b Cancel in the installer: MUI_CUSTOMFUNCTION_ABORT kills the timer before anything that pumps (" + say("abort") + ")");
-  ok(r.rows.unabort.ok, "18b Cancel in the uninstaller: MUI_CUSTOMFUNCTION_UNABORT kills the timer before anything that pumps (" + say("unabort") + ")");
-  ok(r.rows.unfinish.ok, "18b the uninstaller's Finish page: its LEAVE kills the timer, which its SHOW restarted (" + say("unfinish") + ")");
-  ok(r.rows.nobox.ok, "18b no abort warning box is defined, which MUI would show before the Cancel kill (" + say("nobox") + ")");
-  ok(r.rows.closeask.ok, "18b the close-ask runs inside the install and uninstall sections only, after 18a's kill (" + say("closeask") + ")");
-  /* Each kill lifted from the script under test, by its plant mark: that row alone reads red. */
-  const lift = (mark) => { const ls = T.split("\n"), i = ls.findIndex((l) => l.indexOf("plant:" + mark) > -1); return i < 0 || ls.filter((l) => l.indexOf("plant:" + mark) > -1).length !== 1 ? null : ls.filter((_, j) => j !== i).join("\n"); };
-  for (const [mark, row] of [["turn-finish-still", "finish"], ["turn-abort-still", "abort"], ["turn-unabort-still", "unabort"], ["turn-unfinish-still", "unfinish"]]) {
-    const cut = lift(mark), c = cut === null ? null : turnExits(cut, TPL);
-    ok(!!c && c.red.join() === row, "18b control: plant:" + mark + " lifted reads red in the " + row + " row alone: " + (c ? JSON.stringify(c.red) : "mark not found once"));
-  }
-  const boxed = T.replace('StrCpy $TurnReady "0"', 'MessageBox MB_OK "x"');
-  ok(boxed !== T && turnExits(boxed, TPL).red.join() === "finish,unfinish,abort,unabort", "18b control: a MessageBox before TurnStill's kill reads red in every row that kill serves: "
-    + JSON.stringify(turnExits(boxed, TPL).red));
-  ok(turnExits(T + "\n!define MUI_ABORTWARNING\n", TPL).red.join() === "nobox", "18b control: MUI_ABORTWARNING defined reads red in the box row alone");
-  const drift = Object.assign({}, TPL, { assisted: TPL.assisted.replace('StrCpy $1 "--updated"', 'StrCpy $1 "--updated --x"') });
-  ok(drift.assisted !== TPL.assisted && turnExits(T, drift).red.join() === "same", "18b control: the template's StartApp changed reads red in the copy row alone");
-  const unSilent = String(TPL.files["uninstaller.nsh"] || "").replace(/\$\{If\} \$\{Silent\}(\r?\n\s*call un\.checkAppRunning)/, "${If} 1 = 1$1");
-  const loose = Object.assign({}, TPL, { files: Object.assign({}, TPL.files, { "uninstaller.nsh": unSilent }) });
-  ok(unSilent !== String(TPL.files["uninstaller.nsh"] || "") && turnExits(T, loose).red.join() === "closeask", "18b control: un.checkAppRunning called outside the section without ${Silent} reads red in the close-ask row alone");
-}
-
 
 console.log("\n#counts checks=" + checks + " failures=" + fails + " notRun=" + notRun.length);
 console.log("install-plan-selftest " + (fails ? "FAILED " + fails + " of " : "passed ") + checks + " check(s)");

@@ -80,8 +80,6 @@ const DAY = 24 * 3600000;
 /* How long a later payment of a subscription not known here is retried, from the provider's own event time: long enough for its first
    payment to land out of order, a Stripe binding's lag and an outage of ours; after it, held and listed (payment, review 47's finding 11). */
 const UNKNOWN_RETRY_MS = DAY;
-/* One seat, the desk and Studio in one package, at one price: every price a provider's map names buys seats. */
-const PAY_KINDS = Object.freeze(["seat"]);
 /* A new licence's name where the order page sent no organisation: the copywriter's word, both languages, is owed. */
 const ORG_DEFAULT = "Etiuda";
 const ORG_MAX = 200;
@@ -826,5 +824,5 @@ async function buyerFacts(db, person, now, portals) {
   return Object.assign(Object.keys(pays).length ? { pays } : {}, held.length ? { held: held.slice(0, BUYER_HELD_MAX) } : {});
 }
 
-export { makePayRoute, inForceCol, inForceOf, providersOn, hmacHolds, joined, SIGNATURE_WINDOW_S, PAY_BODY_MAX, GRACE_DAYS, paidDayOf, PAY_TIMEOUT_MS, PAY_KINDS, ORG_DEFAULT,
+export { makePayRoute, inForceCol, inForceOf, providersOn, hmacHolds, joined, SIGNATURE_WINDOW_S, PAY_BODY_MAX, GRACE_DAYS, paidDayOf, PAY_TIMEOUT_MS, ORG_DEFAULT,
   PAY_LISTED, buyerFacts, payingWhere, HELD_SHOWN_DAYS, PENDING_MS };

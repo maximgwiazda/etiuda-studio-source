@@ -41,6 +41,7 @@ import os from "node:os";
 import module, { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -324,7 +325,7 @@ async function computerA(world, svc, lab) {
   const dir = made && made.dir ? made.dir : made;
   const shelf = (await Studio.addTag(dir, "shelf", { en: "Openers" })).tag.id;
   await Studio.addCard(dir, shelf, "Warm opening", "Good morning, and welcome to Quillmoor.");
-  Studio.setPublishFolder(dir, mirror);
+  setFolder(dir, mirror);
   await relayTeamAt(dir, { key: keyAt, passphrase: pass, teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
   /* The catalog names its relay team, as one started on the relay does, so each computer it travels to publishes into its own mirror
      (src/team-store.mjs folderHere) whatever folder the shared project.json last recorded. */

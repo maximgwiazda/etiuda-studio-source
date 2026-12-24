@@ -7,16 +7,19 @@
  * quoted, and importing that file returns the text that was exported. The cover's first cell
  * is that same text.
  *
- * A value whose own first character is the apostrophe and whose second is a lead comes back
- * without the apostrophe: the marker and that text are the same bytes. The plant lifts the
+ * A value that begins with apostrophes and then a lead takes one more, so it comes back as it
+ * was. A table Studio did not write keeps every apostrophe its cells show. The plant lifts the
  * prefix. ETIUDA_PLANTS=off skips that proof and prints NOT RUN.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportCsv } from "../src/export-csv.mjs";
+import { sheetXml, zip } from "../tools/fixtures/workbook.mjs";
+import { readImport } from "../src/reading.mjs";
 import { importCsv } from "../src/import.mjs";
 import { pasteCsv } from "../src/paste.mjs";
+import { rows } from "../src/csv.mjs";
 import { importPlan } from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
@@ -137,8 +140,8 @@ async function main() {
       "iu3 the intent clause comes back as " + JSON.stringify(request && request.clause.en));
     check(plain && plain.note.en === CR,
       "iu3 a CR lead comes back as the CR: " + JSON.stringify(plain && plain.note.en));
-    check(apos && apos.title.en === "=literal" && apos.body.en === COMMA,
-      "iu3 a text that is an apostrophe and then a lead comes back without the apostrophe, and a"
+    check(apos && apos.title.en === LITERAL && apos.body.en === COMMA,
+      "iu3 a text that is an apostrophe and then a lead comes back with its apostrophe, and a"
       + " lead with a comma comes back whole: "
       + JSON.stringify(apos && { title: apos.title.en, body: apos.body.en }));
 
@@ -150,13 +153,49 @@ async function main() {
       + (plan.refusal ? " refusal " + plan.refusal : ""));
   }
 
+  if (want("iu4")) {
+    const cells = [["Title", "Text"], ["Marked", "'=text"], ["Phone", "'+48 600"]];
+    const csv = path.join(SCRATCH, "theirs.csv");
+    fs.writeFileSync(csv, cells.map((r) => r.join(",")).join("\r\n") + "\r\n");
+    const xlsx = path.join(SCRATCH, "theirs.xlsx");
+    const rows = cells.map((r, i) => ({ r: i + 1, cells: r.map((v, j) => ({ ref: "AB"[j] + (i + 1), inline: v })) }));
+    fs.writeFileSync(xlsx, zip([
+      { name: "[Content_Types].xml", data: '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>' },
+      { name: "xl/workbook.xml", data: '<?xml version="1.0"?><workbook xmlns:r="r"><sheets><sheet name="One" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: "xl/_rels/workbook.xml.rels", data: '<?xml version="1.0"?><Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+      { name: "xl/worksheets/sheet1.xml", data: sheetXml(rows) },
+    ]));
+    for (const at of [csv, xlsx]) {
+      const read = await readImport({ file: at, choices: {}, catalog: {}, id: "theirs" });
+      const got = read.replies.map((r) => Object.values(r.body)[0]);
+      check(JSON.stringify(got) === JSON.stringify(["'=text", "'+48 600"]),
+        "iu4 a cell of a table Studio did not write keeps the apostrophe it shows, " + path.extname(at) + ": " + JSON.stringify(got));
+    }
+  }
+
+  if (want("iu5")) {
+    const out = path.join(SCRATCH, "trimmed");
+    await exportCsv({ catalog: catalog(), out });
+    const table = rows(fs.readFileSync(path.join(out, "macros.csv"), "utf8"), ",");
+    const got = [];
+    for (const gone of ["keywords", "intents", "role"]) {
+      const at = table[0].indexOf(gone), file = path.join(out, "without-" + gone + ".csv");
+      /* The cells as the file holds them, their markers with them: csvOf would add a second. */
+      fs.writeFileSync(file, table.map((r) => r.filter((_v, i) => i !== at).map((v) => '"' + v.replace(/"/g, '""') + '"').join(",")).join("\r\n") + "\r\n");
+      const lamp = card(await importCsv({ file, id: "formula-desk" }), "c-lamp");
+      got.push([gone, lamp.title.en, lamp.body.en]);
+    }
+    check(got.every((g) => g[1] === TITLE && g[2] === BODY),
+      "iu5 Studio's export with a marker column deleted is still known, and its markers come off: " + JSON.stringify(got));
+  }
+
   if (!ONLY) {
     copyPlants({
       root: ROOT, self: SELF, label: "import-formula", onlyVar: "IMPORT_FORMULA_ONLY",
       check, skip, timeout: 180000,
       plants: [
         { mark: "csv-formula", leg: "iu3", rel: "src/csv.mjs",
-          line: "  if (FORMULA_LEAD.test(s)) return s;" },
+          line: "  if (GUARDED.test(s)) return s;" },
       ],
     });
   }

@@ -52,7 +52,7 @@ import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants, markHolder, pageLine } from "./plant-copy.mjs";
 import { seatEnv, keyByShell } from "./seated.mjs";
-import { publishAt, onTeamRecord } from "./plain-publish.mjs";
+import { publishAt, onTeamRecord, setFolder } from "./plain-publish.mjs";
 import { uiSources } from "./ui-code.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
@@ -382,7 +382,7 @@ async function leg962s5c() {
   const Tmod = await import("../src/team.mjs");
   const dir5 = (await Smod.newProject(projects5, "Plain two", [{ code: "en", name: "English" }])).dir;
   const draft5 = JSON.parse(fs.readFileSync(path.join(dir5, "draft.json"), "utf8"));
-  Smod.setPublishFolder(dir5, share5);
+  setFolder(dir5, share5);
   const teamId5 = "t-" + crypto.randomBytes(8).toString("hex");
   const teamDoc5 = Tmod.withChannel(Tmod.newTeam({
     id: teamId5,
@@ -814,7 +814,7 @@ async function worldNoKey(name) {
   fs.mkdirSync(ud, { recursive: true });
   fs.mkdirSync(share, { recursive: true });
   const dir = (await Studio.newProject(path.join(work, "projects"), "Held", [{ code: "en", name: "English" }])).dir;
-  await Studio.setPublishFolder(dir, share);
+  await setFolder(dir, share);
   return { ud, dir, share };
 }
 function makeNewer(ud, which) {
@@ -1027,7 +1027,7 @@ async function main(argv) {
   const dir = (await S.newProject(projects, "Team desks", [{ code: "en", name: "English" }])).dir;
   const shelf = ((await S.addTag(dir, "shelf", { en: "General" })).tag).id;
   const card = (await S.addCard(dir, shelf, "Card a", "The a answer, in full.")).card.id;
-  S.setPublishFolder(dir, SHARE);
+  setFolder(dir, SHARE);
   await publishAt(S, dir, SHARE, { now: "2026-10-01T09:00:00.000Z" });
   const catId = readJson(path.join(dir, "draft.json")).id;
   const keyAt = path.join(SCRATCH, "lead-key.json"), otherAt = path.join(SCRATCH, "other-key.json");
@@ -1165,7 +1165,7 @@ async function main(argv) {
     const tag = ((await S.addTag(d, "shelf", { en: "General" })).tag).id;
     await S.addCard(d, tag, "Card b", "The b answer, in full.");
     fs.mkdirSync(share, { recursive: true });
-    S.setPublishFolder(d, share);
+    setFolder(d, share);
     await relayTeamAt(d, { key: keyAt, passphrase: PASS, teamId: tid });
     const mark = teamOf(readJson(path.join(d, "project.json")));
     if (drop) fs.rmSync(path.join(share, "etiuda-team.json"));
@@ -2051,7 +2051,7 @@ async function main(argv) {
   const p5 = fresh("p5"), p5share = path.join(p5, "share");
   fs.mkdirSync(p5share, { recursive: true });
   const p5dir = (await S.newProject(path.join(p5, "projects"), "Versions", [{ code: "en", name: "English" }])).dir;
-  await S.setPublishFolder(p5dir, p5share);
+  await setFolder(p5dir, p5share);
   const p5key = path.join(p5, "lead-key.json");
   fs.writeFileSync(p5key, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
   const p5lead = readJson(p5key);

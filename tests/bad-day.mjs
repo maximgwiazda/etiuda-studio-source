@@ -16,7 +16,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio, runStudio } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
-import { listProjects, newProject, addTag, addCard, openProject, saveCard, rootFor, publishProject, setPublishFolder } from "../src/studio.mjs";
+import { listProjects, newProject, addTag, addCard, openProject, saveCard, rootFor, publishProject } from "../src/studio.mjs";
+import { setFolder } from "./plain-publish.mjs";
 import { diskRefusal } from "../src/refusal.mjs";
 import { editionsIn, publishFull, ARCHIVE, NOTES_IN_ARCHIVE, PROJECT_FILE, CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
@@ -175,7 +176,7 @@ async function nodeHalf() {
   const share = path.join(root9, "share");
   /* No caller names the folder a publish writes to: the project's record does (src/studio.mjs publishProject). */
   fs.mkdirSync(share, { recursive: true });
-  setPublishFolder(nine, share);
+  setFolder(nine, share);
   const edit = async (text) => {
     const o = await openProject(nine);
     await saveCard(nine, o.draft.cards[0].id, { body: { en: text } });

@@ -39,6 +39,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import OffWindows from "./off-windows.cjs";
 import { uiCode } from "./ui-code.mjs";
 import { relayTeamAt } from "./relay-team.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -102,7 +103,7 @@ async function main(argv) {
   const SHARE = path.join(SCRATCH, "R&D's share"), HOME = path.join(SCRATCH, "projects");
   fs.mkdirSync(SHARE, { recursive: true });
   const proj = (await S.newProject(HOME, "Policy gate", ["en"])).dir;
-  S.setPublishFolder(proj, SHARE);
+  setFolder(proj, SHARE);
   const open = JSON.parse(JSON.stringify(await S.openProject(proj)));
   const made = () => ({ file: "C:\\ud\\signing-key.json", name: "signing-key.json", keyId: "studio-9a3a782d7f8ff25b",
     public: "", print: "9a3a782d7f8ff25b", kept: "os", backup: null, admitted: 0, problem: null });
@@ -252,7 +253,7 @@ async function main(argv) {
     async () => {
     const lone = (await S.newProject(HOME, "Policy gate two", ["en"])).dir, empty = path.join(SCRATCH, "empty share");
     fs.mkdirSync(empty, { recursive: true });
-    S.setPublishFolder(lone, empty);
+    setFolder(lone, empty);
     const out = path.join(SCRATCH, "not for IT");
     const saved = await throwsOn(() => S.savePolicy(lone, out, keyAt)), copied = await throwsOn(() => S.policyValues(lone, keyAt));
     return !!saved && saved.said && saved.said.frame === NO_TEAM && !!copied && copied.said && copied.said.frame === NO_TEAM
@@ -322,7 +323,7 @@ async function main(argv) {
     const policy = sets.filter((s) => s && path.resolve(ROOT, String(s.from || "")) === PIN);
     const files = cfg.files || [];
     return policy.length === 1 && policy[0].to === "policy" && policy[0].filter === undefined
-      && files.indexOf("engine/pinned/**") >= 0 && !files.some((f) => /^!.*policy/.test(String(f)))
+      && files.indexOf("engine/pinned/**") >= 0 && !files.some((f) => /^!.*shell\/policy(?:\/|\*|$)/.test(String(f)))
       && fs.existsSync(path.join(PIN, "etiuda.admx"));
   });
   const rTID = "t-" + crypto.randomBytes(8).toString("hex"), rRT = crypto.randomBytes(16).toString("hex");

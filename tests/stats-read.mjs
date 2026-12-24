@@ -31,6 +31,7 @@ import { emitter, answerFrom } from "./desk-emitter.mjs";
 import { RULED, readStats, rowOf, rowFor, HEAD, viewsOf, viewBlocks, teamOf, writeSpan } from "../src/stats.mjs";
 import { asSent } from "./stats-answer.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { setFolder } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -65,7 +66,7 @@ async function led(name, desks, o) {
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(share, { recursive: true });
   const made = await Studio.newProject(root, "Lantern stall", [{ code: "en", name: "English" }]);
-  await Studio.setPublishFolder(made.dir, share);
+  await setFolder(made.dir, share);
   /* The answers below name this catalog, so the project carries the id they name. */
   for (const file of ["project.json", "draft.json"]) {
     const at = path.join(made.dir, file);

@@ -57,7 +57,7 @@ export async function packagedVendorKey(licenceModule) {
   try {
     const mod = await import(pathToFileURL(licenceModule).href);
     if (typeof mod.contextFor !== "function") return { error: licenceModule + " exports no contextFor" };
-    return { key: mod.contextFor({}, {}, true, null).trustedKey };
+    return { key: mod.contextFor({}, {}, true).trustedKey };
   } catch (e) {
     return { error: licenceModule + " could not be loaded: " + String(e && e.message || e).split("\n")[0] };
   }

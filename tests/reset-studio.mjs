@@ -9,7 +9,7 @@
  *        (key and documents stay), the no-Undo line, typed word "RESET" required
  *   rs3  press is disabled until "RESET" is typed (case-insensitive), enabled once typed
  *   rs4  confirming calls API.resetStudio, cover shows restart lede
- *   rs5  shell reset keeps licence files, signing key with backups, teams.json, team-revs.json,
+ *   rs5  shell reset keeps the sign-in's records, signing key with backups, teams.json, team-revs.json,
  *        Local State and relay/, removes caches and any folder it does not know,
  *        never touches sibling project folder
  *   rs6  shell reset refuses if path falls outside userData, changing nothing
@@ -402,7 +402,6 @@ async function main() {
       fs.mkdirSync(siblingProjects, { recursive: true });
 
       const keptFiles = {
-        "etiuda-studio-license.js": "/* licence bytes */ module.exports = { status: 'active' };",
         "licence-service.json": JSON.stringify({ lastCheck: 1000, key: "purchase-key-abc" }),
         "etiuda-studio-revoked.json": JSON.stringify({ serial: 1, revoked: [] }),
         "relay-grant.json": JSON.stringify({ grant: "test-grant", until: "2027-01-01" }),
@@ -496,7 +495,7 @@ async function main() {
           }
         }
         check(allKeptIdentical,
-          "rs5b each licence file, the signing key with its backups, the teams with their keys, revision floors, Local State, relay/ and a move's kept catalog with its book are byte-identical");
+          "rs5b the sign-in's records, the signing key with its backups, the teams with their keys, revision floors, Local State, relay/ and a move's kept catalog with its book are byte-identical");
 
         let allDeletedGone = true;
         for (const rel of Object.keys(deletedFiles)) {
