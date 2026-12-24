@@ -180,9 +180,10 @@ async function seeFlying(page, box, s, known) {
   const inner = px.filter((p, i) => on[i] && p[0] > bx0 && p[0] < bx1 - 1 && on[i - 1] && on[i + 1] && on[i - W] && on[i + W]);
   const whole = meanLab(inner.map((p) => p[2]));
   let n = 0, sx = 0, sy = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1;
-  /* As far out as the ring, or a mark that jumped would be cut at the box and read as having gone half as far, until it stands
-     wholly over the band: from there a press or the arrival can bring the name in beside it. */
-  const far = s.cy + s.size / 2 > box.band ? r1 : 0;
+  /* As far out as the ring, or a mark that jumped would be cut at the box and read as having gone half as far, and no further: the band
+     in a row past the ring would be weighed as the mark. Until it stands wholly over the band: from there a press or the arrival can
+     bring the name in beside it. */
+  const far = s.cy + s.size / 2 > box.band ? r1 - 3 : 0;
   for (let y = Math.max(0, by0 - far); y < Math.min(img.h, by1 + far); y++) for (let x = Math.max(0, bx0 - far); x < Math.min(img.w, bx1 + far); x++) {
     const g = y < foot ? above : below, w = Math.min(1, dE(L(x, y), g) / Math.max(1e-6, dE(near, g)));
     if (w < 0.05) continue;
@@ -261,8 +262,13 @@ function clockInit(freezeAt) {
   };
 }
 
+let planted = null;   // a plant's own logo.js, answered in place of the tree's
 async function scenario(browser, name, theme, cut, hold, size) {
   const page = await browser.newPage();
+  if (planted) {
+    await page.setRequestInterception(true);
+    page.on("request", (q) => (/\/logo\.js$/.test(q.url()) ? q.respond({ contentType: "text/javascript", body: planted }) : q.continue()));
+  }
   /* The scale is the browser's own (launch()), never an emulated one: 0 overrides nothing. Under a Size the window's
      measures divide evenly, and the Size is one whose band and mark stay on whole pixels, as an emulated scale paints them. */
   const [w, h] = size ? [1200, 750] : [1280, 800];
@@ -359,9 +365,10 @@ function judge(id, run, from, label) {
 /* THE MARK BECOMES THE CORNER'S BY DEGREES (the owner's word: the transition needs to be smooth like butter). STEP_DE: no 16 ms
    frame moves a colour by more than this (CIE76). 2.3 is about the least difference a person sees side by side; a frame under
    twice that is a fade, and the landing that read as a snap moved 9 to 14 a frame. The screen's 8-bit colour moves a measured
-   step by up to about one either way from frame to frame, so the opening is paced near 3.5 and the line drawn at 5. FLOOR:
+   step by up to about one either way from frame to frame, so the opening is paced near 3.5 and the line drawn at 5; the whole
+   mark at 6 (WHOLE_DE), since which pixels count as its lines moves that reading too. FLOOR:
    the weakest the mark may stand against what lies under it in the light theme, where its ink crosses to white on the band. */
-const STEP_DE = 5, FLOOR = 18, FAINT = 24, PLACE_INKING = 1.5, INKING_MS = LAND_MS + 60, ARRIVE_MS = 3250;
+const STEP_DE = 5, WHOLE_DE = 6, FLOOR = 18, FAINT = 24, PLACE_INKING = 1.5, INKING_MS = LAND_MS + 60, ARRIVE_MS = 3250;
 /* How far a frame may take the mark off the figure's path, in CSS px, wherever it is: the reading wanders by up to 0.65 as it turns solid. */
 const PATH_PX = 1;
 /** From the first stepped frame to the end: while it moves, the mark's own colour (near) and the whole mark (depth and all);
@@ -369,7 +376,7 @@ const PATH_PX = 1;
     figure's own path with no step (each frame's move within PATH_PX and 6 per cent of the figure's); its turn keeps its
     pace (a frame's turn within 0.0015 rad of the last, about twice the whole turn of a frame, so only a stop or a start
     passes). Returns the weakest strength seen. */
-function smooth(id, run, label) {
+function smooth(id, run, label, plant) {
   const got = run.frames, bad = [];
   let worst = { near: 0, whole: 0, ground: 0, pixel: 0 }, weakest = Infinity;
   for (let i = 0; i < got.length; i++) {
@@ -384,7 +391,7 @@ function smooth(id, run, label) {
     const faint = Math.min(u.strength, v.strength) < FAINT;
     const steps = { near: still || astride || faint ? 0 : dE(u.near, v.near), whole: still ? 0 : dE(u.whole, v.whole),
       ground: dE(labOf(...p.mark.ground), labOf(...f.mark.ground)), pixel: still ? cornerStep(p, f, run.box) : 0 };
-    for (const k of Object.keys(steps)) { worst[k] = Math.max(worst[k], steps[k]); if (steps[k] > STEP_DE) why.push(k + " " + steps[k].toFixed(1)); }
+    for (const k of Object.keys(steps)) { worst[k] = Math.max(worst[k], steps[k]); if (steps[k] > (k === "whole" ? WHOLE_DE : STEP_DE)) why.push(k + " " + steps[k].toFixed(1)); }
     const mv = Math.hypot((v.cx - u.cx) - (f.cx - p.cx), (v.cy - u.cy) - (f.cy - p.cy));
     if (mv > PATH_PX) why.push("moved " + mv.toFixed(2) + " px off the figure's path");
     const sz = Math.abs(Math.log(v.ext / u.ext) - Math.log(f.size / p.size));
@@ -395,7 +402,8 @@ function smooth(id, run, label) {
     }
     if (why.length) bad.push({ ms: f.clock, why: why.join(", ") });
   }
-  check(!bad.length, id + " " + label + " (" + got.length + " frames from " + Math.round(got[0].clock) + " ms; worst step near "
+  const paled = plant && bad.some((b) => b.ms < LAND_MS && /near/.test(b.why));
+  check(plant ? paled : !bad.length, id + " " + label + " (" + got.length + " frames from " + Math.round(got[0].clock) + " ms; worst step near "
     + worst.near.toFixed(1) + ", whole " + worst.whole.toFixed(1) + ", band " + worst.ground.toFixed(1) + ", pixels " + worst.pixel.toFixed(1)
     + "; weakest " + weakest.toFixed(1) + ")", { bad: bad.slice(0, 12), count: bad.length });
   return weakest;
@@ -441,8 +449,8 @@ function keep(run) {
 
 /** A browser on a display of this scale. Under an emulated scale Chromium snaps its painting to CSS pixels and not to the
     device's, so a length rounded the wrong way shows nothing there and steps on a real display. */
-const launch = (scale) => puppeteer.launch({ executablePath, headless: true,
-  args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files", "--force-color-profile=srgb", "--force-device-scale-factor=" + scale] });
+const launch = (scale, ...more) => puppeteer.launch({ executablePath, headless: true,
+  args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files", "--force-color-profile=srgb", "--force-device-scale-factor=" + scale, ...more] });
 
 /** The band and the mark in device pixels, from the landing on, against the last frame. The band is one column left of the mark. */
 const HOLD_PX = 0.3, HOLD_LEVELS = 6;
@@ -546,6 +554,18 @@ async function main() {
         + " ms): the corner's mark, once at strength, keeps it in place");
     for (const [i, scale] of [1, 1.25, 1.5, 1.1, 1.375].entries()) await holds("ls" + (24 + i), scale);
     await holds("ls29", 1, 1.25);
+    /* The flight's lines drawn under a pixel wide, on a browser without a graphics side: all pale in one frame. */
+    if (process.env.ETIUDA_PLANTS !== "off") {
+      const soft = await launch(DPR, "--disable-gpu", "--disable-accelerated-2d-canvas"), whole = fs.readFileSync(path.join(ROOT, "ui", "logo.js"), "utf8");
+      planted = whole.replace("LINES_LEAST = 220", "LINES_LEAST = 20");
+      try {
+        if (planted === whole) check(false, "ls7 plant: the drawing's least size is not where the plant looks for it");
+        else smooth("ls7", await scenario(soft, "plant-thin-lines", "light", null, false), "plant: lines let under a pixel wide pale in one frame, and it is caught", true);
+      } finally {
+        planted = null;
+        await Promise.race([soft.close(), new Promise((r) => setTimeout(r, 10000))]);
+      }
+    }
   } finally {
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
   }
