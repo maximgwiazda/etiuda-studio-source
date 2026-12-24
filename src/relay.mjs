@@ -33,6 +33,7 @@ import { writeWhole, refusedRead, readOwn, readSound } from "./whole-write.cjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { readJson } from "./plain-json.mjs";
 import { relayKnown } from "./relay-known.mjs";
+import { catalogFiles } from "./kept-apart.mjs";
 import * as Authored from "./authored.mjs";
 import * as Answers from "./authored-answers.mjs";
 import { carriedOn } from "./authored-carried.mjs";
@@ -378,6 +379,12 @@ function mirrorLead(folder) {
   return /^[0-9a-f]{64}$/.test(pub) ? pub : "";
 }
 
+/** How often the team file in the mirror was handed on, 0 where there is none that reads. */
+function mirrorSteps(folder) {
+  const t = teamInMirror(folder);
+  return t && Array.isArray(t.handover) ? t.handover.length : 0;
+}
+
 /** The grant `o.grant` posted to the team's grant route: `o` {url, rt, request, grant}. {ok: true, lapse} with the answer's lapse (null
  *  where it held none), or the relay's refusal. The body is the grant alone, which names the lead and nothing else. */
 async function renewGrant(o) {
@@ -597,7 +604,7 @@ function editionsLed(folder, team, keys, o) {
   const rt = team && team.channel ? String(team.channel.rt || "") : "", authors = Engine.relayRules().blob.authorsOf(team, rt);
   const authored = (doc) => authors.some((a) => a.catalog === doc.id && holds(doc, a.public)); /* plant:au-head */
   let names = [];
-  try { names = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { names = []; }
+  try { names = catalogFiles(folder); } catch { names = []; } /* plant:ka-head */
   const best = new Map(), doubt = new Set();
   let blind = false;
   const unread = (name) => { if (Array.isArray(opts.unread)) opts.unread.push(name); };
@@ -2210,7 +2217,7 @@ function relayHolds(folder, team, keys) {
   return { catalogs: Array.from(new Set(ids)).sort(), head: took(HEAD_NAME) };
 }
 
-/* The channel's record set to read the list from its start. The two keys' counters go too, or a file missed the first time would count as a replay beside the
+/* The channel's record set to read the list from its start. The keys' counters go too, or a file missed the first time would count as a replay beside the
    later ones already taken; the head's time and the team file's own floor stay, so an older one of either is still refused. */
 function listAgain(file, writers) {
   const st = JSON.parse(fs.readFileSync(file, "utf8")), c = st.counters || {};
@@ -2218,30 +2225,31 @@ function listAgain(file, writers) {
   writeWhole(file, JSON.stringify(Object.assign(st, { seq: 0, counters })));
 }
 
-/** THE MIRROR OF A TEAM THE RELAY ALREADY GIVES THE NEW KEY, fetched before that key signs anything more of it. The former key's files are read as its own
- *  Studio would read them, under its pin and record, and any the new key sent after them as that key's own, so each is known as sent and is
- *  replaced later, never sent beside the old one. The session is the new key's throughout, since the relay lists nothing to the former one, and nothing
- *  is sent. `o` {row, the team's row; former and here, the two keys as leadOpened opens them; seat(); keys, the team's keys by number; request; say}. "whole"
+/** THE MIRROR OF A TEAM THE RELAY ALREADY GIVES THE NEW KEY, fetched before that key signs anything more of it. The oldest key's files are read as its own
+ *  Studio would read them, under its pin and record, and any a later key sent after them as that key's own, so each is known as sent and is
+ *  replaced later, never sent beside the old one. The session is the new key's throughout, since the relay lists nothing to a former one, and nothing
+ *  is sent. `o` {row, the team's row; leads, the keys it was handed on through, oldest first and the new one last, as leadOpened opens them; here, that
+ *  last one; seat(); keys, the team's keys by number; request; say}. "whole"
  *  where everything the relay lists is here, each catalog the head names, and what the team's row says the relay had taken (`onRelay`, relayHolds); "file" where
  *  one of these is missing, and the list is then read from its start the next time, since the channel never asks again for a file it passed over; "later" for
  *  anything else. */
 async function handedMirror(o) {
-  const t = o.row, was = o.former.open, next = o.here.open, none = (status) => ({ status, header: () => null, bytes: Buffer.alloc(0) });
+  const t = o.row, was = o.leads[0].open, ids = o.leads.map((l) => l.open.keyId), none = (status) => ({ status, header: () => null, bytes: Buffer.alloc(0) });
   let more = false, ch = null, lacks = false;
-  const read = async (as, cut) => {
+  const read = async (as, later) => {
     const request = async (method, url, headers, body) => {
       if (method !== "GET" && !/\/(hello|session)$/.test(url)) return none(503);
       if (method === "GET" || /\/hello$/.test(url)) {
         const r = await o.request(method, url, headers, body);
-        if (!cut || r.status !== 200 || !/\/since\/\d+$/.test(url)) return r;
-        /* The former key could write nothing once the relay had the new one, so its files end where the new key's begin. */
-        const list = JSON.parse(Buffer.from(r.bytes).toString("utf8")), at = list.findIndex((e) => e && e.meta && e.meta.writer === next.keyId);
+        if (!later.length || r.status !== 200 || !/\/since\/\d+$/.test(url)) return r;
+        /* A key could write nothing once the relay had the next one, so its files end where a later key's begin. */
+        const list = JSON.parse(Buffer.from(r.bytes).toString("utf8")), at = list.findIndex((e) => e && e.meta && later.indexOf(e.meta.writer) >= 0);
         if (at < 0) return r;
         more = true;
         return { status: 200, header: (n) => r.header(n), bytes: Buffer.from(JSON.stringify(list.slice(0, at)), "utf8") };
       }
       const challenge = JSON.parse(Buffer.from(body).toString("utf8")).challenge;
-      return o.request(method, url, headers, Buffer.from(JSON.stringify(sessionBody({ rt: t.rt, open: next, seat: o.seat }, challenge)), "utf8"));
+      return o.request(method, url, headers, Buffer.from(JSON.stringify(sessionBody({ rt: t.rt, open: o.here.open, seat: o.seat }, challenge)), "utf8"));
     };
     ch = leadChannel({ rt: t.rt, url: t.url, mirror: t.folder, team: t.team, lead: { keyId: was.keyId, public: was.public }, open: () => as.open,
       agree: (peer) => (as.box ? agreeFrom(as.box)(peer) : null), box: () => (as.box ? as.box.public : ""), keyFor: (e) => o.keys[e] || null,
@@ -2249,14 +2257,14 @@ async function handedMirror(o) {
     ch.start();
     const up = await catchUpBeforeMove({ channel: () => ch }, t.team);
     await ch.stop();
-    /* A file of either key sealed under a team key not held here waits for it. */
-    return up.ok === true && !ch.program.pending().some((p) => [was.keyId, next.keyId].indexOf(p.writer) >= 0 && !o.keys[p.epoch]);
+    /* A file of any of the keys sealed under a team key not held here waits for it. */
+    return up.ok === true && !ch.program.pending().some((p) => ids.indexOf(p.writer) >= 0 && !o.keys[p.epoch]);
   };
   try {
-    if (!(await read(o.former, true)) || (more && !(await read(o.here, false)))) return "later";
-    const team = teamInMirror(t.folder), leads = [was.public, next.public], late = ch.program.state().heldHead;
+    for (let i = 0; i === 0 || (more && i < ids.length); i++) { more = false; if (!(await read(o.leads[i], ids.slice(i + 1)))) return "later"; }
+    const team = teamInMirror(t.folder), leads = o.leads.map((l) => l.open.public), late = ch.program.state().heldHead;
     if (!team) { lacks = true; return "file"; }
-    const here = fs.readdirSync(t.folder).filter((n) => /\.ec$/i.test(n)).map((n) => catalogIn(t.folder, n, o.keys)).filter(Boolean);
+    const here = catalogFiles(t.folder).map((n) => catalogIn(t.folder, n, o.keys)).filter(Boolean); /* plant:ka-arrived */
     const named = headNamed(t.folder, team, leads).concat(late ? headNamed(t.folder, team, leads, late.body) : []);
     const known = t.onRelay || { catalogs: [], head: false }, sure = known.catalogs.filter((id) => (team.catalogs || []).indexOf(id) >= 0);
     lacks = !named.every((e) => (team.catalogs || []).indexOf(e.catalog) < 0 || here.some((c) => c.id === e.catalog && c.rev >= e.rev));
@@ -2267,7 +2275,7 @@ async function handedMirror(o) {
     return "later";
   } finally {
     if (ch) await ch.stop();
-    if (lacks) listAgain(t.folder + ".json", [was.keyId, next.keyId]); /* plant:rk-list-again */
+    if (lacks) listAgain(t.folder + ".json", ids); /* plant:rk-list-again */
   }
 }
 
@@ -2286,7 +2294,7 @@ async function answerDoors(runner, o) {
 }
 
 export { postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
-  grantRefusal, devicesOf, enrol, headOf, headGone, headNamed, leadChannel, listedMetas, ringIn, editionsLed,
+  grantRefusal, devicesOf, enrol, headOf, headGone, headNamed, mirrorLead, mirrorSteps, leadChannel, listedMetas, ringIn, editionsLed,
   relayRunner, runnersJoined, catchUpBeforeMove, handedMirror, relayHolds, invites as leadInvites, invitesSignedBytes,
   lapseRead, lapseOfHeader, owesGrant, renewGrant, handoverLead, leadSession, isDefiniteRefusal,
   LEAD_SEAT_SAID, LEAD_ROLE_SAID, seatAskedAgain, keepDoor, sayRefusal, HANDOVER_GONE_SAID, HANDOVER_NOGRANT_SAID, HANDOVER_COUNT_SAID, HANDOVER_CATCHALL_SAID, HANDOVER_OLD_KEY_SAID, handoverNeedsOldKey, lapseStep, goneFromRelay, OTHER_LEAD_SAID, TAKEN_SAID, TAKEN_SAID_FIRST, TAKEN_REASONS, REVOKED_SAID, REVOKED_NONE, FIRST_UNREAD_SAID, TEAM_COUNT_SAID,

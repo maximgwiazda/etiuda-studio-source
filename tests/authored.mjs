@@ -25,6 +25,7 @@
  *       back by the other one, held back while its Undo stands, naming no desk and no change, and gone with the catalog and with the leader
  * au15  what goes to the author is written from a list: the change and the note, never whose they were or how many asked; sealed for that author,
  *       that permission and that item, it opens for no other, and what is not such an item is not read
+ * au20  a copy of the catalog the channel keeps apart on this computer is never the revision that stands, so a stop signs over the team's file alone
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -556,6 +557,17 @@ const same16 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   Passed.heard(both, goes.map(rowOf), O, Date.now());
   check(same16(half, [true, false, true]) && Passed.sentAll(both, pair.map((x) => x.id)) && !Passed.unheardAny(both, pair.map((x) => x.id)), "au19 what goes in two calls has all gone once the server lists both", [half, Passed.sentAll(both, pair.map((x) => x.id))]);
 
+  fs.rmSync(lab, { recursive: true, force: true });
+}
+
+{
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-authored-apart-")), at = path.join(lab, "team"), copy = "Harbour (conflicted copy 2026-12-01).ec", put = (n, rev) => { const text = JSON.stringify({ id: CAT, rev }); fs.writeFileSync(path.join(at, n), text); return text; };
+  fs.mkdirSync(at);
+  put("Harbour.ec", 2);
+  const text = put(copy, 3), stop = { sha: crypto.createHash("sha256").update(text).digest("hex"), why: "kept-apart" };
+  fs.writeFileSync(at + ".json", JSON.stringify({ kind: "etiuda-relay-channel", v: 1, refused: { [Engine.relayRules().channel.pathKey(copy)]: stop } }));
+  const found = A.standing(at, CAT, {}, true), alone = (fs.renameSync(path.join(at, "Harbour.ec"), path.join(lab, "aside")), A.standing(at, CAT, {}, true));
+  check(!!found && found.name === "Harbour.ec" && alone === null, "au20 a copy the channel keeps apart is never the catalog that stands, so a stop writes over the team's own file", [found && found.name, alone && alone.name]);
   fs.rmSync(lab, { recursive: true, force: true });
 }
 

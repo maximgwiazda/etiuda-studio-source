@@ -4,8 +4,8 @@
  *
  * Each leg is a failure the splitter would have if it cut on every line, searched ahead for
  * a later heading, read a heading out of a script or a comment, decoded an entity twice, or
- * wrote a CSV a semicolon could re-separate. The command line and writePaste are held to the
- * same bytes importCsv writes from those pieces. No window: tests/paste-screen.mjs is that leg.
+ * wrote a CSV a semicolon could re-separate. The command line is held to the same bytes importCsv
+ * writes from those pieces, and the Import page's own paste (writeCut, importSend) to its rules. No window: tests/paste-screen.mjs is that leg.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -17,7 +17,8 @@ import { delimiterOf, table } from "../src/csv.mjs";
 import { importCsv, writeImport } from "../src/import.mjs";
 import { PASTE_NAME, pasteCsv, splitPaste } from "../src/paste.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
-import { writePaste, importLand, openProposal } from "../src/studio.mjs";
+import * as Studio from "../src/studio.mjs";
+import { pasteAs } from "./paste-road.mjs";
 import { parse } from "../tools/import.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
@@ -257,35 +258,21 @@ async function main() {
     && pasted.id === "abc" && pasted._.length === 0 && pasted.override.Notes === null,
     "16 --paste takes the out folder, and --drop still reaches the importer");
 
-  /* 17. writePaste writes that CSV and nothing else, and refuses an empty paste without replacing it. */
-  const wrote = writePaste(plain16, html16);
-  const wroteAt = wrote && wrote.file;
-  check(wroteAt && wroteAt !== PASTE_FILE && wrote.replies === 2 && wrote.oneBlock === false
-    && fs.readFileSync(wroteAt, "utf8") === pasteCsv(pieces16),
-    "17 writePaste's file is pasteCsv of the same pieces, its own file, and not the one-block notice");
-  check(!fs.existsSync(path.join(path.dirname(wroteAt), "categories.csv")),
-    "17 and it writes no categories.csv beside it");
-  const fromVerb = await importCsv({ file: wroteAt, id: "paste-fixed" });
-  const verbDir = path.join(SCRATCH, "verb");
-  writeImport(verbDir, fromVerb.catalog, fromVerb.report);
-  check(sha(path.join(verbDir, "paste-fixed.draft.json")) === sha(draftWant),
-    "17 importCsv of the file writePaste wrote matches the command line's draft");
+  /* 17. A paste is its own file, an empty one is refused without replacing it, and a second is a second file. */
+  const wrote = pasteAs(Studio, plain16);
+  const wroteAt = wrote.file;
   const before = fs.readFileSync(wroteAt, "utf8");
   let refusal = null;
-  try { writePaste(" \n\u00a0\n", "<h1>Nope</h1>"); }
+  try { Studio.writeCut(" \n\u00a0\n", {}, "", "", wroteAt); }
   catch (e) { refusal = e; }
   check(!!refusal && refusal.said && refusal.said.frame === "the paste has no reply in it"
     && fs.readFileSync(wroteAt, "utf8") === before,
     "17 an empty paste is refused and the file already there is left as it was");
-  const secondFile = writePaste(plain16 + "\n\nOther title\nOther body\n", "");
-  check(secondFile && secondFile.file !== wroteAt && fs.readFileSync(wroteAt, "utf8") === before,
-    "17 a second paste is a second file, and the first file's bytes are still there");
 
   /* 18 to 22. The copywriter's conditions that are code (board 956, round 2). A missing
      export or a sentence not yet in the table fails here, before the change that lands it. */
   const pasteApi = await import("../src/paste.mjs");
   const pasteHasReply = pasteApi.pasteHasReply;
-  const pasteAccount = pasteApi.pasteAccount;
   const pasteOverride = pasteApi.pasteOverride;
   const langJs = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const appJs = uiCode(ROOT, { except: [UI_TABLE] });
@@ -298,27 +285,6 @@ async function main() {
     && pasteHasReply("") === false && pasteHasReply(" \n\u00a0\n\t") === false
     && pasteHasReply("A title") === true,
     "18 pasteHasReply is false for empty and whitespace, and true for a line");
-  /* 19. One block with nothing to split on is one card, and the notice says so. A heading
-     that is only the first line's title is not that case: the notice would be false. */
-  const onePlain = "Only title\nstill the body";
-  const accounted = typeof pasteAccount === "function" ? pasteAccount(onePlain, "") : null;
-  check(!!accounted && accounted.replies === 1 && accounted.oneBlock === true
-    && splitPaste(onePlain, "").length === 1,
-    "19 one block with nothing to split on is one card, and the notice applies");
-  const titled = typeof pasteAccount === "function"
-    ? pasteAccount("Alpha\nunder alpha", "<h1>Alpha</h1>") : null;
-  check(!!titled && titled.replies === 1 && titled.oneBlock === false,
-    "19 a heading used only as the first line's title does not take the notice");
-  const splitOn = typeof pasteAccount === "function" ? pasteAccount("A title\n\nB title", "") : null;
-  check(!!splitOn && splitOn.replies === 2 && splitOn.oneBlock === false,
-    "19 a blank line between two replies is not the one-block notice");
-  const missed = typeof pasteAccount === "function"
-    ? pasteAccount(onePlain, "<h1>Nowhere</h1>") : null;
-  check(!!missed && missed.replies === 1 && missed.oneBlock === true,
-    "19 a heading that matches no line is not a split, so the notice applies");
-  const oneWrote = writePaste(onePlain, "");
-  check(oneWrote && oneWrote.file && oneWrote.file !== wroteAt && oneWrote.replies === 1 && oneWrote.oneBlock === true,
-    "19 writePaste of that block returns one card and the notice, in its own file");
   /* 20. The language the person names is where the cards land. The importer already takes an
      override; this leg holds the paste's own map to that, and the question to her sentence. */
   const mapped = typeof pasteOverride === "function" ? pasteOverride("pl") : null;
@@ -357,14 +323,14 @@ async function main() {
   fs.writeFileSync(path.join(homeAt, DRAFT_FILE), json(seed.catalog), "utf8");
   fs.writeFileSync(path.join(homeAt, PROJECT_FILE), json({ id: "home-catalog", rev: 0,
     edition: "", draft: DRAFT_FILE, folder: null }), "utf8");
-  const landedPaste = writePaste(plain16, html16);
-  const landed = await importLand(SCRATCH, landedPaste.file, {}, homeAt);
-  const opened = await openProposal(homeAt, landed.file);
+  const landedPaste = pasteAs(Studio, plain16);
+  const landed = await Studio.importSend(SCRATCH, landedPaste.file, {}, homeAt);
+  const opened = await Studio.openProposal(homeAt, landed.file);
   check(opened.ok && opened.importedFrom === path.basename(landedPaste.file) && opened.paste === true,
     "21 openProposal of a paste names that paste's file and says it was pasted text: "
     + JSON.stringify({ ok: opened.ok, from: opened.importedFrom, paste: opened.paste }));
-  const landedFile = await importLand(SCRATCH, otherAt, {}, homeAt);
-  const openedFile = await openProposal(homeAt, landedFile.file);
+  const landedFile = await Studio.importSend(SCRATCH, otherAt, {}, homeAt);
+  const openedFile = await Studio.openProposal(homeAt, landedFile.file);
   check(openedFile.ok && openedFile.importedFrom === "not-a-paste.csv" && openedFile.paste !== true,
     "21 a file import is still named by its file, and is not a paste");
 
@@ -498,27 +464,27 @@ async function main() {
       const title = doc.cards[0].title;
       return title.en || title[Object.keys(title)[0]];
     };
-    const w1 = writePaste("First paste card\nFirst body text\n");
+    const w1 = pasteAs(Studio, "First paste card\nFirst body text\n");
     const bytes1 = fs.readFileSync(w1.file, "utf8");
-    const w2 = writePaste("Second paste card\nSecond body text\n");
+    const w2 = pasteAs(Studio, "Second paste card\nSecond body text\n");
     check(w1.file !== w2.file && fs.readFileSync(w1.file, "utf8") === bytes1,
       "28 a second paste is a second file, and the first file's bytes survive it");
-    const p1 = await importLand(lab28, w1.file, {}, null);
-    const p2 = await importLand(lab28, w2.file, {}, null);
+    const p1 = await Studio.importSend(lab28, w1.file, {}, "");
+    const p2 = await Studio.importSend(lab28, w2.file, {}, "");
     check(p1 && p2 && p1.dir !== p2.dir && p1.name !== p2.name
           && titleOf(p1.dir) === "First paste card" && titleOf(p2.dir) === "Second paste card",
       "28 two pastes land as two projects, each with its own text: "
       + (p1 && p1.name) + " / " + (p2 && p2.name));
 
-    const in1w = writePaste("Inbox paste one\nInbox body one\n");
-    const in2w = writePaste("Inbox paste two\nInbox body two\n");
-    const in1 = await importLand(lab28, in1w.file, {}, p1.dir);
-    const in2 = await importLand(lab28, in2w.file, {}, p1.dir);
+    const in1w = pasteAs(Studio, "Inbox paste one\nInbox body one\n");
+    const in2w = pasteAs(Studio, "Inbox paste two\nInbox body two\n");
+    const in1 = await Studio.importSend(lab28, in1w.file, {}, p1.dir);
+    const in2 = await Studio.importSend(lab28, in2w.file, {}, p1.dir);
     check(in1 && in2 && in1.proposal !== in2.proposal
           && propTitle(in1.file) === "Inbox paste one" && propTitle(in2.file) === "Inbox paste two",
       "28 two pastes into one project are two proposals, each with its own text: "
       + (in1 && in1.proposal) + " / " + (in2 && in2.proposal));
-    const op2 = await openProposal(p1.dir, in2.file);
+    const op2 = await Studio.openProposal(p1.dir, in2.file);
     check(op2.ok && op2.paste === true, "28 second paste proposal is recognised as pasted text");
   }
 

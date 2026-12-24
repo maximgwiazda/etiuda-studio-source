@@ -6666,6 +6666,8 @@ await leg("si137", async () => {
     return {
       noneToAdmit: !!m && Array.isArray(m.people) && m.people.length === 0 && Array.isArray(m.invites) && !m.reason,
       elsewhereAsBefore: !!o && Array.isArray(o.people) && o.people.length === 2,
+      /* The copy of an invitation the Team screen offers reads as the email does, which differs on such a licence. */
+      saidToThePage: !!m && m.managed === true && !!o && o.managed === undefined,
     };
   };
   const real = await run(undefined);
@@ -8330,6 +8332,7 @@ await leg("si170", async () => {
     missed = await row("en", { missed: true, kept }), missedPl = await row("pl", { missed: true }), missedGoing = await row("en", { state: "running", missed: true }),
     one = await row("en", { done: true, copies: ["own"] }), two = await row("en", { copies: ["own", "company"] }), org = await row("en", { done: true, copies: ["company"] }), onePl = await row("pl", { done: true, copies: ["own"] }), orgPl = await row("pl", { done: true, copies: ["company"] }), twoPl = await row("pl", { copies: ["own", "company"] }),
     copiesKept = await row("en", { copies: ["own"], kept });
+  const most = { team: "z1w2e3", name: "Lantern", why: "full" }, full = await row("en", { done: true, kept: [most] }), fullBoth = await row("en", { done: true, kept: kept.concat(most) }), fullPl = await row("pl", { kept: [most] });
   const waits = (...why) => why.map((w) => ({ team: "t-" + "3".repeat(16), name: "Lantern", why: w })), late = await row("en", { state: "running", waits: waits("file", "licence") }), latePl = await row("pl", { state: "running", waits: waits("file") }),
     unsent = await row("en", { done: true, waits: waits("refused") }), unsentPl = await row("pl", { waits: waits("licence") });
   const OWN = "The teams have new keys, but your own synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on, or delete the synced copy in Etiuda Desk on such a computer.",
@@ -8363,6 +8366,8 @@ await leg("si170", async () => {
       && latePl.t.replace(/\u00a0/g, " ").indexOf("Zespoły, które jeszcze czekają: Lantern. Jeden z plików nie dotarł jeszcze z serwerów Etiudy.") >= 0 && !/Teams still waiting/.test(run.t),
     unsent: /data-keys-done/.test(unsent.h) && /ac-warn" data-keys-unsent/.test(unsent.h) && unsent.t.indexOf("but these teams' files have not all been sent: Lantern. Etiuda's servers did not accept some of them.") >= 0
       && unsentPl.t.indexOf("nie wszystkie pliki tych zespołów zostały wysłane: Lantern. Serwery Etiudy nie przyjmują plików, ponieważ licencja wygasła.") >= 0 && ASK.test(unsentPl.h) && !/data-keys-unsent/.test(done.h),
+    full: [full, fullBoth].every((x) => /ac-warn" data-keys-full/.test(x.h) && x.t.indexOf("Lantern: This team has been handed to a new key 8 times, the most a team can be.") >= 0) && !/data-keys-kept/.test(full.h + fullPl.h)
+      && fullBoth.t.indexOf("were being moved: Harbour. Until that changes") >= 0 && fullPl.t.indexOf("Lantern: ") >= 0 && !/This team has been/.test(fullPl.t),
     plain: ASK.test(plain.h) && !/ac-warn|data-keys-done/.test(plain.h) && plain.t.indexOf("Replace the keys…") >= 0,
     teamPage: /data-lead-keys="apart"/.test(apartPage) && ASK.test(apartPage) && !!calm && !ASK.test(calm),
   };

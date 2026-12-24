@@ -318,7 +318,9 @@ let doorButtonsWere = false;
         : '<div class="sx-line alert">' + esc(T("No model is named for the AI service, so nothing was sent. The organisation's IT department can name one.")) + "</div>"),
       m.key ? sxRow("ai-key", "key", T("Key"), T("Set by the organisation in Group Policy, where every user of this computer can read it."), "")
         : sxRow("ai-key", "key", T("Key"), (a.hasKey ? "" : T("Enter the key you were given for this service.") + " ")
-          + T("Stored on this computer, encrypted for this Windows account, and never logged."), aiKeyField(a, m)),
+          + T("Stored on this computer, encrypted for this Windows account, and never logged."), aiKeyField(a, m),
+          /* The key is kept beside Studio's settings, not with an account's work: whoever signs in under this Windows account uses it. */
+          sharedOn() ? '<div class="sx-line" data-ai-shared>' + esc(T("A key entered here serves everyone who uses Studio on this computer under this Windows account.")) + "</div>" : ""),
       sxAiTestRow(a, aiWhere(aiHost(a.address)) + aiSaidLines(a)),
     ];
   }
@@ -1495,7 +1497,7 @@ let doorButtonsWere = false;
     if (r.state === "running") return [row(" data-keys-running", [T("Replacing the keys… Teams and this computer go on working meanwhile."),
       waits("file") ? T("Teams still waiting: {NAMES}. A file has not arrived from Etiuda's servers yet.", { NAMES: waits("file") }) : "",
       waits("licence") ? T("Teams still waiting: {NAMES}. Etiuda's servers accept no files, because the licence has ended.", { NAMES: waits("licence") }) : ""].filter(Boolean).join(" "), "")];
-    const named = names(kept);
+    const named = names(kept.filter((k) => k.why !== "full"));
     const missed = r.missed === true, copies = Array.isArray(r.copies) ? r.copies.length : 0;
     const out = missed ? [row(" data-keys-missed", T("The keys were not replaced, because the licence service did not answer in time. The old keys still work, also on a lost computer, so the replacement has to be started again."), ask, true)]
       : copies ? [row(" data-keys-copies", copies > 1
@@ -1506,7 +1508,10 @@ let doorButtonsWere = false;
       : r.done === true ? [row(" data-keys-done", T("The keys were replaced. Sign in again in Studio on your other computers, and in Etiuda Desk on every computer when it asks, which can take up to a day."), "")] : [];
     if (waits("refused")) out.push(row(" data-keys-unsent", T("The new keys are in place, but these teams' files have not all been sent: {NAMES}. Etiuda's servers did not accept some of them.", { NAMES: waits("refused") }), "", true));
     if (waits("licence")) out.push(row(" data-keys-unsent", T("The new keys are in place, but these teams' files have not all been sent: {NAMES}. Etiuda's servers accept no files, because the licence has ended.", { NAMES: waits("licence") }), "", true));
-    if (kept.length) return out.concat(row(" data-keys-kept", T("These teams keep their old key, because they are on another licence or were being moved: {NAMES}. Until that changes, a computer that held the old key may still open these teams and act as their leader. Replace the keys again once it has changed.", { NAMES: named }), missed ? "" : ask, true));
+    const full = kept.filter((k) => k.why === "full"), other = kept.filter((k) => k.why !== "full");
+    /* Nothing the person changes lets such a team take another key, so the row offers no press. */
+    if (full.length) out.push(row(" data-keys-full", names(full) + ": " + T("This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team page, Start a new team here. Nothing was changed."), "", true));
+    if (other.length) return out.concat(row(" data-keys-kept", T("These teams keep their old key, because they are on another licence or were being moved: {NAMES}. Until that changes, a computer that held the old key may still open these teams and act as their leader. Replace the keys again once it has changed.", { NAMES: named }), missed ? "" : ask, true));
     return (missed || copies || r.done === true) && !(copies && !missed && r.done !== true) ? out : out.concat(row(" data-keys-ask", "", ask));
   }
   /* The question, in a window. The teams another computer's key leads come back without their catalogs, so they are named before the press,

@@ -108,6 +108,15 @@
  *        language in its own field
  *   es61 a catalog removed takes its closed editors' typing off the disk once the removal is final, not while it can be undone;
  *        typing of a catalog listed nowhere is offered when that catalog is opened, and nothing drops it for its age
+ *   es62 the typing kept is sealed: the file holds none of the typed words
+ *   es63 a sealed record comes back at the next start
+ *   es64 where the system offers no encryption the record is plain and comes back; a sealed one met then is left as it is
+ *   es65 a sealed record that will not open is put by unchanged, and what is typed after it is kept sealed
+ *   es66 a plain record is read, and the next write seals it
+ *   es67 each record put by has a name of its own and is dated as it is put by, so the next start keeps it
+ *   es68 what was offered while the record could not be read is written by the quit once it can be
+ *   es69 an account switch passes over a sealed record that cannot be opened: what was typed since is kept beside it, both come back
+ *   es70 after a sealed read, encryption gone: nothing plain goes into the record, and a quit keeps what was typed since beside it
  *   esE  no page error
  *   es0  every leg ran
  *
@@ -399,6 +408,110 @@ const errs = [];
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-first-run", "--no-default-browser-check", "--disable-gpu"] });
 try {
   const HOME = BOOT;
+  /* ---- es62 to es66: the record sealed, on the module alone ------------------------------------------------------------------------ */
+  if (reach("es62", "es63", "es64", "es65", "es66", "es67", "es68", "es69", "es70")) {
+    const lib = (await import("../src/typing-kept.cjs")).default, at = path.join(SCRATCH, "sealed-kept");
+    const file = path.join(at, "editors-typing.json"), aside = path.join(at, "editors-typing.unread.json");
+    /* the system's encryption stood in: a reversible seal that is no spelling of the words, opened only by the account that made it */
+    const vaultOf = (account, on) => ({ available: () => on.on,
+      seal: (t) => Buffer.from(account + ":" + Buffer.from(String(t), "utf8").reverse().toString("hex")),
+      open: (b) => { const t = b.toString("utf8"); if (!t.startsWith(account + ":")) throw new Error("not this account's");
+        return Buffer.from(t.slice(account.length + 1), "hex").reverse().toString("utf8"); } });
+    const on = { on: true };
+    const start = (account) => { const k = lib.typingKept({ dir: () => at, write: (f, x) => fs.writeFileSync(f, x), vault: vaultOf(account || "own", on) }); k.pageStarts(); return k; };
+    const anew = () => { fs.rmSync(at, { recursive: true, force: true }); fs.mkdirSync(at, { recursive: true }); on.on = true; };
+    const entry = (words) => ({ dir: "catalog", w: { kind: "card", staged: { body: words } } });
+    const holds = (f, words) => fs.existsSync(f) && fs.readFileSync(f).indexOf(words) >= 0;
+    const back = (k) => JSON.stringify(k.handed());
+    anew();
+    const wrote = start().put([entry("Berth words typed")]);
+    check("es62", wrote && fs.existsSync(file) && !holds(file, "Berth words typed") && !holds(file, "catalog"),
+      "the typing kept on this computer's disk is sealed: the file holds none of the typed words");
+    const again = back(start());
+    check("es63", again === JSON.stringify([entry("Berth words typed")]), "a sealed record comes back at the next start", again);
+    anew(); on.on = false;
+    const plain = start().put([entry("Unsealed words")]) && holds(file, "Unsealed words"), plainBack = back(start()).indexOf("Unsealed words") >= 0;
+    anew();
+    start().put([entry("Waiting words")]);
+    const before = fs.readFileSync(file);
+    on.on = false;
+    const k = start(), none = k.handed() === null, refused = k.put([entry("Typed meanwhile")]) === false;
+    k.closing();
+    const same = fs.existsSync(file) && fs.readFileSync(file).equals(before) && !fs.existsSync(aside);
+    on.on = true;
+    const later = k.put([entry("Typed meanwhile")]) && back(start());
+    check("es64", plain && plainBack && none && refused && same && !!later && later.indexOf("Waiting words") >= 0 && later.indexOf("Typed meanwhile") >= 0,
+      "where the system offers no encryption the record is plain and comes back; a sealed one met then is neither read as empty nor written over, and is read once it can be",
+      { plain, plainBack, none, refused, same, later });
+    anew();
+    start("other").put([entry("Another account's words")]);
+    const theirs = fs.readFileSync(file);
+    const mine = start(), empty = mine.handed() === null, put = fs.existsSync(aside) && fs.readFileSync(aside).equals(theirs);
+    const kept = mine.put([entry("Kept after it")]) && !holds(file, "Kept after it") && back(start()).indexOf("Kept after it") >= 0;
+    check("es65", empty && put && kept && fs.readFileSync(aside).equals(theirs),
+      "a sealed record that will not open is put by unchanged, and what is typed after it is kept sealed", { empty, put, kept });
+    anew();
+    fs.writeFileSync(file, JSON.stringify({ format: 1, due: [], open: [entry("Plain words of before")] }));
+    const old = start(), handed = back(old), count = old.given([0], []);
+    const sealed = !holds(file, "Plain words of before"), still = back(start());
+    check("es66", handed.indexOf("Plain words of before") >= 0 && count === 1 && sealed && still === handed,
+      "a plain record is read, and the next write seals it", { handed, count, sealed, still });
+    const puts = () => fs.readdirSync(at).filter((n) => n.startsWith("editors-typing.unread"));
+    const long = new Date(Date.now() - 31 * 86400000);
+    anew(); fs.writeFileSync(file, "First unreadable"); fs.utimesSync(file, long, long);
+    const bad = start(); bad.handed();
+    fs.writeFileSync(file, "Second unreadable"); bad.pageStarts(); bad.handed(); bad.pageStarts();
+    const names = puts(), texts = names.map((n) => fs.readFileSync(path.join(at, n), "utf8")).sort();
+    check("es67", texts.join() === "First unreadable,Second unreadable",
+      "each record put by has a name of its own and is dated as it is put by, so the next start keeps it", { names, texts });
+    const shut = (words) => Object.assign(entry(words), { shut: 0 });
+    anew(); start().put([entry("Older words")]);
+    on.on = false;
+    const late = start(); late.handed(); late.put([shut("Offer typed meanwhile")]);
+    on.on = true; late.closing();
+    const offered = back(start());
+    check("es68", offered.indexOf("Offer typed meanwhile") >= 0 && offered.indexOf("Older words") >= 0,
+      "what was offered while the record could not be read is written by the quit once it can be", offered);
+    const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const part = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
+    const switchAside = (k, list) => new Function("theWindow", "askPage", "HIDE_WAIT_MS", "typingKept", "keptPicks", "editorsUnsaved",
+      part("async function editorsAsideKept()", "async function switchGoes(") + "return editorsAsideKept;")({ isDestroyed: () => false }, async () => list, 1, k, (x) => x, () => true)();
+    const beside = path.join(at, "editors-typing.beside.json");
+    anew(); start().put([entry("Sealed before")]);
+    const kept0 = fs.readFileSync(file);
+    on.on = false;
+    const one = await switchAside(start(), [entry("Typed since")]), two = await switchAside(start(), [entry("Typed later still")]);
+    const untouched = fs.readFileSync(file).equals(kept0), besideHolds = holds(beside, "Typed since") && holds(beside, "Typed later still");
+    if (fs.existsSync(beside)) fs.utimesSync(beside, long, long);
+    on.on = true;
+    const both = start(), got = back(both), all3 = ["Sealed before", "Typed since", "Typed later still"].every((x) => got.indexOf(x) >= 0);
+    both.given([0, 1, 2], []);
+    const merged = !fs.existsSync(beside) && !holds(file, "Typed since") && back(start()) === got;
+    check("es69", one === true && two === true && untouched && besideHolds && all3 && merged,
+      "an account switch passes over a sealed record that cannot be opened: what was typed since is kept beside it, both come back and are sealed again", { one, two, untouched, besideHolds, got, merged });
+    anew(); start().put([entry("Old sealed words")]);
+    const run = start(); run.handed();
+    const kept1 = fs.readFileSync(file);
+    on.on = false;
+    const held = run.put([entry("Old sealed words"), entry("Typed since the read")]) === false && fs.readFileSync(file).equals(kept1) && !fs.existsSync(beside);
+    /* the two ways the program ends with no close asked of the page */
+    const quits = [];
+    const stand = { quitting: () => { quits.push(1); } };
+    let willQuit = null;
+    new Function("app", "typingKept", "holdLetGo", "studioTray", "closeUseWatchers", "leadStoreMade", "endRelay", "let holdQuitting = false;\n"
+      + part('app.on("will-quit"', 'app.on("window-all-closed"'))({ on: (_t, f) => { willQuit = f; } }, stand, () => {}, null, () => {}, null, () => {});
+    willQuit();
+    let ending = null;
+    new Function("win", "typingKept", part('win.on("session-end"', "/* The maximise glyph"))({ on: (_t, f) => { ending = f; } }, stand);
+    ending();
+    if (run.quitting) run.quitting();
+    const quitKept = holds(beside, "Typed since the read") && !holds(beside, "Old sealed words") && fs.readFileSync(file).equals(kept1);
+    on.on = true;
+    const after = back(start());
+    check("es70", held && quits.length === 2 && quitKept && after.indexOf("Typed since the read") >= 0 && after.indexOf("Old sealed words") >= 0,
+      "after a sealed read, encryption gone: nothing plain goes into the record, and a quit keeps what was typed since beside it", { held, quits: quits.length, quitKept, after });
+    fs.rmSync(at, { recursive: true, force: true });
+  }
   /* ---- es55 to es58: what was typed in a closed editor ----------------------------------------------------------------------------- */
   const barSays = (page) => page.evaluate(() => { const b = document.querySelector("#undo span"); return b && !document.querySelector("#undo").hidden ? b.textContent : ""; });
   const barUndo = async (page) => { const was = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 700); return was; };
@@ -2124,7 +2237,7 @@ const PLANTS = [
   { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 73 + PLANTS.length + 1;
+const EXPECTED = 82 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

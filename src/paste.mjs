@@ -1,5 +1,5 @@
 /* A PASTE IS TEXT HANDED TO THE SAME IMPORTER A FILE IS. `node tools/import.mjs --paste` and
- * the wizard's Split into cards both call splitPaste and pasteCsv, then importCsv (src/import.mjs).
+ * src/source.mjs's reading of running text both call splitPaste, the command line then pasteCsv and importCsv.
  * This file does not call a model, and it does not change a word of the plain text: a platform
  * placeholder is left for the importer, which translates it the way a file's cell is translated.
  *
@@ -10,8 +10,8 @@
  * not an h1 to h6 does not split.
  *
  * The CSV is two columns, Title and Text, every field quoted, so a semicolon or a tab inside
- * a reply cannot choose a different separator. Each paste is its own file. The command line
- * still writes pasted.csv, and that name is still recognised as a paste.
+ * a reply cannot choose a different separator. The command line writes pasted.csv, and that name is
+ * recognised as a paste, as is each file Studio's own page writes (pasteFileIn).
  */
 import os from "node:os";
 import path from "node:path";
@@ -208,74 +208,38 @@ function pasteHasReply(plain) {
   return text.split("\n").some((line) => !isBlank(line));
 }
 
-/** A blank line with a non-blank line on each side. Leading and trailing blanks are not one. */
-function blankBetween(plain) {
-  const text = String(plain == null ? "" : plain).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  let seen = false;
-  let gap = false;
-  for (const line of text.split("\n")) {
-    if (isBlank(line)) { if (seen) gap = true; continue; }
-    if (seen && gap) return true;
-    seen = true;
-    gap = false;
-  }
-  return false;
-}
-
-/** True when a heading's text is a whole line. A heading that is only the first line's title
- *  counts: the one-block notice would be false about it. */
-function headingMatched(plain, html) {
-  const text = String(plain == null ? "" : plain).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const heads = headingsOf(html);
-  const headSet = new Set(heads);
-  for (const line of text.split("\n")) {
-    if (isBlank(line)) continue;
-    if (headSet.has(collapse(line))) return true;
-  }
-  return false;
-}
-
-/** The pieces, how many replies that is, and whether the one-block notice applies.
- *  One piece is that notice only when nothing in the text could have split it. */
-function pasteAccount(plain, html) {
-  const pieces = splitPaste(plain, html);
-  const oneBlock = pieces.length === 1 && !blankBetween(plain) && !headingMatched(plain, html);
-  return { pieces, replies: pieces.length, oneBlock };
-}
-
 /** The column override the wizard's language choice sends: Title and Text, in that language. */
 function pasteOverride(code) {
   const c = String(code || "");
   return { Title: "title." + c, Text: "body." + c };
 }
 
-/* The folders a paste is written under: the system's temporary folder for the command line and the legs, and each folder this
-   thread's writePaste was given (Studio's own work folder, shell/main.js workDir). */
+/* The folders a paste is written under: the system's temporary folder for the command line, and each folder this
+   thread's writeCut was given (Studio's own work folder, shell/main.js workDir). */
 const PASTE_BASES = new Set([path.resolve(os.tmpdir())]);
 /* A second paste in the same millisecond still gets its own file. */
 let pasteSeq = 0;
-/** Where the paste is written under `base` (the temporary folder where none is given), `base` noted as a paste's own.
- *  The name is pasted-<time>-<seq>, base 36, so two pastes never share a file: .csv for a table, .json for a text with its cuts
- *  (src/studio.mjs writeCut). */
-function pasteFileIn(base, ext) {
+/** Where a text with its cuts is written under `base` (the temporary folder where none is given), `base` noted as a paste's own.
+ *  The name is pasted-<time>-<seq>.json, base 36, so two pastes never share a file (src/studio.mjs writeCut). */
+function pasteFileIn(base) {
   const at = path.resolve(base ? String(base) : os.tmpdir());
   PASTE_BASES.add(at);
-  const name = "pasted-" + Date.now().toString(36) + "-" + pasteSeq.toString(36) + (ext || ".csv");
+  const name = "pasted-" + Date.now().toString(36) + "-" + pasteSeq.toString(36) + ".json";
   pasteSeq += 1;
   return path.join(at, "etiuda-studio-paste", name);
 }
 
 /** A paste this process would write: pasted.csv, which the command line and a reset still lay,
- *  or pasted-<time>-<seq>.csv or .json, under an etiuda-studio-paste directory of a base noted here. */
+ *  or pasted-<time>-<seq>.json, under an etiuda-studio-paste directory of a base noted here. */
 function isPasteFile(file) {
   if (!file) return false;
   const resolved = path.resolve(String(file));
   const dir = path.dirname(resolved);
   if (path.basename(dir).toLowerCase() !== "etiuda-studio-paste") return false;
-  if (!/^pasted(-[a-z0-9]+)*\.(csv|json)$/.test(path.basename(resolved).toLowerCase())) return false;
+  if (!/^(pasted\.csv|pasted(-[a-z0-9]+)+\.json)$/.test(path.basename(resolved).toLowerCase())) return false;
   const holder = path.dirname(dir).toLowerCase();
   for (const base of PASTE_BASES) if (holder === path.resolve(base).toLowerCase()) return true;
   return false;
 }
 
-export { PASTE_NAME, splitPaste, pasteCsv, pasteHasReply, pasteAccount, pasteOverride, isPasteFile, pasteFileIn };
+export { PASTE_NAME, splitPaste, pasteCsv, pasteHasReply, pasteOverride, isPasteFile, pasteFileIn };

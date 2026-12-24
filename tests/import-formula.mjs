@@ -4,7 +4,7 @@
  *
  * Six leads, = + - @ tab and CR, in the three files an export writes and in a paste. Before
  * the prefix the bytes are the formula. After it, each lead is an apostrophe and the field is
- * quoted, and importing that file returns the text that was exported. The cover's first cell
+ * quoted, and importing that file returns the text that was exported. The page's first cell
  * is that same text.
  *
  * A value that begins with apostrophes and then a lead takes one more, so it comes back as it
@@ -20,7 +20,7 @@ import { readImport } from "../src/reading.mjs";
 import { importCsv } from "../src/import.mjs";
 import { pasteCsv } from "../src/paste.mjs";
 import { rows } from "../src/csv.mjs";
-import { importPlan } from "../src/studio.mjs";
+import { importRead } from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
@@ -145,12 +145,12 @@ async function main() {
       + " lead with a comma comes back whole: "
       + JSON.stringify(apos && { title: apos.title.en, body: apos.body.en }));
 
-    const plan = await importPlan(SCRATCH, path.join(out, "macros.csv"), {}, "");
-    const shown = (plan.columns || []).find(c => c.header === "title_en");
-    check(shown && shown.first === TITLE && plan.refusal == null,
-      "iu3 the cover shows the title that lands, not the apostrophe: "
+    const page = await importRead(SCRATCH, path.join(out, "macros.csv"), {}, "");
+    const shown = (page.columns || []).find(c => c.header === "title_en");
+    check(shown && shown.first === TITLE && !page.refused,
+      "iu3 the page shows the title that lands, not the apostrophe: "
       + JSON.stringify(shown && shown.first)
-      + (plan.refusal ? " refusal " + plan.refusal : ""));
+      + (page.refused ? " refusal " + page.refused.error : ""));
   }
 
   if (want("iu4")) {

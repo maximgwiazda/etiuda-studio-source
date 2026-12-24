@@ -654,7 +654,7 @@ async function main(argv) {
      write that replaces it is refused (Windows refuses a rename over a read-only file) after the draft has been written. */
   const logged = await S.newProject(root, "Log shop", L);
   await carded(logged.dir);
-  const l18 = await S.importLand(root, csv, {}, logged.dir);
+  const l18 = await S.importSend(root, csv, {}, logged.dir);
   const draftAt18 = path.join(logged.dir, DRAFT_FILE);
   const draft18 = fs.readFileSync(draftAt18, "utf8");
   const o18 = await wire(S.openProposal(logged.dir, l18.file, {}));

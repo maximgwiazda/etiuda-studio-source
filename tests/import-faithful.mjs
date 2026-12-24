@@ -22,6 +22,7 @@ import { splitPaste } from "../src/paste.mjs";
 import { checkSpans, importText } from "../src/import-text.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { pasteAs } from "./paste-road.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -634,7 +635,7 @@ async function legTwice() {
 async function legNames() {
   const root = dirFor("i11-projects");
   const file = put("i11", "replies.csv", csvOfRows([["Title", "Text"], ["A", "One."]]));
-  await Studio.importLand(root, file, {}, "");
+  await Studio.importSend(root, file, {}, "");
   const shown = await Studio.importRead(root, file, {}, "");
   const second = await Studio.importSend(root, file, {}, "", shown.fingerprint, null).catch(e => e);
   check(shown.name === "replies 2" && !(second instanceof Error) && fs.existsSync(path.join(root, "replies 2", "replies 2.draft.json")),
@@ -652,7 +653,7 @@ async function legText() {
     "i12 a text file of replies is read as pasted text is, commas and all, a line standing alone ending the reply above: "
     + JSON.stringify(r.replies.map(x => [x.row, x.title.en, x.body.en])));
   const root = dirFor("i12-projects");
-  const wrote = Studio.writePaste(blocks, "", dirFor("i12-work"));
+  const wrote = pasteAs(Studio, blocks, dirFor("i12-work"));
   const shown = await Studio.importRead(root, wrote.file, { lang: "pl" }, "");
   check(shown.paste === true && shown.counts.replies === 3 && Object.keys(shown.replies[0].body).join() === "pl",
     "i12 a paste is read the same, in the language chosen: " + JSON.stringify(shown.counts));

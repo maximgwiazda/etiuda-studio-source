@@ -132,7 +132,7 @@ async function readImport(o) {
   let matched = 0, byOwnId = false;
   /* A reply the file names by its own id is taken first, so that no title can take its place. */
   const mine = new Map();
-  rows.forEach(({ i }) => { const c = byId.get(ownId(i)); if (c && !used.has(c.id) && choices.match !== "new") { mine.set(i, c); used.add(c.id); } });
+  rows.forEach(({ i }) => { const c = byId.get(ownId(i)); if (c && !used.has(c.id) && choices.match !== "new") { mine.set(i, c); used.add(c.id); } }); /* plant:bp-as-new */
   /* Of rows that share a title, the one that is a reply of its category word for word takes that reply before the first does. */
   if (choices.match !== "new") rows.forEach(({ i, c, r, say }) => {
     if (mine.has(i) || r.untitled || (titled.get(fold(say)) || 0) < 2) return;

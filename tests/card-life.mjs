@@ -317,7 +317,7 @@ async function main(argv) {
   const roll8 = await S.restoreEdition(dir, published[4]);
   const csv8 = path.join(SCRATCH, "incoming.csv");
   fs.writeFileSync(csv8, "title,body\nIncoming card,A card the sheet brings in.\n", "utf8");
-  const into8 = await S.importLand(root, csv8, {}, dir);
+  const into8 = await S.importSend(root, csv8, {}, dir);
   const queue8 = await S.openProposal(dir, into8.file);
   const ticks8 = {};
   (queue8.changes || []).forEach(c => { if (!c.decided) ticks8[c.key] = "accept"; });

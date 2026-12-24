@@ -53,6 +53,7 @@ const HELPERS = {
   "tests/fixtures/licence-workerd-entry.mjs": "the Worker entry licence-workerd bundles under its test root, not a gate",
   "tests/date-words.mjs": "a date as a screen says it, which the legs that read dates compare with, not a gate",
   "tests/desk-emitter.mjs": "the statistics answer the stats legs import, not a gate",
+  "tests/paste-road.mjs": "a paste as the Import page writes it, for the legs that need one, not a gate",
   "tests/install-plan.mjs": "the plan install-plan-selftest drives; it does not install",
   "tests/install-guard.cjs": "the read-only guard the installer legs require, not a gate (its leg is tests/install-guard-selftest.js)",
   "tests/installer.mjs": "machine gate, npm run installer; it builds and installs, so it is not in either chain",

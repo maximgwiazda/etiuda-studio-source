@@ -30,8 +30,8 @@ function recordOf(store) {
   return plain(r) && STEPS.indexOf(r.step) >= 0 && HEX64.test(String(r.next)) ? Object.assign({}, r, { teams: plain(r.teams) ? r.teams : {}, waits: String(r.waits || "") }) : null;
 }
 
-/** THE FORMER KEYS, newest last: each {pub, spared}, `spared` the teams that kept it at the last replacement, each with why ("licence"
- *  or "moving"). More than one where a team kept its key through two replacements. */
+/** THE FORMER KEYS, newest last: each {pub, spared}, `spared` the teams that kept it at the last replacement, each with why ("licence",
+ *  "moving", or "full" where its chain of keys takes no further one). More than one where a team kept its key through two replacements. */
 function formersOf(store) {
   return (plain(store) && Array.isArray(store.formerKeys) ? store.formerKeys : []).filter((f) => plain(f) && HEX64.test(String(f.pub)))
     .map((f) => ({ pub: f.pub, spared: plain(f.spared) ? f.spared : {} }));
@@ -55,6 +55,8 @@ function replacer(o) {
       if (stopped) return;
       const now = o.read();
       if (!now) return;
+      /* The leader's copy, taken meanwhile, named a later key: that one's record stands, and nothing of this step is written on it. */
+      if (now.next !== r.next) continue; /* plant:rk-later-step */
       if (a !== true) { if (now.waits !== a) o.write(Object.assign({}, now, { waits: a })); return; }
       if (o.cut(at, false)) { stopped = true; return; }
       const i = STEPS.indexOf(at);

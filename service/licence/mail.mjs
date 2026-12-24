@@ -62,6 +62,7 @@ const WORDS = Object.freeze({
     steps: ADDRESS => ["Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department.",
       "Sign in with this address: " + ADDRESS + ".", "Press Join on the invitation."],
     button: "Get Etiuda Desk",
+    confirms: "With some accounts, such as a personal Microsoft account, your team leader also has to confirm you after you press Join.",
     small: "Not expecting this? You can ignore it. Nobody joins unless they sign in with this address and press Join.",
     privacy: "Privacy", privacyAt: SITE + "/en/privacy/",
     asked: {
@@ -86,6 +87,7 @@ const WORDS = Object.freeze({
     steps: ADDRESS => ["Zainstalować Etiudę Desk ze strony etiuda.dev. Jeśli programy instaluje firma, należy poprosić o to dział IT.",
       "Zalogować się na ten adres: " + ADDRESS + ".", "Nacisnąć „Dołącz” przy zaproszeniu."],
     button: "Pobierz Etiudę Desk",
+    confirms: "W\u00a0przypadku niektórych kont, na przykład osobistego konta Microsoft, po naciśnięciu „Dołącz” dołączenie musi jeszcze potwierdzić lider zespołu.",
     small: "Zaproszenie przyszło przez pomyłkę? Można je zignorować. Do zespołu dołącza tylko ten, kto zaloguje się na ten adres i naciśnie „Dołącz”.",
     privacy: "Prywatność", privacyAt: SITE + "/pl/prywatnosc/",
     asked: {
@@ -108,16 +110,17 @@ const FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-s
 /* A name as it stands inside the email's quotation marks: any mark of its own that could close them is an apostrophe. */
 const quotable = s => String(s).replace(/["\p{Pi}\p{Pf}\u201a\u201e\u2033\u02ee\u05f4\u301d-\u301f\uff02]/gu, "'").replace(/'{2,}/g, "'");
 
-/* {subject, html, text}; `name` and `team` are as plainName left them, `from` the sender's confirmed sign-in address or null. No typed
-   name stands in the heading. One column, left-aligned, nothing fetched. */
-export function invitationMail({ name, team, from, address, lang, firm }) {
+/* {subject, html, text}; `name` and `team` are as plainName left them, `from` the sender's confirmed sign-in address or null. `bound`: the
+   invitation names the person's own account, so no leader confirms them. No typed name in the heading; one column, nothing fetched. */
+export function invitationMail({ name, team, from, address, lang, firm, bound }) {
   /* The address is printed as it stands, to be typed or copied into the sign-in: what could carry a link is never written to (sendable). */
   const W = WORDS[lang] || WORDS.en, subject = W.subject(quotable(team)), invites = W.invites(quotable(name), quotable(team)), steps = W.steps(address);
-  const said = [invites].concat(from && sendable(from) ? [W.from(from)] : [], [W.chose]);
-  const text = [W.heading, "", ...said, "", W.text, "", ...steps.map((x, i) => (i + 1) + ". " + x), "", SITE, "", W.small, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
+  const said = [invites].concat(from && sendable(from) ? [W.from(from)] : [], [W.chose]), after = bound ? [] : [W.confirms];
+  const text = [W.heading, "", ...said, "", W.text, "", ...steps.map((x, i) => (i + 1) + ". " + x), "", ...after.flatMap(x => [x, ""]), SITE, "", W.small, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
   const html = laid(W, W.heading, W.preview, W.small, firm, para(said.map(esc).join("<br>"))
     + para(esc(W.text))
     + "<ol style=\"margin:0 0 24px;padding-left:22px;font-size:16px;line-height:1.5;\">" + steps.map(x => "<li>" + esc(x) + "</li>").join("") + "</ol>"
+    + after.map(x => para(esc(x))).join("")
     + "<p style=\"margin:0 0 32px;\"><a href=\"" + SITE + "\" style=\"display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;"
     + "font-size:16px;padding:12px 20px;border-radius:8px;\">" + esc(W.button) + "</a></p>");
   return { subject, html, text };

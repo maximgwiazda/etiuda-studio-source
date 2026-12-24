@@ -86,7 +86,7 @@ const leadStoreLib = require(path.join(ROOT, "src", "lead-store.cjs"));
 /* The signing key's file name (src/studio.mjs defaultKeyFile), here and in an account's folder of work set aside. */
 const KEY_NAME = "signing-key.json";
 const thread = require(path.join(ROOT, "src", "studio-thread.cjs"));
-const { roomFor } = require(path.join(ROOT, "src", "window-size.cjs"));
+const { roomFor, leastWidth, widened } = require(path.join(ROOT, "src", "window-size.cjs"));
 const { windowFile, readWindowPlace, saveWindowPlace, maximizedArea } = require(path.join(ROOT, "src", "window-place.cjs"));
 const { ownFrame } = require(path.join(ROOT, "src", "own-frame.cjs"));
 const { setLinuxAutostart, linuxAutostartOn } = require(path.join(ROOT, "src", "linux-autostart.cjs"));
@@ -985,6 +985,23 @@ function spellingFromPackage(s) {
 
 let theWindow = null;
 
+/* The least size of the window for the person's size and the screen it is on; with `widen`, a narrower window is taken out to it,
+   unless it is maximised, full screen or minimised. A window a test keeps off every screen is widened where it is. */
+function windowFit(win, widen) {
+  try {
+    if (!win || win.isDestroyed()) return;
+    const r = roomFor(screen.getAllDisplays(), screen.getPrimaryDisplay());
+    const b = typeof win.getBounds === "function" ? win.getBounds() : null;
+    const on = b && typeof screen.getDisplayMatching === "function" ? screen.getDisplayMatching(b) : screen.getPrimaryDisplay();
+    const area = on && on.workArea;
+    const least = leastWidth(sizeNow() / 100, area); /* plant:wp-least */
+    win.setMinimumSize(least, r.minHeight);
+    const held = (win.isMaximized && win.isMaximized()) || (win.isFullScreen && win.isFullScreen()) || (win.isMinimized && win.isMinimized());
+    const to = widen && b && !held && typeof win.setBounds === "function" ? widened(b, least, OFFSCREEN ? null : area) : null;
+    if (to) win.setBounds(to);
+  } catch { /* the window has gone */ }
+}
+
 function createWindow() {
   const backdrop = hostBackdrop();
   const room = roomFor(screen.getAllDisplays(), screen.getPrimaryDisplay());
@@ -1019,6 +1036,7 @@ function createWindow() {
       win.setBounds(Object.assign({}, want, { width: 2 * want.width - got.width, height: 2 * want.height - got.height }));
     }
   }
+  windowFit(win, true);
   const built = full && typeof win.getBounds === "function" ? win.getBounds() : null;
 
   win.studioHiddenPending = !OFFSCREEN && launchHidden();
@@ -1081,6 +1099,7 @@ function createWindow() {
   win.on("session-end", () => {
     win.etiudaSessionEnd = true;
     win.etiudaCloseOk = true;
+    typingKept.quitting();
   });
 
   /* The maximise glyph is a picture of the window's state, and the window can reach that state
@@ -1091,7 +1110,10 @@ function createWindow() {
   };
   win.on("maximize", tellMaximized);
   win.on("unmaximize", restoreHeld);
+  win.on("unmaximize", () => { windowFit(win, true); });
   win.on("unmaximize", tellMaximized);
+  win.on("leave-full-screen", () => { windowFit(win, true); });
+  win.on("moved", () => { windowFit(win, false); });
   win.on("moved", keepPlace);
   win.on("resized", keepPlace);
   win.on("closed", () => { clearTimeout(placeSave); placeSave = null; });
@@ -1122,11 +1144,7 @@ function createWindow() {
                    log: (line) => process.stderr.write("studio  " + line + "\n"), now: Date.now });
 
   /* A screen plugged in, taken away or scaled moves the floor with it. */
-  const refit = () => {
-    if (win.isDestroyed()) return;
-    const r = roomFor(screen.getAllDisplays(), screen.getPrimaryDisplay());
-    win.setMinimumSize(r.minWidth, r.minHeight);
-  };
+  const refit = () => { windowFit(win, false); };
   screen.on("display-metrics-changed", refit);
   screen.on("display-added", refit);
   screen.on("display-removed", refit);
@@ -1824,6 +1842,9 @@ async function relayRows() {
     if (kept.sealed === true || kept.sealed === false) row.sealed = kept.sealed;
     if (kept.made) row.made = kept.made;
     if (former || w.handedBy) row.lead = former ? former.pub : w.handedBy; /* plant:rk-row-unsent */
+    const before = row.lead ? handedOwed(w, row.lead) : [];
+    if (before.length) row.before = before; /* plant:rk-row-before */
+    if (row.lead && handedFull(T, Rl, w, row.lead)) row.full = true; /* plant:rk-row-full */
     if (row.lead) {
       const now = Rl.relayHolds(w.folder, team, K.teamKeysOf(at, vault)[w.team] || {}), had = w.onRelay || { catalogs: [], head: false };
       row.onRelay = { catalogs: Array.from(new Set(now.catalogs.concat(had.catalogs))).sort(), head: now.head || had.head };
@@ -1867,7 +1888,7 @@ async function relaysBack(rows) {
       K.keepRelay(at, team, rt, url);
       if (typeof r.sealed === "boolean") K.chooseSealed(at, team, r.sealed);
       if (r.made) K.keepMade(at, team, r.made);
-      if (r.lead) K.markRelay(at, team, { lead: r.lead, onRelay: r.onRelay || null }); /* plant:rk-row-lead */
+      if (r.lead) K.markRelay(at, team, { lead: r.lead, handedBefore: r.before || [], handedFull: r.full === true, onRelay: r.onRelay || null }); /* plant:rk-row-lead */
       applied = true;
     } catch {
       if (made) { try { K.forgetTeam(at, team); } catch { /* already gone */ } }
@@ -2101,6 +2122,7 @@ function sizeApply(wc) {
 function sizeApplyAll(from) {
   sizeApply(from);
   try { for (const w of BrowserWindow.getAllWindows()) sizeApply(w.webContents); } catch { /* no window list */ }
+  windowFit(theWindow, true);
 }
 function sizePx(n) { return Math.round(n * sizeNow() / 100); }
 function sizeSet(pct, from) {
@@ -2234,9 +2256,9 @@ function isResetStudioKept(name) {
 }
 
 /* CUSTOMER TEXT ON ITS WAY THROUGH A JOB (a paste for the import, a desk's catalog brought in) is written under <userData>/work,
-   never the system's temporary folder, and each job deletes its own (src/studio.mjs importLand, landCatalog). What a job left,
+   never the system's temporary folder, and each job deletes its own (src/studio.mjs importSend, landCatalog). What a job left,
    by a crash or a quit midway, goes at the next start, with the copies an earlier Studio left in the temporary folder. Its paste
-   there is not swept: etiuda-studio-paste in the temporary folder is still the command line's and the node legs' own (writePaste). */
+   there is not swept: etiuda-studio-paste in the temporary folder is still the command line's own (tools/import.mjs). */
 const WORK_NAME = "work";
 function workDir() { return path.join(app.getPath("userData"), WORK_NAME); }
 const LEFT_IN_TEMP = /^(?:studio-brought-[A-Za-z0-9._-]+|studio-copy-[A-Za-z0-9._-]+)$/;
@@ -2671,8 +2693,9 @@ answer("studio:shortcuts", async (e, raw) => guard(async () => {
 
 /* THE EDITORS' TYPING, KEPT IN A FILE OF ITS OWN beside studio.json (src/typing-kept.cjs), an account's work as every name in WORK_NAMES is.
    The page sends what its editors hold after each pause in the typing and as each one closes (studio:editors-kept), so Windows ending, or
-   Studio ended, loses none of it. A write asks the rename few times: it runs while a person types, and the next pause tries again. */
-const typingKept = Typing.typingKept({ dir: () => app.getPath("userData"), write: (at, text) => writeWhole(at, text, { mode: OWNER_ONLY, tries: 3 }) });
+   Studio ended, loses none of it. It is sealed by the vault. A write asks the rename few times: it runs while a person types, and the next
+   pause tries again. */
+const typingKept = Typing.typingKept({ dir: () => app.getPath("userData"), write: (at, text) => writeWhole(at, text, { mode: OWNER_ONLY, tries: 3 }), vault });
 /* A WAITING IMPORT OF A TABLE NAMES ITS FILE: written only where a pick of this run answered it, and picked again when it is
    handed back, so the page can never name a file of its own to be read. */
 const keptPicks = (list) => list.map((x) => (x && x.im && x.im.file && !chosen.every("import", x.im.file)
@@ -5416,12 +5439,32 @@ async function handoverAsked(home, why) {
 }
 /* The former key a team's row names as handed over from until everything signed at the handover is sent (handoversSent), "" for a key not kept as one. */
 const handedFrom = (pub) => (formersNow().some((f) => f.pub === pub) ? pub : "");
+/* The keys a team was handed on from before `lead` whose files may not all have been sent, oldest first: a team handed on again before its last handover
+   was sent still has that one's keys to finish (handOver). */
+const handedOwed = (w, lead) => w.handedBefore.concat(w.handedBy || []).filter((p) => p !== lead && handedFrom(p));
+/* A team's row once `from` handed it to `to`. The keys before `from` stand only beside it, since handoversSent lets go of them all by it. */
+function handedMarked(K, at, team, to, from) {
+  const row = K.relayTeams(at).find((w) => w.team === team), by = handedFrom(from);
+  K.markRelay(at, team, { lead: to, handedBy: by, handedBefore: by && row ? handedOwed(row, from) : [] }); /* plant:rk-mark-before */
+}
+/* Whether the chain of keys of a team is at its end with `lead`, by the steps its file has up to that key or has still to get; where no file here tells, as
+   the copy says. */
+const handedFull = (T, Rl, w, lead) => {
+  const chain = handedOwed(w, w.lead).concat(w.lead), at = chain.indexOf(Rl.mirrorLead(w.folder)), to = chain.indexOf(lead);
+  return at >= 0 && to >= 0 ? Rl.mirrorSteps(w.folder) + to - at >= T.HANDED_MOST : w.handedFull;
+};
 /* A TEAM HANDED OVER COUNTS AS THE FORMER KEY'S UNTIL THE RELAY HAS TAKEN ALL OF IT, in the leader's copy (relayRows) and where a former key is let go: a
-   computer lost before that leaves the next one both keys, which is what finishing it takes. */
+   computer lost before that leaves the next one every key, which is what finishing it takes. */
 async function handoversSent() {
   const K = await teamStore(), at = await teamsAt(), sent = K.relayTeams(at).filter((w) => w.handedBy && relayRunner && relayRunner.allSent(w.team));
-  for (const w of sent) K.markRelay(at, w.team, { handedBy: "", onRelay: null });
+  for (const w of sent) K.markRelay(at, w.team, { handedBy: "", handedBefore: [], onRelay: null });
   if (sent.length) leadStoreOf().tend().catch(() => {});
+}
+/* Refuses a team file, read under `key`, from before the latest team key the relay is known to have. */
+async function fileOfLatestKey(team, folder, key) {
+  const K = await teamStore(), at = await teamsAt(), held = (await (await teamLib()).heldTeam(folder, { key })).team, unsent = K.unsentOf(at, team);
+  const newest = Object.keys(K.teamKeysOf(at, vault)[team] || {}).map(Number).filter((n) => unsent.indexOf(n) < 0).reduce((m, n) => Math.max(m, n), 0);
+  if (!held || held.epoch < newest) throw new Error("the team's file is older than its latest key"); /* plant:rk-older-file */
 }
 /* HANDING A TEAM TO THE NEW SIGNING KEY (board 931 (7)): hands the team to this Studio's new key. */
 async function runHandover(dir, why, own) {
@@ -5465,11 +5508,10 @@ async function runHandover(dir, why, own) {
   if (!relayRow) throw R.refuse("There is no team here to hand over.");
   const teamId = facts.team ? facts.team.id : relayRow.team;
   /* A file from before the team's key last changed may name somebody taken off since: a former key hands none over. */
-  if (formersNow().some((f) => f.pub === oldPub)) {
-    const held = (await (await teamLib()).heldTeam(facts.folder, { key: oldPub === facts.leadPub ? oldKey.file : currentKeyFile })).team, unsent = K.unsentOf(at, teamId);
-    const newest = Object.keys(K.teamKeysOf(at, vault)[teamId] || {}).map(Number).filter((n) => unsent.indexOf(n) < 0).reduce((m, n) => Math.max(m, n), 0);
-    if (!held || held.epoch < newest) throw new Error("the team's file is older than its latest key"); /* plant:rk-older-file */
-  }
+  if (formersNow().some((f) => f.pub === oldPub)) await fileOfLatestKey(teamId, facts.folder, oldPub === facts.leadPub ? oldKey.file : currentKeyFile);
+  /* Before the relay is told anything: a lead moved there with no step to sign would leave the team led by nobody. */
+  const T = await teamLib();
+  if (oldPub === facts.leadPub && Rl.mirrorSteps(facts.folder) >= T.HANDED_MOST) throw R.refuse(T.HANDED_FULL_SAID); /* plant:handover-full-first */
   const kept = teamId ? K.keptTeam(at, teamId) : null;
   /* plant:handover-preserve-plain */
   const sealed = (kept && typeof kept.sealed === "boolean") ? kept.sealed
@@ -5558,7 +5600,7 @@ async function runHandover(dir, why, own) {
       : (r.team && typeof r.team.sealed === "boolean" ? r.team.sealed : true)));
     K.chooseSealed(at, r.team.id, sealedFinal, facts.folder, r.written);
   }
-  K.markRelay(at, teamId, { lead: currentKeyDoc.public, handedBy: handedFrom(oldPub) });
+  handedMarked(K, at, teamId, currentKeyDoc.public, oldPub);
 
   /* Step (iv) and (v) */
   const cur = readStore();
@@ -5673,7 +5715,7 @@ async function resumeHandover(o) {
           : (r.team && typeof r.team.sealed === "boolean" ? r.team.sealed : true)));
         K.chooseSealed(at, r.team.id, sealedFinal, ho.folder, r.written);
       }
-      K.markRelay(at, ho.team, { lead: ho.newPub, handedBy: handedFrom(ho.oldPub) });
+      handedMarked(K, at, ho.team, ho.newPub, ho.oldPub);
       const cur = readStore();
       delete cur.handover;
       writeStore(cur);
@@ -7205,7 +7247,7 @@ async function editorsAsideKept() {
   if (!w || (typeof w.isDestroyed === "function" && w.isDestroyed())) return true;
   const list = await askPage(w, "aside", HIDE_WAIT_MS);
   if (!Array.isArray(list)) return !editorsUnsaved(); /* plant:sw-aside-holds */
-  return typingKept.put(keptPicks(list)) || !list.length; /* plant:sw-aside-kept */
+  return typingKept.put(keptPicks(list), true) || !list.length; /* plant:sw-aside-kept */
 }
 async function switchGoes(letGo) {
   const mine = accountSwitch, held = () => accountSwitch !== mine || windowAway(); /* plant:sw-held */
@@ -7607,6 +7649,10 @@ async function leadStoreAdoptNow(place, plan) {
   try {
     const ended = (await teamStore()).endedHere(await teamsAt()), open = (rows) => (rows || []).filter((r) => r && ended.indexOf(r.team) < 0); /* plant:ls-ended-here */
     pair.relays = open(pair.relays); pair.epochs = open(pair.epochs);
+    /* A handover to a key replaced since on another computer can be finished by nobody, and its record would hold up every later one: the teams stand as
+       the copy names them. */
+    const ho = readStore().handover;
+    if (ho && ho.newPub !== pair.public) storeRows({ handover: null }); /* plant:rk-record-old */
     const goes = pair.formers || pair.replacing ? await replaceBack(pair) : false;
     if (pair.relays && pair.relays.length) await relaysBack(pair.relays);
     if (pair.epochs && pair.epochs.length) await epochsBack(pair.epochs);
@@ -7716,10 +7762,10 @@ async function replaceShown() {
   const r = replacingNow(), kept = [];
   if (!r) {
     const K = await teamStore(), led = new Map(K.relayTeams(await teamsAt()).map((w) => [w.team, w.lead]));
-    for (const f of formersNow()) kept.push(...Object.keys(f.spared).filter((t) => led.get(t) === f.pub));
+    for (const f of formersNow()) kept.push(...Object.keys(f.spared).filter((t) => led.get(t) === f.pub).map((team) => ({ team, why: f.spared[team] })));
   }
   const waits = await replaceWaits(), called = await teamNames(waits.map((w) => w.team));
-  return { waits: waits.map((w, i) => Object.assign({ name: called[i] }, w)), state: r ? (r.waits === "signin" ? "signin" : "running") : "", done: keysReplaced && !r, kept: (await teamNames(kept)).map((name, i) => ({ team: kept[i], name })),
+  return { waits: waits.map((w, i) => Object.assign({ name: called[i] }, w)), state: r ? (r.waits === "signin" ? "signin" : "running") : "", done: keysReplaced && !r, kept: (await teamNames(kept.map((k) => k.team))).map((name, i) => Object.assign({ name }, kept[i])),
     missed: !r && !!readStore().replaceMissed && readStore().replaceMissed === await leadPub(),
     copies: r ? [] : leadStoreLib.WORK_KINDS.filter((k) => (readStore().copiesLeft || {})[k]) };
 }
@@ -7868,10 +7914,14 @@ async function seatSince() {
 /* EACH TEAM UNDER THE NEW KEY, one at a time, each noted as it is done. One that cannot come now keeps its key, named with why, and the rest go on. */
 async function replaceTeams() {
   await resumeHandover();
-  if (readStore().handover || holdBlocks(projectsRoot())) return "later";
+  if (holdBlocks(projectsRoot())) return "later";
+  /* The record of a replacement's own handover that could not be finished just now: handOver makes that one again, so it holds up no other team. */
+  const ho = readStore().handover, own = !!ho && ho.oldKeyFile === Replace.formerAt(app.getPath("userData"), ho.oldPub).file; /* plant:rk-record-own */
+  if (ho && !own) return "later";
   const got = await teamsSorted();
   if (!got.plan) return got.why;
   if (got.plan.hand.length) { const why = await seatSince(); if (why) return why; } /* plant:rk-seat-since */
+  if (own) storeRows({ handover: null });
   const K = await teamStore(), at = await teamsAt(), left = Object.assign({}, got.plan.left);
   let waits = "", n = 0;
   const noted = (team, word) => {
@@ -7899,33 +7949,57 @@ async function replaceTeams() {
 }
 /* A team handed in place from the former key this computer holds: the same team, its members and its catalogs. "" once it is led by the key here, "later", or why
    it keeps its key. Where the relay has the new key already, from a handover cut off here or on another computer, the team's files are fetched first, and what
-   that handover had still to sign is signed from them. */
+   that handover had still to sign is signed from them. So they are where the copy says it was handed on before with files unsent, each step between then
+   signed again as the lost computer signed it, so a desk that follows any of the keys goes on to the last. */
 let handedFetch = "";
 async function handOver(team) {
   const K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), keyAt = await keyFileNow(), row = () => K.relayTeams(at).find((w) => w.team === team);
-  const was = row(), doc = S.readKeyFile(keyAt), open = S.unlockKey(doc, await keySecret("handover"));
+  const was = row(), doc = S.readKeyFile(keyAt);
   if (!was) return "";
   /* One made here that the relay has not yet. A row that came in the copy says nothing of it. */
   const from = await formerOfTeam(team);
   if (!was.created && from && Rl.readGrant(from.file)) return "later";
-  const url = was.url || Rl.RELAY_URL, seat = () => leadSeatNow();
-  if (from && /^[0-9a-f]{64}$/.test(await Rl.leadSession({ request: wire.relayRequest, url, rt: was.rt, open, seat }))) {
-    const former = Rl.leadOpened(from.file, await asLead.run(from, () => keySecret("open"))), here = Rl.leadOpened(keyAt, await keySecret("open"));
+  if (from && handedFull(await teamLib(), Rl, was, from.pub)) return "full"; /* plant:rk-full-first */
+  const url = was.url || Rl.RELAY_URL, keys = [], kept = formersNow();
+  for (const f of from ? handedOwed(was, from.pub).map((p) => kept.find((x) => x.pub === p)).concat(from) : []) keys.push({ pub: f.pub, file: f.file, secret: await asLead.run(f, () => keySecret("open")) });
+  if (from) keys.push({ pub: doc.public, file: keyAt, secret: await keySecret("open") });
+  for (const k of keys) k.opened = Rl.leadOpened(k.file, k.secret);
+  const held = keys.length > 1 && keys.every((k) => k.opened), here = held ? keys[keys.length - 1].opened : null, seat = () => leadSeatNow();
+  const leadsHere = async () => held && /^[0-9a-f]{64}$/.test(await Rl.leadSession({ request: wire.relayRequest, url, rt: was.rt, open: here.open, seat }));
+  const fetched = async () => {
     let whole = "later";
     /* No other channel stands on the mirror meanwhile. */
     handedFetch = team;
     try {
       if (relayBusy) await relayBusy;
       if (relayRunner) await relayRunner.stopTeam(team);
-      if (former && here) whole = await Rl.handedMirror({ row: Object.assign({}, was, { url }), former, here, seat, keys: K.teamKeysOf(at, vault)[team] || {}, request: wire.relayRequest,
+      whole = await Rl.handedMirror({ row: Object.assign({}, was, { url }), leads: keys.map((k) => k.opened), here, seat, keys: K.teamKeysOf(at, vault)[team] || {}, request: wire.relayRequest,
         say: (line) => { process.stderr.write("studio  team " + team + ": " + line + "\n"); } });
+      if (whole === "whole" && keys.length > 2) await teamAct(team, () => handedThrough(team, was.folder, keys, keys.findIndex((k) => k.pub === Rl.mirrorLead(was.folder)))); /* plant:rk-through */
     } finally { handedFetch = ""; }
     if (whole === "file") handedLacks.add(team); else handedLacks.delete(team);
-    if (whole !== "whole") return "later";
+    if (whole !== "whole") return false;
     K.markRelay(at, team, { created: true, taken: false, takenFirst: false });
-  }
+    return true;
+  };
+  /* A row from the copy whose file here is not that key's: this computer has no certificate for the former key, so the relay lists it nothing until it has
+     the new key as the lead. */
+  const bare = held && [was.lead, doc.public].indexOf(Rl.mirrorLead(was.folder)) < 0; /* plant:rk-file-behind */
+  let whole = await leadsHere();
+  if (whole && !(await fetched())) return "later";
   for (let i = 0; ; i++) {
-    try { await runHandover(was.folder, "other-hands", { team, folder: was.folder, from: was.lead }); return teamHanded(team); }
+    try {
+      if (!whole && bare) { /* plant:rk-lead-first */
+        if (!Rl.readGrant(keyAt)) await licenceOnce(true);
+        const r = await Rl.handoverLead({ request: wire.relayRequest, url, rt: was.rt, newKeyId: here.open.keyId, newPub: here.open.public, t: Date.now(), oldOpen: keys[keys.length - 2].opened.open,
+          grant: Rl.readGrant(keyAt), seat, leadRole: () => leadRoleNow() });
+        if (!r.ok) throw Object.assign(new Error(r.said), Rl.isDefiniteRefusal(r) ? { why: r.reason } : {}); /* plant:rk-lead-refused */
+        whole = true;
+        if (!(await fetched())) return "later";
+      }
+      await runHandover(was.folder, "other-hands", { team, folder: was.folder, from: was.lead });
+      return teamHanded(team);
+    }
     catch (err) {
       const why = String(err && err.why || "");
       process.stderr.write("studio  team " + team + " could not be handed to the new key: " + (why || String(err && err.message || err)) + "\n");
@@ -7936,6 +8010,18 @@ async function handOver(team) {
       /* Any other refusal passes, so the team waits for it and is never counted as one that keeps its key. */
       return why === "bad-grant" || why === "trial-over-paid" ? "licence" : "later";
     }
+  }
+}
+/* The steps of a chain of handovers before its last, on the team's mirror and sent by nobody yet: `keys` oldest first, `lead` the place among them of the key
+   the team's file names. Each signs what the key before it signed, the team's file with it where that key still leads there; done already, a step is passed over. */
+async function handedThrough(team, folder, keys, lead) {
+  if (lead < 0) throw new Error("the team's file names a key this computer does not hold");
+  await fileOfLatestKey(team, folder, keys[lead].file);
+  const same = await teamStillMine(team);
+  for (let i = 0; i < keys.length - 2; i++) {
+    const to = keys[Math.max(lead, i + 1)];
+    await thread.call("handoverTeam", folder, { userData: app.getPath("userData"), projectsRoot: projectsRoot(), placed: placedDirs(), folder,
+      oldKey: keys[i].file, oldPassphrase: keys[i].secret, key: to.file, passphrase: to.secret, teamKeys: (await teamsNow()).teamKeys, same, reason: "other-hands" });
   }
 }
 /* A team handed over owes its own key made new (keyMadeAgain). */
@@ -8006,7 +8092,7 @@ async function formersLetGo(sync) {
     for (const f of formersNow()) {
       const rows = K.relayTeams(at);
       if (rows.some((w) => w.lead === f.pub && !teamGone(Rl, w))) continue;
-      if (rows.some((w) => w.handedBy === f.pub && !teamGone(Rl, w))) continue; /* plant:rk-let-unsent */
+      if (rows.some((w) => (w.handedBy === f.pub || w.handedBefore.indexOf(f.pub) >= 0) && !teamGone(Rl, w))) continue; /* plant:rk-let-unsent */
       const open = await keyOpenAt(f.file), ids = rows.map((w) => w.team).slice(0, 64);
       if (open && ids.length) {
         const a = await C.setDoors(wire.licenceRequest, Object.assign({}, open, await computerHere(), { former: true }), [], Date.now(), ids);
@@ -8053,7 +8139,8 @@ function replaceRows(unsent) {
 async function replaceBack(pair) {
   const rows = pair.relays || [], S = await signLib(), ud = app.getPath("userData");
   for (const f of pair.formers || []) {
-    if (f.public === pair.public || !rows.some((r) => r.lead === f.public) || formersNow().some((x) => x.pub === f.public)) continue;
+    const led = rows.some((r) => r.lead === f.public || (r.before || []).indexOf(f.public) >= 0); /* plant:rk-formers-before */
+    if (f.public === pair.public || !led || formersNow().some((x) => x.pub === f.public)) continue;
     const at = Replace.formerAt(ud, f.public);
     fs.mkdirSync(at.dir, { recursive: true });
     writeWhole(at.file, JSON.stringify(S.osFile(f, vault.seal(f.der)), null, 1) + "\n", { mode: OWNER_ONLY });
@@ -8063,12 +8150,15 @@ async function replaceBack(pair) {
   for (const w of K.relayTeams(tf)) {
     const r = rows.find((x) => x.team === w.team);
     if (!r) continue;
-    if (r.lead && known.indexOf(r.lead) >= 0 && w.lead !== pair.public && w.lead !== r.lead) K.markRelay(tf, w.team, { lead: r.lead, onRelay: r.onRelay || null });
-    if (!r.lead && known.indexOf(w.lead) >= 0) K.markRelay(tf, w.team, { lead: "" });
+    /* A handover this computer had not all sent is in the copy's list where it counts still. */
+    if (r.lead && known.indexOf(r.lead) >= 0 && w.lead !== pair.public && w.lead !== r.lead) K.markRelay(tf, w.team, { lead: r.lead, handedBy: "", handedBefore: r.before || [], handedFull: r.full === true, onRelay: r.onRelay || null }); /* plant:rk-back-by */
+    if (!r.lead && known.indexOf(w.lead) >= 0) K.markRelay(tf, w.team, { lead: "", handedBefore: [] });
   }
   if (pair.again) storeRows({ keyAgain: Object.assign({}, pair.again, readStore().keyAgain) });
   const copies = pair.replacing && pair.replacing.copies ? pair.replacing.copies : {};
-  if (pair.replacing && !replacingNow() && (await leadPub()) === pair.public && (rows.some((r) => r.lead) || leadStoreLib.WORK_KINDS.some((k) => copies[k]))) {
+  /* A replacement this computer had begun counts only for the key in place, or for one not in place yet. */
+  const own = replacingNow(), past = !!own && own.next !== pair.public && ["others", "keys"].indexOf(own.step) < 0; /* plant:rk-later-own */
+  if (pair.replacing && (!own || past) && (await leadPub()) === pair.public && (rows.some((r) => r.lead) || leadStoreLib.WORK_KINDS.some((k) => copies[k]))) {
     replacingKept({ step: "teams", next: pair.public, teams: {}, waits: "", at: Date.now(), copies });
     return true;
   }
@@ -9622,7 +9712,7 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const unnamed = !file ? [] : file.roster.map((e) => e.desk.id).filter((d) => !personOfDesk(teamId, d, bookNow));
   const facts = awayNow.length ? await removalShown(teamId, [], awayNow.map((p) => p.person)) : {};
   const away = awayNow.map((p) => Object.assign({ person: p.person, name: p.name || "", address: p.address || "" }, facts[p.person] ? { removal: facts[p.person] } : {}));
-  return Object.assign({ people: rows, members, away, unnamed, invites, confirms, relay: !!relayId }, a.mailing === true ? { mailing: true } : {}, a.mailFrom ? { mailFrom: a.mailFrom } : {}, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
+  return Object.assign({ people: rows, members, away, unnamed, invites, confirms, relay: !!relayId }, st.signinManaged === true ? { managed: true } : {}, a.mailing === true ? { mailing: true } : {}, a.mailFrom ? { mailFrom: a.mailFrom } : {}, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
     left.length ? { left } : {}, noSeat.length ? { noSeat } : {});
 }));
 answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
@@ -12409,6 +12499,7 @@ function endRelay() {
 }
 app.on("will-quit", () => {
   holdQuitting = true;
+  typingKept.quitting();
   try { holdLetGo(); } catch {}
   try { if (studioTray && typeof studioTray.destroy === "function") studioTray.destroy(); } catch {}
   closeUseWatchers();

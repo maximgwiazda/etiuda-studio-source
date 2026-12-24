@@ -289,15 +289,15 @@ async function main(argv) {
   const con = await S.newProject(projects, "CON");
   const csvAt = path.join(SCRATCH, "nul.csv");
   fs.writeFileSync(csvAt, "title,body\nTosan widil,Farlil zubork.\n", "utf8");
-  const nulPlan = await S.importPlan(projects, csvAt);
+  const nulRead = await S.importRead(projects, csvAt, {}, "");
   const seen = process.platform !== "win32" ? "True" : execFileSync("powershell.exe",
     ["-NoProfile", "-NonInteractive", "-Command", "Test-Path -LiteralPath '" + con.dir + "'"],
     { encoding: "utf8", timeout: 60000 }).trim();
   check(path.basename(con.dir) === "CON-project" && F.idOk(con.draft.id) && con.draft.id !== "con" && seen === "True"
-        && path.basename(nulPlan.dir) === "nul-project" && nulPlan.id === null,
+        && nulRead.name === "nul-project" && nulRead.into === null,
     "5a a project named CON lands in a folder Windows opens, under an id of its own, and an import named nul"
     + " would land beside it the same way: " + JSON.stringify({ folder: path.basename(con.dir),
-      id: con.draft.id, powershell: seen, importFolder: path.basename(nulPlan.dir), importId: nulPlan.id }));
+      id: con.draft.id, powershell: seen, importFolder: nulRead.name }));
 
   if (!keep) dropScratch(SCRATCH, "new-project");
   process.stdout.write("new-project  " + asserted + " assertion(s), " + failed + " failure(s)\n");

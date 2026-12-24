@@ -781,7 +781,7 @@ async function railFollows(root) {
   const csv = path.join(root, "rows-" + made + ".csv");
   fs.writeFileSync(csv, ["Title,Body EN,Body PL,Category", "Row one,Text one,Tekst jeden,Delivery", "Row two,Text two,Tekst dwa,Delivery",
     "Row three,Text three,Tekst trzy,Delivery"].join("\n") + "\n");
-  await S.importLand(root, csv, {}, dir);
+  await S.importSend(root, csv, {}, dir);
   const R = pageOn(root, "en", { proposalDecide: (d, f, dec, from, note, seen) => wire(S.decideProposal(d, f, dec, from, note, { seen })) });
   const P = await onReview(R, dir);
   const rail = () => +((/data-v="cards"[^>]*>[\s\S]*?<span class="num">(\d+)<\/span>/.exec(R.node("#rail").innerHTML) || [])[1] || -1);

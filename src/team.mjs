@@ -472,6 +472,8 @@ function withAuthors(team, rows, catalogs) {
   return hold(out);
 }
 
+/** The refusal of one handover more than a team's chain of keys takes (the pinned blob.cjs HANDOVER_STEPS). */
+const HANDED_MOST = 8, HANDED_FULL_SAID = "This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team page, Start a new team here. Nothing was changed.";
 /** The held team with handover step `step` appended and lead set to `newLead`. `same`: the licence service names this very person as the team's leader
  *  still, so what they answered stands. Nothing is written. */
 function withHandover(team, step, newLead, same) {
@@ -482,9 +484,7 @@ function withHandover(team, step, newLead, same) {
   /* Refuse handover to a key already in the chain and bound chain to HANDOVER_STEPS (8) */
   /* plant:handover-cycle-bound */
   if (true) {
-    if (list.length >= 8) {
-      throw new Error("This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team page, Start a new team here. Nothing was changed.");
-    }
+    if (list.length >= HANDED_MOST) throw new Error(HANDED_FULL_SAID);
     /* A step is from the lead the team names now, key id and public both, so every link of the chain names its giver and the
        cycle check below sees every key the team has had. */
     const from = step && step.from, cur = team.lead || {};
@@ -782,5 +782,5 @@ function rosterName(team, deskId) {
   return null;
 }
 
-export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withAnswers, withHandover, admit, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
+export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withAnswers, withHandover, HANDED_MOST, HANDED_FULL_SAID, admit, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
   writeTeam, landBeforeNextWrite, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };

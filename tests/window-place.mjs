@@ -15,6 +15,8 @@
  *        and saves on move, resize, maximise and close
  *   wp4  shell/main.js under STUDIO_TEST_OFFSCREEN=1 ignores window.json and writes nothing
  *   wp5  shell/main.js launched with --hidden writes nothing while hidden
+ *   wp6  shell/main.js holds the window's least width at 720 times the person's size where that is over 900,
+ *        never over the work area it is on, and widens a narrower window without moving it off that area
  *
  * Proved by making each claim fail on a scratch copy of the tree (ETIUDA_PLANTS=off skips).
  */
@@ -36,7 +38,7 @@ const SCRATCH = path.join(ROOT, "scratch", "window-place");
 const UI = path.join(ROOT, "ui", "index.html");
 const ONLY = process.env.WINDOW_PLACE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const IDS = ["wp1", "wp2", "wp3", "wp4", "wp5"];
+const IDS = ["wp1", "wp2", "wp3", "wp4", "wp5", "wp6"];
 const require = createRequire(import.meta.url);
 let plantsCopy = null;
 
@@ -94,7 +96,8 @@ async function loadShellLab(ud, opts = {}) {
       this._bounds = Object.assign({}, this._bounds, b);
       if (!this._maximized) this._normalBounds = Object.assign({}, this._bounds);
     }
-    setMinimumSize() {}
+    setMinimumSize(w, h) { this.min = [w, h]; }
+    isFullScreen() { return !!this._full; }
     maximize() {
       this._maximized = true;
       this.maximizeCalls++;
@@ -460,6 +463,36 @@ const CHECKS = {
       },
     });
   },
+
+  async wp6() {
+    const ud = path.join(SCRATCH, "wp6");
+    fs.mkdirSync(ud, { recursive: true });
+    fs.writeFileSync(path.join(ud, "window.json"), JSON.stringify({ x: 1000, y: 100, width: 920, height: 720, maximized: false }), "utf8");
+    fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ format: 1, writtenBy: "0.1.0", quitOnClose: true, size: 150 }), "utf8");
+    const screenAt = (x, width, height) => ({ workArea: { x, y: 0, width, height }, workAreaSize: { width, height }, bounds: { x, y: 0, width, height } });
+    return await loadShellLab(ud, {
+      offscreen: undefined, argv: ["node", "studio"], displays: [screenAt(0, 1920, 1032), screenAt(1920, 1000, 700)],
+      async run({ got, exportsMain }) {
+        const win = exportsMain.createWindow(), seen = [];
+        const look = () => { const b = win.getBounds(); seen.push([b.x, b.width, win.min && win.min[0]].join(" ")); };
+        const size = (n) => got.handlers["studio:size"]({ sender: win.webContents, senderFrame: { parent: null, url: pathToFileURL(UI).href } }, n);
+        const at = (x, width) => win.setBounds({ x, y: 100, width, height: 720 });
+        look(); /* at the start: a kept narrow place, its right edge past the screen once widened */
+        await size(100); look(); /* a smaller size lowers the least width and leaves the window */
+        at(100, 900); await size(150); look();
+        await size(125); at(100, 900); look(); /* 720 times 1.25 is the 900 it always was */
+        win.maximize(); await size(150); look(); /* a maximised window is not resized */
+        win._maximized = false; at(100, 900); win.emit("unmaximize"); look();
+        win._full = true; at(0, 900); await size(150); look();
+        win._full = false; win.emit("leave-full-screen"); look();
+        at(1920, 950); win.emit("moved"); look(); /* a screen narrower than the least width */
+        at(1960, 950); await size(150); look();
+        const want = ["840 1080 1080", "840 1080 900", "100 1080 1080", "100 900 900", "0 1920 1080", "100 1080 1080",
+          "0 900 1080", "0 1080 1080", "1920 950 1000", "1920 1000 1000"];
+        return seen.join("|") === want.join("|") ? true : no("wp6", "left, width and least width: " + JSON.stringify(seen));
+      },
+    });
+  },
 };
 
 const PLANTS = [
@@ -471,6 +504,7 @@ const PLANTS = [
     "  const canSavePlace = () => !win.studioHiddenPending && !win.isDestroyed();"],
   ["wp5", "shell/main.js", "  const canSavePlace = () => !OFFSCREEN && !win.studioHiddenPending && !win.isDestroyed(); /* plant:wp-can-save */",
     "  const canSavePlace = () => !OFFSCREEN && !win.isDestroyed();"],
+  ["wp6", "shell/main.js", "  const least = leastWidth(sizeNow() / 100, area); /* plant:wp-least */", "  const least = r.minWidth;"],
 ];
 
 function sha(buf) { return crypto.createHash("sha256").update(buf).digest("hex"); }

@@ -5089,7 +5089,7 @@ function makeService(o) {
         if (!name || !team) mail = "failed";
         else if (!(places = await mailRoom(c, o.licence, o.team, await addressKeyed(c.cfg, countedAs(o.address)), o.personal))) mail = "limit";
         else mail = await sendOne(set.binding, Object.assign({ to: o.address, from: { email: set.from, name: SENDER_NAME } },
-          invitationMail({ name, team, from: await shownAddress(c.db, o.by), address: o.address, lang: o.lang, firm: set.firm })));
+          invitationMail({ name, team, from: await shownAddress(c.db, o.by), address: o.address, lang: o.lang, firm: set.firm, bound: o.bound })));
       }
     } catch { mail = "failed"; }
     if (mail === "failed") await mailPlacesBack(c, places);
@@ -7734,7 +7734,7 @@ function makeService(o) {
         return answer(409, Object.assign({ ok: false, reason: "already-invited" }, held ? { lead: await personOutOf(c.cfg, mine.licence, held.lead), /* plant:invite-held-named */
           name: typeof held.name === "string" ? held.name : null } : {}));
       }
-      const sent = await inviteMail(c, { licence: mine.licence, lead: mine.person, by: asker.person, team: b.team, address: b.address, key: addressKey, lang: b.lang, listed: may === "listed", personal: may === "personal" });
+      const sent = await inviteMail(c, { licence: mine.licence, lead: mine.person, by: asker.person, team: b.team, address: b.address, key: addressKey, lang: b.lang, listed: may === "listed", personal: may === "personal", bound: !!named });
       /* Whom an invitation went to: their pseudonym, and their name as their latest sign-in gave it, where one is kept. */
       const bound = named ? await c.db.prepare("SELECT name FROM persons WHERE person = ?1").bind(named).first() : null;
       return answer(200, Object.assign({ ok: true, invite: await handleOf(c.cfg, "desk", mine.licence, await addressKeyed(c.cfg, b.address)), until: c.now + INVITE_MS }, sent,

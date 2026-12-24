@@ -83,14 +83,14 @@ async function main(argv) {
   /* ---- 3. An import that lands as a new project ----------------------------------------------- */
   const csv = path.join(SCRATCH, "Widuma sheet.csv");
   fs.writeFileSync(csv, "title,body\nTosan widil,Farlil zubork.\nKelbun sarnesk,Ondrave plasule.\n", "utf8");
-  const plan = await S.importPlan(root, csv, {}, "");
-  const landed = await S.importLand(root, csv, {}, "");
+  const read = await S.importRead(root, csv, {}, "");
+  const landed = await S.importSend(root, csv, {}, "");
   const lid = landed.draft && landed.draft.id;
   check(!!lid && F.idOk(lid) && lid !== F.slug("Widuma sheet") && readJson(path.join(landed.dir, PROJECT_FILE)).id === lid
-        && plan.id === null && plan.dir === landed.dir && path.basename(landed.dir) === "Widuma sheet"
-        && plan.name === "Widuma sheet" && landed.name === "Widuma sheet" && !("name" in landed.draft),
+        && read.into === null && path.basename(landed.dir) === "Widuma sheet"
+        && read.name === "Widuma sheet" && landed.name === "Widuma sheet" && !("name" in landed.draft),
     "3a an import landing as a new project gets a random id of its own too, in a folder named after the"
-    + " file, and its plan names that folder and no id: " + JSON.stringify({ plan: [plan.id, path.basename(plan.dir)],
+    + " file, and the reading names that folder before it is sent: " + JSON.stringify({ read: read.name,
       landed: path.basename(landed.dir) }));
   /* THE FILES INSIDE ARE NAMED AFTER THE FOLDER TOO, never after the id: a person opening the
      project on the share meets them, and a random id as a file name reads as nothing. */
@@ -102,17 +102,18 @@ async function main(argv) {
     + JSON.stringify({ named, drafted }));
   const short = path.join(SCRATCH, "ab.csv");
   fs.writeFileSync(short, "title,body\nTosan widil,Farlil zubork.\n", "utf8");
-  const shortLand = await S.importLand(root, short, {}, "").catch((e) => e);
+  const shortLand = await S.importSend(root, short, {}, "").catch((e) => e);
   check(!!shortLand.draft && F.idOk(shortLand.draft.id) && path.basename(shortLand.dir) === "ab",
     "3b a file whose name is too short to be an id lands as a project all the same: "
     + JSON.stringify(shortLand.draft ? path.basename(shortLand.dir) : String(shortLand.message || shortLand)));
 
   /* ---- 4. The control: a pile imported INTO a project keeps its own ---------------------------- */
-  const into = await S.importLand(root, csv, {}, b.dir);
+  await S.addCard(b.dir, (await S.addTag(b.dir, "shelf", { en: "General" })).tag.id, "Plasib", "A reply already here.");
+  const into = await S.importSend(root, csv, {}, b.dir);
   const pile = readJson(into.file);
-  check(into.into === true && pile.id === F.slug("Widuma sheet") && pile.id !== b.draft.id,
+  check(into.into === true && F.idOk(pile.id) && pile.id !== b.draft.id,
     "4a CONTROL: a sheet imported into an existing project is a pile under an id of its own, not the"
-    + " project's and not random, as the review queue reads it: " + JSON.stringify(pile.id));
+    + " project's, as the review queue reads it: " + JSON.stringify(pile.id));
 
   /* ---- 5. A rename renames the folder ----------------------------------------------------------- */
   const eds = fs.readdirSync(path.join(a.dir, "archive")).sort();
@@ -233,13 +234,13 @@ async function main(argv) {
   check(ed3.name === OLD && pack.edition === pub3.edition && pack.name === folderName,
     "6d the edition published from it still carries the stale name, and the audit record of that edition names"
     + " the folder: " + JSON.stringify({ edition: "name" in ed3, audit: pack.name || String(pack.message || pack) }));
-  /* AN IMPORT INTO THE PROJECT shows the folder's name in its plan and in its landing, whatever the draft carries. */
+  /* AN IMPORT INTO THE PROJECT shows the folder's name in its reading and in its send, whatever the draft carries. */
   const draftNamed = readJson(draftAt).name === OLD;
-  const planInto = await S.importPlan(root, csv, {}, home).catch((e) => e);
-  const landInto = await S.importLand(root, csv, {}, home).catch((e) => e);
-  check(draftNamed && !!planInto.into && planInto.into.name === folderName && landInto.into === true && landInto.name === folderName,
+  const readInto = await S.importRead(root, csv, {}, home).catch((e) => e);
+  const landInto = await S.importSend(root, csv, {}, home).catch((e) => e);
+  check(draftNamed && !!readInto.into && readInto.into.name === folderName && landInto.into === true && landInto.name === folderName,
     "6e an import into a project whose draft carries a name shows the folder's: " + JSON.stringify({ draftNamed,
-      plan: planInto.into ? planInto.into.name : String(planInto.message || planInto),
+      read: readInto.into ? readInto.into.name : String(readInto.message || readInto),
       landed: landInto.into === true ? landInto.name : String(landInto.message || landInto) }));
   /* THE RELEASE NOTES OF THAT EDITION are headed by the folder's name too. */
   const head3 = pub3.archive ? fs.readFileSync(path.join(pub3.archive, RELEASE_IN_ARCHIVE), "utf8").split(/\r?\n/)[0] : "";

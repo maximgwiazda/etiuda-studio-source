@@ -2,11 +2,11 @@
  *
  *     node tests/import-structure.mjs
  *
- *   is1  the plan's report names each intent with the cards that carry it, and counts the rows whose intents cell holds a
+ *   is1  the import's report names each intent with the cards that carry it, and counts the rows whose intents cell holds a
  *        comma or a slash and no ";", which each became one intent
  *   is2  bringKind sends a format 2 catalog and a format 1 one to the upgrade, a format 1 one renamed .txt and an undeclared
  *        one as .js included, and a sheet, a sheet renamed .ec and a vendor's JSON export that parses to the Import page
- *   is7  the sheet landed for real makes the project the preview said: its cards, its categories, its intents and each
+ *   is7  the sheet sent for real makes the project the report said: its cards, its categories, its intents and each
  *        intent's cards
  *   is4  Projects has one door, "Import replies", in its chrome over the empty state too (whose block keeps no button,
  *        tests/launch-mark.mjs 1b), and Import catalog is gone from the chrome; the door sends a catalog to the upgrade and anything else to the Import page as a new catalog
@@ -20,6 +20,7 @@ import path from "node:path";
 import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { importCsv } from "../src/import.mjs";
 
 const EXPECTED = 6;
 let asserted = 0, failed = 0;
@@ -42,25 +43,25 @@ async function main() {
     ["Kelbun sarnesk", "Sarnesk kelbun three.", "Refunds", "Refund, Late"],
     ["Plasib ondrave", "Sarnesk kelbun four.", "Refunds", ""]];
   fs.writeFileSync(sheet, csv([["Title", "Reply", "Category", "Scenarios"], ...rows]));
-  const plan = await S.importPlan(projects, sheet, {}, "");
-  const rep = plan.report || {};
+  const reportOf = async (file) => (await importCsv({ file })).report;
+  const rep = await reportOf(sheet);
   const intents = (rep.intents || []).map((x) => x.clause + ":" + x.cards).join(",");
   check(intents === "Asked twice:2,Baggage:1,Refund, Late:1" && rep.joinedIntentRows === 1 && rep.counts.intents === 3,
     "is1 the report names each intent with its cards, and counts the one row whose cell joins two with a comma: "
     + intents + "; joined " + rep.joinedIntentRows);
   const legacy = path.join(LAB, "older-headings.csv");
   fs.writeFileSync(legacy, csv([["Title", "Body", "Category", "Intents"], ...rows]));
-  const legacyPlan = await S.importPlan(projects, legacy, {}, "");
+  const legacyRep = await reportOf(legacy);
   const plNew = path.join(LAB, "naglowki-nowe.csv"), plOld = path.join(LAB, "naglowki-dawne.csv");
   fs.writeFileSync(plNew, csv([["Tytuł", "Treść", "Kategoria", "Sytuacje"], ...rows]));
   fs.writeFileSync(plOld, csv([["Tytuł", "Treść", "Kategoria", "Intencje"], ...rows]));
-  const plNewRep = (await S.importPlan(projects, plNew, {}, "")).report || {}, plOldRep = (await S.importPlan(projects, plOld, {}, "")).report || {};
+  const plNewRep = await reportOf(plNew), plOldRep = await reportOf(plOld);
   const linked = (r) => (r.intents || []).map((x) => x.clause + ":" + x.cards).join(",");
-  check(JSON.stringify(legacyPlan.report.intents) === JSON.stringify(rep.intents)
-    && JSON.stringify(legacyPlan.report.counts) === JSON.stringify(rep.counts)
+  check(JSON.stringify(legacyRep.intents) === JSON.stringify(rep.intents)
+    && JSON.stringify(legacyRep.counts) === JSON.stringify(rep.counts)
     && linked(plNewRep) === intents && linked(plOldRep) === intents && plNewRep.counts.intents === 3 && plOldRep.counts.intents === 3,
     "is1b old and new headings, English (Intents, Scenarios) and Polish (Intencje, Sytuacje), make the same reply and scenario counts"
-    + " and links: " + JSON.stringify([linked(legacyPlan.report), linked(plNewRep), linked(plOldRep)]));
+    + " and links: " + JSON.stringify([linked(legacyRep), linked(plNewRep), linked(plOldRep)]));
 
   const V1 = ['window.PB_SAMPLE={', '  format:1, kind:"playbook-catalog", name:"Ondrave",', '  version:"2026-09-17",',
     '  categories:{ gr:"Greeting" }, categoriesPl:{ gr:"Powitanie" },',
@@ -90,14 +91,14 @@ async function main() {
     + " sheet, a sheet renamed .ec and a vendor's JSON export to the Import page: " + kinds.join(","));
 
   /* is7: the same sheet landed for real, counted from the draft it made rather than from the report it returns */
-  const landed = await S.importLand(projects, sheet, {}, "");
+  const landed = await S.importSend(projects, sheet, {}, "");
   const d = landed.draft || {}, tags = d.tags || [], cards = d.cards || [];
   const shelves = tags.filter((x) => x.kind === "shelf"), requests = tags.filter((x) => x.kind !== "shelf");
   const madeIntents = requests.map((x) => (x.clause || {}).en + ":" + cards.filter((c) => (c.requests || []).indexOf(x.id) >= 0).length).sort().join(",");
   const saidIntents = (rep.intents || []).map((x) => x.clause + ":" + x.cards).sort().join(",");
   check(cards.length === rep.counts.cards && shelves.length === rep.counts.cats && requests.length === rep.counts.intents
         && madeIntents === saidIntents && cards.length === 4,
-    "is7 the sheet landed for real makes the project the preview said: " + JSON.stringify([cards.length, shelves.length,
+    "is7 the sheet sent for real makes the project the report said: " + JSON.stringify([cards.length, shelves.length,
       requests.length, madeIntents]) + " against " + JSON.stringify([rep.counts.cards, rep.counts.cats, rep.counts.intents, saidIntents]));
 
   const asked = [];

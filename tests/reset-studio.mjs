@@ -51,6 +51,7 @@ import Module, { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { pasteAs } from "./paste-road.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { useRunKey, startsAtSignIn, studioOn, STUDIO_EXE, DESK_EXE } from "./login-run-stub.mjs";
 import OffWindows from "./off-windows.cjs";
@@ -936,12 +937,12 @@ async function main() {
       const S = await import(pathToFileURL(path.join(ROOT, "src", "studio.mjs")).href);
       const base = path.join(SCRATCH, "ud-job", "work"), root = path.join(SCRATCH, "ud-job", "projects");
       fs.mkdirSync(root, { recursive: true });
-      const wrote = S.writePaste("Harbour opening hours\nThe office opens at nine.\n", "", base);
+      const wrote = pasteAs(S, "Harbour opening hours\nThe office opens at nine.\n", base);
       const under = path.resolve(wrote.file).startsWith(path.resolve(base) + path.sep);
       let refused = "";
-      try { await S.importLand(root, wrote.file, {}, path.join(SCRATCH, "ud-job", "not-a-project")); } catch (e) { refused = String(e && e.message || e); }
+      try { await S.importSend(root, wrote.file, {}, path.join(SCRATCH, "ud-job", "not-a-project")); } catch (e) { refused = String(e && e.message || e); }
       const keptOnRefusal = fs.existsSync(wrote.file);
-      const landed = await S.importLand(root, wrote.file, {}, null);
+      const landed = await S.importSend(root, wrote.file, {}, "");
       check(under && !!refused && keptOnRefusal && !!landed && fs.existsSync(landed.dir) && !fs.existsSync(wrote.file),
         "rs18a a paste is written under the work folder it is given, stays through a refused landing, and is gone once it lands: "
         + JSON.stringify({ under, refused: !!refused, keptOnRefusal, landed: !!(landed && landed.dir), gone: !fs.existsSync(wrote.file) }));

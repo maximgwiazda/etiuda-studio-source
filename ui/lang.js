@@ -2448,6 +2448,8 @@
     "Stored on this computer, encrypted for this Windows account, and never logged.":
       "Przechowywany na tym komputerze, zaszyfrowany dla tego konta Windows i nigdy niezapisywany w dzienniku.",
     "Key saved. A new one replaces it.": "Klucz zapisany. Nowy go zastąpi.",
+    "A key entered here serves everyone who uses Studio on this computer under this Windows account.":
+      "Klucz wpisany tutaj służy wszystkim, którzy korzystają ze Studia na tym komputerze i\u00a0na tym koncie Windows.",
     "The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field.":
       "Zapisany klucz należał do poprzedniej usługi lub adresu i został usunięty. Klucz dla nowego adresu należy wpisać w polu Klucz.",
     "Set by the organisation in Group Policy, where every user of this computer can read it.":
@@ -4455,6 +4457,8 @@
     "Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department.": "Zainstalować Etiudę Desk ze strony etiuda.dev. Jeśli programy instaluje firma, należy poprosić o to dział IT.",
     "Sign in with this address: {ADDRESS}.": "Zalogować się na ten adres: {ADDRESS}.",
     "Press Join on the invitation.": "Nacisnąć „Dołącz” przy zaproszeniu.",
+    "With some accounts, such as a personal Microsoft account, your team leader also has to confirm you after you press Join.":
+      "W\u00a0przypadku niektórych kont, na przykład osobistego konta Microsoft, po naciśnięciu „Dołącz” dołączenie musi jeszcze potwierdzić lider zespołu.",
     "Not expecting this? You can ignore it. Nobody joins unless they sign in with this address and press Join.": "Zaproszenie przyszło przez pomyłkę? Można je zignorować. Do zespołu dołącza tylko ten, kto zaloguje się na ten adres i naciśnie „Dołącz”.",
     "{DOMAIN} is not among the domains your organisation allows. The licence's owner can add it in Administration.": "Domeny {DOMAIN} nie ma wśród dozwolonych w organizacji. Może ją dodać właściciel licencji w Administracji.",
     "{DOMAIN} is a public mail service, so this address was not invited. Use a work address.": "{DOMAIN} to publiczny serwis pocztowy, więc tego adresu nie zaproszono. Potrzebny jest adres służbowy.",

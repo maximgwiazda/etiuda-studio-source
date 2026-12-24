@@ -1556,9 +1556,9 @@ const LAND_THEN = [
   '  const made = await exportCsv({ catalog, out: dir });',
   '  const file = path.join(dir, path.basename(dir) + ".csv");',
   '  fs.renameSync(made.macros, file);',
-  '  const plan = await importPlan(root, file);',
-  '  if (plan && plan.refusal) throw new Error(plan.refusal);',
-  '  return importLand(root, file);',
+  '  const read = await importRead(root, file, {}, "");',
+  '  if (read.refused) throw new Error(read.refused.error);',
+  '  return importSend(root, file, {}, "");',
 ].join("\n");
 
 const PLANTS = [

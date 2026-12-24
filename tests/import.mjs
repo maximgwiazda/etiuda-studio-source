@@ -34,7 +34,7 @@ import { mapColumn, mapHeaders } from "../src/mapping.mjs";
 import { translate, tokensMet, MAP } from "../src/placeholders.mjs";
 import { dice, findDuplicates, TITLE_NEAR, BODY_NEAR } from "../src/dedupe.mjs";
 import { parseCsv, expected } from "./round-trip.mjs";
-import { upgradePlan, upgradeLand, openProject, importPlan } from "../src/studio.mjs";
+import { upgradePlan, upgradeLand, openProject } from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { shippedSample, sampleIsShipped } from "./shipped-sample.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -468,21 +468,6 @@ async function main(argv) {
     "1u an empty categories.csv (zero bytes or blank lines) refuses naming the file, and one opening with a blank line is read ["
     + (sibZero === "refused: " + wantEmptySibling ? "zero ok" : sibZero) + " | "
     + (sibBlank === "refused: " + wantEmptySibling ? "blank ok" : sibBlank) + " | " + sibLead + "]");
-
-  /* A REFUSED PLAN SHOWS SAMENAME AND WITHDRAWS TABLE.TWICE (board 786 / 791). When a CSV with
-     duplicate headers is refused (e.g. no body column), its refused plan carries the samename
-     error in the copywriter's words, and table.twice is not raised. */
-  const refusedPlanCsv = path.join(SCRATCH, "refused-plan.csv");
-  fs.writeFileSync(refusedPlanCsv, ["Title,Keywords,Title", "T1,K1,T2", "T3,K2,T4"].join(CRLF) + CRLF, "utf8");
-  const refusedP = await importPlan(SCRATCH, refusedPlanCsv, {}, "");
-  const refusedNotes = (refusedP && refusedP.notes) || [];
-  const hasSameName = refusedNotes.some(n => n.said && n.said.frame && n.said.frame.startsWith("More than one column is headed"));
-  const hasTableTwice = refusedNotes.some(n => (n.said && n.said.frame && n.said.frame.startsWith("Some names appear more than once"))
-    || (typeof n.what === "string" && n.what.startsWith("Some names appear more than once")));
-  check(hasSameName && !hasTableTwice,
-    "1v a refused plan shows samename error and table.twice is withdrawn ["
-    + (hasSameName ? "samename present" : "samename missing") + ", "
-    + (hasTableTwice ? "table.twice present" : "table.twice clean") + "]");
 
   /* ---- 2. A LANGUAGE DETECTED -------------------------------------------------------------- */
 

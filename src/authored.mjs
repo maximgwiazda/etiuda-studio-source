@@ -16,6 +16,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import * as Engine from "./engine.mjs";
 import { openItem } from "./authored-pass.mjs";
+import { catalogFiles } from "./kept-apart.mjs";
 import { signCatalog, signatureHolds, keyIdFor } from "./sign.mjs";
 
 const { writeWhole, refusedRead, patiently, readOwn } = createRequire(import.meta.url)("./whole-write.cjs");
@@ -101,7 +102,7 @@ function openedText(raw, keys) {
  *  where the catalog is in none of the files that could be read. */
 function standing(folder, catalog, keys, strict) {
   let names = [], held = null;
-  try { names = patiently(folder, () => fs.readdirSync(folder)).filter((n) => /\.ec$/i.test(n)); } catch (e) { if (strict && refusedRead(e)) throw e; return null; }
+  try { names = patiently(folder, () => catalogFiles(folder)); } catch (e) { if (strict && refusedRead(e)) throw e; return null; }
   for (const name of names) {
     let raw = "";
     try { raw = readOwn(path.join(folder, name), "utf8"); } catch (e) { if (refusedRead(e)) held = e; continue; }

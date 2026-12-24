@@ -252,6 +252,18 @@ await block(async () => {
   "as23 Forget the key sends studio:ai-save with forget and no key, the service, address and model as they stand, and says Key"
     + " forgotten; with a policy key it sends nothing: " + JSON.stringify(saved) + " " + JSON.stringify(said));
 });
+/* ---- as81, the key on a shared computer ---------------------------------------------------------------------------- */
+await block(async () => {
+  const LINE = ["A key entered here serves everyone who uses Studio on this computer under this Windows account.",
+    "Klucz wpisany tutaj służy wszystkim, którzy korzystają ze Studia na tym komputerze i\u00a0na tym koncie Windows."];
+  const org = (more, key) => Object.assign({}, SET, { org: true, offered: true, managed: { provider: true, endpoint: true, model: true, key: !!key } }, more);
+  const drawn = (answer, policy) => { const page = settingsPage(answer); page.S.lic = { policy }; return textOf(page.html()).includes(LINE[0]); };
+  const shared = { any: true, managed: true, shared: true }, own = { any: true, managed: true, shared: false };
+  const got = [drawn(org({}), shared), drawn(org({ hasKey: false }), shared), drawn(org({}), own), drawn(org({}), undefined), drawn(org({}, true), shared)];
+  check(got.join() === "true,true,false,false,false" && rowsOff([LINE]).length === 0,
+    "as81 on a computer set as shared, the key a person enters is said to serve everyone who uses Studio there under this Windows account;"
+    + " nothing elsewhere, and nothing where the organisation gives the key: " + JSON.stringify(got));
+});
 const KEPT_LINES = [
   tablePair("Restores every setting to its default and clears"),
   ["Forget the key", "Usuń klucz"],

@@ -329,7 +329,7 @@ async function main(argv) {
     const allNew = path.join(SCRATCH, "all-new.csv");
     fs.writeFileSync(allNew, csvOf([["id", "category", "title_en", "body_en"], [kept, "general", "Row with a card's id", "First row's body."],
       ["c-external-two", "general", "Row with a foreign id", "Second row's body."]]));
-    const landed = await S.importLand(root, allNew, {}, nw.dir, "", true);
+    const landed = await S.importSend(root, allNew, { match: "new" }, nw.dir);
     const queue = await S.openProposal(nw.dir, landed.file);
     const ticks = {};
     (queue.changes || []).forEach(c => { if (!c.decided) ticks[c.key] = "accept"; });
@@ -489,8 +489,8 @@ async function main(argv) {
     root: ROOT, self: SELF, label: "bulk-page", onlyVar: "BULK_PAGE_ONLY", timeout: 240000, check,
     skip: (line) => { skipped++; process.stdout.write("  SKIP  " + line + "\n"); },
     plants: [
-      { mark: "bp-as-new", leg: "bp7h every row", rel: "src/studio.mjs",
-        line: "  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}," },
+      { mark: "bp-as-new", leg: "bp7h every row", rel: "src/reading.mjs",
+        line: "  rows.forEach(({ i }) => { const c = byId.get(ownId(i)); if (c && !used.has(c.id)) { mine.set(i, c); used.add(c.id); } });" },
     ],
   });
 

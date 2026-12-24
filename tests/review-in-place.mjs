@@ -68,8 +68,6 @@ function pageOver(root, uiLang) {
     proposalDecide: (d, f, dec, from, note) => wire(S.decideProposal(d, f, dec, from, note)),
     proposalRevert: (d, f, r) => wire(S.revertProposalMarks(d, f, r)),
     tabs: () => Promise.resolve({ error: null }),
-    importPlan: (f, o, i) => wire(S.importPlan(root, f, o || {}, i || "")),
-    importLand: (f, o, i, fingerprint) => wire(S.importLand(root, f, o || {}, i || "", fingerprint)),
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
     changesSince: (d) => wire(S.changesSince(d)),
     discardUntouched: (d) => wire(S.discardUntouched(d)),
@@ -85,11 +83,13 @@ async function main(argv) {
   fs.mkdirSync(root, { recursive: true });
   const L = [{ code: "en" }, { code: "pl" }];
   const a = await S.newProject(root, "North shop", L);
-  await S.addTag(a.dir, "shelf", { en: "Delivery", pl: "Dostawa" });
+  const delivery = (await S.addTag(a.dir, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
+  /* A reply already here, so that what is imported waits in Review. */
+  await S.addCard(a.dir, delivery, "Holding", "A moment, please.");
   const csv = path.join(SCRATCH, "rows.csv");
   fs.writeFileSync(csv, ["Title,Body EN,Body PL,Category", "Row 0,Text 0,Tekst 0,Delivery", "Row 1,Text 1,Tekst 1,Delivery"]
     .join("\n") + "\n");
-  const landed = await S.importLand(root, csv, {}, a.dir);
+  const landed = await S.importSend(root, csv, {}, a.dir);
 
   const { P, home } = pageOver(root, "en");
   const names = ["rvRow", "rvAsideHtml", "inboxBase", "inboxTook", "arriveShow", "arriveHide"];

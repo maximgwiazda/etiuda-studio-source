@@ -31,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { pasteAs } from "./paste-road.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXPECTED = 11;
@@ -121,8 +122,8 @@ async function markerLines(LAB, P) {
   const csv = path.join(LAB, "pile.csv");
   fs.writeFileSync(csv, 'title,body,category\nWiduma tosork,"Hello.\n[step]\nBye.",General\nOther,Plain.,General\n');
   const folders = fs.readdirSync(root).join();
-  roads.import = await tried(() => S.importLand(root, csv));
-  roads.paste = await tried(() => S.importLand(root, S.writePaste("Widuma tosork\nHello.\n[step]\nBye.", "", LAB).file, { Title: "title.en", Text: "body.en" }));
+  roads.import = await tried(() => S.importSend(root, csv));
+  roads.paste = await tried(() => S.importSend(root, pasteAs(S, "Widuma tosork\nHello.\n[step]\nBye.", LAB).file, { lang: "en" }));
   const whole = other("Hello.\n[step]\nBye."); whole.id = "c-whole"; whole.cards.forEach((c) => { if (c.id === id) c.title = { en: " ", pl: "Widuma" }; });
   const bad = write(path.join(LAB, "whole.ec"), whole);
   roads.file = await tried(() => S.upgradeLand(root, bad, "Whole"));

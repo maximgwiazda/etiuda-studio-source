@@ -21,9 +21,7 @@ const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "source-shape");
 const CRLF = String.fromCharCode(13, 10);
 
-/* 36 before board 642; the five legs of section 14 are the file's own cells travelling on
-   the reading, which is what lets a cover show the file rather than assert what is in it. */
-const EXPECTED = 42;
+const EXPECTED = 38;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -482,50 +480,11 @@ function main(argv) {
     + (hidden.length ? " (hidden: " + hidden.map(([n, k]) => n + ":" + k.join("+")).join(", ")
       + ")" : ""));
 
-  /* ---- 14. THE FILE AS IT ACTUALLY IS (642) -------------------------------------------------
-   *
-   * Variant B was ruled for a table and for a column alike: the top of
-   * the person's own file is drawn beside the reading, so the reader's guess is checkable in one
-   * glance rather than trusted. That only works if what travels is the FILE'S cells and not the
-   * import's, which are trimmed, mapped and renamed by the time anything downstream sees them.
-   */
-  const tSample = examine({ text: AGREEING }).sample;
-  const tRaw = csvRows(AGREEING).filter(r => r.some(v => String(v).trim()));
-  check(!!tSample && tSample.kind === "table"
-    && JSON.stringify(tSample.head) === JSON.stringify(tRaw[0])
-    && JSON.stringify(tSample.rows) === JSON.stringify(tRaw.slice(1, 3))
-    && tSample.under === tRaw.length - 1,
-    "14a a table's sample is the file's own header and next two rows, cell for cell against a"
-    + " second reading of the same bytes, with " + (tSample || {}).under + " row(s) under the"
-    + " header - not the import's mapped objects, which are trimmed and renamed");
-  check(!!tSample && tSample.rows.every(r => Array.isArray(r))
-    && !JSON.stringify(tSample).includes("__row"),
-    "14b THE CONTROL: it is arrays of cells and carries no __row, so nothing on the cover can"
-    + " be the importer's own reading dressed as the file");
-
-  const pSample = examine({ text: PROSE }).sample;
-  const pBlocks = blocksIn(PROSE).map(b => b.join("\n"));
-  check(!!pSample && pSample.kind === "pile" && pSample.cells.length === 6
-    && JSON.stringify(pSample.cells) === JSON.stringify(pBlocks.slice(0, 6))
-    && pSample.cells.length + pSample.more === pBlocks.length,
-    "14c a pile's sample is its first six blocks and says how many more, and the two add up to"
-    + " the file: 6 + " + (pSample || {}).more + " = " + pBlocks.length);
-
-  /* A CELL IS CUT AT 400, because a plan is made again on every change to the mapping and a
-     single pasted essay in one cell would ride the wire on each of them. The control beside it
-     is that the cut is PER CELL: a long cell does not shorten its neighbours. */
-  const LONG = "a".repeat(900);
-  const longOne = examine({ text: "id,body_en\r\ng-1," + LONG + "\r\ng-2,short\r\n" }).sample;
-  check(!!longOne && longOne.rows[0][1].length === 400
-    && longOne.rows[1][1] === "short" && longOne.head.join(",") === "id,body_en",
-    "14d a cell is cut at 400 characters and its neighbours are not: "
-    + (longOne ? longOne.rows[0][1].length : "-") + " from " + LONG.length
-    + ", the next row still " + JSON.stringify((longOne || { rows: [[], []] }).rows[1][1]));
+  /* ---- 14. A FILE THAT CANNOT BE READ -------------------------------------------------------- */
 
   const dead = attempt({ buf: Buffer.from([0x50, 0x4B, 0x03, 0x04, 0x00, 0x00]) });
-  check(dead.src.sample === null && dead.src.fork === null,
-    "14e a file that could not be read has no sample at all, for the reason it has no fork:"
-    + " an absence drawn as an empty file is a claim about somebody's content");
+  check(dead.src.fork === null,
+    "14 a file that could not be read offers no fork: there is no way at all to import it");
 
   check(asserted + 1 === EXPECTED, "tally " + (asserted + 1) + " equal expected " + EXPECTED);
 

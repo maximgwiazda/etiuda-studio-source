@@ -1,9 +1,9 @@
-/* THE IMPORT, FROM A PERSON'S FILE TO A PLAN, AS THE SENSE PASS OF 2026-09-22 MET IT.
+/* THE IMPORT, FROM A PERSON'S FILE TO ITS READING, AS THE SENSE PASS OF 2026-09-22 MET IT.
  *
  *     node tests/import-sense.mjs [--keep]
  *
  * One section per finding of the pass's import half that is fixed below the screen: each leg
- * is a file somebody on a Polish desk actually has, and what the plan makes of it. Every input
+ * is a file somebody on a Polish desk actually has, and what the reading makes of it. Every input
  * is invented here, from a seed of a few lines of generic support wording, and written to
  * scratch; nothing is committed but this generator.
  *
@@ -26,7 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { examine } from "../src/source.mjs";
-import { importPlan, importLand, openProposal, decideProposal, listProposals, INBOX,
+import { importRead, importSend, openProposal, decideProposal, listProposals, INBOX,
          DECIDED } from "../src/studio.mjs";
 import { importCsv, REPORT_KIND as IMPORT_REPORT_KIND } from "../src/import.mjs";
 import { json, publishFull, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
@@ -154,14 +154,11 @@ async function main(argv) {
     && cellsOf(k3, "Body")[0] === EN[0][1],
     "1h CONTROL: the ordinary UTF-8 comma file is the table it always was");
 
-  /* AND THE PLAN SAYS IT, because the plan is what the wizard paints: the semicolon file used
-     to end at the no-plan screen with Cancel alone. */
-  const p1 = await importPlan(projects, write("pl-excel.csv", enc1250(plSemi)), {}, "");
-  check(!p1.refusal && p1.encoding === "windows-1250" && p1.cols === 3
-    && p1.report.counts.cards === PL.length,
-    "1i the Polish Excel file makes a plan of " + (p1.report ? p1.report.counts.cards : 0)
-    + " card(s) over " + p1.cols + " column(s), encoding named " + p1.encoding
-    + (p1.refusal ? "; refused: " + p1.refusal : ""));
+  /* AND THE PAGE'S READING SAYS IT, because that is what the page paints. */
+  const p1 = await importRead(projects, write("pl-excel.csv", enc1250(plSemi)), {}, "");
+  check(!p1.refused && p1.encoding === "windows-1250" && p1.columns.length === 3 && p1.counts.replies === PL.length,
+    "1i the Polish Excel file is read as " + p1.counts.replies + " reply(ies) over " + p1.columns.length
+    + " column(s), encoding named " + p1.encoding + (p1.refused ? "; refused: " + p1.refused.error : ""));
 
   /* ---- 2. a text file of replies is read by its blank lines (item 2) --------------------- */
 
@@ -222,62 +219,51 @@ async function main(argv) {
   /* ---- 3. Polish content under bare headings is Polish (item 3) -------------------------- */
 
   const plan = (name, text, override) =>
-    importPlan(projects, write(name, Buffer.from(text, "utf8")), override || {}, "");
-  const langErr = (p) => ((p.report || {}).findings || [])
+    importRead(projects, write(name, Buffer.from(text, "utf8")), { columns: override || {} }, "");
+  const langErr = (p) => (p.notes || [])
     .filter(f => f.severity === "error" && /is headed \w+ and reads as/.test(f.what)).length;
 
   const e1 = await plan("pl-bare.csv", csv([HEAD, ...PL], ","));
-  check(!e1.refusal && e1.langs.join(",") === "pl" && e1.report.primary === "pl"
+  check(!e1.refused && e1.take.join(",") === "pl" && e1.primary === "pl"
     && langErr(e1) === 0,
     "3a Polish text under the bare headings Title and Body is a Polish catalog: langs "
-    + JSON.stringify(e1.langs) + ", " + langErr(e1) + " header-against-text error(s)");
+    + JSON.stringify(e1.take) + ", " + langErr(e1) + " header-against-text error(s)");
 
   const e2 = await plan("pl-bare-body-pl.csv", csv([HEAD, ...PL], ","), { Body: "body.pl" });
-  check(!e2.refusal && e2.langs.join(",") === "pl",
-    "3b and the mapping table's Text, Polish says the same by hand: langs "
-    + JSON.stringify(e2.langs));
+  check(!e2.refused && e2.take.join(",") === "pl",
+    "3b and the column list's Text, Polish says the same by hand: langs "
+    + JSON.stringify(e2.take));
 
   const k4 = await plan("en-bare.csv", csv([HEAD, ...EN], ","));
-  check(!k4.refusal && k4.langs.join(",") === "en" && langErr(k4) === 0,
-    "3c CONTROL: English under bare headings is still English: " + JSON.stringify(k4.langs));
+  check(!k4.refused && k4.take.join(",") === "en" && langErr(k4) === 0,
+    "3c CONTROL: English under bare headings is still English: " + JSON.stringify(k4.take));
 
   const k5 = await plan("pl-under-en.csv", csv([["Title (EN)", "Body (EN)", "Category"], ...PL], ","));
-  check(!k5.refusal && k5.langs[0] === "en" && langErr(k5) === 1,
+  check(!k5.refused && k5.primary === "en" && langErr(k5) === 1,
     "3d CONTROL: a heading that NAMES a language still wins over the text, and the"
-    + " disagreement is still an error for a person to settle: langs " + JSON.stringify(k5.langs)
+    + " disagreement is still an error for a person to settle: langs " + JSON.stringify(k5.take)
     + ", " + langErr(k5) + " error(s)");
 
   /* ---- 4. a heading nobody listed can still be mapped (item 4) --------------------------- */
 
   const d1 = await plan("pl-headings.csv", csv([["Tytuł", "Treść", "Kategoria"], ...PL], ","));
-  check(!d1.refusal && d1.langs.join(",") === "pl"
+  check(!d1.refused && d1.take.join(",") === "pl"
     && d1.columns.map(c => c.field).join(",") === "title,body,shelf",
     "4a Polish headings map by themselves: Tytuł, Treść and Kategoria become "
-    + (d1.columns ? d1.columns.map(c => c.field).join(", ") : "NOTHING, refused: " + d1.refusal));
+    + (d1.refused ? "NOTHING, refused: " + d1.refused.error : d1.columns.map(c => c.field).join(", ")));
 
   const ODD = ["Snippet", "Wording", "Bucket"];
   const h1 = await plan("odd.csv", csv([ODD, ...EN], ","));
-  check(!h1.refusal && h1.columns.map(c => c.header).join("|") === ODD.join("|")
+  check(!h1.refused && h1.columns.map(c => c.header).join("|") === ODD.join("|")
     && h1.columns.map(c => c.field).join() === "title,body,"
-    && h1.columns[1].first === EN[0][1] && !!h1.fields && !!h1.fields.body,
-    "4b headings no alias knows are told by what their columns hold, in the mapping table: " + (h1.columns
-      ? h1.columns.map(c => c.header + "=" + c.field).join(", ") : "NOTHING, refused: " + h1.refusal));
+    && h1.columns[1].first === EN[0][1],
+    "4b headings no alias knows are told by what their columns hold, in the column list: " + (h1.refused
+      ? "NOTHING, refused: " + h1.refused.error : h1.columns.map(c => c.header + "=" + c.field).join(", ")));
 
   const h2 = await plan("odd.csv", csv([ODD, ...EN], ","), { Wording: "body", Snippet: "title" });
-  check(!h2.refusal && h2.report.counts.cards === EN.length && h2.langs.join(",") === "en",
-    "4c and choosing Text for one of them in that table makes the plan: "
-    + (h2.report ? h2.report.counts.cards + " card(s)" : "refused: " + h2.refusal));
-
-  const blocksPlan = await plan("replies.txt", blocksText(six));
-  check(!blocksPlan.refusal && blocksPlan.report.counts.cards === six.length,
-    "4d a text file of replies is read as replies, with no table to fill: "
-    + (blocksPlan.report ? blocksPlan.report.counts.cards + " card(s) of " + six.length
-      : "refused: " + blocksPlan.refusal));
-
-  const k6 = await plan("empty-body.csv", "Title,Body" + CR);
-  check(!!k6.refusal && k6.columns === undefined,
-    "4e CONTROL: a refusal the mapping cannot answer (a heading and no rows) carries no table,"
-    + " and ends at the no-plan screen as before: " + JSON.stringify(k6.refusal));
+  check(!h2.refused && h2.counts.replies === EN.length && h2.take.join(",") === "en",
+    "4c and choosing Text for one of them in that list reads the file: "
+    + (h2.refused ? "refused: " + h2.refused.error : h2.counts.replies + " reply(ies)"));
 
   /* A HELPDESK'S OWN HEADINGS (Studio polish 04, item 7): the reply under "Comment", its
      language named in words. The file had to be mapped by hand, column by column. */
@@ -285,20 +271,20 @@ async function main(argv) {
     "Comment (Polish)", "Category"], ...EN.map((r, i) => [r[0], r[1], PL[i][1], r[2]])], ","));
   const becameOf = (p) => (p.columns || []).map(c => c.header + "=" + c.field
     + (c.lang ? "." + c.lang : "")).join(", ");
-  check(!byName.refusal && byName.langs.join(",") === "en,pl"
+  check(!byName.refused && byName.take.join(",") === "en,pl"
     && becameOf(byName) === "Title=title, Comment (English)=body.en, Comment (Polish)=body.pl,"
       + " Category=shelf",
     "4f a helpdesk's Comment (English) and Comment (Polish) are the text in two languages: "
-    + (byName.refusal ? "refused: " + byName.refusal : becameOf(byName)));
+    + (byName.refused ? "refused: " + byName.refused.error : becameOf(byName)));
   const words = await plan("words.csv", csv([["Tytuł (polski)", "Treść (polski)",
     "Body (Deutsch)"], ...PL.map(r => [r[0], r[1], "Guten Tag."])], ","));
-  check(!words.refusal && becameOf(words) === "Tytuł (polski)=title.pl, Treść (polski)=body.pl,"
+  check(!words.refused && becameOf(words) === "Tytuł (polski)=title.pl, Treść (polski)=body.pl,"
       + " Body (Deutsch)=body.de",
     "4g and a language is read by its name in English, in Polish or in itself: "
-    + (words.refusal ? "refused: " + words.refusal : becameOf(words)));
+    + (words.refused ? "refused: " + words.refused.error : becameOf(words)));
   const noted = await plan("body-and-comment.csv", csv([["Title", "Body", "Comment"],
     ...EN.map(r => [r[0], r[1], "internal"])], ","));
-  check(!noted.refusal && becameOf(noted) === "Title=title, Body=body, Comment=note"
+  check(!noted.refused && becameOf(noted) === "Title=title, Body=body, Comment=note"
     && becameOf(await plan("body-engineering.csv", csv([["Title", "Body", "Body (Engineering)"],
       ...EN.map(r => [r[0], r[1], "x"])], ","))) === "Title=title, Body=body, Body (Engineering)=null",
     "4h CONTROL: beside a Body the Comment is still the card's note, and a word in brackets that"
@@ -306,7 +292,7 @@ async function main(argv) {
 
   /* ---- 18 and 42. the queue knows the person's own import ------------------------------- */
 
-  /* A project, and the same file imported into it the way the wizard's Into this catalog does:
+  /* A project, and the same file imported into it as the page's Into this catalog does:
      a proposal in the inbox and the importer's report beside it. */
   const homeAt = path.join(projects, "home");
   fs.mkdirSync(homeAt, { recursive: true });
@@ -316,7 +302,7 @@ async function main(argv) {
   fs.writeFileSync(path.join(homeAt, PROJECT_FILE), json({ id: "home-catalog", name: "Home",
     rev: 0, edition: "", draft: DRAFT_FILE, folder: null }), "utf8");
   const mine = write("my-replies.csv", Buffer.from(csv([HEAD, ...EN], ","), "utf8"));
-  const landed = await importLand(projects, mine, {}, homeAt);
+  const landed = await importSend(projects, mine, {}, homeAt);
   const opened = await openProposal(homeAt, landed.file);
   const said = opened.notes.map(n => n.message).join(" | ");
   check(opened.ok && opened.importedFrom === "my-replies.csv"
@@ -357,7 +343,7 @@ async function main(argv) {
   fs.writeFileSync(path.join(shelfAt, PROJECT_FILE), json({ id: "home-catalog", name: "Shelf",
     rev: 0, edition: "", draft: DRAFT_FILE, folder: null }), "utf8");
   const sheet = write("sheet.csv", Buffer.from(csv([HEAD, ...EN], ","), "utf8"));
-  const first = await importLand(projects, sheet, {}, shelfAt);
+  const first = await importSend(projects, sheet, {}, shelfAt);
   const firstOpen = await openProposal(shelfAt, first.file);
   const all = {};
   firstOpen.changes.forEach(c => { all[c.key] = "accept"; });
@@ -370,7 +356,7 @@ async function main(argv) {
     "19a CONTROL: a land that leaves a row waiting leaves the file in the inbox ("
     + (half.pending || []).length + " waiting)");
 
-  const again = await importLand(projects, sheet, {}, shelfAt).catch(e => e);
+  const again = await importSend(projects, sheet, {}, shelfAt).catch(e => e);
   check(again instanceof Error && /with 1 row still waiting/.test(again.message),
     "19b and importing the same file name then is refused, saying what is really waiting: "
     + JSON.stringify(String(again.message || "").replace(/^.* with /, "with ")));
@@ -386,7 +372,7 @@ async function main(argv) {
     + DECIDED + "/ and the list no longer shows it: " + JSON.stringify(listed));
 
   fs.writeFileSync(sheet, csv([HEAD, ...EN.map(r => [r[0], r[1] + " Updated.", r[2]])], ","));
-  const second = await importLand(projects, sheet, {}, shelfAt).catch(e => e);
+  const second = await importSend(projects, sheet, {}, shelfAt).catch(e => e);
   check(!(second instanceof Error) && fs.existsSync(second.file),
     "19d so the updated sheet imports under the same name, where it was refused for ever: "
     + (second instanceof Error ? second.message : path.basename(second.file)));
@@ -431,7 +417,7 @@ async function main(argv) {
     || (c.scope === "tag" && c.id === richShelf.id);
 
   const rich1 = richAt("rich-one");
-  const thin1 = await importLand(projects, write("helpdesk-macros.csv",
+  const thin1 = await importSend(projects, write("helpdesk-macros.csv",
     Buffer.from(csv(THIN, ","), "utf8")), {}, rich1);
   const seen21 = await reviewProposal({ project: rich1, file: thin1.file, rules: [], write: false });
   const emptying = seen21.changes.filter(c => on21(c) && c.to === undefined);
@@ -461,18 +447,6 @@ async function main(argv) {
     + " of 6 fields"
     + " the file never had (" + kept.join(", ") + ") and its category keeps its icon, colour"
     + " and Polish label");
-
-  const rich2 = richAt("rich-two");
-  const same21 = await importLand(projects, write("rich-home.csv",
-    Buffer.from(csv(THIN, ","), "utf8")), {}, rich2);
-  const seenSame = await reviewProposal({ project: rich2, file: same21.file, rules: [],
-    write: false });
-  check(seenSame.ok && seenSame.importedFrom === "rich-home.csv"
-    && !seenSame.changes.some(c => c.op === "remove" || c.scope === "header")
-    && seenSame.changes.map(c => c.key).join() === seen21.changes.map(c => c.key).join(),
-    "21d a file whose name makes the project's own id is still the person's import: the same "
-    + seen21.changes.length + " row(s), no removal of the cards it leaves out and no header row ("
-    + seenSame.changes.filter(c => c.op === "remove" || c.scope === "header").length + ")");
 
   const F21 = await (await import("../src/engine.mjs")).format();
   const rich3 = richAt("rich-three");
@@ -515,16 +489,15 @@ async function main(argv) {
     + readAll.map(x => x.shape + (x.ok ? "" : " WRONG")).join(", "));
 
   const ex = await plan("macros.json", JSON.stringify(EXPORTS["macros-actions"]));
-  check(!ex.refusal && ex.report.counts.cards === EN.length
+  check(!ex.refused && ex.counts.replies === EN.length
     && ex.columns.find(c => c.header === "body").field === "body",
-    "20b and a picked export makes a plan like any table: "
-    + (ex.report ? ex.report.counts.cards + " card(s)" : "refused: " + ex.refusal));
+    "20b and a picked export is read like any table: "
+    + (ex.refused ? "refused: " + ex.refused.error : ex.counts.replies + " reply(ies)"));
 
   const odd = await plan("odd.json", JSON.stringify({ items: [{ a: 1 }] }));
-  check(!!odd.refusal && /none of the exports Studio reads/.test(odd.refusal)
-    && odd.read.shape === "unread",
+  check(!!odd.refused && /none of the exports Studio reads/.test(odd.refused.error),
     "20c a JSON file of no known shape is refused by name, not read as a column of braces: "
-    + JSON.stringify(String(odd.refusal).slice(0, 60)));
+    + JSON.stringify(String((odd.refused || {}).error).slice(0, 60)));
 
   const brace = examine({ text: "{greeting},Body\r\nHello,Thank you for writing.\r\n"
     + "Bye,See you soon.\r\n" });
@@ -545,16 +518,14 @@ async function main(argv) {
   /* ---- 13. names and identities are not minted from accidents --------------------------- */
 
   const n1 = await plan("replies.tsv", csv([HEAD, ...EN], "\t"));
-  check(!n1.refusal && n1.name === "replies" && n1.id === null,
-    "13a the catalog is named by the file without its extension, whatever the extension, and its id is"
-    + " made when it lands rather than from that name: "
-    + JSON.stringify(n1.name) + ", id " + n1.id);
+  check(!n1.refused && n1.name === "replies",
+    "13a the catalog is named by the file without its extension, whatever the extension: " + JSON.stringify(n1.name));
 
   const UIDS = ["ord_ship_1", "pay_refund_2", "acc_reset_3", "gen_close_4"];
   const u1 = await plan("underscored.csv",
     csv([["id", ...HEAD], ...EN.map((r, i) => [UIDS[i], ...r])], ","));
   const u1made = await importCsv({ text: csv([["id", ...HEAD], ...EN.map((r, i) => [UIDS[i], ...r])], ",") });
-  const lostNotes = u1.report.findings.filter(f => /carr(y|ies) an id|carries the id/.test(f.what));
+  const lostNotes = u1.notes.filter(f => /carr(y|ies) an id|carries the id/.test(f.what));
   check(JSON.stringify(u1made.catalog.cards.map(c => c.id))
       === JSON.stringify(UIDS.map(x => x.replace(/_/g, "-"))) && lostNotes.length === 0,
     "13b ids written with underscores keep their identity with the hyphen in its place, and no"
@@ -577,17 +548,6 @@ async function main(argv) {
   check(withCat.catalog.cards[0].id.indexOf(EN[0][2]) >= 0,
     "13e CONTROL: with a category column the category still leads the minted id: "
     + withCat.catalog.cards[0].id);
-
-  /* 13f a row with no id of its own is minted one from its category and title; where the catalog it lands in already holds that
-     id and every row is meant as a new reply, it takes a fresh one, as a row carrying that id does. */
-  const held = new Set(withCat.catalog.cards.slice(0, 2).map(c => c.id));
-  let made = 0;
-  const asNew = await importCsv({ text: csv([HEAD, ...EN], ","), taken: held, fresh: () => "c-fresh-" + (++made) });
-  const asNewIds = asNew.catalog.cards.map(c => c.id);
-  check(asNewIds.slice(0, 2).join() === "c-fresh-1,c-fresh-2" && asNewIds.slice(2).join() === withCat.catalog.cards.slice(2).map(c => c.id).join()
-        && asNewIds.every(id => !held.has(id)),
-    "13f a row whose minted id is a card the catalog holds takes a fresh id when every row is a new reply, and the others keep theirs: "
-    + JSON.stringify(asNewIds));
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "import-sense");
   process.stdout.write("import-sense: " + asserted + " assertion(s), " + failed

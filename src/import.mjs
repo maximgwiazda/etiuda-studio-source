@@ -741,13 +741,10 @@ async function importCsv(opts) {
     /* And with no category column the minted id is the title's alone: every card used to be
        minted as c-imported-<title>, freezing the fallback shelf's word into every identity. */
     /* A CALLER THAT MEANS THE ROW AS A NEW CARD IN A CATALOG IN USE hands a mint of its own (a
-       sheet brought back by id, C09); the command line and the wizard mint from the title as ever. */
-    /* A ROW WHOSE ID, ITS OWN OR THE ONE MINTED FOR IT, IS A CARD THE CATALOG IT LANDS IN ALREADY HOLDS (o.taken) takes a fresh id
-       (o.fresh) where the caller means every row as a new card: kept, the id would make the row a change to that card. */
+       sheet brought back by id, C09); the command line and the Import page mint from the title. */
     const asked = F.idOk(ownOk) ? ownOk
       : (typeof o.mintId === "function" ? o.mintId() : idOf(F, F.cardId, "c-", (shelfCol || r.__shelf ? shelfKey + "-" : "") + titleRaw));
-    const wanted = o.taken && o.taken.has(asked) && typeof o.fresh === "function" ? o.fresh() : asked;
-    const c = claim(wanted, "card at row " + r.__row);
+    const c = claim(asked, "card at row " + r.__row);
     if (c.collided) idRows.push({ id: c.id, row: r.__row, taken: c.taken });
     if (own && !F.idOk(ownOk)) lostIds.push({ row: r.__row, own, id: c.id });
 

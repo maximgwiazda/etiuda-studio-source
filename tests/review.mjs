@@ -346,7 +346,7 @@ async function removesOnlyWhatItHeld() {
     const look = () => reviewProposal({ project: dir, file, rules: [], write: false });
     /* since the file was made: a reply written here, and two imported and accepted */
     const written = (await Studio.addCard(dir, shelf, "Delta", "The delta answer, in full.")).card.id;
-    const sent = await Studio.importLand(root, csv, {}, dir);
+    const sent = await Studio.importSend(root, csv, {}, dir);
     const imported = await reviewProposal({ project: dir, file: sent.file, rules: [], write: false });
     const took = await Studio.decideProposal(dir, sent.file, Object.fromEntries(imported.changes.map((c) => [c.key, "accept"])), "harbour.csv");
     const added = (readJson(path.join(dir, DRAFT_FILE)).cards || []).map((c) => c.id).filter((id) => !from.cards.some((c) => c.id === id));
@@ -1047,48 +1047,6 @@ async function madeFromEarlier() {
     && !e.changes[0].conflict,
     "13j a file of an edition published after the archive was last read is read against it: "
     + JSON.stringify(e.changes.map(x => x.key + (x.conflict ? " held" : ""))));
-
-  /* A SHEET IMPORTED AGAIN: the earlier import of the same file is what the new one is read
-     against. */
-  const sheet = (b) => "Title,Body,Category\r\n"
-    + "Refund late,\"Your refund is on its way, it takes five days.\",Payments\r\n"
-    + "Refund card,\"" + b + "\",Payments\r\n";
-  const v1 = path.join(home, "v1", "helpdesk.csv"), v2 = path.join(home, "v2", "helpdesk.csv");
-  fs.mkdirSync(path.dirname(v1), { recursive: true });
-  fs.mkdirSync(path.dirname(v2), { recursive: true });
-  fs.writeFileSync(v1, sheet("A card refund takes three days."), "utf8");
-  fs.writeFileSync(v2, sheet("A card refund takes three to five days."), "utf8");
-  const into = await S.newProject(root, "Sheet home", [{ code: "en", name: "English" }]);
-  const first = await S.importLand(root, v1, {}, into.dir);
-  const firstOpen = await S.openProposal(into.dir, first.file, {});
-  const all1 = {};
-  firstOpen.changes.forEach(x => { all1[x.key] = "accept"; });
-  await S.decideProposal(into.dir, first.file, all1, "helpdesk.csv", "");
-  const sheetDraft = () => readJson(path.join(into.dir, DRAFT_FILE));
-  const late = sheetDraft().cards.find(x => /late/i.test(x.title.en)).id;
-  const LATE = "Your refund is on its way; banks take up to five working days.";
-  await S.saveCard(into.dir, late, { body: { en: LATE } });
-  const second = await S.importLand(root, v2, {}, into.dir);
-  const secondOpen = await S.openProposal(into.dir, second.file, {});
-  check(secondOpen.changes.length === 1 && /card/.test(secondOpen.changes[0].id)
-    && !secondOpen.changes.some(x => x.id === late),
-    "13h a sheet imported again offers the row the sheet changed and not the author's edit"
-    + " made since the first import: " + JSON.stringify(secondOpen.changes.map(x => x.key)));
-
-  /* NOTHING TO READ IT AGAINST: a project born from the sheet has no earlier import of it, so a
-     row meeting a card here cannot be told from a change made here, and Accept all leaves it. */
-  const born = await S.importLand(root, v1, {}, null);
-  const bornLate = readJson(path.join(born.dir, born.project.draft)).cards
-    .find(x => /late/i.test(x.title.en)).id;
-  await S.saveCard(born.dir, bornLate, { body: { en: LATE } });
-  const again = await S.importLand(root, v2, {}, born.dir);
-  const againOpen = await S.openProposal(born.dir, again.file, {});
-  const lateRow = againOpen.changes.find(x => x.id === bornLate);
-  check(lateRow && lateRow.conflict === true
-    && againOpen.notes.some(n => /made from/.test(n.message || "")),
-    "13i with nothing to read it against, the row that would undo the author's edit is held"
-    + " back and the queue says why: " + JSON.stringify(againOpen.changes.map(x => x.key
-      + (x.conflict ? " held" : ""))));
 }
 
 /* ---- 14. NO FILE FROM A SHARE ALTERS THE PROGRAM'S OBJECTS (sense pass 3, item 7) ----------

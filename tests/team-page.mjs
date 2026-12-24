@@ -857,9 +857,10 @@ const LEGS = {
     /* The email's own plain words, without its footer. */
     const team = await page.evaluate(() => window.STUDIO_FACTS.team.name);
     /* A leader sends the copy themselves: its first line is the subject, and it has neither the line on the names nor the sender's address. */
-    const sample = invitationMail({ name: "Jan Kowal", team, address: "failed@example.test", lang: "en", firm: [] });
-    const mail = (sample.subject + "." + sample.text.slice(sample.text.indexOf("\n"))).replace("\nBoth names were chosen by the sender, not by Etiuda.", "")
-      .split("\n\nPrivacy:")[0].replace(/\u2060/g, "");
+    const copyOf = (bound, address = "failed@example.test") => { const sample = invitationMail({ name: "Jan Kowal", team, address, lang: "en", firm: [], bound });
+      return (sample.subject + "." + sample.text.slice(sample.text.indexOf("\n"))).replace("\nBoth names were chosen by the sender, not by Etiuda.", "")
+        .split("\n\nPrivacy:")[0].replace(/\u2060/g, ""); };
+    const mail = copyOf(false);
     seen.copied = (await page.evaluate(() => window.__copied.slice())).map((t) => t.replace(/\u00a0/g, " "));
     f.copy = seen.copied.length === 1 && seen.copied[0] === mail;
     await click(page, '#main [data-person-invited="failed"] [data-act="person-invite-again"]'); await W(100);
@@ -867,6 +868,12 @@ const LEGS = {
     seen.after = (await rowsNow()).find((r) => r.id === "failed"); seen.note = await note(page);
     f.again = !!seen.sending && seen.sending.acts[0] === "person-invite-again off" && (await page.evaluate(() => window.__inv.join())) === "failed@example.test"
       && /^email sent /.test(seen.after.text) && seen.after.acts.join() === "person-invite-withdraw" && seen.note === "";
+    /* Where the seats follow Entra the email has no line on a leader confirming, and neither has the copy. A second send reads the list again. */
+    await page.evaluate(() => { window.__copied = []; window.STUDIO_PEOPLE.managed = true; });
+    await click(page, '#main [data-person-invited="held"] [data-act="person-invite-again"]'); await W(1400);
+    await click(page, '#main [data-person-invited="limit"] [data-act="person-invite-copy"]'); await W(200);
+    seen.followed = (await page.evaluate(() => window.__copied.slice())).map((t) => t.replace(/\u00a0/g, " "));
+    f.followed = copyOf(true) !== mail && seen.followed.length === 1 && seen.followed[0] === copyOf(true, "limit@example.test");
     f.errors = errors.length === 0;
     await page.close();
     check(Object.values(f).every(Boolean), "tp30 an invitation's row says its email was sent or not; one not sent stands first, says why where known, is sent again from its row with no message elsewhere or waits for tomorrow, and copies the email's own words", { f, seen, errors });

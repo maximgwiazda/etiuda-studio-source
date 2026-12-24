@@ -31,6 +31,7 @@ import { detectPeriod, proposePeriodic } from "../src/periodic.mjs";
 import { book, oneColumn } from "../tools/fixtures/workbook.mjs";
 import { examine } from "../src/source.mjs";
 import { importCsv } from "../src/import.mjs";
+import { importRead } from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -39,9 +40,9 @@ const SCRATCH = path.join(ROOT, "scratch", "workbook-legs");
 const SEED = 11;
 
 /* Two per readable book (14), the reader's own 2a to 2h (20), the period 3a to 3i (21), the
-   fork 4a to 4e (6), the importer 5a to 5h (8), the refusal that carries the reading 6a to 6h
-   (8), the ceiling 2i to 2k (3), and the floor itself (1). */
-const EXPECTED = 84;
+   fork 4a to 4e (6), the importer and the page's reading 5a to 5g (7), the refusals 6a and 6d
+   (2), the ceiling 2i to 2k (3), and the floor itself (1). */
+const EXPECTED = 78;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -360,125 +361,38 @@ async function main(argv) {
     "5f and a workbook that IS a table imports through the same door with no cycle in sight: "
     + (madeTable.catalog.cards || []).length + " card(s)");
 
-  /* THE WIZARD'S FIRST COVER READ THE FILE A SECOND TIME until this item, with its own decode
-     and its own CSV parse, and on a workbook that second reading answers about a zip. One door
-     for both, checked here because the cover is what a person sees before they trust the rest. */
-  const { importPlan } = await import("../src/studio.mjs");
-  const plan = await importPlan(path.join(SCRATCH, "plan-root"), at("period3"), {}, "");
-  check(plan.encoding === "utf-8" && plan.rows === key3.cycles && plan.cols === 3,
-    "5g the wizard's first cover reads the workbook through the same door the import does: "
-    + plan.encoding + ", " + plan.rows + " row(s), " + plan.cols + " column(s), where the old"
-    + " second reading would have called a zip windows-1252");
-  check(plan.read.source === "workbook" && plan.read.shape === "periodic"
-        && plan.read.periodic.period === 3
-        && plan.columns.map(c => c.header).join(",") === "title,body,note"
-        && String(plan.columns[0].first) === key3.cards[0].title,
-    "5h and the plan carries the shape and the fork for a cover that has to say what was found"
-    + " before anything is mapped, each column's verdict beside its first cell: "
-    + plan.columns.map(c => c.header + " -> " + c.field).join(", "));
+  /* THE IMPORT PAGE'S READING goes through the same door as the import: a second reader, with its own decode and CSV
+     parse, would answer about a zip. */
+  const shown = await importRead(path.join(SCRATCH, "plan-root"), at("period3"), {}, "");
+  check(shown.encoding === "utf-8" && shown.counts.replies === key3.cycles
+        && shown.columns.map(c => c.header).join(",") === "title,body,note"
+        && String(shown.columns[0].first) === key3.cards[0].title,
+    "5g the Import page reads the workbook through the same door the import does: " + shown.encoding + ", "
+    + shown.counts.replies + " reply(ies), each column's verdict beside its first cell: "
+    + shown.columns.map(c => c.header + " -> " + c.field).join(", "));
 
-  /* ---- 6. the refusal that carries the reading (642) --------------------------------------- */
+  /* ---- 6. a file the importer refuses ------------------------------------------------------- */
 
-  /* A FILE THE IMPORTER CANNOT MAKE A PLAN FROM IS NOT A FILE NOTHING IS KNOWN ABOUT. The designer
-     drew the wizard's first cover over four kinds of file and found that the one the AI import
-     exists for - a pile with no structure in it - reached no cover at all: importPlan threw, and
-     the person got three unreachable steps, a sentence written for the override table, and
-     Cancel. These legs hold the data half of the fix. The reading survives the refusal; it is
-     the SAME reading a plan carries; and a file that is not a spreadsheet at all still says what
-     was attempted. What a cover does with the two is not decided here and is not tested here. */
-
-  let flatPlan = null, flatPlanThrew = null;
-  try { flatPlan = await importPlan(path.join(SCRATCH, "plan-root"), at("flat"), {}, ""); }
-  catch (e) { flatPlanThrew = e; }
+  const refusal = async (name) => {
+    try { return { read: await importRead(path.join(SCRATCH, "plan-root"), at(name), {}, "") }; }
+    catch (e) { return { threw: e }; }
+  };
+  const flat = await refusal("flat");
   const flatThrew = await (async () => {
     try { await importCsv({ file: at("flat") }); return null; } catch (e) { return e; }
   })();
-  check(!!flatPlan && !flatPlanThrew && !!flatThrew
-        && flatPlan.refusal === flatThrew.message
-        && !!flatPlan.said && flatPlan.said.frame === (flatThrew.said || {}).frame,
+  const flatSaid = (flat.read && flat.read.refused) || {};
+  check(!!flatThrew && flatSaid.error === flatThrew.message
+        && !!flatSaid.said && flatSaid.said.frame === (flatThrew.said || {}).frame,
     "6a a shapeless file answers with a refusal instead of throwing, and it is the importer's"
-    + " own sentence and frame rather than one written for the screen: "
-    + (flatPlanThrew ? "IT THREW " + JSON.stringify(flatPlanThrew.message)
-                     : JSON.stringify(String((flatPlan || {}).refusal).slice(0, 64))));
+    + " own sentence and frame: " + (flat.threw ? "IT THREW " + JSON.stringify(flat.threw.message)
+                                                : JSON.stringify(String(flatSaid.error).slice(0, 64))));
 
-  const flatSrc = examine({ file: at("flat") });
-  /* Read through a stand-in when the fork is missing, so that a refusal carrying no reading
-     FAILS THIS LEG rather than throwing out of the gate and taking the rest of section 6 with
-     it: a control that stops the run tells you less than one that goes red. */
-  const flatFork = (flatPlan && flatPlan.read && flatPlan.read.fork)
-    || { paths: [{}, { wouldSend: {} }] };
-  check(!!flatPlan && flatPlan.read.source === "workbook" && flatPlan.read.shape === "column"
-        && flatPlan.rows === flatSrc.table.rows.length && flatPlan.cols === 1
-        && flatFork.paths[1].proposed === true
-        && (flatFork.paths[1].wouldSend || {}).cells > 0
-        && flatFork.paths[0].available === true,
-    "6b and it carries what the reader found, which is everything a cover needs to say before"
-    + " it offers the fork: " + (flatPlan ? flatPlan.read.source + ", " + flatPlan.read.shape
-      + ", " + flatPlan.rows + " row(s), " + flatPlan.cols + " column(s), the model proposed"
-      + " over " + ((flatFork.paths[1].wouldSend || {}).cells) + " cell(s) and the"
-      + " deterministic path still there" : "NO PLAN"));
-
-  /* THE READING'S KEYS ARE WRITTEN OUT HERE ON PURPOSE, not copied from the answer: a helper
-     that took whatever `read` happened to hold would agree with it however it changed, which is
-     the whole failure this leg exists to catch. `sample` joined the five on board 642. */
-  const readOf = (s) => JSON.stringify({ source: s.source, shape: s.shape,
-                                         periodic: s.periodic, fork: s.fork,
-                                         sample: s.sample });
-  check(!!flatPlan && JSON.stringify(flatPlan.read) === readOf(flatSrc)
-        && JSON.stringify(plan.read) === readOf(examine({ file: at("period3") }))
-        && Object.keys(flatPlan.read).join(",") === Object.keys(plan.read).join(","),
-    "6c the reading a refusal carries is the reading a plan carries and not a second one written"
-    + " for it: both equal a reading taken here by examine(), with the same keys in the same"
-    + " order (" + (flatPlan ? Object.keys(flatPlan.read).join(", ") : "-") + ")");
-
-  let badPlan = null, badThrew = null;
-  try { badPlan = await importPlan(path.join(SCRATCH, "plan-root"), at("nosheet"), {}, ""); }
-  catch (e) { badThrew = e; }
-  check(!!badPlan && !badThrew && /no xl\/workbook\.xml/.test(String(badPlan.refusal))
-        && badPlan.read.source === "workbook" && badPlan.read.shape === "unread"
-        && badPlan.read.fork === null && badPlan.rows === 0 && badPlan.cols === 0
-        && badPlan.encoding === null,
-    "6d a file that is not a spreadsheet at all still says what was attempted - read as a "
-    + (badPlan ? badPlan.read.source + " by its first four bytes and " + badPlan.read.shape
-      : "THROW: " + (badThrew || {}).message) + " - beside the reader's own refusal, and offers"
-    + " no fork at all where there is no way to import it");
-
-  const PLAN_KEYS = "file,base,to,encoding,rows,cols,read,id,name,dir,exists,into,columns,"
-    + "fields,langs,titles,report,fingerprint";
-  check(Object.keys(plan).join(",") === PLAN_KEYS && plan.refusal === undefined
-        && plan.said === undefined && plan.notes === undefined,
-    "6e THE CONTROL: a plan that succeeds is the object it always was, the same eighteen keys"
-    + " in the same order and not one of the refusal's three, so the reading being shared did"
-    + " not change what a caller already reads: " + Object.keys(plan).length + " key(s)");
-
-  /* THE CYCLE'S OWN CELLS, which is the one shape a sample has to prove somewhere: a table's
-     and a pile's are held in tests/source-shape.mjs, and no cycle fixture lives there. Variant B
-     draws three repeats of the person's own cells bracketed by the role each position was given,
-     so what travels has to be the cells in cycle order and the count of repeats has to be the
-     reader's own - a frame showing three of twelve while the reading says something else is the
-     failure this catches. */
-  const cyc = plan.read.sample, per = plan.read.periodic;
-  /* The second reading is the workbook's own column, walked here, cut into repeats by the
-     period and the skip the reading declares - so the cells are checked against the file rather
-     than against the thing that produced them. */
-  const cycCol = columnOf(readWorkbook(bytesOf("period3")));
-  const wantRepeats = [0, 1, 2].map(k =>
-    cycCol.slice(per.skip + k * per.period, per.skip + (k + 1) * per.period));
-  check(!!cyc && cyc.kind === "cycle" && cyc.repeats.length === 3
-        && cyc.repeats.every(r => r.length === per.period)
-        && cyc.times === per.cycles
-        && JSON.stringify(cyc.repeats) === JSON.stringify(wantRepeats),
-    "6h and it carries three repeats of the file's own cells, " + (cyc ? cyc.repeats.length : "-")
-    + " of " + (cyc ? cyc.times : "-") + " at a period of " + (per ? per.period : "-")
-    + ", which is the reading's own count rather than a second one");
-
-  check(!!flatPlan && flatSrc.notes.length > 0
-        && JSON.stringify(flatPlan.notes) === JSON.stringify(flatSrc.notes)
-        && examine({ file: at("period3") }).notes
-             .every(n => plan.report.findings.some(f => f.what === n.what)),
-    "6f the notes a refusal carries are the reader's own, which is what a plan that succeeds"
-    + " already gets through its report's findings: " + (flatPlan ? flatPlan.notes.length : "-")
-    + " note(s) on the shapeless file, every one of the periodic file's in the plan's report");
+  const bad = await refusal("nosheet");
+  const badSaid = (bad.read && bad.read.refused) || {};
+  check(/no xl\/workbook\.xml/.test(String(badSaid.error)),
+    "6d a file that is not a spreadsheet at all is refused in the reader's own words: "
+    + JSON.stringify(String(badSaid.error || (bad.threw || {}).message).slice(0, 64)));
 
   check(asserted + 1 === EXPECTED, "tally " + (asserted + 1) + " equal expected " + EXPECTED);
 

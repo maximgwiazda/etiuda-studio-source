@@ -17,11 +17,11 @@ import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { readImport, buildImport } from "./reading.mjs";
-import { importCsv, writeImport, awaitingCards, NO_PRIMARY, NO_CATEGORY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
-import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
+import { writeImport, awaitingCards, NO_CATEGORY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
+import { isPasteFile, pasteFileIn } from "./paste.mjs";
 import { attempt, looksLikeZip, runningText } from "./source.mjs";
-import { FIELDS, mapHeaders } from "./mapping.mjs";
-import { translate, unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
+import { FIELDS } from "./mapping.mjs";
+import { unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
 import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
@@ -33,7 +33,7 @@ import * as Drafts from "./model-drafts.mjs";
 /* THE MARKS ARE src/import-text.mjs's AND SO IS THE ARITHMETIC ON THEM. This module cuts a
    body at them and puts one back; neither operation is written twice. */
 import { markSegments, revertMark, writeTextImport, knownFiling, importPieceCount } from "./import-text.mjs";
-import { decode, cellText } from "./csv.mjs";
+import { decode } from "./csv.mjs";
 import { comparedOf, storiesIn, storyOf, tellNow } from "./revision-story.mjs";
 import { diffCatalogs, readCatalogDocument, catalogFromText } from "./diff.mjs";
 import { auditFor, writePack } from "./audit.mjs";
@@ -43,6 +43,7 @@ import { openLeadBook, sealLeadBook } from "./lead-book.mjs";
 import { readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, withChannel, withHandover, writeTeam, teamPath, newEpoch, withRecovery, openRecovery, recoveryOf,
   rosterName, withFullNames, revsFile, conflictSiblingName, revFloor, raiseRevFloor, forkRevFloor } from "./team.mjs";
 import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs";
+import { catalogFiles } from "./kept-apart.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
 import { listJoins, admitWaiting, closeRequest, unmarkRequest, seatAsked } from "./join.mjs";
 import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile, folderHere, placesOf, askedOf, askedLetIn, askedDoorDesks,
@@ -70,7 +71,7 @@ import { readAllTeams } from "./team-reader.mjs";
    same thing in Polish (board 523). A plain `throw new Error` below is deliberate and means one
    of two things: the sentence names a flag or a tool and can only come from a command line, or
    it reports a fault in this program rather than in what a person did. See src/refusal.mjs. */
-import { refuse, refusalOf, noteOf, counted, say, langNamed, quoted } from "./refusal.mjs";
+import { refuse, refusalOf, counted, say, langNamed, quoted } from "./refusal.mjs";
 import { plainMarkerIn, plainMarkerAmong, replyName, heldMarkerSaid, MARKER_HERE, MARKER_THERE } from "./plain-marker.mjs";
 import { ENGINE_FLOOR, versionBelow, versionParts } from "./engine-floor.mjs";
 import { readJson } from "./plain-json.mjs";
@@ -1409,124 +1410,18 @@ async function returnPair(dir, from, to) {
   return { from: String(from), to: String(to), dismissed: false, notPaths: kept };
 }
 
-/* ---- the import wizard's three covers ---------------------------------------------------------
+/* ---- the import --------------------------------------------------------------------------------
  *
- * THE SCREENS ARE A VIEW OVER `node tools/import.mjs` AND NOT A SECOND IMPORTER. `importPlan`
- * runs exactly the import the Land button will run and throws the answer away; `importLand` runs
- * it again and writes through `writeImport`, the one writer the command line also uses. So the
- * wizard cannot offer a decision the importer has not got, and tests/import-screen.mjs holds the
- * two doors to the same sha256 on both files.
- *
- * RUNNING THE IMPORT TWICE IS DELIBERATE. Holding the first answer and writing it later would
- * make the screen's draft the one computed before the last change to the mapping, and the wizard
- * exists precisely so that the mapping can be changed; an import of a few thousand rows costs
- * a second or two on the worker thread, and a stale draft costs a customer their catalog.
- *
- * THE HASH IS NOT A CACHED DRAFT. Land reads the file again, so a mapping changed on the cover
- * is the mapping that is written. The hash is only the bytes the cover read. Land refuses,
- * before it writes, when the file is no longer those bytes. An empty hash means no cover offered
- * one, which is the command line and every caller from before this check, and that is not a
- * refusal.
- *
- * WHERE AN IMPORT LANDS. A new folder under the projects root, named after the catalog's name
- * and holding a draft of that name, never into the project that happens to be open: an import
- * is a pile of somebody else's macros and overwriting an authored draft with it is not a thing a
- * screen should be able to do by accident. A folder already there is a refusal with its path in it.
+ * The Import page's two calls, importRead and importSend, over src/reading.mjs. A new catalog is a folder under the
+ * catalogs folder, never the one that happens to be open.
  */
-/* THE FACTS THE WIZARD'S FIRST COVER SHOWS COME FROM THE SAME READING THE IMPORT DOES (641).
-   This was a second reader - decode the bytes, parse a CSV - and the day the importer learned to
-   open a workbook that second reader started answering about a zip: windows-1252, a column
-   called whatever the compressed bytes looked like, and a row count that agreed with nothing.
-   src/source.mjs is the one door for both, so the cover cannot disagree with the import it is
-   previewing, and `shape` is here so the cover can say WHAT was found rather than only how much.
-
-   AND THE READING COMES BACK EVEN WHEN THE READER REFUSED THE FILE (642). `attempt` is
-   `examine` with the throw turned into a value, so a file nothing can be imported from still
-   answers with what kind of file it is; `refusal` is the Error or null and the caller decides
-   what to do with it. The notes ride here too, because on a plan that succeeds they are already
-   in the report - importCsv forwards every one of them into its findings - and a refusal without
-   them would tell a person LESS about the same file than a success does. */
-function fileFacts(file) {
-  const got = attempt({ file });
-  const src = got.src;
-  const isTableTwice = n => (n.said && n.said.frame && n.said.frame.startsWith("Some names appear more than once in the heading row"))
-    || (typeof n.what === "string" && n.what.startsWith("Some names appear more than once in the heading row"));
-  const notes = src.notes.filter(n => !isTableTwice(n)).map(n => Object.assign({}, n));
-  (src.table.duplicateHeaders || []).forEach(h => {
-    const s = noteOf("More than one column is headed {NAME}, and only the last of them"
-      + " was read. Once each has a name of its own in the file, a second import reads them all.",
-      { NAME: quoted(h) });
-    notes.push({ severity: "error", what: s.message, said: s.said });
-  });
-  return { encoding: src.encoding, rows: src.table.rows.length, head: src.table.head,
-           first: src.table.rows[0] || {}, shape: src.shape, source: src.source,
-           periodic: src.periodic, fork: src.fork, sample: src.sample,
-           notes, refusal: got.refusal };
-}
-
-/* THE READING, SHAPED FOR A CALLER IN ONE PLACE. A plan and a refusal carry the same four facts
-   and the same `read` block, from here, because a refusal that shaped a reading of its own
-   would be the second reader 641 was about: a screen could then draw something the import never
-   saw. WHAT THE FILE WAS AND WHICH FORK IT IMPLIES (641, 642) is what a cover has to say before
-   anything is mapped, so it is carried rather than read a second time to draw it. */
-function planRead(facts) {
-  return { encoding: facts.encoding, rows: facts.rows, cols: facts.head.length,
-           read: { source: facts.source, shape: facts.shape, periodic: facts.periodic,
-                   fork: facts.fork, sample: facts.sample } };
-}
-
-/* Where an import would land under the second answer, so the wizard's first step can name the
-   project without asking a second verb for it. Null when no project is open. */
+/* Where an import would land in a catalog. Null when none was named. */
 function landsIn(target, at) {
   return target ? { dir: target.dir, id: target.id, name: target.name,
                     at: path.join(target.dir, INBOX, proposalName(at)) } : null;
 }
 
-/* A REFUSAL THAT CARRIES THE READING (642, from the designer's drawing of the wizard's first cover).
- *
- * A file the importer cannot make a plan from is not a file nothing is known about. The reader
- * opened it: it knows what kind of file it is, how many rows or cells are in it, whether a cycle
- * was found and what the fork would be. All of that used to die with the throw, and the person
- * brought the very file the AI import exists for - a pile with no structure in it - and got
- * three unreachable steps, a sentence written for the override table, and Cancel. So the plan
- * answers with the reading and the refusal TOGETHER, and what a cover does with the two is the
- * screen's business rather than this function's.
- *
- * IT IS RECOGNISED BY `refusal` AND NOT BY A MISSING KEY. A plan that succeeded is the object it
- * always was, to the byte, so there is no `ok` on it to test against; a caller asks whether
- * `refusal` is there. `said` rides beside it exactly as it does on the wire, because the page
- * says a refusal at paint time and cannot translate an English sentence it was handed.
- */
-function refusedPlan(at, target, facts, e, mapping) {
-  return Object.assign({ file: at, base: path.basename(at) }, planRead(facts), {
-    into: landsIn(target, at),
-    notes: facts.notes,
-    refusal: e.message, said: e.said || null,
-  }, mapping || {});
-}
-
-/* A REFUSAL THE MAPPING TABLE CAN ANSWER CARRIES THE MAPPING TABLE (sense pass 2026-09-22, item
- * 4). The table was painted only when a plan succeeded, and a plan succeeded only when an alias
- * already knew a body column, so a Polish heading, a heading nobody listed and every text file
- * ended at a screen offering Cancel, pointing at a table that was not on it. When the one
- * refusal is that no column was read as text in the primary language, the columns come back
- * with it, by the same mapHeaders over the same heading the importer read, each with its first
- * row beside it, so the page can paint the table and the person can say which column is the
- * text. Every other refusal is not a question of mapping and carries nothing more.
- */
-function mappingFor(e, facts, override) {
-  if (!e || !e.said || e.said.frame !== NO_PRIMARY || !facts.head.length) return null;
-  return {
-    columns: mapHeaders(facts.head, override || {}).columns.map(c => Object.assign({}, c,
-      { first: cellText(facts.first[c.header] == null ? "" : facts.first[c.header]) })),
-    fields: FIELDS,
-    langs: [],
-  };
-}
-
-/* THE TARGET OF AN IMPORT, WHICH IS A QUESTION THE WIZARD NOW ASKS (539
- * 05:23, the door being frame B with G). A new project is what an import has always made; the
- * other answer is this project, and the pile then arrives as a PROPOSAL in the review queue
+/* THE TARGET OF AN IMPORT is a new catalog, or this project, and the pile then arrives as a PROPOSAL in the review queue
  * rather than as a draft - additions for the cards this catalog has not got, changes for the
  * ones it has, and nothing at all offered for removal. Why that is the same machinery rather
  * than a second importer is written at checkOrigin in src/review.mjs.
@@ -1544,106 +1439,6 @@ function intoProject(into) {
   const p = readProject(home);
   return { dir: home, id: String(p.draft.id || p.project.id || ""),
            name: projectName(home, p.project), draft: p.draft };
-}
-
-async function importPlan(root, file, override, into) {
-  const at = path.resolve(String(file || ""));
-  if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
-  const target = intoProject(into);
-  const seen = shaOf(fs.readFileSync(at));
-  const facts = fileFacts(at);
-  if (facts.refusal) return refusedPlan(at, target, facts, facts.refusal);
-  let made;
-  /* THE IMPORTER'S OWN REFUSALS COME BACK THE SAME WAY, AND A FAULT IN THE PROGRAM DOES NOT.
-     A sentence with no frame is a bug report rather than an account of something a person did,
-     and it goes on rising to the shell's guard as it always has. */
-  const F = await Engine.format();
-  try {
-    made = await importCsv({ file: at, override: override || {}, id: target ? undefined : newCatalogId(F) });
-    if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
-  }
-  catch (e) {
-    if (!e || !e.said) throw e;
-    return refusedPlan(at, target, facts, e, mappingFor(e, facts, override));
-  }
-  const { catalog, report, stem } = made;
-
-  /* The duplicate rows name cards by id, because that is what survives a re-import; a person
-     reads titles. The map is built for the rows in the report and for nothing else. */
-  const titles = {};
-  const want = new Set();
-  report.duplicates.exact.concat(report.duplicates.near)
-    .forEach(d => { want.add(d.of); want.add(d.twin); });
-  (catalog.cards || []).forEach(c => {
-    if (want.has(c.id)) titles[c.id] = (c.title || {})[report.primary] || c.id;
-  });
-
-  /* WHAT EACH TRANSLATED TOKEN BECAME. The report aggregates by token and keeps the count
-     rather than the target, and the screen has to say what it turned into; the target is asked
-     of the same table the importer translated through, so the two cannot disagree. */
-  const to = {};
-  report.placeholders.mapped.forEach(x => {
-    const f = translate(x.token).found[0];
-    if (f && f.to) to[x.token] = f.to;
-  });
-
-  const dir = freeProjectDir(root, stem);
-  /* Object.assign RATHER THAN A LITERAL, and the four facts in the middle of it: the keys come
-     out in the order they went in, so a plan that succeeds keeps the order it had before the
-     refusal shared this reading with it. fingerprint is the last key, the sha256 of the bytes
-     this plan read, which is what Land compares. */
-  return Object.assign({
-    file: at, base: path.basename(at), to,
-  }, planRead(facts), {
-    id: target ? catalog.id : null, name: path.basename(dir), dir, exists: fs.existsSync(dir),
-    into: landsIn(target, at),
-    /* Every column's verdict with the first row's own text beside it, which is the one thing
-       that tells a person whether the guess is right. */
-    columns: report.columns.map(c => Object.assign({}, c,
-      { first: cellText(facts.first[c.header] == null ? "" : facts.first[c.header]) })),
-    fields: FIELDS,
-    langs: report.languages.map(l => l.code),
-    titles,
-    report,
-    fingerprint: seen,
-  });
-}
-
-/* A paste is the customer's own text, so its file goes once it has landed; a refused landing leaves it for the next try. */
-/* `asNew`, "Add every row as a new reply": a row carrying the id of a card the catalog already holds lands as a new card under a
-   fresh id. Without it such a row is a change to that card, the default of an import into a catalog. */
-async function importLand(root, file, override, into, fingerprint, asNew) {
-  const landed = await landImport(root, file, override, into, fingerprint, asNew === true);
-  if (isPasteFile(path.resolve(String(file || "")))) fs.rmSync(path.resolve(String(file || "")), { force: true }); /* plant:paste-gone */
-  return landed;
-}
-async function landImport(root, file, override, into, fingerprint, asNew) {
-  const at = path.resolve(String(file || ""));
-  if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
-  const seen = shaOf(fs.readFileSync(at));
-  const shown = fingerprint == null ? "" : String(fingerprint);
-  /* One line, so a plant can lift the comparison. An empty shown is a caller with no cover. */
-  if (shown && shown !== seen) throw refuse(FILE_CHANGED); /* plant:file-changed */
-  const target = intoProject(into);
-  const F = await Engine.format();
-  const taken = target && asNew ? new Set((target.draft.cards || []).map(c => c && c.id)) : null;
-  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}, taken, fresh: newCardId, /* plant:bp-as-new */
-                                                id: target ? undefined : newCatalogId(F) });
-  if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
-
-  /* INTO THIS PROJECT: the pile is written into the inbox as the document it is, and nothing
-     else is touched. The catalog keeps its OWN id, which is what makes the review queue read it
-     as a file from another catalog and offer it as additions and changes; rewriting the id to
-     this project's would have hidden where the cards came from and would have let the queue
-     offer to remove every card the pile happens not to have. The lint report goes beside it
-     under the same stem, exactly as writeImport puts it beside a draft. */
-  const isPaste = isPasteFile(at) || !!report.paste;
-  if (target) return writeProposal(target, at, catalog, report, isPaste);
-
-  /* Into a catalog the review refuses such a reply by itself; a new catalog would be one no desk opens. */
-  const marked = plainMarkerAmong(Engine.bodyRules(), null, catalog.cards);
-  if (marked) throw refuse(isPaste ? MARKER_THERE.paste : MARKER_THERE.file, { TITLE: replyName(catalog, marked.card), LINE: marked.line }); /* plant:marker-import */
-  return writeNewCatalog(root, freeProjectDir(root, stem), catalog, report);
 }
 
 /* The import waiting in the catalog's inbox, for Review. */
@@ -1845,7 +1640,7 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
     }
   }
   /* The catalog or the proposal is made: a work file another program holds is left, never a send told as failed. */
-  if (written) { try { fs.rmSync(at, { force: true }); } catch { /* the work folder's own sweep takes it */ } }
+  if (written) { try { fs.rmSync(at, { force: true }); } catch { /* the work folder's own sweep takes it */ } } /* plant:paste-gone */
   return done;
 }
 
@@ -1887,24 +1682,7 @@ async function importUnsend(dir, file) {
   return { undone: true };
 }
 
-/* A PASTE BECOMES THE FILE THE WIZARD ALREADY PLANS. The plain text and the HTML are split by
-   src/paste.mjs and written as their own file under `base` (Studio's own work folder; the
-   temporary directory where none is given), and that path is what importPlan and importLand
-   then read. A second paste is a second file, so the first one's bytes stay until it lands.
-   No model, and no second writer: the CSV is the importer's. An empty paste is refused before
-   a file is written, so a header with no rows never reaches the importer. */
-function writePaste(plain, html, base, replaces) {
-  const account = pasteAccount(String(plain || ""), String(html || ""));
-  if (!account.replies) throw refuse("the paste has no reply in it");
-  /* A text typed on is written anew; the file it replaces goes with it. */
-  if (replaces && isPasteFile(path.resolve(String(replaces)))) fs.rmSync(path.resolve(String(replaces)), { force: true });
-  const at = pasteFileIn(base);
-  fs.mkdirSync(path.dirname(at), { recursive: true });
-  fs.writeFileSync(at, pasteCsv(account.pieces), "utf8");
-  return { file: at, replies: account.replies, oneBlock: account.oneBlock };
-}
-
-/* A TEXT WITH THE LINES ITS REPLIES BEGIN AT, written beside the pastes and read by readImport as one file. `cut` is {starts, joined,
+/* A TEXT WITH THE LINES ITS REPLIES BEGIN AT, written as a file of its own and read by readImport. `cut` is {starts, joined,
    heads}, lines from 0, as ui/cutting.js view() gives them; `name` the text file it came from, "" for pasted text. The file on disk the
    text came from is never written. */
 function writeCut(text, cut, name, base, replaces) {
@@ -1912,7 +1690,7 @@ function writeCut(text, cut, name, base, replaces) {
   if (!words.trim()) throw refuse("the paste has no reply in it");
   const lines = (list) => (Array.isArray(list) ? list.filter((i) => Number.isInteger(i) && i >= 0) : []);
   if (replaces && isPasteFile(path.resolve(String(replaces)))) fs.rmSync(path.resolve(String(replaces)), { force: true });
-  const at = pasteFileIn(base, ".json");
+  const at = pasteFileIn(base);
   fs.mkdirSync(path.dirname(at), { recursive: true });
   fs.writeFileSync(at, JSON.stringify({ text: words, name: path.basename(String(name || "").replace(/\\/g, "/")), starts: lines(from.starts),
     joined: lines(from.joined), heads: lines(from.heads) }), "utf8");
@@ -6383,15 +6161,13 @@ function rosterDesks(team) {
   return (Array.isArray(team && team.roster) ? team.roster : []).filter((e) => e && e.desk && e.wrap !== undefined).map((e) => String(e.desk.id));
 }
 
-/* The team at `folder` held under the new key, only where its handover list holds this very step from the old key to the new
-   one, signed by the old key: the handover's own team file, landed by an earlier call that stopped after it. Else null. */
+/* The team at `folder` held under the new key, only where its handover list leads from the old key to the new one, in one step or several,
+   each signed by the key before it: a handover's own team file, landed by an earlier call that stopped after it. Else null. */
 async function handedAlready(folder, opts, oldOpen, newOpen) {
   let held = null;
   try { held = (await heldTeam(folder, { key: opts.key })).team; } catch { held = null; }
   if (!held) return null;
-  const same = (a, b) => !!a && a.keyId === b.keyId && a.public === b.public;
-  const step = (Array.isArray(held.handover) ? held.handover : []).find((s) => s && same(s.from, oldOpen) && same(s.to, newOpen));
-  return step && Engine.relayRules().blob.handoverGenuine(step, held.id, oldOpen) ? held : null;
+  return Engine.relayRules().blob.handedTo(held, { keyId: oldOpen.keyId, public: oldOpen.public }) ? held : null;
 }
 
 /* THE HANDOVER AFTER ITS TEAM FILE LANDED: the old key's floor, the re-sign and every project's lead. A second call runs this
@@ -6413,7 +6189,7 @@ async function finishHandover(c) {
   if (true) {
     const seal = Engine.sealRules();
     let ecFiles = [];
-    try { ecFiles = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { ecFiles = []; }
+    try { ecFiles = catalogFiles(folder); } catch { ecFiles = []; } /* plant:ka-resign */
     for (const ecFile of ecFiles) {
       const filePath = path.join(folder, ecFile);
       let rawText = "";
@@ -7481,6 +7257,10 @@ function relayRowsCarried(rows) {
     if (madeOf(row.made)) built.made = madeOf(row.made);
     /* The former signing key that still leads it, where one does (src/replace-keys.cjs). */
     if (/^[0-9a-f]{64}$/.test(String(row.lead))) built.lead = row.lead;
+    /* The keys it had before that one whose files the relay may still hold, oldest first. */
+    const before = built.lead && Array.isArray(row.before) ? row.before.filter((k) => /^[0-9a-f]{64}$/.test(String(k)) && k !== row.lead).slice(0, 8) : [];
+    if (before.length) built.before = before; /* plant:rk-copy-before */
+    if (built.lead && row.full === true) built.full = true; /* plant:rk-copy-full */
     /* What the relay had taken of that team, so the next computer waits for it (src/relay.mjs handedMirror). */
     if (built.lead && plainObject(row.onRelay) && Array.isArray(row.onRelay.catalogs)) built.onRelay = { catalogs: row.onRelay.catalogs.filter((c) => typeof c === "string").slice(0, 256), head: row.onRelay.head === true };
     out.push(built);
@@ -8186,9 +7966,9 @@ function editionsToReseal(folder, team, teamKeys, targetKey, targetEpoch, o) {
   let entries = [];
   try { entries = fs.readdirSync(folder, { withFileTypes: true }); }
   catch (e) { throw e; }
-  const current = [];
+  const current = [], ours = new Set(catalogFiles(folder));
   for (const ent of entries) {
-    if (!ent.isFile() || !/\.ec$/i.test(ent.name)) continue;
+    if (!ent.isFile() || !ours.has(ent.name)) continue; /* plant:ka-reseal */
     const at = path.join(folder, ent.name);
     let doc = null, raw = null;
     try { raw = fs.readFileSync(at, "utf8"); doc = JSON.parse(raw.replace(/^\uFEFF/, "")); } catch { doc = null; }
@@ -8349,10 +8129,10 @@ function resealAside(folder, teamId, epoch, oldKey, newKey, to) {
   const S = Engine.sealRules(), named = path.resolve(String(folder || "")), resealed = [];
   const was = oldKey ? Buffer.from(oldKey) : null, now = newKey ? Buffer.from(newKey) : null;
   if (!was || !now || !Number.isSafeInteger(Number(epoch))) return { resealed };
-  let entries = [];
-  try { entries = fs.readdirSync(named, { withFileTypes: true }); } catch { return { resealed }; }
+  let entries = [], ours = null;
+  try { entries = fs.readdirSync(named, { withFileTypes: true }); ours = new Set(catalogFiles(named)); } catch { return { resealed }; }
   for (const ent of entries) {
-    if (!ent.isFile() || !/\.ec$/i.test(ent.name)) continue;
+    if (!ent.isFile() || !ours.has(ent.name)) continue; /* plant:ka-aside */
     const at = path.join(named, ent.name);
     let raw = null, doc = null;
     try { raw = fs.readFileSync(at, "utf8"); doc = JSON.parse(raw.replace(/^\uFEFF/, "")); } catch { doc = null; }
@@ -8752,7 +8532,7 @@ async function modelDraftAccept(dir, id, edit, o) {
 
 export { listProjects, authoredCatalogs, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, bringKind, addSample, sampleId, SAMPLE_REVIEW, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile,
-         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, writeCut, cutOf, landCatalog,
+         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importRead, importSend, importUnsend, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, answeredDecide as decideProposal, revertProposalMarks, undoAnswer,
          flagsWaiting, answeredFlagKeep as flagKeep, flagsAnswered,

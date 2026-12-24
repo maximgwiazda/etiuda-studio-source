@@ -359,47 +359,6 @@ function forkFor(shape, values, provider) {
            why: found ? deterministic.what : model.why };
 }
 
-/* ---- the file as it actually is -------------------------------------------------------
- *
- * A COVER THAT SHOWS THE FILE RATHER THAN ASSERTING WHAT WAS FOUND IN IT (by ruling,
- * for a table and for a column alike): the top of the person's own file is
- * drawn beside the reading, so the reader's guess becomes checkable in one glance instead of
- * trusted. That needs the file's OWN cells on the wire - not the import's, which are trimmed,
- * mapped and renamed by the time anything downstream sees them - and it needs them from the one
- * reader, or the cover would be a second reader board 641 was about.
- *
- * SMALL BY CONSTRUCTION, because a plan is made again on every change to the mapping and a
- * refusal carries this too: a header and two rows, or three repeats of a cycle, or six blocks
- * of a pile, each cell cut at 400 characters. Nothing here is a presentation decision - where a
- * cell is cut for the eye is the screen's, and it cuts again.
- */
-const SAMPLE_CELL = 400;
-const sampleCell = (v) => {
-  const s = String(v == null ? "" : v);
-  return s.length > SAMPLE_CELL ? s.slice(0, SAMPLE_CELL) : s;
-};
-
-function sampleOf(shape, rows0, column, periodic) {
-  if (shape === "table" && rows0 && rows0.length) {
-    return { kind: "table", head: rows0[0].map(sampleCell),
-             rows: rows0.slice(1, 3).map(r => r.map(sampleCell)),
-             under: Math.max(0, rows0.length - 1) };
-  }
-  if (shape === "periodic" && periodic && column) {
-    const p = periodic.period | 0, skip = periodic.skip | 0;
-    const repeats = [];
-    for (let i = skip; p > 0 && i + p <= column.length && repeats.length < 3; i += p)
-      repeats.push(column.slice(i, i + p).map(sampleCell));
-    /* The roles are NOT repeated here: they are already on the reading, under `periodic`, and a
-       sample carrying its own copy is two answers to one question. */
-    return { kind: "cycle", repeats, times: periodic.cycles | 0 };
-  }
-  if (shape === "column" && column)
-    return { kind: "pile", cells: column.slice(0, 6).map(sampleCell),
-             more: Math.max(0, column.length - 6) };
-  return null;
-}
-
 /** The bytes, from whichever of the three a caller gave. One place, so that a reading and an
  *  attempt at one cannot differ in what they read before they differ in what they found. */
 function bufOf(o) {
@@ -434,9 +393,6 @@ function examine(o) {
 
   let source, table, column, workbook = null, encoding = "utf-8", replaced = 0, offsets = [];
   let sheetsRead = null, sure = true, samples = null;
-  /* The file's own rows where there are any, kept for the sample alone: the CSV path's `raw`
-     is declared below the workbook branch, so done() cannot close over it on both paths. */
-  let rows0 = null;
   /* True where the cells are blocks of a text file rather than rows of a column, so the first
      one is content and not the column's name (item 2). */
   let headless = false;
@@ -444,10 +400,10 @@ function examine(o) {
   /* A text already cut (ui/cutting.js pieces): each piece a row, numbered by the line it begins at. */
   if (opts.pieces) {
     source = "text";
-    rows0 = [["Title", "Text"]].concat(opts.pieces.map(p => [p.title, p.body]));
-    table = gridTable(rows0, 0);
+    const rows = [["Title", "Text"]].concat(opts.pieces.map(p => [p.title, p.body]));
+    table = gridTable(rows, 0);
     table.rows.forEach((r, i) => { r.__row = opts.pieces[i].at; r.__prose = true; });
-    return Object.assign(done(rows0.map(r => r[0]), "table"), { prose: { header: "Text", alone: true } });
+    return Object.assign(done(rows.map(r => r[0]), "table"), { prose: { header: "Text", alone: true } });
   }
 
   /* A compound file is an old Word or Excel document, or a password-protected one; by its name and its streams. */
@@ -524,18 +480,17 @@ function examine(o) {
       return periodicOrColumn();
     }
     if (one && withCells.length === 1) {
-      rows0 = [one.head.names].concat(one.body);
-      table = gridTable(rows0, one.top + one.head.next - 1);
+      const rows = [one.head.names].concat(one.body);
+      table = gridTable(rows, one.top + one.head.next - 1);
       table.rows.forEach((o) => { if (one.down.has(o.__row)) o.__merged = true; });
-      return done(rows0.map(r => r[0]), "table");
+      return done(rows.map(r => r[0]), "table");
     }
     table = sheetsTable(chosen.filter(t => t.head), withCells.length > 1, opts.primary);
     if (table.unnamed.length)
       note("warning", noteOf("Some fields have no heading, so they were not imported: {FIELDS}. Add a heading in the file and "
         + "import again.", { FIELDS: counted(table.unnamed.length, "{N} field", "{N} fields") }),
         { loss: true, rows: Array.from(new Set(table.unnamed)) });
-    rows0 = [table.head].concat(table.rows.map(r => table.head.map(h => r[h] == null ? "" : r[h])));
-    return done(rows0.map(r => r[0]), "table");
+    return done([table.head[0]].concat(table.rows.map(r => r[table.head[0]] == null ? "" : r[table.head[0]])), "table");
   }
 
   /* A SUPPORT PLATFORM'S JSON EXPORT, read by the same rules
@@ -550,7 +505,6 @@ function examine(o) {
     const grid = [EXPORT_COLUMNS.slice()].concat(exported.rows.map(r =>
       EXPORT_COLUMNS.map(c => r[c] == null ? "" : String(r[c]))));
     table = gridTable(grid, 0);
-    rows0 = grid;
     return done(grid.map(r => r[0]), "table");
   }
 
@@ -587,7 +541,6 @@ function examine(o) {
       grid = [bare.names].concat(raw.slice(bare.next));
       lines = [numbered[bare.at].row].concat(numbered.slice(bare.next).map(x => x.row));
     }
-    rows0 = grid;
     /* The reader's own table refuses a quote left open; the columns are read from the headings found above. */
     csvTable(dec.text, delim);
     table = gridTable(grid, 0);
@@ -696,8 +649,7 @@ function examine(o) {
       delete o.__sheet;
       if (!o.__shelf) delete o.__shelf;
     });
-    rows0 = [table.head].concat(table.rows.map(r => table.head.map(h => r[h] == null ? "" : r[h])));
-    const out = done(rows0.map(r => r[0]), "table");
+    const out = done([table.head[0]].concat(table.rows.map(r => r[table.head[0]] == null ? "" : r[table.head[0]])), "table");
     /* With no table of replies the text names no language, as a paste's does not. */
     out.textual = segments.every(g => !!g.rows);
     /* A column made of the document's headings is named for what it holds, and so is it where it is said to be merged. */
@@ -718,10 +670,10 @@ function examine(o) {
     dec.text.split(/\r\n|\n|\r/).forEach((line, i, all) => {
       if (line.trim() && (i === 0 || !all[i - 1].trim())) starts.push(i + 1);
     });
-    rows0 = [["Title", "Text"]].concat(splitPaste(dec.text, "").map(x => [x.title, x.body]));
-    table = gridTable(rows0, 0);
+    const rows = [["Title", "Text"]].concat(splitPaste(dec.text, "").map(x => [x.title, x.body]));
+    table = gridTable(rows, 0);
     table.rows.forEach((o) => { o.__row = starts[o.__row - 2]; o.__prose = true; });
-    return Object.assign(done(rows0.map(r => r[0]), "table"), { prose: { header: "Text", alone: true } });
+    return Object.assign(done(rows.map(r => r[0]), "table"), { prose: { header: "Text", alone: true } });
   }
 
   /* ---- the two one-column endings, which is where the whole of 641 lives ------------------- */
@@ -790,11 +742,6 @@ function examine(o) {
       merged: (table && table.merged) || [],
       detection: (extra && extra.detection) ? extra.detection : null,
       fork: forkFor(shape || "empty", values, opts.provider),
-      /* THE FILE ITSELF, cut small, so a cover can show it rather than assert what it says
-         (642). Null where there is nothing to show: a workbook nobody could open has no
-         cells, and an absence dressed as a sample would be drawn as an empty file. */
-      sample: sampleOf(shape || "empty", rows0, column,
-                       (extra && extra.period) ? extra : null),
       notes,
     };
   }
@@ -816,16 +763,9 @@ function exportOf(buf) {
 
 /* ---- a reading that survives a refusal ------------------------------------------------
  *
- * `examine` throws when the bytes cannot be read at all - a zip that is not a workbook, a
- * password-protected book, a sheet with nothing on it - and a caller whose job is to SHOW what
- * is in a file is then left holding a sentence and no facts. The designer's layout of the wizard's
- * first cover is the reason this exists: the cover has to say what was found before it offers
- * the fork, and a file that could not be read is exactly the file a person most needs told
- * about.
- *
- * SO THE THROW BECOMES A VALUE, and nothing else changes. `src` is always an examine-shaped
- * answer and `refusal` is the Error or null; the success path is `examine` itself, to the
- * byte, and only the failure gets a shape of its own.
+ * `examine` throws when the bytes cannot be read at all: a zip that is not a workbook, a password-protected book, a
+ * sheet with nothing on it. `attempt` is the same call with that refusal as a value: `src` is always an examine-shaped
+ * answer and `refusal` is the Error or null.
  */
 
 /** WHAT CAN STILL BE SAID ABOUT A FILE THAT CANNOT BE READ AT ALL. The source is the one
@@ -838,7 +778,7 @@ function unread(buf) {
   return { source: looksLikeZip(buf) ? "workbook" : "csv", shape: "unread",
            table: { head: [], rows: [], duplicateHeaders: [] },
            encoding: null, replaced: 0, workbook: null, periodic: null, detection: null,
-           fork: null, sample: null, notes: [] };
+           fork: null, notes: [] };
 }
 
 /** A reading and a refusal, rather than a reading or a throw. Same arguments as `examine`. */

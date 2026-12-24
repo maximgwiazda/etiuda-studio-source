@@ -353,7 +353,8 @@
       name ? [T("“{NAME}” invites you to the team “{TEAM}”.", { NAME: name, TEAM: team }), ""] : [], [
       T("The team's ready replies to customers are in Etiuda Desk, a program for your computer."), "",
       "1. " + T("Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department."),
-      "2. " + T("Sign in with this address: {ADDRESS}.", { ADDRESS: address }), "3. " + T("Press Join on the invitation."), "",
+      "2. " + T("Sign in with this address: {ADDRESS}.", { ADDRESS: address }), "3. " + T("Press Join on the invitation."), ""],
+      S.people && S.people.managed ? [] : [T("With some accounts, such as a personal Microsoft account, your team leader also has to confirm you after you press Join."), ""], [
       "https://etiuda.dev", "", T("Not expecting this? You can ignore it. Nobody joins unless they sign in with this address and press Join.")]).join("\n");
   }
   const tmInvite = (key) => (S.people && (S.people.invites || []).find((x) => x.invite === key)) || null;
@@ -1489,6 +1490,7 @@
     S.people.staysKept = whole && Array.isArray(r.staysKept) ? r.staysKept.filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)) : [];
     S.people.invites = whole && Array.isArray(r.invites) ? r.invites : [];
     S.people.mailing = whole && r.mailing === true;
+    S.people.managed = whole && r.managed === true;
     S.people.mailFrom = S.people.mailing && typeof r.mailFrom === "string" ? r.mailFrom : "";
     S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];
     /* Who left this team for a licence of their own, each by the name the shell gives (studio:people-list's `left`). */
