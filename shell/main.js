@@ -3387,7 +3387,7 @@ async function keepWritten(r) {
    the mirror may already be using it, and a retry uses the same one. */
 /* Decision 29 (b), said where a lead who is not the owner presses Remove on another lead's desk; the page's removalSaid draws the
    same frame in place of the confirmation; the copywriter's words. */
-const LEAD_STAYS = "This team member holds a team leader seat. Only the licence owner can remove a team leader from the team.";
+const LEAD_STAYS = "This team member is a team leader. Only the licence owner can remove a team leader from the team.";
 answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(async () => {
   const teamKey = String(team || "") || (await teamKeyFor(dir));
   return teamAct(teamKey, async () => {
@@ -6006,7 +6006,14 @@ function orgUnheld() {
   const st = readServiceState();
   if (!unreadOf(st) && !adminHere(st) && !directoryShown(st)) listRead("org", []); /* plant:faces-unheld */
 }
+/** The leader's list read for its pictures alone, where no screen and no watch has read it yet: the Publish window asks before the Team page was seen. */
+async function teamListed() {
+  if (readServiceState().by !== "signin") return;
+  const open = await leadOpen();
+  if (open) leaderList(await (await licenceClient()).listPeople(wire.licenceRequest, open, Date.now()));
+}
 async function peopleFetch(view, had) {
+  if (view === "team" && !(peopleListed.team && peopleListed.team.account === listedAccount())) await teamListed();
   const seen = peopleListed[view];
   if (!seen || seen.account !== listedAccount()) return { pictures: {} };
   const root = peoplePicturesAt(), have = new Map();
@@ -6126,7 +6133,7 @@ const LICENCE_SAID = {
      its place. Her "All {N} are in use." is left out of the lead seat's: the service's answer names no count. */
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
   "signin-no-licence": "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.",
-  "signin-full": "This licence has no free team leader seat. The licence's owner can release one in Studio, from the Menu, under Settings, then Account.",
+  "signin-full": "This licence has no free seat. The licence's owner can release one in Studio, from the Menu, under Settings, then Account.",
   /* The licence service's "trial-full": the trial this account had a seat on has ended and the licence bought after it has no seat free. The
      designer's words. */
   "signin-trial-full": "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.",
@@ -6162,7 +6169,7 @@ const LICENCE_SAID = {
   "administrator-unnamed": "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
-  "not-lead": "This Studio no longer holds a team leader seat. Sign in again under Account to take one, if the licence still has one for this account.", /* plant:s46-not-lead */
+  "not-lead": "This account no longer leads a team on this licence, or its seat has ended. Sign in again under Account to take one, if the licence still has one for this account.", /* plant:s46-not-lead */
   /* Board 1017: no code in any sentence; the copywriter's words, last section. */
   "lead-name-address": "That is not an email address, so nobody was named.",
   "already-invited": "Another team leader on this licence has already invited this address, so this invitation was not made.",
@@ -6789,8 +6796,7 @@ answer("studio:licence", async () => guard(async () => licenceNow()));
 /* THE PAGE THE BROWSER LANDS ON after the sign-in, by the landing's kind: [headline, line, tab title], the copywriter's words. */
 const SIGNIN_PAGE_WORDS = {
   en: {
-    seat: ["Signed in", "This Studio holds its team leader seat. This tab can be closed.", "Signed in"],
-    noseat: ["Signed in, no seat yet", "Etiuda Studio shows the reason and the next step. This tab can be closed.", "No seat yet"],
+    seat: ["Signed in", "This Studio is signed in and has its seat. This tab can be closed.", "Signed in"],
     back: ["Sign-in received", "Etiuda Studio completes it and shows the result. This tab can be closed.", "Sign-in received"],
     appfail: ["The sign-in could not be finished", "Etiuda Studio shows why. This tab can be closed.", "Not finished"],
     org: ["Not allowed by this organisation", "Its IT department can allow it. Another account can be used instead. This tab can be closed.", "Not allowed"],
@@ -6799,8 +6805,7 @@ const SIGNIN_PAGE_WORDS = {
     foot: "Shown by Etiuda Studio on this computer. This page sends nothing.",
   },
   pl: {
-    seat: ["Zalogowano", "To Studio ma miejsce lidera zespołu. Tę kartę można zamknąć.", "Zalogowano"],
-    noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda Studio pokazuje powód i dalszy krok. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
+    seat: ["Zalogowano", "Studio jest zalogowane i ma miejsce w licencji. Tę kartę można zamknąć.", "Zalogowano"],
     back: ["Logowanie odebrane", "Etiuda Studio je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
     appfail: ["Nie udało się dokończyć logowania", "Etiuda Studio pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
     org: ["Organizacja nie zezwala na Etiudę", "Może to zmienić jej dział IT. Można też użyć innego konta. Tę kartę można zamknąć.", "Bez zgody organizacji"],
@@ -6832,7 +6837,7 @@ const SIGNIN_LANDING_STYLE = ":root{--bg:#f7f8fa;--panel:#fff;--ink:#0f172a;--di
   + "@media (prefers-color-scheme:dark){.m.on-light{display:none}.m.on-dark{display:block}}"
   + "@media (max-width:520px){.hd{align-items:flex-start;gap:12px}.st{margin-top:4px;width:24px;height:24px}.st svg{width:24px;height:24px}}";
 /* Each kind's sign: a tick for a seat, a ring in the app's colour while Studio has not finished, an amber ring for the rest. */
-const SIGNIN_LANDING_SIGN = { seat: "ok", back: "wait", noseat: "warn" };
+const SIGNIN_LANDING_SIGN = { seat: "ok", back: "wait" };
 function signInLandingLook(w, sign, foot, app, lang) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const mark = (cls, drawn) => "<svg" + (cls ? " class=\"" + cls + "\"" : "") + " viewBox=\"0 0 256 256\" aria-hidden=\"true\">" + drawn + "</svg>";

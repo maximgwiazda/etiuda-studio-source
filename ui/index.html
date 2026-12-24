@@ -2982,6 +2982,8 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 .pb-x u{text-underline-offset:3px;text-decoration-color:var(--edp-di)}
 .pb-faces .pf{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 11.5px var(--sans);margin:0;transition:background-color .3s,color .3s,border-color .3s;background:color-mix(in srgb,var(--mark) 14%,var(--edp-card));color:var(--ink);border:1px solid color-mix(in srgb,var(--mark) 45%,transparent);box-shadow:none}
 .pb-faces .pf.yet{background:transparent;color:var(--edp-di);border:1.5px dashed color-mix(in srgb,var(--edp-di) 65%,transparent)}
+.pb-faces .pf>img{transition:opacity .3s}
+.pb-faces .pf.yet>img{opacity:.4}
 .pb-big{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
 .pb-big .ic{width:18px;height:18px;color:var(--mark)}
 .pb-bar{height:6px;border-radius:3px;margin:-6px 0 0;background:color-mix(in srgb,var(--mark) 13%,var(--edp-card));overflow:hidden}
@@ -2992,7 +2994,7 @@ body.s-test-service .scrim{top:var(--s-tb-h)}
 #discPublish.pb-held::before{content:"";position:absolute;top:0;right:0;width:11px;height:11px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px var(--panel)}
 #discPublish.pb-warn::before{background:var(--warn)}
 #discPublish.pb-sends::before{background:var(--panel);border:2px solid var(--mark);border-top-color:transparent;box-sizing:border-box;animation:imspin .8s linear infinite}
-@media (prefers-reduced-motion:reduce){#discPublish.pb-sends::before{animation:none}.pb-faces .pf,.pb-bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){#discPublish.pb-sends::before{animation:none}.pb-faces .pf,.pb-faces .pf>img,.pb-bar i{transition:none}}
 @media (max-width:700px){.pb-rev .was,.pb-rev .ic{display:none}.pb-k{flex-basis:48px}}
 
 /* PUBLISHING, ONE DOT A COMPUTER. The field is 224 by 56 px at every size (ui/app.js fieldHtml), on the Overview's team card. Three dots: grey (not on the
@@ -3541,7 +3543,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-av.pic{background:none}
 .si-av.pic img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 /* A listed person's picture fills their round, the size the initials have; the owner keeps their colour as a ring. */
-.si-av>img,.pface>img,.bav>img,.xa>img,.vb-av>img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.si-av>img,.pface>img,.bav>img,.xa>img,.vb-av>img,.pb-faces .pf>img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 #main.org .bav.own:has(>img){box-shadow:0 0 0 2px var(--mark-fill)}
 .tm-w .pface::after{display:none}
 .si-av.off::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;border:2px solid var(--dim);background:var(--panel)}
@@ -4289,6 +4291,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   .op-tm{flex:1.6 1 0}
 }
 @container op (min-width:1000px){
+  /* The name with its mark is read first: it takes the room the teams, a word or two, leave. */
+  .op-n{flex-grow:2.05}
+  .op-tm{flex-grow:1}
   .op-r{display:flex}
   .op-cols>.op-r{display:flex}
   .op-tn{display:none}
@@ -4296,7 +4301,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 }
 /* What waits on an administrator runs across Teams and Role, and an invited address across Name and Email address, the columns kept. */
 @container op (min-width:720px){.op-n.op-both{flex:2.75 1 32px}}
-@container op (min-width:1000px){.op-tm.op-span{flex-basis:260px}}
+@container op (min-width:1000px){.op-n.op-both{flex-grow:3.35}.op-tm.op-span{flex-basis:260px}}
 .op-at{background:none;border:1.4px dashed var(--mark);color:var(--mark)}
 .op-rw .op-n b.op-mono{font-family:var(--mono);font-size:12.5px}
 .op-rw .op-d .op-link{color:var(--mark)}

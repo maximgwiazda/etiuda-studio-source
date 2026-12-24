@@ -1970,33 +1970,33 @@ async function readInbox(home, teamKeys, removed, o) {
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
   let look = null, headStamp = null, desks = [], cardsById = new Map(), cardIds = new Set(), settled = new Set();
-  const elsewhere = answeredElsewhere(home);
+  /* STAMPED BEFORE IT IS READ, and the answers read together, before anything is awaited: another computer's answer that lands while this listing
+     runs would else be kept out of a row that the new stamp then holds for right. */
+  const homeStamp = [REVIEW_LOG, FLAGS_FILE, ANSWERS_FILE, PASSED_FILE, PASSED_IN, ARCHIVE, DECIDED].map((n) => stampOf(path.join(home, n))).join("|"), elsewhere = answeredElsewhere(home); /* plant:in-stamp-first */
+  /* A store the disk will not read lists every flag as waiting; a Keep says why it cannot settle one (src/flags.mjs). */
+  let storeRead = true;
+  try { settled = settledSetOf(readFlagStore(home)); } catch { settled = new Set(); storeRead = false; }
   try {
-    const head = readProject(home);
+    const head = readProject(home), draftStamp = stampOf(head.draftAt);
     head.draft = held(kept, head.draft);
     look = { head, log: readLog(home), canon: canonKept(await Engine.format()), passedItems: passedInItems(home) };
     cardsById = new Map((head.draft.cards || []).filter(c => c && c.id).map(c => [String(c.id), c]));
     cardIds = new Set(cardsById.keys());
-    /* A store the disk will not read lists every flag as waiting; a Keep says why it cannot settle one (src/flags.mjs). */
-    try { settled = settledSetOf(readFlagStore(home)); } catch { settled = new Set(); }
     /* Each team's desks with that team's own roster and its own list of who was taken off it; a file is known by its team and its path there. */
     const stamped = [], on = placesOf(head.project, o);
     for (const at of on.length ? on : [{ team: "", folder: folderHere(head.project, o) || "" }]) { /* plant:ct-inbox-every */
       if (!at.folder) continue;
       const files = deskFilesIn(at.folder); /* plant:s2-edit */
       const gone = removedAt(removed, at.team), formerly = gone ? removedHeld(at.folder, gone) : {};
-      const read = await readTeam(at.folder), ours = ownTeam(read, o);
+      const teamStamp = stampOf(teamPath(at.folder)), read = await readTeam(at.folder), ours = ownTeam(read, o);
       const roster = read && read.team && Array.isArray(read.team.roster)
         ? new Set(read.team.roster.map(e => e && e.desk && e.desk.id).filter(Boolean).map(String)) : null;
       const from = at.team ? { id: at.team, name: teamNameOf(ours) } : null;
       for (const [rel, file] of files) desks.push({ key: at.team + "/" + rel, rel, file, formerly, roster, team: ours, from });
-      stamped.push(at.team, JSON.stringify(formerly), read && read.at ? stampOf(read.at) : "-");
+      stamped.push(at.team, JSON.stringify(formerly), teamStamp);
     }
-    headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
-      stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)), stampOf(path.join(home, ANSWERS_FILE)), stampOf(path.join(home, PASSED_FILE)), stampOf(path.join(home, PASSED_IN)),
-      countFlags ? "flags1" : "flags0",
-      stampOf(path.join(home, ARCHIVE)),
-      stampOf(path.join(home, DECIDED)), keysStamp(teamKeys), stamped.join("|")].join("|");
+    headStamp = [draftStamp, head.draft.hash, head.project.id, head.project.rev, homeStamp,
+      countFlags ? "flags1" : "flags0", keysStamp(teamKeys), stamped.join("|")].join("|");
     prunePool(kept, head.draft);
   } catch { look = null; }
   const ownId = look ? String(look.head.draft.id || look.head.project.id || "") : "";
@@ -2008,7 +2008,8 @@ async function readInbox(home, teamKeys, removed, o) {
   const keys0 = names.concat(desks.map(d => d.key));
   const files = names.map(n => path.join(at, n)).concat(desks.map(d => d.file));
   const stamps = await Promise.all(files.map(f => Promise.all([stampNow(f), stampNow(besideOf(f))])));
-  const keys = stamps.map(s => headStamp && s.concat([headStamp]).join("|"));
+  /* No row is kept of a look that could not read the flags' answers, nor of a file that would not be read: the next look asks again. */
+  const keys = stamps.map(s => headStamp && storeRead && s.concat([headStamp]).join("|")); /* plant:in-unread-store */
   const texts = await Promise.all(files.map((f, i) => {
     const was = kept.rows.get(keys0[i]), doc = kept.docs.get(f);
     if (!look || (keys[i] && was && was.key === keys[i]) || (doc && doc.stamp === stamps[i][0]))
@@ -2018,7 +2019,7 @@ async function readInbox(home, teamKeys, removed, o) {
     return fs.promises.stat(f).then((st) => (st.size > INBOX_MAX ? TOO_BIG /* plant:k-cap */
     /* Decoded in one piece: readFile's own "utf8" decodes chunk by chunk, and on a long inbox
        that was a quarter of the queue screen's wait. */
-      : fs.promises.readFile(f).then(b => b.toString("utf8"))), () => null);
+      : fs.promises.readFile(f).then(b => b.toString("utf8")))).catch(() => { keys[i] = null; return null; }); /* plant:in-unread-file */
   }));
   const proposals = [];
   const identities = [];
@@ -2129,7 +2130,7 @@ async function readInbox(home, teamKeys, removed, o) {
   const keptFlags = flagEntries.filter((e, i) => e && keptRows.has(proposals[i])).concat(look ? passedEntries(home, cardIds, settled) : []);
   /* Each reply whose flags are with the author, or answered by them, with how they stand: one row a reply and an answer. */
   const onBy = new Map();
-  for (const p of out) if (p.onFlags) { for (const x of p.onFlags.flags) { const s = elsewhere.flag(flagDigest(x.r)), k = s.state; if (s.old) continue; if (!onBy.has(k)) onBy.set(k, []); onBy.get(k).push(Object.assign({}, p.onFlags, { flags: [x], s })); } }
+  for (const p of out) if (p.onFlags) { for (const x of p.onFlags.flags) { const s = elsewhere.flag(flagDigest(x.r)), k = s && s.state; if (!s || s.old) continue; if (!onBy.has(k)) onBy.set(k, []); onBy.get(k).push(Object.assign({}, p.onFlags, { flags: [x], s })); } }
   const passedFlags = [...onBy].flatMap(([state, list]) => aggregateWaitingFlags(list, cardsById).map((g) => Object.assign(g, { state, ids: [...new Set(list.filter((e) => e.flags[0].card === g.card).map((e) => e.s.id))] })));
   const cameFlags = keptFlags.flatMap((e) => e.flags.map((x) => ({ card: x.card, how: elsewhere.cameFlag(flagDigest(x.r)) })).filter((x) => x.how).map((x) => (x.how === "late" ? { card: x.card, late: true } : x.card)));
   out = out.map((p) => { if (!p.onFlags) return p; const q = Object.assign({}, p); delete q.onFlags; return q; });

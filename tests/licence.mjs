@@ -50,7 +50,7 @@ async function main() {
 
   /* THE RULED TERMS, each asked for in both languages. */
   const RULED = [
-    ["three devices", /up to three devices/, /do trzech urządzeń/],
+    ["three computers a program at a time", /on up to three computers at a time with Etiuda Desk and three with Etiuda Studio/, /na najwyżej trzech komputerach z Etiudą Desk i trzech z Etiudą Studio/],
     ["a licence for every person, the trial alone free", /Everyone who uses Etiuda needs a licence, for work and for their own affairs alike\. Only the trial is free\./,
       /Licencji potrzebuje każda osoba, która korzysta z Etiudy, w pracy i do własnych spraw\. Bezpłatny jest tylko okres próbny\./],
     ["one fourteen-day trial a person, for both programs", /Each person may use Etiuda in full for fourteen days, once, .*One trial covers both programs\./,

@@ -260,13 +260,13 @@
         + (all ? "" : '<div class="pb-all">' + btn("pb-all", T("Show all: {N}", { N: look.length }), ' data-k="look"') + "</div>") + "</section>" : "")
       + (also ? "<section>" + head2(T("In this revision")) + list(also) + "</section>" : "");
   }
-  /** Whose computers, as faces: full once every computer of that person holds the revision, an outline until then; and who is still without it. */
-  function facesOf(x, p) {
+  /** Whose computers, as faces: the person's picture, else their initials, full once every computer of theirs holds the revision, dimmed in an outline until then, and nobody's from the press until the revision is out; and who is still without it. */
+  function facesOf(x, p, run) {
     const by = new Map();
-    x.m.forEach((m) => { const id = m.person || m.id; if (!by.has(id)) by.set(id, { name: knownName(m.name) || T("Name not known"), m: [] }); by.get(id).m.push(m); });
-    const l = Array.from(by.values()), full = (q) => !!p.rev && q.m.every((m) => has(m, p.rev));
+    x.m.forEach((m) => { const id = m.person || m.id; if (!by.has(id)) by.set(id, { person: m.person || "", name: knownName(m.name) || T("Name not known"), m: [] }); by.get(id).m.push(m); });
+    const l = Array.from(by.values()), full = (q) => !run.busy && !!p.rev && q.m.every((m) => has(m, p.rev)); /* plant:faces-publish-busy */
     return { n: l.length, yet: l.filter((q) => !full(q)).map((q) => q.name).sort((a, b) => a.localeCompare(b)),
-      html: '<div class="pb-faces" aria-hidden="true">' + l.slice(0, FACES).map((q) => '<i class="pf' + (full(q) ? "" : " yet") + '" title="' + esc(q.name) + '">' + esc(prInitials(q.name)) + "</i>").join("")
+      html: '<div class="pb-faces" aria-hidden="true">' + l.slice(0, FACES).map((q) => '<i class="pf' + (full(q) ? "" : " yet") + '" title="' + esc(q.name) + '">' + window.STUDIO_FACES.in("team", q.person, esc(prInitials(q.name))) + "</i>").join("") /* plant:faces-publish-drawn */
         + (l.length > FACES ? '<i class="pf more">+' + (l.length - FACES) + "</i>" : "") + "</div>" };
   }
   const bar = (a, b) => '<div class="pb-bar" aria-hidden="true"><i style="width:' + (b ? (100 * a / b).toFixed(1) : 0) + '%"></i></div>';
@@ -307,7 +307,7 @@
     const how = prLater(p) ? T("Every computer loads the revision by itself, between conversations.") : ts.length > 1 && p.rev ? T("Computers that already use this catalog load this revision by themselves, between conversations. The others ask first.")
       : T("Each computer asks before it loads the revision.");
     if (ts.length === 1 && !ts[0].t.other) {
-      const x = ts[0], f = facesOf(x, p), wait = (((w.desks || {}).team || {}).roster || []).filter((r) => r && !r.admitted).length;
+      const x = ts[0], f = facesOf(x, p, run), wait = (((w.desks || {}).team || {}).roster || []).filter((r) => r && !r.admitted).length;
       const named = wait ? '<p class="edp-hint">' + esc(C(wait, "{N} more is named and not admitted yet.", "{N} more are named and not admitted yet.")) + "</p>" : "";
       return edHeadHtml(x.name, (lead ? cap(W.led(lead)) + ". " : "") + (all ? W.peopleN(f.n) + (all === f.n ? "" : ", " + W.computersN(all)) + ". " + how : "")) + answer
         + (all ? f.html : '<p class="edp-none">' + esc(T("Nobody has joined this team yet. Etiuda Desk offers the revision to each person who does.")) + "</p><div>" + btn("pb-page", T("Open the Team page")) + "</div>") + named + load
@@ -324,7 +324,7 @@
 
   /* ---- the kind, for the editors' host (ui/app.js ED_KIND) ---- */
   /** All the window is drawn from, as one mark: the host draws it again where this changes and at no other time. */
-  const pbMark = () => { const w = pbWin(), run = w && runOf(w.dir); return !w ? null : [w.n, edHeldIn(w.dir).length, run.busy, run.went, S.teamAddBusy, aiDrafts().length, chooseTeams().length,
+  const pbMark = () => { const w = pbWin(), run = w && runOf(w.dir); return !w ? null : [w.n, window.STUDIO_FACES.ver, edHeldIn(w.dir).length, run.busy, run.went, S.teamAddBusy, aiDrafts().length, chooseTeams().length,
     (S.teams || []).map((t) => t.id + ":" + (t.teammates || []).map((m) => (m.admitted ? "a" : "") + ((m.catalog || {}).rev || "")).join()).join("|")].join("~"); };
   function pbSays(w) {
     const p = w.plan, run = runOf(w.dir), st = stopsOf(p), errs = errsOf(p).length, look = lookOf(p).length + (p.newer ? 1 : 0), n = countOf(p), k = noteHere(), ts = loadOf(run, p);
@@ -420,6 +420,7 @@
     if (!S.open || !(await flush()) || !(await flushTag()) || !(await flushFacts())) return; /* plant:esv-publish-flush */
     const dir = S.open.dir, run = runOf(dir);
     let w = pbWin();
+    window.STUDIO_FACES.load("team").then((changed) => { if (changed && pbWin()) paintEds(); }); /* plant:faces-publish-load */
     if (w) {
       w.roll = null;
       if (!run.busy) await read(w);

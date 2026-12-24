@@ -13495,7 +13495,7 @@
     /* A licence whose organisation, seats and updates the service has not said yet is said in its own line, never as "null". */
     return l.status === "active" && l.org == null
           ? T("A licence is held through this account's sign-in; its organisation and seats show once the service has answered.") /* placeholder: the copywriter's */
-      : l.status === "active" ? T("{ORG}, seats: {N}, devices per seat: {D},"
+      : l.status === "active" ? T("{ORG}, seats: {N}, computers with Studio per person: {D},"
           + " updates until {DATE}", { ORG: l.org, N: l.seats, D: l.devicesEach,
           DATE: window.STUDIO_T.D(l.updatesUntil) || l.updatesUntil })
       : l.status === "trial" && tr ? T("Trial licence until {DATE}", { DATE: window.STUDIO_T.D(tr.until) || tr.until })

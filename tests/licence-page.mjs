@@ -88,7 +88,7 @@ async function legs(source, ck) {
     const w = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD)) });
     await w.P.ACTS.licence();
     const h = text(w.dlg());
-    ck(h.indexOf("Kappa Tools, seats: 2, devices per seat: 3, updates until " + dayWords("2027-11-02", false)) >= 0,
+    ck(h.indexOf("Kappa Tools, seats: 2, computers with Studio per person: 3, updates until " + dayWords("2027-11-02", false)) >= 0,
       "lp2a the licence row is the publish window's own line: " + JSON.stringify(h.slice(0, 160)));
     ck(h.indexOf("Until " + dayWords("2026-12-09", false)) >= 0 && h.indexOf("for the trial") < 0
       && h.indexOf("Renewed automatically while the licence is paid.") >= 0,
@@ -203,8 +203,8 @@ async function legs(source, ck) {
     const lapsed = { status: "active", paused: false,
       org: "Kappa Tools", seats: 2, devicesEach: 3, updatesUntil: "2025-06-01" };
     const lapsedEn = w.P.licenceSaid(lapsed), lapsedPl = pl.P.licenceSaid(lapsed);
-    ck(text(lapsedEn) === "Kappa Tools, seats: 2, devices per seat: 3, updates until " + dayWords("2025-06-01", false)
-      && text(lapsedPl) === "Kappa Tools, miejsca: 2, urządzenia na miejsce: 3, aktualizacje do " + dayWords("2025-06-01", true)
+    ck(text(lapsedEn) === "Kappa Tools, seats: 2, computers with Studio per person: 3, updates until " + dayWords("2025-06-01", false)
+      && text(lapsedPl) === "Kappa Tools, miejsca: 2, komputery z Etiudą Studio na osobę: 3, aktualizacje do " + dayWords("2025-06-01", true)
       && !/valuation|oceny/.test(text(lapsedEn) + text(lapsedPl)),
       "lp8f a licence whose updates ended long ago reads as any licence, in English and in Polish, with no mark: "
       + JSON.stringify([text(lapsedEn), text(lapsedPl)]));

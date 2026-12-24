@@ -602,7 +602,7 @@ await leg("sr12b", "the lead's certificate goes with its devices, invites, door 
     ? doorOld.reason === "seat-lapsed" && doorOld.said === Rl.LEAD_SEAT_SAID && invOld.reason === "seat-lapsed" && doorNew.ok === true && invNew.ok === true
     : doorOld.ok === true && invOld.ok === true && doorNew.ok === true;
   const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-  const words = lang.indexOf(JSON.stringify(Rl.LEAD_SEAT_SAID) + ":") > 0 && lang.indexOf('"Nic nie zmieniono: to Studio nie ma już miejsca lidera zespołu. Aby je odnowić, należy zalogować się ponownie. Jeśli miejsce zostało odebrane, należy zwrócić się do właściciela licencji."') > 0;
+  const words = lang.indexOf(JSON.stringify(Rl.LEAD_SEAT_SAID) + ":") > 0 && lang.indexOf('"Nic nie zmieniono: to konto nie jest już liderem zespołu w\\u00a0tej licencji albo straciło w\\u00a0niej miejsce. Aby je odnowić, należy zalogować się ponownie. Jeśli miejsce zostało odebrane, należy zwrócić się do właściciela licencji."') > 0;
   return { ok: carried && bare && said && asked && relayed && words,
     said: ["carried " + carried, "bare " + bare, "said " + said, "asked " + asked, "pin rule " + PIN_LEAD_SEAT, "relay " + [doorOld, invOld, doorNew, invNew].map((r) => (r.ok ? "ok" : r.reason)).join("/"), "words " + words].join(" ") };
 });
@@ -1145,7 +1145,7 @@ await leg("sr17", "a colleague seated through Studio on a trial whose owner paid
   P.node("#main").innerHTML = get("settingsPageHtml")();
   const shown = String(P.node("#sxPage").innerHTML || P.node("#main").innerHTML).replace(/&#39;/g, "'");
   const said = { seatedTrial, check: a.ok === true ? "ok " + a.proof : a.reason, answer: after.answer && after.answer.reason, ask: st.signinAsk === true,
-    trialFull: st.signinTrialFull === true, sentence: shown.indexOf(TRIAL_FULL_SAID) >= 0, leadSeat: shown.indexOf("no free team leader seat") >= 0,
+    trialFull: st.signinTrialFull === true, sentence: shown.indexOf(TRIAL_FULL_SAID) >= 0, leadSeat: shown.indexOf("This licence has no free seat.") >= 0,
     bare: shown.indexOf("This Studio could not renew its sign-in.") >= 0,
     handed: /\n\s*signinTrialFull: st\.signinAsk === true && st\.signinTrialFull === true,/.test(MAIN_TEXT) };
   return { ok: seatedTrial && said.answer === "signin-trial-full" && said.ask && said.trialFull && said.sentence && !said.leadSeat && !said.bare && said.handed,

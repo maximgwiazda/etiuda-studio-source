@@ -37,7 +37,7 @@ const PASS = "passphrase for flags test key";
 
 const PLANTS = [
   { mark: "ct-stale-first", leg: "fl9u", rel: "src/catalog-travel.cjs",
-    line: "  if (seen && plain(seen.project) && JSON.stringify(travellingOf(cur)) !== JSON.stringify(seen.project)) { if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], o); throw stale(projectAt); }" },
+    line: "  if (seen && plain(seen.project) && JSON.stringify(travellingOf(cur)) !== JSON.stringify(seen.project)) { if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], answers, o); throw stale(projectAt); }" },
   { mark: "ct-answers-landed", leg: "fl9t", rel: "src/catalog-travel.cjs", line: "  void 0;" },
   { mark: "flag-header-known", leg: "fl2", rel: "src/format-fields.mjs",
     line: "const DESK_FILE_HEADER = [\"grew\", \"desk\"]; /* plant:flag-header-known */" },
@@ -98,10 +98,13 @@ const PLANTS = [
     line: "    ...({}), /* plant:publish-answers-unread */" },
   { mark: "flag-unknown-card", leg: "fl3u", rel: "src/flags.mjs", line: "" },
   { mark: "stk-flag-changed", leg: "fl5c", rel: "ui/app.js", line: '    const edited = "";' },
+  { mark: "in-stamp-first", leg: "fl17", rel: "src/studio.mjs", line: "  const elsewhere = answeredElsewhere(home); await null; const homeStamp = [REVIEW_LOG, FLAGS_FILE, ANSWERS_FILE, PASSED_FILE, PASSED_IN, ARCHIVE, DECIDED].map((n) => stampOf(path.join(home, n))).join(\"|\"); /* plant:in-stamp-first */" },
+  { mark: "in-unread-store", leg: "fl18", rel: "src/studio.mjs", line: "  const keys = stamps.map(s => headStamp && s.concat([headStamp]).join(\"|\")); /* plant:in-unread-store */" },
+  { mark: "in-unread-file", leg: "fl18", rel: "src/studio.mjs", line: "      : fs.promises.readFile(f).then(b => b.toString(\"utf8\")))).catch(() => null); /* plant:in-unread-file */" },
   { mark: "flag-publish-none", leg: "vx3", rel: "src/flags.mjs",
     line: "  if (false) return { home, answered: [], newlyChanged: [] }; /* plant:flag-publish-none */" },
 ];
-const EXPECTED = 25 + PLANTS.length + 1;
+const EXPECTED = 27 + PLANTS.length + 1;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -513,6 +516,53 @@ async function main(argv) {
       && hasLog
       && listedAgain.flags.length === 0
       && afterNew.length === 1 && afterNew[0].card === p.c1;
+  });
+
+  /* ---- 17. AN ANSWER THAT ARRIVES WHILE REVIEW IS READ ---------------------------------------- */
+  await leg("fl17 an answer from the leader's other computer that is written, or taken back, at any moment while Review is being read is right at the next look, with nothing else changed", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl17"), ala = newDesk("Ala"), r = "abab1111222233334444555566667777", f = Flags.flagDigest(r), id = "c".repeat(32);
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r }] }));
+    fs.writeFileSync(path.join(p.dir, "passed.json"), JSON.stringify({ items: [], list: [{ id, offer: "d".repeat(32), sha: "e".repeat(64), lead: "a".repeat(64), author: "b".repeat(64), at: 1, until: Date.now() + 1e9 }] }));
+    const lay = (there) => fs.writeFileSync(path.join(p.dir, "answers.json"), JSON.stringify({ key: "f".repeat(64), there }));
+    const passed = ["f:" + f + ":passed:" + id], wrong = [];
+    const told = (l) => l.flags.length + "/" + (l.passedFlags || []).map((x) => x.state).join();
+    for (const [name, from, to, want] of [["passed", [], passed, "0/with"], ["taken back", passed, [], "1/"]]) for (let k = 0; k < 24; k++) {
+      lay(from); await S.listProposals(p.dir);
+      const look = S.listProposals(p.dir, { teamKeys: [String(k)] });
+      for (let i = 0; i < k; i++) await (i < 16 ? null : new Promise((go) => setImmediate(go)));
+      lay(to); await look;
+      const next = told(await S.listProposals(p.dir, { teamKeys: [String(k)] }));
+      if (next !== want) wrong.push(name + " at " + k + ": " + next);
+    }
+    if (wrong.length) process.stderr.write("       fl17 failed: " + wrong.join("; ") + "\n");
+    return !wrong.length;
+  });
+
+  await leg("fl18 a look that could not read the flags' answers, or a desk's file, keeps nothing of it: once they can be read, the next look is right with nothing else changed", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl18"), ala = newDesk("Ala"), r = "cdcd1111222233334444555566667777", store = path.join(p.dir, Flags.FLAGS_FILE);
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const at = writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r }] }));
+    Flags.flagKeep(p.dir, p.c1);
+    const said = async () => (await S.listProposals(p.dir)).flags.length, names = async () => (await S.listProposals(p.dir)).proposals.length;
+    /* Held as another program holds a file: it is there, its size and time are told, and the reading is refused. */
+    const realSync = fs.readFileSync, realOpen = fs.openSync, real = fs.promises.readFile, held = (x) => Object.assign(new Error("EBUSY: " + x), { code: "EBUSY" });
+    let keptWhile = -1, filesWhile = -1;
+    try {
+      fs.readFileSync = function (x, ...a) { if (path.resolve(String(x)) === store) throw held(x); return realSync.call(this, x, ...a); };
+      fs.openSync = function (x, ...a) { if (path.resolve(String(x)) === store) throw held(x); return realOpen.call(this, x, ...a); };
+      keptWhile = await said();
+    } finally { fs.readFileSync = realSync; fs.openSync = realOpen; }
+    const keptAfter = await said(), before = await names();
+    const text = realSync(at); fs.writeFileSync(at, Buffer.concat([text, Buffer.from("\n")]));
+    try { fs.promises.readFile = (x, ...a) => (path.resolve(String(x)) === path.resolve(at) ? Promise.reject(held(x)) : real.call(fs.promises, x, ...a)); filesWhile = await names(); }
+    finally { fs.promises.readFile = real; }
+    const filesAfter = await names(), got = [keptWhile, keptAfter, before, filesWhile, filesAfter];
+    const ok = got.join() === [1, 0, 1, 0, 1].join();
+    if (!ok) process.stderr.write("       fl18 failed: " + JSON.stringify(got) + "\n");
+    return ok;
   });
 
   /* ---- 7. PUBLISH AFTER KEPT + PINNED ENGINE CHECK ------------------------------------------- */

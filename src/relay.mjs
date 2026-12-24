@@ -153,7 +153,7 @@ function refusedOf(r) {
    holds a licence unless they carry a current certificate for the lead's key of that licence, so each carries the one the caller holds
    (`o.seat`, a function or the certificate), and none where it holds none. A refusal for it is final: nothing changes until the seat does.
    The grant and the create carry it too, so a lead its licence freed and took back again posts them. */
-const LEAD_SEAT_SAID = "Nothing was changed: this Studio no longer holds a team leader seat. Sign in again to renew it. If the seat was withdrawn, ask the licence owner.";
+const LEAD_SEAT_SAID = "Nothing was changed: this account no longer leads a team on this licence, or its seat has ended. Sign in again to renew it. If the seat was withdrawn, ask the licence owner.";
 /* The same refusal where this Studio's person administers a managed licence without the Team leader
    role (`o.leadRole` answering false): the administrator holds the owner's powers there, and leading stays with that role. */
 const LEAD_ROLE_SAID = "Nothing was changed: leading a team needs the Team leader role, assigned in the organisation's Entra by its IT department. Once it is assigned, sign in again under Account.";

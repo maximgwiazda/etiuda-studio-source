@@ -1849,8 +1849,8 @@ async function main() {
       quiet: steps.slice(0, 4).every((s) => s.viewed === null) && !M.namingDue(book[MOVE_A], at - 1) && !M.namingDue(book[MOVE_A], at - DAY + MIN) && M.namingDue(book[MOVE_A], at),
       unreached: unreached.book === null,
       reread: reread === null,
-      line: !!view && view.ins.length === 1 && view.ins[0].stuck === true && seen.en.includes("The members of Support north are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account still holds a team leader seat.")
-        && seen.pl.includes("Członkowie zespołu czekają, aż usługa licencji przyjmie zespół. Zespół: Support north. Jeśli trwa to długo, właściciel licencji lub dział IT organizacji może sprawdzić, czy to konto nadal ma miejsce lidera zespołu.") && !/members moved|on its way/.test(seen.en),
+      line: !!view && view.ins.length === 1 && view.ins[0].stuck === true && seen.en.includes("The members of Support north are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account is still a team leader and has a seat.")
+        && seen.pl.includes("Członkowie zespołu czekają, aż usługa licencji przyjmie zespół. Zespół: Support north. Jeśli trwa to długo, właściciel licencji lub dział IT organizacji może sprawdzić, czy to konto nadal jest liderem zespołu i ma miejsce w licencji.") && !/members moved|on its way/.test(seen.en),
     };
     return Object.values(parts).every(Boolean) || (console.error("mv12 " + JSON.stringify({ parts, steps, waits, view })), false);
   });

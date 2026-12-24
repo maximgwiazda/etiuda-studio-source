@@ -21,7 +21,7 @@ import { setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 72;
+const EXPECTED = 76;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -381,6 +381,24 @@ async function main(argv) {
       const W2 = { en: "2 people, 3 computers.", pl: "2 osoby, 3 komputery." }, where = {};
       for (const lang of ["en", "pl"]) { const v = await win({ teams: two }, lang), t = v.sec("team"); where[lang] = [said(t).indexOf(W2[lang]) >= 0, (t.match(/<i class="pf[^>]*>/g) || []).length]; }
       check(where.en.join() === "true,2" && where.pl.join() === "true,2", "pr3y each person is counted once and drawn once, however many computers they have, in both languages: " + JSON.stringify(where));
+      /* Ola's computers hold it, Jan's does not, Ewa has no picture: asked for by the opening itself, drawn when they come. */
+      SAID.pr3z = async (source) => {
+        const three = teams([["k-1", "Ola", 1], ["k-2", "Jan", 0], ["k-3", "Ewa", 1]]), pic = (n) => "data:image/jpeg;base64," + n, asked = [];
+        let come = null;
+        const held = new Promise((f) => { come = f; });
+        three[0].teammates.forEach((m, i) => { m.person = ["p-ola", "p-jan", "p-ewa"][i]; });
+        let v = null, going = "";
+        v = await win({ teams: three, source, publish: () => { going = v.sec("team"); return { error: "nothing is written here" }; }, api: { peoplePictures: async (view) => { asked.push(view); await held; return { pictures: { "p-ola": pic("T2xh"), "p-jan": pic("SmFu") }, digest: "d" }; } } });
+        const first = v.X.pbMark(); /* the mark the host draws the window again by */
+        come();
+        await tick(5);
+        const f = v.sec("team").match(/<i class="pf[^>]*>.*?<\/i>/g) || [], one = (i, head, inside) => String(f[i]).startsWith('<i class="pf' + head + '">') && String(f[i]).includes(inside);
+        await v.P.ACTS["do-publish"]();
+        const yets = (h) => (h.match(/<i class="pf yet"/g) || []).length; /* all wait while it is sent; one refused leaves them as they were */
+        return { sending: yets(going) === 3 && /Sending rev 2/.test(said(going)), refused: yets(v.sec("team")) === 1, asked: asked.join() === "team", redrawn: v.X.pbMark() !== first, ola: one(0, '" title="Ola', pic("T2xh")), jan: one(1, ' yet" title="Jan', pic("SmFu")), ewa: one(2, '" title="Ewa', ">E</i>") };
+      };
+      const pics = await SAID.pr3z();
+      check(Object.values(pics).every((x) => x === true), "pr3z the window asks for the pictures as it opens and is drawn again when they come: each person's, waiting until their computers have the revision, and everyone's while one is being sent; initials where there is none: " + JSON.stringify(pics));
       const single = {};
       for (const lang of ["en", "pl"]) for (const has of [0, 1]) single[lang + has] = said((await win({ teams: teams([["k-1", "Ola", has]]) }, lang)).sec("team"));
       check(/0 of 1 computer has rev 1/.test(single.en0) && /The team's computer has rev 1/.test(single.en1) && /Wersję 1 ma 0 z 1 komputera/.test(single.pl0) && /Komputer zespołu ma wersję 1/.test(single.pl1),
@@ -690,7 +708,7 @@ async function main(argv) {
     /* Each hold's own line altered on the page alone turns it red. */
     const PLANTS = [["pb-aside", "ph1", (l) => ""], ["pb-stale-press", "ph2", (l) => l.replace("if (", "if (false && (").replace(") {", ")) {")], ["pb-wait-again", "ph2", () => ""],
       ["pb-follows", "ph2", () => "    return;"], ["pb-left-out", "ph4", () => '    const left = "";'],
-      ["s1-cover", "pr2s", () => ""], ["r2-press", "pr3q", () => "    return ["], ["pl2-bubble", "pr3q", () => ""]];
+      ["s1-cover", "pr2s", () => ""], ["faces-publish-drawn", "pr3z", (l) => l.replace(/window\.STUDIO_FACES\.in\("team", q\.person, (esc\(prInitials\(q\.name\)\))\)/, "$1")], ["faces-publish-load", "pr3z", () => ""], ["faces-publish-busy", "pr3z", (l) => l.replace("!run.busy && ", "")], ["r2-press", "pr3q", () => "    return ["], ["pl2-bubble", "pr3q", () => ""]];
     for (const [mark, leg, edit] of PLANTS) {
       if (PLANTS_OFF) { skip("php " + mark + " planted out turns " + leg + " red (ETIUDA_PLANTS=off)"); continue; }
       const rel = ["ui/publish-window.js", "ui/app.js"].find((f) => fs.readFileSync(path.join(ROOT, f), "utf8").indexOf("plant:" + mark + " ") >= 0), text = fs.readFileSync(path.join(ROOT, rel), "utf8");

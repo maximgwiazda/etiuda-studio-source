@@ -1671,7 +1671,7 @@ await leg("si31", async () => {
       /* Moved for board 1017: the copywriter's line in place of the one before, which named no code but no address either. */
       + " " + tableSaid("Signed in. A licence bought by this account").en
       // MOVED (wording): && lic.provs && fl.said.indexOf("This licence has no free lead seat. ") === 0 && fl.provs,
-      && lic.provs && fl.said.indexOf("This licence has no free team leader seat. ") === 0 && fl.provs,
+      && lic.provs && fl.said.indexOf("This licence has no free seat. ") === 0 && fl.provs,
     apart: new Set([org.said, lic.said, fl.said]).size === 3,
     cancelQuiet: !/data-signin-fact/.test(cn.h) && /data-signin-door/.test(cn.h),
     polish: plOrg.said === "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania. Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
@@ -2337,11 +2337,11 @@ await leg("si58", async () => {
     /* MOVED 2026-12-02 (the complication sweep's F one short confirmation, only the lines that differ from the ordinary
        case): the ordinary removal, one computer and this lead's admission withdrawn, says nothing beyond the name and the act. Was: "Ada is in none
        of this Studio's other teams, so your admission ... is withdrawn too" and "Kit leaves the team on their one computer in it." */
-    withdrawn: ada.indexOf("withdrawn") < 0 && ada.indexOf("team leader seat") < 0,
+    withdrawn: ada.indexOf("withdrawn") < 0 && ada.indexOf("seat on the licence becomes") < 0,
     kept: kept.indexOf("Kit leaves the team on their one computer in it.") < 0 && kept.indexOf("Kit is still in another of this Studio's teams, so your admission of them to the licence stays.") >= 0
       && kept.indexOf("withdrawn") < 0,
     // MOVED (wording): leadSeat: coLeadOwner.indexOf("Kit's lead seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("lead seat") < 0,
-    leadSeat: coLeadOwner.indexOf("Kit's team leader seat on the licence becomes available too.") >= 0 && coLeadNot.indexOf("team leader seat") < 0,
+    leadSeat: coLeadOwner.indexOf("Kit's seat on the licence becomes available too.") >= 0 && coLeadNot.indexOf("seat on the licence becomes") < 0,
     unsigned: dora.indexOf("That desk is not signed in") < 0 && dora.indexOf("computers") < 0 && dora.indexOf(tableSaid("Remove from the team: {NAME}?", { NAME: "Dora" }).en) >= 0, /* MOVED (F): was the line "That desk is not signed in, so only it leaves the team." */
   };
   check(Object.values(parts).every(Boolean),
@@ -2355,7 +2355,7 @@ await leg("si58", async () => {
    co-lead stays and that only the licence's owner can take a lead out, and it does nothing else." seat/list names Kit's code as
    holding a lead seat; a Studio that is not the owner presses Remove on Kit's desk, then the owner's does. */
 await leg("si59", async () => {
-  const LEAD_LINE = tableSaid("This team member holds a team leader seat. Only").en;
+  const LEAD_LINE = tableSaid("This team member is a team leader. Only").en;
   const was = answer, sent = [];
   answer = async (url, init) => {
     const route = String(url).replace(/^.*\/v1\//, "");
@@ -2401,7 +2401,7 @@ await leg("si59", async () => {
     ownerWorks: !!own && !!own.r && !own.r.error && JSON.stringify(own.removed) === JSON.stringify([[TEAM_ID, DESK_KIT1]]) && own.sent.includes("person/withdraw"),
     pageLine: plainText(coPage).indexOf(LEAD_LINE) >= 0 && !/data-act="do-member-remove"/.test(coPage) && !/data-removal/.test(coPage),
     // MOVED (wording): ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's lead seat on the licence is freed too.") >= 0
-    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's team leader seat on the licence becomes available too.") >= 0
+    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's seat on the licence becomes available too.") >= 0
       && plainText(ownPage).indexOf(LEAD_LINE) < 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -3595,7 +3595,7 @@ await leg("si78", async () => {
     [{ ok: false, reason: "signin-full" }, "appfail"], [{ ok: false, reason: "signin-refused" }, "appfail"], [{ ok: false, reason: "signin-expired" }, "appfail"],
     [{ ok: false, reason: "unreached" }, "appfail"], [{ ok: true }, "appfail"], [null, "appfail"]];
   const wrong = kinds.filter(([a, k]) => mod.signInLanding(a) !== k).map(([a, k]) => k + ":" + mod.signInLanding(a));
-  const parts = { pages: bad.length === 0 && LAND_KINDS.length === 7, unknown: landIs(unknown.body, "appfail", "en"), kinds: wrong.length === 0 };
+  const parts = { pages: bad.length === 0 && LAND_KINDS.length === 6, unknown: landIs(unknown.body, "appfail", "en"), kinds: wrong.length === 0 };
   check(Object.values(parts).every(Boolean),
     "si78 every landing in English and Polish is the copywriter's headline, line, tab title and foot in the designer's variant A, one response that fetches"
     + " nothing (the band's mark and one for each ground, every id once), its policy naming its one style element by hash; an unknown kind is could-not-finish; a"
@@ -4802,7 +4802,7 @@ await leg("si97", async () => {
       out.refusals = !!refFull && !!refFull.said && refFull.said.frame === "More people are chosen than the licence will have seats for, so nothing was changed."
         && !!refNone && !!refNone.said && refNone.said.frame === "One of the people chosen no longer holds a seat on this licence, so nothing was changed."
         // MOVED (wording): && !!refLead && !!refLead.said && refLead.said.frame.indexOf("no longer holds a lead seat") >= 0;
-        && !!refLead && !!refLead.said && refLead.said.frame.indexOf("no longer holds a team leader seat") >= 0;
+        && !!refLead && !!refLead.said && refLead.said.frame.indexOf("no longer leads a team on this licence") >= 0;
     } finally { answer = was; sh.done(); }
     return out;
   };

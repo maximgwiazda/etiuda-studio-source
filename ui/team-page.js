@@ -511,7 +511,7 @@
       case "removed": return T("Not done: this person is no longer on the licence");
       case "administrator": return T("Not done: this person is already a co-administrator");
       case "team-unled": return T("Not done: the team has no active leader");
-      case "no-seat": return T("Not done: the account signed in here has no team leader's seat");
+      case "no-seat": return T("Not done: the account signed in here is not a team leader with a seat");
       case "no-team": return T("This catalog has no team, so nobody is waiting to join. Give it a team on the Team page first.");
       case "no-signin": return T("Not done: no one is signed in to Studio");
       case "signin": return T("Not done: this computer must sign in again");
@@ -570,10 +570,10 @@
     const leads = ownerOn() ? people.filter((p) => of(p).scope === "licence" && of(p).lead === true).length : 0;
     const body = stays.length ? stays.map((p) => line("<b>" + esc(tpNamed(p)) + "</b><br>" + esc(adminStaysOf(tpId(p))
         ? T("{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", { NAME: p.name || T("This person") })
-        : T("This team member holds a team leader seat. Only the licence owner can remove a team leader from the team.")), "data-member-stays")).join("")
+        : T("This team member is a team leader. Only the licence owner can remove a team leader from the team.")), "data-member-stays")).join("")
       : (each.some((c) => c > 1) ? line(esc(T("They leave the team on all their computers in it at once. Computers leaving: {C}.", { C: computers }))) : "")
         + (kept ? line(esc(T("Keeping their seat on the licence: {K}. They leave this team only, and return to it by joining again or by being admitted.", { K: kept }))) : "")
-        + (leads ? line(esc(T("Team leader seats that become available on the licence: {L}.", { L: leads }))) : "");
+        + (leads ? line(esc(T("Seats that become available on the licence: {L}.", { L: leads }))) : "");
     const err = S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "";
     /* Who: the names as the list writes them, since the list behind is blurred. */
     const who = '<ul class="rm-names" data-removal-names>' + people.map((p) => "<li>" + esc(tpNamed(p)) + "</li>").join("") + "</ul>";
@@ -738,7 +738,7 @@
       : v.gone ? line("gone", typed ? T("{TEAM} has a new team leader", { TEAM: typed }) : T("This team has a new team leader")) : ""; /* plant:mv-line-gone-nameless */
     const ins = (Array.isArray(v.ins) ? v.ins : []).map((m) => {
       const from = m.from || own;
-      if (m.stuck) return line("stuck", T("The members of {TEAM} are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account still holds a team leader seat.", { TEAM: from })); /* plant:mv-line-stuck */
+      if (m.stuck) return line("stuck", T("The members of {TEAM} are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account is still a team leader and has a seat.", { TEAM: from })); /* plant:mv-line-stuck */
       return (m.moving ? line("moving", T("team members moved: {K} of {N}", { K: m.K, N: m.N })) + line("moving-sub", T("Desks that are switched off move when next opened.")) : "") /* plant:mv-line-moving */
         + (m.catalog === "coming" ? line("coming", T("{TEAM} is now led from here. Its catalog is on its way: it arrives once a team member's computer is online, usually within minutes.", { TEAM: from })) /* plant:mv-line-coming */
           : m.catalog === "came" ? line("came", T("The catalog for {TEAM} has arrived.", { TEAM: from })) : "")
@@ -1596,7 +1596,7 @@
     const n = Number(rm.computers) || 1;
     const leadSeat = rm.scope === "licence" && ownerOn() && rm.lead === true;
     /* The ordinary case says nothing: one computer, the admission this Studio gave withdrawn with it. What differs is said: several
-       computers leaving at once, and, to the owner, a co-lead's team leader seat freed with it. */
+       computers leaving at once, and, to the owner, a co-lead's seat freed with it. */
     const computers = n > 1 ? T("{NAME} leaves the team on all their computers in it at once. Computers leaving: {N}.", { NAME: name, N: n }) : ""; /* plant:tp-rm-computers */
     /* The admission this lead gave stays where the person is in another of its teams; a seat that is not this lead's admission (their
        organisation's or another team leader's) stays, and they can still sign in. Both differ from the ordinary case, so both are said. */
@@ -1607,8 +1607,8 @@
     const licence = unplace ? unplace : rm.scope === "kept" ? T("{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.", { NAME: name })
       : rm.scope === "team" ? T("{NAME} holds a seat through their organisation or another team leader, not this team, and keeps it. {NAME} leaves this team and rejoins only if accepted again.", { NAME: name })
       : ""; /* plant:tp-rm-scope */
-    const lead = !leadSeat ? "" : knownName(own) ? T("{NAME}'s team leader seat on the licence becomes available too.", { NAME: name })
-      : T("This person's team leader seat on the licence becomes available too.");
+    const lead = !leadSeat ? "" : knownName(own) ? T("{NAME}'s seat on the licence becomes available too.", { NAME: name })
+      : T("This person's seat on the licence becomes available too.");
     return (computers ? line(computers) : "") + (licence ? line(licence) : "") + (lead ? line(lead) : "");
   }
   /* A LEAD STAYS (decision 29 (b), the words: "A lead who is not the owner cannot remove another lead, from the team or
@@ -1638,7 +1638,7 @@
         + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button></div>";
       /* The confirmation's place holds the one line, and nothing can be pressed but Cancel (the copywriter's words). */
       if (leadStaysOf(id)) return stays
-        + '<div class="body"><p class="lede" data-lead-stays>' + esc(T("This team member holds a team leader seat. Only the licence owner can remove a team leader from the team.")) + "</p>"
+        + '<div class="body"><p class="lede" data-lead-stays>' + esc(T("This team member is a team leader. Only the licence owner can remove a team leader from the team.")) + "</p>"
         + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "") + "</div>"
         + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button></div>";
       /* ONE SHORT CONFIRMATION (the complication sweep's F, the chief of staff): the person's name, Remove from team and Cancel, and

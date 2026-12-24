@@ -170,6 +170,7 @@ function standIn(provider, o = {}) {
     if (/^https:\/\/lh3\.googleusercontent\.com\//.test(url)) return o.google || { status: 200, body: JPEG };
     if (/\/licence\/v1\/person\/picture$/.test(url)) { sentPictures.push(JSON.parse(Buffer.from(init.body).toString("utf8"))); return { status: 200, body: JSON.stringify(o.sharing || { ok: true, kept: true }) }; }
     if (/\/licence\/v1\/org\/people$/.test(url) && o.net) return { status: 200, body: JSON.stringify(o.net.people()) };
+    if (/\/licence\/v1\/person\/list$/.test(url) && o.net && o.net.list) return { status: 200, body: JSON.stringify(o.net.list()) };
     if (/\/licence\/v1\/person\/pictures$/.test(url) && o.net) { const body = JSON.parse(Buffer.from(init.body).toString("utf8")); askedPictures.push(body); return { status: 200, body: JSON.stringify(await o.net.pictures(body)) }; }
     if (/\/licence\/v1\/signin\/renew$/.test(url)) return { status: 200, body: JSON.stringify(o.renew || { ok: true }) };
     if (/\/licence\/v1\/signin$/.test(url)) return { status: 200, body: JSON.stringify(o.service || { ok: true }) };
@@ -1103,9 +1104,10 @@ await leg("ap17", "a list's pictures are fetched by pseudonym, checked, kept in 
     const A = "a".repeat(64), B = "b".repeat(64), one = jpeg(), two = jpeg({ tail: 9 });
     const person = (p, name, pic) => Object.assign({ person: p, name, address: null, seat: "held", proved: "2026-11-16", teams: [] }, pic ? { picture: sha(pic) } : {});
     let people = [person(A, "Ada Lamp", one), person(B, "Bo Lamp")], served = { [A]: one }, refused = false;
-    const net = { people: () => (refused ? { ok: false, reason: "refused" } : { ok: true, people }),
+    const net = { list: () => { listsAsked++; return { ok: true, people: [{ person: A, signedIn: "2026-11-16", name: "Ada Lamp", picture: sha(one) }] }; },
+      people: () => (refused ? { ok: false, reason: "refused" } : { ok: true, people }),
       pictures: async (body) => { if (during) { const then = during; during = null; await then(); } return { ok: true, pictures: body.people.filter((p) => served[p]).map((p) => ({ person: p, hash: sha(people.find((x) => x.person === p) && served[p]), picture: served[p].toString("base64") })) }; } };
-    let during = null;
+    let during = null, listsAsked = 0;
     askedPictures.length = 0;
     await signedWith(sh, { status: 404, body: "" }, { net });
     const root = sh.file("people-pictures"), account = stateOf(sh).signinPerson;
@@ -1127,8 +1129,10 @@ await leg("ap17", "a list's pictures are fetched by pseudonym, checked, kept in 
     let same = null;
     try { same = await sh.ask("studio:people-pictures", "org", got.digest); } finally { fs.readFileSync = read; }
     const once = !!same && same.same === true && same.pictures === undefined && reads === 1;
-    const other = await sh.ask("studio:people-pictures", "team");
-    const apart = JSON.stringify(other.pictures) === "{}";
+    /* Each view of its own list: the leaders' one is read for the asking where nothing has read it, once, and its picture fetched for that view. */
+    const listsBefore = listsAsked, other = await sh.ask("studio:people-pictures", "team"), asked = listsAsked - listsBefore;
+    await sh.ask("studio:people-pictures", "team");
+    const apart = Object.keys(other.pictures).join() === A && asked === 1 && listsAsked - listsBefore === 1 && askedPictures.length === 2 && askedPictures[1].view === "team";
     people = [person(A, "Ada Lamp", two)]; served = { [A]: Buffer.from(PNG) };
     await sh.ask("studio:licence-people");
     const changed = files().length === 0;

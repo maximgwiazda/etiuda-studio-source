@@ -188,7 +188,7 @@ const OLD_WORD_ALLOWLIST = new Set([
 ]);
 /* Each sign-in message describes the browser tab that shows the result (survivors.tsv). */
 const SIGNIN_TAB_ALLOWLIST = new Set([
-  "pl.seat", "pl.noseat", "pl.back", "pl.appfail", "pl.org", "pl.cancelled", "pl.earlier",
+  "pl.seat", "pl.back", "pl.appfail", "pl.org", "pl.cancelled", "pl.earlier",
 ]);
 
 const REPLY_PAIRS = {

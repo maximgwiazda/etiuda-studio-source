@@ -911,7 +911,7 @@ let doorButtonsWere = false;
       T("Signed in. A licence bought by this account, or a team leader's assignment or invitation to its email address, gives it a seat. Another account can be used instead.")];
     /* A trial this account was on ended and the licence bought after it has no seat free for it (the service's "trial-full"): the designer's words. */
     if (f.why === "signin-trial-full") return [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")];
-    if (f.why === "signin-full") return [T("This licence has no free team leader seat."),
+    if (f.why === "signin-full") return [T("This licence has no free seat."),
       T("The licence's owner can release one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
@@ -1010,8 +1010,7 @@ let doorButtonsWere = false;
    *  (`S.doorMore` holds it open). */
   function doorLeft(line, first, head) {
     const managed = managedOn(), open = first && S.doorMore === true;
-    const rule = managed ? T("One person, up to three computers. Shared computers count as one.") /* plant:door-managed-rule */
-      : T("One person, on up to three computers.");
+    const rule = T("One person, on up to three computers.");
     return '<div class="l"><span class="mk">' + markHtml() + "</span><h1>" + esc(head || T("Sign in to Etiuda Studio")) + '</h1><p class="lede">' + esc(line) + "</p>"
       + (first ? '<p class="dz-rule" data-door-rule>' + DOOR_COMPUTERS + "<span>" + esc(rule) + "</span></p>" /* plant:door-press */
         + '<button type="button" class="dz-more" data-act="door-more" aria-expanded="' + open + '"' + (open ? ' aria-controls="doorFull"' : "") + "><span>"
@@ -2003,9 +2002,9 @@ let doorButtonsWere = false;
           esc(T("Governs the published source of Etiuda, on which Studio is built.")))
       + '<details class="ab-acc"' + (open ? " open" : "") + '><summary data-act="about-licence">'
       + '<span class="ab-tw">' + I("chevron-right") + '</span><span class="ab-acc-t"><b>' + esc(T("Etiuda End-User Licence Agreement")) + "</b>"
-      + "<small>" + esc(T("An organisation holds a subscription to Etiuda with Studio for each author it names."
-            + " Publishing is open while the subscription is current, and the catalogs stay the"
-            + " organisation's own, to open, edit and export at any time.")) + "</small></span></summary>"
+      + "<small>" + esc(T("Each person has a licence of their own, which covers Etiuda Desk and Etiuda Studio."
+            + " Studio works while the licence is paid for and for fourteen days after."
+            + " Once it has ended, each catalog's draft can still be saved as a file.")) + "</small></span></summary>"
       + (open ? aboutLegalHtml() : "") + "</details>"
       /* THE CREDIT IS THE DESK'S THREE LINES, copyright and trademark, the licensor, then the maker. */
       + '<p class="ab-credit">© 2026 Max Gwiazda. ' + esc(T("Etiuda is a trademark of Max Gwiazda.")) + "<br>"
