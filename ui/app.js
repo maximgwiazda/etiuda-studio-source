@@ -4789,6 +4789,7 @@
     w.clashed = ceClash(w).length > 0;
     if (noted && !w.clashed) edDraw(key, true); else { edSaidInPlace(); ckPaint(); }
     edPlace();
+    paintDiscs();   /* the button's amber follows a save that lands while its window is away */
     edChangedAsk();   /* no paint follows a Save, and the head has to say what now waits to be published */
   }
   /** New mode: the category the cover opened on (the picked card's, else the first), everything else empty. */
@@ -7151,7 +7152,7 @@
     if (e) edDirtySync(e);
     /* a refusal has painted and said itself, as the save queue does; a full paint now would say the page's line over it */
     w.clashed = tagWinClash(w).length > 0;
-    if (!ok) { tagWinPaint(); edSaidInPlace(); return; }
+    if (!ok) { tagWinPaint(); edSaidInPlace(); paintDiscs(); return; }
     S.err = null;
     paint();
     tagWinPaint();
@@ -8732,6 +8733,8 @@
       /* what the person had scrolled to is read before the window goes and put back as it comes: one drawn while away has lost it */
       if (rec && !it && !el.hidden && edLast.items.some((i) => i.key === k) && e.win[k]) e.win[k].scrolls = edScrolls(el);
       el.hidden = !rec || !it;
+      /* a window away is not the one in hand, and a save that lands while it is away takes its mark off too */
+      if (!it) { el.classList.remove("ed-front"); el.classList.toggle("ed-dirty", !!rec && !!rec.dirty); } /* plant:zk-marks */
       if (!rec || !it) return;
       el.style.left = it.x + "px";
       el.style.top = it.y + "px";
@@ -17728,6 +17731,14 @@
   let tagPending = null, tagTimer = 0;
   /* What the disk refused, as `namesKept` above, keyed as a card's `unsaved` is. */
   const tagsKept = new Map();
+  /* The names on their way to the disk, tried again or for the first time: shown as typed until it answers, so a retry never puts the
+     stored name back into a field; the latest of them wins. */
+  const tagsFlying = new Set();
+  const tagWaiting = (id, f, l) => {
+    const jobs = S.open ? Array.from(tagsFlying).reverse().filter((j) => j.id === id && j.dir === S.open.dir).concat([tagsKept.get(tagKey(S.open.dir, id))]) : []; /* plant:tag-flying */
+    const job = jobs.find((j) => j && j[f] && j[f][l] != null);
+    return job ? job[f][l] : null;
+  };
   /* The saves of each tag on their way to the file, by the key below (a count: a second can start while the first answers), which
      the editors' foot reads beside tagPending and tagsKept. */
   const tagSaving = new Map();
@@ -17735,8 +17746,8 @@
 
   /** A tag's text in one language as its field shows it: the refused text while it waits. */
   function tagShown(t, l) {
-    const kept = S.open ? tagsKept.get(tagKey(S.open.dir, t.id)) : null;
-    return kept && kept.text[l] != null ? kept.text[l] : text(tagText(t), l);
+    const v = tagWaiting(t.id, "text", l);
+    return v != null ? v : text(tagText(t), l);
   }
 
   /* AN INTENT'S TOPIC AND COMMENT ACTION (board 1018, piece A) ride the same pending save as its name, one map each, and a
@@ -17745,8 +17756,8 @@
   const TAG_TEXT_FIELDS = ["text", "topic", "action"];
   function tagFieldShown(t, f, l) {
     if (f === "text") return tagShown(t, l);
-    const kept = S.open ? tagsKept.get(tagKey(S.open.dir, t.id)) : null;
-    return kept && kept[f] && kept[f][l] != null ? kept[f][l] : text(t[f], l);
+    const v = tagWaiting(t.id, f, l);
+    return v != null ? v : text(t[f], l);
   }
 
   function queueTagSave(id, l, v, field) {
@@ -17773,6 +17784,7 @@
   async function flushTag() {
     const jobs = (tagPending ? [tagPending] : []).concat(Array.from(tagsKept.values()));
     tagPending = null; tagsKept.clear();
+    jobs.forEach((j) => tagsFlying.add(j));
     for (let i = 0; i < jobs.length; i++) {
       if (await saveTag(jobs[i])) continue;
       jobs.slice(i + 1).forEach(keepTag);
@@ -17784,6 +17796,7 @@
   /** Newer text over older, one language at a time, into the slot this tag is waiting in. */
   function keepTag(job) {
     const key = tagKey(job.dir, job.id);
+    tagsFlying.delete(job);
     if (tagPending && tagKey(tagPending.dir, tagPending.id) === key) {
       TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, job[k] || {}, tagPending[k] || {}); });
       return;
@@ -17811,6 +17824,7 @@
     const key = tagKey(job.dir, job.id);
     S.saving++; tagSaving.set(key, (tagSaving.get(key) || 0) + 1); paintStatus();
     const r = await tagCall(job);
+    tagsFlying.delete(job);
     S.saving--;
     if ((tagSaving.get(key) || 0) > 1) tagSaving.set(key, tagSaving.get(key) - 1); else tagSaving.delete(key);
     if (!r || r.error) {

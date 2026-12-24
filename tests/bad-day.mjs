@@ -488,6 +488,8 @@ async function windowHalf() {
     const bodyIn = (cid) => (readJson(draftAt).cards.find(c => c.id === cid).body || {}).en || "";
     const boxes4b = await boxes();
     const after4b = [bodyIn(ids[0]).slice(-12), bodyIn(ids[1]).slice(-12), (await value(bodyOf(ids[0], "en")) || "").slice(-12), await heldIn(ids[0])];
+    /* the refused reply gave the other its room: its row's pencil brings its window forward, as a person does before pressing in it */
+    await press('#main [data-act="card-edit"][data-id="' + ids[0] + '"]', 700);
     await saveIn(ids[0], 2000);
     const own4b = [bodyIn(ids[0]).slice(-12), await heldIn(ids[0]), (await boxes()).slice(0, 120)];
     check(!/ALPHA$/.test(after4b[0]) && /BETA$/.test(after4b[1]) && /ALPHA$/.test(after4b[2]) && after4b[3] && !boxes4b
@@ -496,6 +498,7 @@ async function windowHalf() {
       + " and the sentence goes; that window's own Save then writes it: " + JSON.stringify([after4b, boxes4b.slice(0, 120), own4b]));
 
     /* ---- 6. THE CARDS LEDE WITH A LANGUAGE AWAITING (finding 37) ----------------------------- */
+    await press('#main [data-act="card-edit"][data-id="' + ids[1] + '"]', 700);
     await press('.edw[data-card="' + ids[1] + '"] [data-act="ce-tab"][data-v="pl"]', 700);
     await settleOn(page, '!!document.querySelector(' + JSON.stringify(bodyOf(ids[1], "pl")) + ')', { bound: 30000 });
     await put(bodyOf(ids[1], "pl"), "");
@@ -534,6 +537,8 @@ async function windowHalf() {
       await settleOn(page, '!!document.querySelector(' + JSON.stringify(tagSel) + ')', { bound: 30000 });
     };
     const labelOf = (i) => ((readJson(draftAt).tags.find(t => t.id === tagIds[i]) || {}).label || {}).en;
+    /* one window alone is marked in hand, or a field found by that mark could be one nobody sees */
+    const inHand = () => page.evaluate(() => document.querySelectorAll(".edw.ed-front").length);
     readOnly(draftAt, true);
     await tagEdit(0);
     await put(tagSel, "Kept on a bad day");
@@ -544,9 +549,9 @@ async function windowHalf() {
     await press('[data-act="section"][data-v="cards"]', 700);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     await tagEdit(0);
-    const tagKept = await value(tagSel);
+    const tagKept = await value(tagSel), inHand8 = await inHand();
     check(tagIds.length > 1 && tagSaid.indexOf("Could not write to") === 0
-          && tagKept === "Kept on a bad day" && labelOf(0) !== tagKept,
+          && tagKept === "Kept on a bad day" && labelOf(0) !== tagKept && inHand8 === 1,
       "8a a category renamed in its editor into a read-only draft says so, and the typed name is still in the editor's field after"
       + " leaving the section and coming back: " + JSON.stringify(tagKept));
     /* 8a2 THE RACE THE SETTLE ABOVE NO LONGER REACHES: a lead who saves and leaves at once, before the refusal has come
@@ -561,7 +566,8 @@ async function windowHalf() {
     await settleOn(page, '(document.querySelector(' + JSON.stringify(tagSel) + ') || {}).value === "Typed and left at once"', { bound: 30000 });
     await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
     const leftKept = await value(tagSel), leftSaid = await boxes();
-    check(leftKept === "Typed and left at once" && leftSaid.indexOf("Could not write to") === 0 && labelOf(1) !== leftKept,
+    check(leftKept === "Typed and left at once" && leftSaid.indexOf("Could not write to") === 0 && labelOf(1) !== leftKept
+          && await inHand() === 1,
       "8a2 a category name saved in its editor into a read-only draft and left at once is still in the editor's field on return,"
       + " and the refusal is said: " + JSON.stringify([leftKept, leftSaid.slice(0, 40)]));
     readOnly(draftAt, false);

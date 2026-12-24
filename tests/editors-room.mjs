@@ -19,9 +19,13 @@
  *   er8  Esc held closes the one standing and the one away, and Undo brings the typing back
  *   er9  a reply with a finding's bubble, away for room and back: the bubble stands where it stood, its section scrolls no further than it
  *        did, and in the showcase its window is as tall as the others
+ *   er10 a reply saved and left at once for another, its save landing while it is away: it wears neither the mark of the window in hand nor
+ *        that of unsaved work, the button is not amber, and it is back saved
+ *   er11 two categories' names the disk refuses, the second left at once: one window alone is ever marked in hand, the name typed is in it
+ *        on return, and the first one's name is in its window all through the retry
  *   erE  no page error
  *   er0  every leg ran
- *   plants zk-shelf (er1), zk-spot (er2), zk-scroll (er5), zk-menu (er6) and zk-land (er9), each swapped into ui/app.js as the page is served
+ *   plants zk-shelf (er1), zk-spot (er2), zk-scroll (er5), zk-menu (er6), zk-land (er9), zk-marks (er10) and tag-flying (er11), each swapped into ui/app.js as the page is served
  *
  * ETIUDA_PLANTS=off skips the plants and counts each. ER_SHOTS=<folder> writes pictures, light and dark, at 1440 and 1920.
  *
@@ -51,8 +55,10 @@ const PLANTS = [
   { mark: "zk-scroll", leg: "er5", line: "      void 0;" },
   { mark: "zk-menu", leg: "er6", line: "      void 0;" },
   { mark: "zk-land", leg: "er9", line: "" },
+  { mark: "zk-marks", leg: "er10", line: "" },
+  { mark: "tag-flying", leg: "er11", line: "    const jobs = S.open ? [tagsKept.get(tagKey(S.open.dir, id))] : [];" },
 ];
-const EXPECTED = 10 + PLANTS.length + 1;
+const EXPECTED = 12 + PLANTS.length + 1;
 
 let checks = 0, fails = 0, skipped = 0;
 function check(id, ok, line, detail) {
@@ -64,7 +70,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
   ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
-let plant = null;
+let plant = null, refused = false, late = 0;   /* the disk refuses each write, or takes its time over one */
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, ""), file = path.resolve(ROOT, rel);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end(); return; }
@@ -91,6 +97,7 @@ async function harbour() {
   fs.mkdirSync(root, { recursive: true });
   dir = (await S.newProject(root, "Harbour", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
   const shelf = (await S.addTag(dir, "shelf", { en: "Moorings", pl: "Cumowanie" })).tag.id;
+  await S.addTag(dir, "shelf", { en: "Deliveries", pl: "Dostawy" });
   ids = [];
   for (const n of ["Lamp", "Rope", "Ferry", "Crane", "Buoy", "Slipway", "Anchor", "Fender", "Pilot", "Tide"]) {
     const id = (await S.addCard(dir, shelf, n + " notice", "We will send the " + n.toLowerCase() + " notice by Friday.")).card.id;
@@ -116,7 +123,9 @@ const handlers = {
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
   teams: async () => ({ ok: true, teams: [] }), proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
-  saveCard: (...a) => wire(S.saveCard(...a)), addCard: (...a) => wire(S.addCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
+  saveCard: async (...a) => { await sleep(late); return wire(S.saveCard(...a)); },
+  renameTag: async (...a) => { if (!refused) return wire(S.renameTag(...a)); await sleep(900); return { error: "Could not write to the draft", disk: true }; },
+  addCard: (...a) => wire(S.addCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   publishPlan: (d) => wire(S.publishPlan(d).then((p) => Object.assign(p, { licence: null, teams: [{ team: TEAM }] }))),
   changesSince: (d) => wire(S.changesSince(d)),
 };
@@ -308,6 +317,59 @@ async function bubbleLegs(browser, out) {
     out.errs.push(...page.__errs);
   } finally { await page.close(); }
 }
+const draft = () => JSON.parse(fs.readFileSync(path.join(dir, "draft.json"), "utf8"));
+async function saveLegs(browser, out) {
+  const page = await boot(browser, 1440, 900), [a, b] = ids, A = winOf(a);
+  const front = () => page.evaluate(() => Array.from(document.querySelectorAll("#eds .edw.ed-front")).map((w) => w.getAttribute("data-wk")));
+  try {
+    await openReply(page, a);
+    await page.evaluate((q) => { const f = document.querySelector(q + ' textarea[data-f="body"][data-l="en"]'); f.focus(); f.select(); }, A);
+    await page.keyboard.type("The notice is on the quay.", { delay: 3 }); await settle(page, 100);
+    late = 1500;
+    await tap(page, A + ' [data-act="ce-save"]');
+    await openReply(page, b);
+    const marks = () => page.evaluate((q) => { const w = document.querySelector(q); return { away: w.hidden, hand: w.classList.contains("ed-front"), unsaved: w.classList.contains("ed-dirty"), amber: document.getElementById("discEds").classList.contains("unsaved") }; }, A);
+    const during = await marks();
+    await sleep(1700); late = 0;
+    const landed = await marks(), one = await front();
+    await tap(page, winOf(b) + ' [data-act="ed-x"]'); await settle(page, 600);
+    const back = await marks(), foot = await page.evaluate((q) => document.querySelector(q + " .foot").textContent, A);
+    const disk = draft().cards.find((c) => c.id === a).body.en;
+    out.er10 = { ok: during.away && !during.hand && during.unsaved && landed.away && !landed.hand && !landed.unsaved && !landed.amber && one.length === 1
+        && !back.away && back.hand && !back.unsaved && /Saved to the draft/.test(foot) && disk === "The notice is on the quay.",
+      line: "a reply saved and left at once, its save landing while it is away, keeps no mark of the hand or of unsaved work and is back saved", detail: { during, landed, one, back, foot, disk } };
+
+    /* the names: the first category's refused, then the second's typed, saved and left at once */
+    await tap(page, A + ' [data-act="ed-x"]'); await settle(page);
+    const cats = await page.evaluate(() => Array.from(document.querySelectorAll("#main tr.cat[data-id]")).map((r) => r.getAttribute("data-id")));
+    const FIELD = '.edw.ed-front input[data-tw="text"][data-l="en"]';
+    const open = async (id) => { await tap(page, '#main [data-act="tw-open"][data-id="' + id + '"]'); await settle(page, 500); };
+    const name = async (v) => { await page.evaluate((q) => { const f = document.querySelector(q); f.focus(); f.select(); }, FIELD); await page.keyboard.type(v, { delay: 3 }); };
+    const go = async (v) => { await tap(page, '#rail [data-act="section"][data-v="' + v + '"]'); await sleep(150); };
+    const shows = () => page.evaluate(() => Array.from(document.querySelectorAll('#eds .edw[data-kind="category"]')).map((w) => w.querySelector('input[data-tw="text"][data-l="en"]').value));
+    refused = true;
+    await open(cats[0]); await name("Kept on a bad day"); await tap(page, '.edw.ed-front [data-act="tw-save"]'); await sleep(1200);
+    await open(cats[1]);
+    const hands = [await front()];
+    await name("Typed and left at once"); await tap(page, '.edw.ed-front [data-act="tw-save"]');
+    await go("intents"); await go("cards");
+    const during2 = await shows(); hands.push(await front());
+    await open(cats[1]); await sleep(1300);
+    const after = await shows(), field = await page.evaluate((q) => document.querySelector(q).value, FIELD);
+    hands.push(await front());
+    await open(cats[0]);
+    const first = await page.evaluate((q) => document.querySelector(q).value, FIELD);
+    refused = false;
+    await tap(page, '.edw.ed-front [data-act="tw-save"]'); await settle(page, 600);
+    await open(cats[1]); await tap(page, '.edw.ed-front [data-act="tw-save"]'); await settle(page, 600);
+    const names = draft().tags.filter((t) => cats.indexOf(t.id) >= 0).map((t) => t.label.en);
+    const want = JSON.stringify(["Kept on a bad day", "Typed and left at once"]);
+    out.er11 = { ok: hands.every((h) => h.length === 1) && JSON.stringify(during2) === want && JSON.stringify(after) === want
+        && field === "Typed and left at once" && first === "Kept on a bad day" && JSON.stringify(names) === want,
+      line: "two categories' names the disk refuses, the second left at once: one window is marked in hand, and both show what was typed through the retry, on return and on the disk after", detail: { hands, during2, after, field, first, names } };
+    out.errs.push(...page.__errs);
+  } finally { refused = false; late = 0; await page.close(); }
+}
 /** Pictures, for the eye: Publish and a reply from its Checks, three editors, the showcase. */
 async function pictures(browser) {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -329,7 +391,7 @@ async function pictures(browser) {
 }
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
-const LEGS = { er1: publishLegs, er2: publishLegs, er3: publishLegs, er4: publishLegs, er5: replyLegs, er6: replyLegs, er7: replyLegs, er8: replyLegs, er9: bubbleLegs };
+const LEGS = { er1: publishLegs, er2: publishLegs, er3: publishLegs, er4: publishLegs, er5: replyLegs, er6: replyLegs, er7: replyLegs, er8: replyLegs, er9: bubbleLegs, er10: saveLegs, er11: saveLegs };
 async function run(fn, out) {
   await harbour();
   try { await fn(browser, out); } catch (e) { out.crashed = String((e && e.stack) || e).split("\n").slice(0, 3).join(" | "); }
@@ -339,8 +401,9 @@ try {
   const out = { errs: [] };
   await run(publishLegs, out); const c1 = out.crashed;
   delete out.crashed; await run(replyLegs, out); const c2 = out.crashed;
-  delete out.crashed; await run(bubbleLegs, out);
-  for (const k of Object.keys(LEGS)) check(k, !!out[k] && out[k].ok, (out[k] || {}).line || "did not run", (out[k] || {}).detail || c1 || c2 || out.crashed);
+  delete out.crashed; await run(bubbleLegs, out); const c3 = out.crashed;
+  delete out.crashed; await run(saveLegs, out);
+  for (const k of Object.keys(LEGS)) check(k, !!out[k] && out[k].ok, (out[k] || {}).line || "did not run", (out[k] || {}).detail || c1 || c2 || c3 || out.crashed);
   check("erE", out.errs.length === 0, "no page error", out.errs.slice(0, 3));
   for (const p of PLANTS) {
     if (PLANTS_OFF) { skipped++; process.stdout.write("  skip plant " + p.mark + "\n"); continue; }
