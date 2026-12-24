@@ -25,6 +25,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { viewBlocks } from "../src/stats.mjs";
 import { dayWords, momentWords } from "./date-words.mjs";
+import { asSent } from "./stats-answer.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -94,11 +95,11 @@ async function main(argv) {
   const wrote = await writeTeam(share, team, { key: keyAt, passphrase: PASS });
   const desk = (p, name, sync, rev, cards, extra) => {
     const deskId = p.id;
-    const inner = Object.assign({
+    const inner = asSent(Object.assign({
       format: 1, kind: "etiuda-statistics", desk: name, engine: "2.0.0-dev",
       period: { from: "2026-09-01", to: "2026-09-30" }, since: "2026-09-01", sync,
       cards: cards.map(([k, n]) => ({ id: id[k], n })), intents: [], misses: 0, langs: { en: 1 }, pairs: [],
-      catalog: { id: catalogId, rev }, hash: "djb2:0" }, extra || {});
+      catalog: { id: catalogId, rev }, hash: "djb2:0" }, extra || {}));
     inner.sig = { alg: "Ed25519", keyId: deskId };
     inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), p.priv).toString("hex");
     const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, deskId, JSON.stringify(inner));

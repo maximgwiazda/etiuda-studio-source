@@ -28,7 +28,8 @@ import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { viewInput } from "../src/publish.mjs";
 import { emitter, answerFrom } from "./desk-emitter.mjs";
-import { readStats, rowOf, HEAD, viewsOf, viewBlocks, teamOf, writeSpan } from "../src/stats.mjs";
+import { RULED, readStats, rowOf, rowFor, HEAD, viewsOf, viewBlocks, teamOf, writeSpan } from "../src/stats.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -83,13 +84,13 @@ async function led(name, desks, o) {
 /* The answer as the engine's writeStatsAnswer makes it: the desk's signature over the answer inside the seal, then
    sealed to the lead's box into the desk's own folder. `by` signs in place of the folder's own desk. */
 function seal(g, pair, obj, by) {
-  const inner = Object.assign({}, obj, { sig: { alg: "Ed25519", keyId: pair.id } });
+  const inner = Object.assign({}, obj.catalog ? asSent(obj) : obj, { sig: { alg: "Ed25519", keyId: pair.id } });
   inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), (by || pair).priv).toString("hex");
   const env = Engine.statsRules().sealStatsLead(g.team.lead.box, g.team.id, g.team.lead.keyId, pair.id, JSON.stringify(inner));
   const dir = path.join(g.share, "desks", pair.id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "stats.estat"), jsonText(env));
-  return inner;
+  return obj;
 }
 
 /* The share read as the module reads it, with the lead's box opened here from the key file. */
@@ -219,8 +220,8 @@ async function lineLegs() {
   const deep = await led("deep", [[G, "Good lamp"], [D1, "Deep lamp"], [D2, "Deeper lamp"]]);
   seal(deep, G, answer("dtest-good"));
   const nest = (n) => { let v = []; for (let i = 1; i < n; i++) v = [v]; return v; };
-  seal(deep, D1, { format: 1, kind: "etiuda-statistics", desk: "dtest-deep", cards: nest(1000) });
-  const deeper = '{"format":1,"kind":"etiuda-statistics","desk":"dtest-deeper","cards":' + "[".repeat(5000) + "]".repeat(5000)
+  seal(deep, D1, { format: 1, kind: "etiuda-statistics", desk: "dtest-deep", catalogs: nest(1000) });
+  const deeper = '{"format":1,"kind":"etiuda-statistics","desk":"dtest-deeper","catalogs":' + "[".repeat(5000) + "]".repeat(5000)
     + ',"sig":{"alg":"Ed25519","keyId":"' + D2.id + '","value":"' + "0".repeat(128) + '"}}';
   const env = Engine.statsRules().sealStatsLead(deep.team.lead.box, deep.team.id, deep.team.lead.keyId, D2.id, deeper);
   fs.mkdirSync(path.join(deep.share, "desks", D2.id), { recursive: true });
@@ -241,7 +242,7 @@ async function lineLegs() {
   const T1 = deskPair(0x68);
   const twin = await led("twin", [[T1, "Twin lamp"]]);
   const other = "t-" + "9e".repeat(8);
-  const inner = Object.assign({}, answer("dtest-twin"), { sig: { alg: "Ed25519", keyId: T1.id } });
+  const inner = Object.assign({}, asSent(answer("dtest-twin")), { sig: { alg: "Ed25519", keyId: T1.id } });
   inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), T1.priv).toString("hex");
   const twinEnv = Engine.statsRules().sealStatsLead(twin.team.lead.box, other, twin.team.lead.keyId, T1.id, JSON.stringify(inner));
   fs.mkdirSync(path.join(twin.share, "desks", T1.id), { recursive: true });
@@ -311,7 +312,7 @@ async function bothAnswers() {
   const at = head.indexOf("since");
   const cell = (desk) => {
     const r = got.rows.find((x) => x.data.desk === desk);
-    return r ? rowOf(r.data).split("\t")[at] : "(no row)";
+    return r ? rowOf(r.data, "lamp-shop").split("\t")[at] : "(no row)";
   };
   check(at >= 0 && cell("d-late") === "2026-09-15" && cell("d-whole") === "2026-08-25"
         && cell("d-life") === "-",
@@ -358,12 +359,12 @@ async function bothAnswers() {
 
   const removedRow = {
     name: "d-removed", removed: true,
-    data: {
+    data: asSent({
       format: 1, kind: "etiuda-statistics", desk: "d-removed",
       period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00",
       cards: [{ id: "c-two", n: 4, at: "2026-08-15" }],
       catalog: { id: "lamp-shop", rev: 1 },
-    },
+    }),
   };
   const withRemoved = got.rows.concat([removedRow]);
   const vWith = viewsOf(withRemoved, {
@@ -380,11 +381,11 @@ async function bothAnswers() {
 
   const vAug = viewsOf([{
     name: "d-aug",
-    data: {
+    data: asSent({
       format: 1, kind: "etiuda-statistics", desk: "d-aug",
       period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00",
       cards: [], catalog: { id: "lamp-shop", rev: 1 },
-    },
+    }),
   }, removedRow], {
     cards: CARDS.map((id) => ({ id, title: id })),
     editions: [{ edition: "2026-08-01a", rev: 1, ids: CARDS.slice(0, 5) },
@@ -406,8 +407,9 @@ async function bothAnswers() {
     + vGone.team.uses + ", ranked " + ranked + ", window " + vGone.window.from + ", live answers " + vGone.adoption.answers);
 
   /* A desk on a copy of another catalog keeps its card ids: its use credits this catalog's cards with nothing (flags-stats 2). */
-  const ans = (desk, cat, n) => ({ name: desk, data: { format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
-    period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [{ id: "c-two", n, at: "2026-08-15" }], catalog: { id: cat, rev: 1 } } });
+  const ans = (desk, cat, n) => ({ name: desk, data: asSent({ format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
+    period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [{ id: "c-two", n, at: "2026-08-15" }],
+    pairs: cat === "other-shop" ? [{ from: "c-two", to: "c-three", n: 4 }] : [], catalog: { id: cat, rev: 1 } }) });
   const vCopy = viewsOf([ans("d-mine", "lamp-shop", 0), ans("d-copy", "other-shop", 6)], {
     cards: CARDS.map((id) => ({ id, title: id })),
     editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }],
@@ -418,7 +420,7 @@ async function bothAnswers() {
     + JSON.stringify({ ranked: copyRanked, used: vCopy.coverage.used, other: vCopy.adoption.other }));
 
   /* With only a copy's answers there is nothing to judge a card unused by, and its path pairs are not this catalog's. */
-  const vOnly = viewsOf([{ name: "d-copy", data: Object.assign({}, ans("d-copy", "other-shop", 6).data, { pairs: [{ from: "c-two", to: "c-three", n: 4 }] }) }], {
+  const vOnly = viewsOf([ans("d-copy", "other-shop", 6)], {
     cards: CARDS.map((id) => ({ id, title: id })),
     editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }],
     catalogId: "lamp-shop" });
@@ -427,8 +429,8 @@ async function bothAnswers() {
     + JSON.stringify({ rotting: vOnly.rotting.all, pairs: vOnly.team.pairs.length, why: vOnly.rotting.why }));
 
   /* The unused are judged over this catalog's answers alone, so the day they are judged from is that span's, not the whole team's. */
-  const from = (desk, cat, day) => ({ name: desk, data: { format: 1, kind: "etiuda-statistics", desk, since: day,
-    period: { from: day, to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [], catalog: { id: cat, rev: 1 } } });
+  const from = (desk, cat, day) => ({ name: desk, data: asSent({ format: 1, kind: "etiuda-statistics", desk, since: day,
+    period: { from: day, to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [], catalog: { id: cat, rev: 1 } }) });
   const vMixed = viewsOf([from("d-mine", "lamp-shop", "2026-08-10"), from("d-copy", "other-shop", "2026-08-01")], {
     cards: [{ id: "c-five", title: "c-five" }],
     editions: [{ edition: "2026-08-05a", rev: 1, ids: ["c-five"] }],
@@ -438,9 +440,9 @@ async function bothAnswers() {
     + JSON.stringify({ window: vMixed.window.from, judged: vMixed.rotting.from, listed: vMixed.rotting.every.map((r) => r[0]) }));
 
   /* A desk keeps its counts per catalog, so a computer now on another one is not counted, and is named. */
-  const sent = (desk, o) => ({ name: desk, data: Object.assign({ format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
+  const sent = (desk, o, more, use) => ({ name: desk, data: asSent(Object.assign({ format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
     period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [], intents: [], misses: 0,
-    catalog: { id: "lamp-shop", rev: 1 } }, o) });
+    catalog: { id: "lamp-shop", rev: 1 } }, o), more, use) });
   const judged = (rows, o) => viewsOf(rows, Object.assign({ cards: ["c-one", "c-two"].map((id) => ({ id, title: id })),
     editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }], catalogId: "lamp-shop",
     days: { from: "2026-08-01", to: "2026-08-31" } }, o));
@@ -525,7 +527,7 @@ async function pairsLegs() {
     "4a answers carrying pairs are accepted: " + got.rows.length + " row(s), refused "
     + JSON.stringify(got.refused.map((r) => r.name + " " + r.extra.join())));
 
-  const sum = teamOf(got.rows).pairs.map((p) => p.from + ">" + p.to + ":" + p.n).join();
+  const sum = teamOf(got.rows.map((r) => rowFor(r, "lamp-shop"))).pairs.map((p) => p.from + ">" + p.to + ":" + p.n).join();
   check(sum === "c-a>c-b:5,c-b>c-a:4,c-a>c-c:1",
     "4b the team's pairs are each from-to pair's n over both desks, most first, a nought left"
     + " out: " + sum + "; want c-a>c-b:5,c-b>c-a:4,c-a>c-c:1");
@@ -535,14 +537,14 @@ async function pairsLegs() {
   seal(odd, Q, answer("dp-odd", { pairs: [{ from: "c-a", to: "c-b", n: 1, x: 1 }] }));
   const oddGot = readLiveAt(odd);
   check(oddGot.rows.length === 0 && oddGot.refused.length === 1
-        && oddGot.refused[0].extra.join() === "pairs[].x",
-    "4c the control: a pair carrying a key nobody ruled is still refused, naming it: "
+        && oddGot.refused[0].extra.join() === "catalogs[].pairs[].x" && !RULED.some((k) => k.includes("suggest")),
+    "4c the control: a pair carrying a key nobody ruled is still refused, naming it, and none is ruled that no desk sends: "
     + JSON.stringify(oddGot.refused.map((r) => r.extra)));
 
   const bare = readLiveAt(without);
-  const team = (r) => JSON.stringify(viewBlocks(viewsOf(r.rows)).find((b) => b.key === "team"));
+  const team = (r) => JSON.stringify(viewBlocks(viewsOf(r.rows, { catalogId: "lamp-shop" })).find((b) => b.key === "team"));
   const rowsOf = (r) => JSON.stringify(r.rows.map((x) => rowOf(x.data)));
-  const none = teamOf(bare.rows);
+  const none = teamOf(bare.rows.map((r) => rowFor(r, "lamp-shop")));
   check(bare.rows.length === 2 && none.pairs.length === 0 && team(bare) === team(got)
         && rowsOf(bare) === rowsOf(got),
     "4d the control: answers without pairs total none, and the team block and each desk's row print"

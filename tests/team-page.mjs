@@ -51,6 +51,8 @@
  *  tp30 an invitation's row says its email was sent or not; one not sent is sent again from its row or waits for tomorrow, and copies
  *       the email's own words
  *  tp31 Add people says an email goes; refused domains stay at the field with why, and the other addresses go through
+ *  tp36 an opened person's team catalogs lead to their statistics, a personal one does not, and none does where the organisation does not
+ *       show people their figures by name; English and Polish
  */
 import fs from "node:fs";
 import * as Q from "../service/licence/requests.mjs";
@@ -137,7 +139,7 @@ function world(o) {
     project: proj, projects: [proj], teammates: mates, count: mates.length, liveInvites: 0 };
   const facts = { orders: (o && o.orders) || [], folder: "C:/ud/relay/0123456789abcdef0123456789abcdef", file: "ours", signing: "studio-aaaa111122223333", keyHeld: true, lead: "aaaa111122223333", relayLicence: "holds",
     team: { id: team.id, name: team.name, epoch: 2, catalogs: 1, sealed: true, lists: true, exportsSealed: true, relay: true, roster: rows }, requests: [], tried: [], invites: [],
-    uses, seats: { signedIn: true, desks: seats, removal } };
+    uses, seats: { signedIn: true, desks: seats, removal, statsPeople: !!(o && o.stats) } };
   const confirms = o && o.waiting && !o.quiet ? [1, 2, 3, 4, 5].map((n) => ({ ask: "c" + n, address: "caller" + n + "@example.test", at: NOW - n * H, claimants: 1 })) : [];
   if (o && o.bare) Object.assign(team, { catalogs: [], project: null, projects: [] });
   const quay = Object.assign({}, proj, { id: "quay", name: CAT2, dir: "C:/studio/quay" });
@@ -185,7 +187,7 @@ async function boot(browser, o) {
       projects: async () => ({ root: "C:/studio", projects: w.catalogs, sample: "" }), teams: async () => ({ teams: w.teams }),
       desks: async (dir) => (window.__slow && await new Promise((r) => setTimeout(r, window.__slow)), JSON.parse(JSON.stringify(w.teams[1] && (dir === w.teams[1].id || /quay$/.test(dir)) ? Object.assign({}, w.facts, { team: Object.assign({}, w.facts.team, { id: w.teams[1].id, name: w.teams[1].name }) }) : w.facts))), peopleList: async () => JSON.parse(JSON.stringify(w.people)),
       peopleOrders: async () => ({ due: w.due }), peopleOrdersSeen: async (id) => { w.due = w.due.filter((x) => x.id !== id); return {}; },
-      archive: async () => ({ editions: ["2026-11-30"] }), licence: async () => lic, licenceCheck: async () => lic,
+      archive: async () => ({ editions: ["2026-11-30"] }), licence: async () => Object.assign({}, lic, window.__lic), licenceCheck: async () => lic,
       licenceSeats: async () => (w.full ? { error: null, counts: { held: 5, of: 5 } } : { error: null }),
     }, { get: (t, k) => (k in t ? t[k] : typeof k !== "string" || k === "then" ? undefined : /^on[A-Z]/.test(k) ? (fn) => { window.__on[k] = fn; } : async (...a) => { window.__asked.push(k); return { error: null }; }) });
   }, w, lic);
@@ -993,6 +995,26 @@ const LEGS = {
     f.narrow = !!seen.narrow.said && seen.narrow.across <= 0 && !seen.narrow.clash && seen.narrow.fromRight >= 0;
     check(Object.values(f).every(Boolean), "tp35 the head of Team settings says when the team was made and under which account, by what is known", { f, seen });
   },
+  async tp36(browser) {
+    const seen = {};
+    for (const [tag, o] of [["on", { stats: true }], ["pl", { stats: true, pl: true }], ["off", {}]]) {
+      const { page, errors } = await boot(browser, o);
+      const lines = async (name) => { await pressRow(page, name); await W(400);
+        if (name === "Ada Lark") await shot(page, "statistics-" + tag);
+        return page.evaluate(() => Array.from(document.querySelectorAll("#main .opart.shown .oin [data-tp-line]")).map((l) => { const b = l.querySelector('[data-act="stats-who-see"]');
+          return [l.querySelector("b").textContent, b ? b.textContent.trim() + " " + b.getAttribute("data-dir") + " " + b.getAttribute("data-v").slice(0, 2) : ""]; })); };
+      seen[tag] = { ada: await lines("Ada Lark"), ben: await lines("Ben Moss") };
+      /* The organisation's choice turned while the page stands. */
+      const turned = async (on) => { await page.evaluate((v) => { window.__lic = { statsPeople: v }; window.__on.onLicenceChanged(); }, on); await W(500);
+        return page.evaluate(() => document.querySelectorAll('#main .opart.shown [data-act="stats-who-see"]').length); };
+      Object.assign(seen[tag], { turned: [await turned(false), await turned(true)].join(), errors: errors.length });
+      await page.close();
+    }
+    /* Ada's two computers hold two revisions of the catalog, a line each. */
+    const of = (x, w) => x.ada.filter((l) => l[0] === CAT).length === 2 && x.ada.every((l, i) => l[1] === (w && l[0] === CAT && x.ada.findIndex((o) => o[0] === CAT) === i ? w + " C:/studio/harbour aa" : ""))
+      && x.ben.every((l) => l[1] === (w && l[0] === CAT ? w + " C:/studio/harbour bb" : "")) && x.turned === "0,1" && x.errors === 0;
+    check(of(seen.on, "Statistics") && of(seen.pl, "Statystyki") && of(seen.off, ""), "tp36 each of an opened person's team catalogs leads once to their statistics, and only where the organisation shows them, at once as that turns", seen);
+  },
 };
 /* ---- the selection, as a person makes and reads it ---- */
 const rowQ = (key, list) => '#main [data-list="' + (list || "members") + '"][data-id="' + key + '"]';
@@ -1036,6 +1058,7 @@ const PLANTS = [
   { mark: "tp-one-cannot", leg: "tp8", rel: "ui/app.js", line: "  const TP_CANNOT = {};" },
   { mark: "tp-shut", leg: "tp27", rel: "ui/team-page.js", line: "    const shut = [];" },
   { mark: "tm-newest", leg: "tp28", rel: "ui/team-page.js", line: "      p.current = true;" },
+  { mark: "sp-team-page", leg: "tp36", rel: "ui/team-page.js", line: "    const on = true;" },
   { mark: "tm-order", leg: "tp23", rel: "ui/team-page.js", line: "    const rank = (p) => TM_ORDER[p.state];" },
 ];
 

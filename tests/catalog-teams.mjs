@@ -47,6 +47,7 @@ import * as Engine from "../src/engine.mjs";
 import * as Move from "../src/move.mjs";
 import { withDesk } from "../src/team.mjs";
 import { clearScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 const On = nodeRequire("../src/on-teams.cjs"), Travel = nodeRequire("../src/catalog-travel.cjs");
@@ -299,10 +300,11 @@ async function propose(w, t, desk, edit, rev) {
   fs.writeFileSync(at, JSON.stringify(doc, null, 1) + "\n");
   return at;
 }
-async function answers(w, t, desk, card, n, sync) {
+/* `days` where it is not the last thirty from their first: {last, since}, each so many days back. */
+async function answers(w, t, desk, card, n, sync, days) {
   const at = path.join(t.mirror, "desks", desk.id, "stats.estat"), day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
-  const doc = { format: 1, kind: "etiuda-desk-stats", desk: desk.name, engine: "test", period: { from: day(29), to: day(0) }, sync: day(0) + " " + sync, cards: [{ id: card, n, at: day(1) }],
-    intents: [], misses: 1, langs: { en: n }, since: day(29), pairs: [], catalog: { id: w.id, rev: 1 }, hash: "h", sig: { alg: "Ed25519", keyId: desk.id } };
+  const doc = asSent({ format: 1, kind: "etiuda-desk-stats", desk: desk.name, engine: "test", period: { from: day(((days && days.last) || 0) + 29), to: day((days && days.last) || 0) }, sync: day((days && days.last) || 0) + " " + sync, cards: [{ id: card, n, at: day(((days && days.last) || 0) + 1) }],
+    intents: [], misses: 1, langs: { en: n }, since: day((days && days.since) || 29), pairs: [], catalog: { id: w.id, rev: 1 }, hash: "h", sig: { alg: "Ed25519", keyId: desk.id } });
   doc.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(doc), desk.secret).toString("hex");
   const lead = (await Team.heldTeam(t.mirror, { key: w.key })).team.lead;
   fs.mkdirSync(path.dirname(at), { recursive: true });
@@ -370,6 +372,15 @@ await leg("ct12", async () => {
   const rows = s.rows.map((r) => r.person + " " + r.team).sort(), uses = (s.views && s.views.team && s.views.team.uses) | 0;
   check(!s.refusal && rows.join() === ["Ann Reed " + a.id, "Mira Vale " + b.id].join(), "ct12 every answer names its team, and a person who moved is counted once, on the team they are on", [s.refusal, rows, s.refused, s.removedLeft]);
   check(s.teams.length === 2 && s.teams.map((t) => t.uses).join() === "5,7" && uses === 12 && s.teams.map((t) => t.name).join() === "Team 1,Team 2", "ct12 and the teams' figures add up to the total", [s.teams, uses]);
+  /* What a desk sends the team it moved to begins the day it joined, so the days before are in its last answer to the one it left alone. */
+  await answers(w, a, mover, card, 4, "08:00", { last: 10, since: 39 }); await answers(w, b, mover, card, 7, "09:00", { since: 9 });
+  const ada = "a".repeat(64), people = { of: { [b.id]: { [mover.id]: ada } }, said: { [ada]: { name: "Mira Vale", address: "" } } };
+  const m = await Studio.statsFor(w.dir, here(w, { key: w.key, passphrase: PASS, removed: { byTeam: { [a.id]: takenOff(a, mover) } }, people, who: ada }));
+  check(m.teams.map((t) => t.uses).join() === "9,7" && m.views.team.uses === 16 && m.views.answers.own === 2 && m.people.length === 1 && m.people[0].uses === 7 && m.who.views.team.uses === 7,
+    "ct12 days counted for the team they left and for the one they joined are both in the catalog's figures, one computer, and only the second in the person's", [m.teams, m.views.team, m.views.answers.own, m.people]);
+  await answers(w, a, mover, card, 4, "00:01", { last: 9, since: 38 });
+  const n = await Studio.statsFor(w.dir, here(w, { key: w.key, passphrase: PASS, removed: { byTeam: { [a.id]: takenOff(a, mover) } } }));
+  check(n.teams.map((t) => t.uses).join() === "9,7" && n.views.team.uses === 16, "ct12 a desk that joined on the day its last answer was sent keeps its earlier days", [n.teams, n.views.team]);
 });
 
 /* The leader's other computer: everything of `w`, with its own copy of each team's place. */
@@ -619,7 +630,7 @@ await leg("ct21", async () => {
   check(after > 2 && !wrong.length, "ct21 a refused publish stopped while it is taken back is never taken for one that went out", { after, wrong: wrong.slice(0, 5) });
 });
 
-const EXPECTED = 47;
+const EXPECTED = 49;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

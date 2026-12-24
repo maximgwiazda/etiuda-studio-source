@@ -12,11 +12,15 @@
  * IN src/ RATHER THAN tools/ BECAUSE electron-builder ships `src/**` and no part of `tools/`,
  * and the Statistics section calls this module.
  *
+ * AN ANSWER HOLDS ONE ENTRY A CATALOG, `catalogs`: a list of {id, rev, since, cards, intents, misses, langs, pairs?}, and beside it `use`, the
+ * catalog the desk has in use now and its revision, absent where there is none or it is Private. The figures of a catalog are its entries'
+ * (rowFor); which revision a desk holds is `use`'s.
+ *
  * THE PERIOD ON A ROW IS PRINTED EXACTLY AS THE FILE DECLARES IT AND IS MARKED DECLARED, NOT
  * COMPUTED. The counting period the lead chose is stats-span.json beside the catalogs, and the
- * days it names are spanCounted's. An answer carrying `since` counted by day and its figures
- * are the span's, from `since` where that is later than `from`; an answer without it carries the
- * desk's lifetime counters beside whatever span it declared.
+ * days it names are spanCounted's. An entry carrying `since` counted by day and its figures
+ * are the span's, from `since` where that is later than `from`; an entry without it carries the
+ * desk's lifetime counters beside whatever span the answer declared.
  *
  * LIVE ANSWERS ARE desks/<branch id>/stats.estat, SEALED TO THE LEAD'S BOX. The old stats/
  * folder is not read and not written.
@@ -34,11 +38,13 @@ import { writeWhole } from "./whole-write.cjs";
 
 const RULED = [
   "format", "kind", "desk", "engine", "period", "period.from", "period.to", "sync",
-  "cards", "cards[].id", "cards[].n", "cards[].at", "cards[].langs", "cards[].langs.*",
-  "intents", "intents[].id", "intents[].n",
-  "misses", "langs", "langs.*", "since",
-  "pairs", "pairs[].from", "pairs[].to", "pairs[].n",
-  "catalog", "catalog.id", "catalog.rev", "hash",
+  "catalogs", "catalogs[].id", "catalogs[].rev", "catalogs[].since",
+  "catalogs[].cards", "catalogs[].cards[].id", "catalogs[].cards[].n", "catalogs[].cards[].at", "catalogs[].cards[].langs", "catalogs[].cards[].langs.*",
+  "catalogs[].intents", "catalogs[].intents[].id", "catalogs[].intents[].n",
+  "catalogs[].misses", "catalogs[].langs", "catalogs[].langs.*",
+  "catalogs[].pairs", "catalogs[].pairs[].from", "catalogs[].pairs[].to", "catalogs[].pairs[].n",
+  /* `cut`: the answer left out catalogs it had no room for. */
+  "use", "use.id", "use.rev", "cut", "hash",
   /* The desk's own signature inside the seal (board 891's C1), checked before the judge sees the answer. */
   "sig", "sig.alg", "sig.keyId", "sig.value"
 ];
@@ -60,9 +66,10 @@ function listN(rows, idKey) {
   return rows.map(r => String(r && r[idKey] != null ? r[idKey] : "") + ":" + ((r && r.n) | 0)).join(",");
 }
 
-function rowOf(data) {
-  const cat = data.catalog && data.catalog.id ? String(data.catalog.id) : "-";
-  const rev = data.catalog && data.catalog.id ? String(+data.catalog.rev || 0) : "-";
+/** A desk's row: the catalog it has in use and its revision, the period, and the day it began counting catalog `id`. */
+function rowOf(data, id) {
+  const cat = data.use && data.use.id ? String(data.use.id) : "-";
+  const rev = data.use && data.use.id ? String(+data.use.rev || 0) : "-";
   const period = (data.period && data.period.from && data.period.to)
     ? String(data.period.from) + ".." + String(data.period.to) : "-";
   return [
@@ -70,12 +77,25 @@ function rowOf(data) {
     cat,
     rev,
     period,
-    ymd(data.since) || "-"
+    ymd((entryOf(data, id) || {}).since) || "-"
   ].join("\t");
 }
 
 const HEAD = ["desk", "catalog", "rev", "period (declared, not computed)", "since"]
   .join("\t");
+
+/** What an answer says of catalog `id`, or null where it says nothing of it. */
+function entryOf(data, id) {
+  const want = String(id == null ? "" : id);
+  return (want && data && Array.isArray(data.catalogs) ? data.catalogs : []).find((c) => c && typeof c === "object" && String(c.id) === want) || null;
+}
+/** An answer as one catalog's: the row, its data the answer's own period and stamp with that catalog's figures and nothing of another's. `held` is
+ *  false where the desk sent no entry for it. Every figure below is counted over rows made here. */
+function rowFor(r, id) {
+  const d = dataOf(r), e = entryOf(d, id) || {};
+  return Object.assign({}, r, { held: e.id != null, data: { period: d.period, sync: d.sync, use: d.use, rev: e.rev, since: e.since,
+    cards: e.cards, intents: e.intents, misses: e.misses, langs: e.langs, pairs: e.pairs } });
+}
 
 /* ONE FILE'S VERDICT: a row, or a refusal naming what was wrong. `text` reads the file, and a
    read that throws is refused like a parse that does.
@@ -114,18 +134,20 @@ function judge(name, text, rows, refused, signed) {
      leg 646a of this same build declares qqq-x-invented, so the build's own fixture would
      have been refused here. The shape is still ruled - a language code and a whole number
      under it, nothing else - and the code is now whatever the catalog declares. */
-  const lang = (k) => /^langs\.[a-zA-Z0-9-]{1,64}$/.test(k) && RULED.indexOf("langs.*") >= 0;
-  const cardLang = (k) => /^cards\[\]\.langs\.[a-zA-Z0-9-]{1,64}$/.test(k) && RULED.indexOf("cards[].langs.*") >= 0;
+  const lang = (k) => /^catalogs\[\]\.langs\.[a-zA-Z0-9-]{1,64}$/.test(k) && RULED.indexOf("catalogs[].langs.*") >= 0;
+  const cardLang = (k) => /^catalogs\[\]\.cards\[\]\.langs\.[a-zA-Z0-9-]{1,64}$/.test(k) && RULED.indexOf("catalogs[].cards[].langs.*") >= 0;
+  /* Without its list an answer says nothing of any catalog, and is not a desk that used none. */
+  const listless = !Array.isArray(data.catalogs) ? ["(no catalogs)"] : [];
   if (signed === true) { /* plant:u4-unknown */
     if (data.format !== NEEDED_FORMAT) { refused.push({ name, keys, extra: ["(format " + String(data.format) + ")"] }); return; } /* plant:u4-format */
     /* By name: `langs` and a card's `langs` are a code and a number. A key under either that is not a code is refused.
        Every other key Studio does not read is left out of the verdict. */
-    const odd = keys.filter(k => (/^langs\./.test(k) && !lang(k)) || (/^cards\[\]\.langs\./.test(k) && !cardLang(k)));
+    const odd = listless.concat(keys.filter(k => (/^catalogs\[\]\.langs\./.test(k) && !lang(k)) || (/^catalogs\[\]\.cards\[\]\.langs\./.test(k) && !cardLang(k))));
     if (odd.length) refused.push({ name, keys, extra: odd });
     else rows.push({ name, data, keys });
     return;
   }
-  const extra = keys.filter(k => RULED.indexOf(k) < 0 && !lang(k) && !cardLang(k));
+  const extra = listless.concat(keys.filter(k => RULED.indexOf(k) < 0 && !lang(k) && !cardLang(k)));
   if (extra.length) refused.push({ name, keys, extra });
   else rows.push({ name, data, keys });
 }
@@ -215,17 +237,14 @@ function spanPresetRows(now, first) {
     };
   });
 }
-/** The track: the earliest `since` among answers that are still on the roster, or the oldest kept day,
- *  whichever is later, and never after today. A desk since removed does not move the track. */
-function spanTrackOf(rows, now) {
+/** The track: the day the first desk still on the roster began counting catalog `id`, or any catalog where none has counted that one, or the
+ *  oldest kept day, whichever is later, and never after today. A desk since removed does not move the track. */
+function spanTrackOf(rows, now, id) {
   const today = localYmd(now || new Date());
   const oldest = shiftYmd(today, 1 - SPAN_DAYS_KEPT) || today;
-  let since = "";
-  for (const r of rows || []) {
-    if (r && r.removed) continue;
-    const s = ymd(dataOf(r).since);
-    if (s && (!since || s < since)) since = s;
-  }
+  const earliest = (list) => list.map((e) => ymd(e && e.since)).filter(Boolean).sort()[0] || "";
+  const live = (rows || []).filter((r) => !(r && r.removed)).map(dataOf);
+  const since = earliest(live.map((d) => entryOf(d, id))) || earliest(live.flatMap((d) => (Array.isArray(d.catalogs) ? d.catalogs : [])));
   let first = since && since > oldest ? since : oldest;
   if (!first || first > today) first = today;
   return { first: first, today: today };
@@ -327,20 +346,21 @@ function readLive(folder, o) {
 function readStats(folder, o) { return readLive(folder, o); }
 async function readStatsAll(folder, o) { return readLive(folder, o); }
 
-/* THE TEAM'S FIGURES, EACH BY ONE RULE, over every accepted answer. `uses` is every
+/* THE TEAM'S FIGURES, EACH BY ONE RULE, over the rows of one catalog (rowFor). `uses` is every
    `cards[].n` added up; `intents` each intent id's n added up, by n descending then id, a total
    order; `misses` every file's misses added up; `langs` each code's count added up, in the order
-   the codes first appear, because the languages are the catalogs' own. `pairs` each from-to
+   the codes first appear, because the languages are the catalog's own. `pairs` each from-to
    pair's n added up, by n descending then from then to, a total order. `desks` is how many
-   answers those are over. Nothing is averaged and nothing is deduplicated: two desks that each
+   computers those are of. Nothing is averaged and nothing is deduplicated: two desks that each
    used one card twice are four uses. */
 function teamOf(rows, win) {
   const w = win || windowOf(rows);
-  let uses = 0, misses = 0, desks = 0;
+  let uses = 0, misses = 0;
+  const desks = new Set();
   const intents = new Map(), langs = new Map(), pairs = new Map();
   for (const r of rows || []) {
     if (!counts(r, w)) continue;
-    desks += 1;
+    desks.add((r && r.name) || r);
     const d = dataOf(r);
     (Array.isArray(d.cards) ? d.cards : []).forEach(c => { uses += (c && c.n) | 0; }); /* plant:txsl-891sj */
     (Array.isArray(d.intents) ? d.intents : []).forEach(i => {
@@ -364,7 +384,7 @@ function teamOf(rows, win) {
   }
   const byUse = Array.from(intents.entries())
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return { desks, uses, misses,
+  return { desks: desks.size, uses, misses,
            intents: byUse.map(([id, n]) => ({ id, n })),
            langs: Array.from(langs.entries()).map(([code, n]) => ({ code, n })),
            pairs: Array.from(pairs.values()).sort((a, b) => b.n - a.n
@@ -460,7 +480,7 @@ function windowOf(rows) {
     const d = dataOf(r);
     const p = d.period || {};
     const f = ymd(p.from), t = ymd(p.to), s = ymd(d.since);
-    if (!s) lifetime += 1;
+    if (!s && !(r && r.held === false)) lifetime += 1;
     if (!f || !t) { without += 1; return; }
     if (!from || f < from) from = f;
     if (!to || t > to) to = t;
@@ -552,20 +572,25 @@ function coveredBy(r) {
   return { from: f && s && s > f ? s : f, to: t && sent && sent < t ? sent : t };
 }
 
+/** Whether a row's count begins after its period ends, as on the day a desk joins: it has counted no day of it yet. */
+const notBegun = (r) => { const d = dataOf(r), s = ymd(d.since), t = ymd((d.period || {}).to); return !!(s && t && s > t); };
+
+/** How many computers `rows` are of: one that moved between two teams of a catalog can have a row of each. */
+const computers = (rows) => new Set(rows.map((r) => (r && r.name) || r)).size;
+
 /* THE FOUR VIEWS.
  *
  *   rows      the accepted answers, as readStats returns them
  *   o.cards   the cards of the project's current draft, [{id, title, retired}], or null when no project
  *             was named; the title is the primary language's and is shown, never counted
  *   o.editions the archive, oldest first, [{edition, rev, ids}], or [] when nothing is published
- *   o.catalogId the project's catalog id, so a desk answering about another catalog is told
- *             apart from a desk that is behind
+ *   o.catalogId the project's catalog id: only an answer's entry for it is counted
  *   o.days    the period asked about, {from, to}; without it, the span this catalog's answers declare
  *   o.today   the day it is: a period that reaches it is covered by an answer that reaches the day before
  *
- * THE COUNTED are the answers of this catalog. `answers` says how many (`own`), when the newest of them was sent (`asOf`),
- * which of them cover only part of the period (`part`), and which live answers are not counted for naming another catalog
- * or none (`away`).
+ * THE COUNTED are the answers with an entry for this catalog. `answers` says of how many computers (`own`), when the newest of them was
+ * sent (`asOf`), which of them cover only part of the period (`part`), which live answers have no entry for it (`away`), and which have one that
+ * begins after the period and so counted no day of it (`notYet`).
  *
  * 1. MOST USED. Every card id an answer COUNTED BY DAY (one carrying `since`) reports with
  *    n >= 1, by uses descending and then by id ascending, which is a total order so the table is
@@ -591,21 +616,21 @@ function coveredBy(r) {
  *
  * 4. ADOPTION AFTER A RELEASE. The release is the NEWEST EDITION IN THE ARCHIVE, which is what
  *    actually reached the desks, rather than the project's own rev field, which is this
- *    machine's memory of it. Of the accepted answers: `on` carry this catalog's id at that
- *    edition's revision, `behind` carry it at a lower one, `ahead` at a higher one, and `other`
- *    carry another catalog's id or no catalog at all - which is what a desk with nothing loaded
+ *    machine's memory of it. Of the accepted answers, by the catalog each has in use now (`use`): `on` have this
+ *    catalog at that edition's revision, `behind` at a lower one, `ahead` at a higher one, and `other`
+ *    have another catalog in use or none at all - which is what a desk with nothing loaded
  *    honestly answers, and folding it into `behind` would invent a desk that is one release
  *    late. Never published means there is no release to have been adopted, and it says so.
  */
 function viewsOf(rows, o) {
   const opts = o || {};
-  const list = rows || [];
+  const catalogId = opts.catalogId == null ? "" : String(opts.catalogId);
+  const list = (rows || []).map((r) => rowFor(r, catalogId));
   const cards = Array.isArray(opts.cards) ? opts.cards : null;
   const editions = Array.isArray(opts.editions) ? opts.editions : [];
-  const catalogId = opts.catalogId == null ? null : String(opts.catalogId);
-  /* A desk keeps its counts per catalog, so an answer naming another, or none, holds nothing of this one: it credits no card,
-     adds to no total and draws no path. Only who holds which revision is read from every answer. */
-  const ours = (r) => { const c = dataOf(r).catalog; const id = c && c.id != null ? String(c.id) : ""; return catalogId == null || id === catalogId; };
+  /* An answer with no entry for this catalog credits no card, adds to no total and draws no path. Only who holds which revision is read
+     from every answer. */
+  const ours = (r) => r.held && !notBegun(r); /* plant:sp-not-begun */
   const credit = list.filter(ours);
   const use = usesByCard(credit);
   const win = windowOf(list);
@@ -620,11 +645,11 @@ function viewsOf(rows, o) {
   counted.forEach((r) => {
     const c = coveredBy(r);
     const whole = !!(c.from && c.to && span.from && span.to && c.from <= span.from && c.to >= due);
-    if (whole) witnesses.push(+((dataOf(r).catalog || {}).rev) || 0);
+    if (whole) witnesses.push(+dataOf(r).rev || 0);
     else if (!(r && r.removed) && c.from && c.to && span.from && span.to)
       part.push({ name: r.name, from: c.from > span.from ? c.from : span.from, to: c.to < span.to ? c.to : span.to });
   });
-  const away = list.filter((r) => !ours(r) && !(r && r.removed)).map((r) => r.name);
+  const away = list.filter((r) => !r.held && !r.removed).map((r) => r.name), notYet = list.filter((r) => r.held && !ours(r) && !r.removed).map((r) => r.name);
   const asOf = counted.reduce((n, r) => { const s = String(dataOf(r).sync || ""); return ymd(s) && s > n ? s : n; }, "");
   const sync = syncsOf(list);
   const first = firstPublished(editions);
@@ -694,9 +719,8 @@ function viewsOf(rows, o) {
   let on = 0, behind = 0, ahead = 0, other = 0;
   if (release) {
     live.forEach(r => {
-      const c = dataOf(r).catalog;
-      if (!c || !c.id) { other += 1; return; }
-      if (catalogId && String(c.id) !== catalogId) { other += 1; return; }
+      const c = dataOf(r).use;
+      if (!c || !c.id || String(c.id) !== catalogId) { other += 1; return; }
       const rev = +c.rev || 0;
       if (rev === release.rev) on += 1;
       else if (rev < release.rev) behind += 1;
@@ -734,12 +758,64 @@ function viewsOf(rows, o) {
   });
 
   return {
-    answers: { desks: list.length, own: counted.length, asOf, part, away, oldest: sync.oldest, newest: sync.newest },
+    answers: { desks: computers(list), own: computers(counted), asOf, part, away, notYet, oldest: sync.oldest, newest: sync.newest },
     team: teamOf(credit, win),
     periodTeam: teamOf(speaks.filter(ours), win),
     window: win,
     top, rotting, coverage, adoption, cardLangs,
   };
+}
+
+/* WHOSE FIGURES. `people` are {person, name, address, ids}: everyone on the catalog's teams whose computers are known to be theirs, `ids` those
+   computers. Each is answered with `uses`, `used` (how many of the catalog's replies they used) and `misses`, all their computers together, or nulls
+   where nothing was counted on them for this catalog in the period (the catalog in use has an entry all the same): most used first, those without figures last, then by name. The address stands only where
+   another here has the same name. `o` is what viewsOf takes. A desk since removed is nobody's. */
+const byName = new Intl.Collator("pl");
+function peopleOf(rows, people, o) {
+  const id = String((o && o.catalogId) || ""), draft = new Set(((o && o.cards) || []).map((c) => String(c.id)));
+  const mine = theirRows(rows, id);
+  const twice = (p) => people.some((x) => x !== p && x.name === p.name);
+  return people.map((p) => {
+    const own = p.ids.flatMap((d) => mine.get(d) || []), t = anyCount(own) ? teamOf(own) : null;
+    return Object.assign({ person: p.person, name: p.name, uses: t && t.uses, used: t && Array.from(periodUse(own).used).filter((c) => draft.has(c)).length, misses: t && t.misses },
+      p.address && twice(p) ? { address: p.address } : {}); /* plant:sp-same-name */
+  }).sort((a, b) => (b.uses == null ? -1 : b.uses) - (a.uses == null ? -1 : a.uses) || byName.compare(a.name, b.name) || (a.person < b.person ? -1 : 1));
+}
+/** Whether anything at all was counted in `rows`. */
+const anyCount = (rows) => { const t = teamOf(rows); return t.uses > 0 || t.misses > 0 || t.intents.some((i) => i.n > 0); }; /* plant:sp-counts */
+/** The live rows with an entry for catalog `id` that counted a day of the period, by computer. */
+function theirRows(rows, id) {
+  const out = new Map();
+  for (const r of rows || []) if (!r.removed && entryOf(dataOf(r), id) && !notBegun(rowFor(r, id))) out.set(r.name, (out.get(r.name) || []).concat([rowFor(r, id)]));
+  return out;
+}
+/** Whether a row counts any day of the period `days`; one that does not say its own may. */
+function within(r, days) { const c = coveredBy(r); return !(c.to && days.from && c.to < days.from) && !(c.from && days.to && c.from > days.to); }
+/** The figures of the person whose computers are `ids`: {views, others, from, to, part}. `others` are the draft's live replies used on the computers
+ *  `rest`, everyone else's, and on none of theirs, [{id, n}], most used first. `part` where all their computers together counted only some of
+ *  the period's days, `from` to `to`. How fresh the figures are is said by the day: of one person the minute says when they last worked.
+ *  `others` SAYS WHAT THE PERSON DID NOT USE, so it is empty wherever that is not known whole: `more.rows` are the answers of every period,
+ *  `more.gone` the person's computers since removed, and `more.lost` says that one which may be theirs could not be read. */
+function personOf(rows, ids, rest, o, more) {
+  const id = String(o.catalogId || ""), mine = new Set(ids), counted = (rows || []).filter((r) => !r.removed && mine.has(r.name) && entryOf(dataOf(r), id) && !notBegun(rowFor(r, id)));
+  const own = anyCount(counted.map((r) => rowFor(r, id))) ? counted : [];
+  const views = viewsOf(own, o), days = o.days || {}, said = views.answers;
+  said.asOf = ymd(said.asOf) || ""; /* plant:sp-day */
+  const part = said.part, all = part.length > 0 && part.length === own.length; /* one computer that counted every day counted them all */
+  const from = all ? part.map((p) => p.from).sort()[0] : days.from || "", to = all ? part.map((p) => p.to).sort().pop() : days.to || "";
+  const today = ymd(o.today), due = today && days.to >= today ? shiftYmd(today, -1) : days.to;
+  const used = usesByCard(own.map((r) => rowFor(r, id))), other = new Set(rest);
+  const theirs = usesByCard((rows || []).filter((r) => !r.removed && other.has(r.name)).map((r) => rowFor(r, id)).filter((r) => ymd(r.data.since)));
+  const m = more || {}, every = (m.rows || rows || []).map((r) => ({ r, one: rowFor(r, id) })).filter(({ one }) => within(one, days));
+  const gone = new Set(m.gone), left = every.some(({ r, one }) => r.removed && (mine.has(r.name) || gone.has(r.name)) && anyCount([one]));
+  const whole = own.length > 0 && !part.length && !left && !m.lost && ids.every((d) => own.some((r) => r.name === d)); /* plant:sp-fair */
+  /* What a computer nobody is known for used may be theirs. */
+  const maybe = usesByCard(every.filter(({ r }) => !mine.has(r.name) && !other.has(r.name)).map(({ one }) => one)); /* plant:sp-fair-nobody */
+  const held = Math.max(0, ...own.map((r) => Math.max(+entryOf(dataOf(r), id).rev || 0, String((dataOf(r).use || {}).id) === id ? +dataOf(r).use.rev || 0 : 0))), first = firstPublished(o.editions);
+  const had = (c) => first.has(c) && first.get(c).rev <= held; /* plant:sp-fair-rev */
+  const others = !whole ? [] : (o.cards || []).filter((c) => !c.retired && theirs.has(String(c.id)) && !used.has(String(c.id)) && !maybe.has(String(c.id)) && had(String(c.id)))
+    .map((c) => ({ id: String(c.id), n: theirs.get(String(c.id)).uses })).sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
+  return { views, others, from, to, part: all && (from > days.from || to < due) };
 }
 
 /* THE BLOCKS BOTH DOORS PRINT. One shape for six things: a title, an optional head row and the
@@ -812,7 +888,7 @@ function blockLines(b) {
   return out;
 }
 
-export { RULED, keyPaths, readStats, readStatsAll, readSpan, writeSpan, spanCounted, spanKept, spanTrackOf,
+export { RULED, keyPaths, rowFor, entryOf, coveredBy, readStats, readStatsAll, readSpan, writeSpan, spanCounted, spanKept, spanTrackOf,
          spanPresetRows, rowOf, HEAD, teamOf, refusalLines,
-         TOP_N, ymd, usesByCard, periodUse, windowOf, syncsOf, firstPublished, viewsOf, viewBlocks,
+         TOP_N, ymd, usesByCard, periodUse, windowOf, syncsOf, firstPublished, viewsOf, viewBlocks, peopleOf, personOf,
          blockLines };

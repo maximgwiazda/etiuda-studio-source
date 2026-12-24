@@ -1160,6 +1160,18 @@ stroke-dasharray='7 5'/></svg>")}
 .st-head{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
 .st-head h1{margin:0;flex:0 0 auto}
 .st-head .spacer{flex:1 1 auto}
+/* whose figures: the head stays one line whoever is chosen, and it is the name that gives way */
+.st-head:has(.st-who){flex-wrap:nowrap}
+.st-head:has(.st-who)>.btn:last-child{flex:0 0 auto}
+.st-who{flex:0 1 auto;min-width:0;max-width:min(320px,34vw)}
+.st-who .nm{overflow:hidden;white-space:nowrap;min-width:0}
+.who-menu .mi>span:nth-child(2){overflow-wrap:anywhere} /* a name stands whole */
+.who-menu .mi em{font-style:normal;font-size:12.5px;color:var(--dim);margin-left:14px;white-space:nowrap}
+.who-menu .cap{margin:4px 10px 2px;font-size:12px;color:var(--dim);text-align:right}
+.who-menu .none{margin:0;padding:6px 10px;font-size:13px;color:var(--dim)}
+.who-menu [hidden]{display:none}
+.who-menu hr{flex:none;width:calc(100% - 4px)}
+.st-none{margin-top:var(--group-gap)}
 body[data-discs] #main > .pad.st-pad{padding-bottom:calc(var(--disc-inset) + var(--disc))}
 /* A FOLDER IN RUNNING TEXT (board 976, item 11): the glyph and the last two steps. The whole
    path is the chip's title. The window's foot is .sb-dir and is not this. The cobalt dot stays
@@ -1187,6 +1199,10 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .sp-presets button:disabled{color:var(--dim);opacity:.45;cursor:default;background:transparent}
 .sp-top .spacer{flex:1 1 auto}
 .sp-read{font-size:13.5px;color:var(--dim);white-space:nowrap}
+.sp-read.one{display:inline-grid;justify-items:end}
+.sp-read.one>span{grid-area:1/1}
+.sp-read.one .room{visibility:hidden}
+.sp-read.part{color:var(--ink)}
 .sp-track{position:relative;height:46px;margin:6px 9px 0;touch-action:none;user-select:none}
 .sp-rail{position:absolute;left:0;right:0;top:13px;height:6px;border-radius:3px;background:var(--quiet);
   box-shadow:inset 0 0 0 1px var(--line)}
@@ -4058,7 +4074,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .tm-menu .mi>span:nth-child(2){flex:1 1 auto;min-width:0}
 .tm-menu .mi .tm-look{font-size:12.5px;margin-left:14px;white-space:nowrap}
 .tm-menu .mi small{font-family:var(--sans);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
-.tm-menu #tmFind{margin:2px 2px 6px;width:calc(100% - 4px);flex:none}
+.tm-menu :is(#tmFind,#whoFind){margin:2px 2px 6px;width:calc(100% - 4px);flex:none}
 /* ADD PEOPLE, in its bubble. */
 .dlg.bub:has(.tm-add){width:min(480px,calc(100vw - 24px))}
 .dlg.bub .tm-add textarea{width:100%;resize:none;min-height:66px;margin:4px 0 10px;field-sizing:content;max-height:170px}

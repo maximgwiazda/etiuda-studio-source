@@ -18,7 +18,8 @@
  *      2m and 2n: a new team's key is kept before the file naming it is written, and taken out where that fails;
  *      2o and 2p: an admission gets the team key from teams.json, and keeps the file it wrote only where a choice was made here;
  *      2x, 2y, 2z and 2za: a removal keeps the new key beside the old one and never hands the page a key, and the statistics
- *      channel hands the thread the keys from teams.json; 2zb: a removal on a computer that cannot keep the new key is
+ *      channel hands the thread the keys from teams.json; 2zg: whose a computer is goes to the thread only where the organisation shows
+ *      people their figures by name; 2zb: a removal on a computer that cannot keep the new key is
  *      refused before the thread is asked; 2zc: the new key is kept before the thread is asked to move the share, a write
  *      that fails leaves that key kept, and the retry reuses it; 2zd: a reply lost after a removal that wrote leaves
  *      the share's next key kept and the invitation spent; 2ze: a reseal refused after the removal's team file landed is
@@ -143,7 +144,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 213 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 : 241 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2; /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 213 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 + 1 : 241 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2 + 1; /* 2zg */ /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
 const CONN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\Connections";
@@ -1222,6 +1223,36 @@ async function main() {
       "2za statistics are read with this process's signing key, and a team key the page sent is not handed over: "
       + JSON.stringify([statsHanded.key, statsHanded.passphrase, !!statsHanded.teamKeys, sc.length]));
     s.done();
+  }
+
+  /* 2zg WHOSE A COMPUTER IS LEAVES THIS SIDE ONLY WHERE THE ORGANISATION SHOWS PEOPLE THEIR FIGURES BY NAME: never read, or anything but true, the
+     thread is handed nobody for the page's figures or for the workbook, whoever the page asks for, and the Team page is told to offer none. */
+  {
+    const name = "stats-people", TEAM = "t-00112233445566ad", DESK = "k-0011223344556679", STRAY = "k-0011223344556680", WHO = "a".repeat(64);
+    const root = path.join(SCRATCH, name + "-catalogs"), dir = path.join(root, "Lamps"), out = path.join(SCRATCH, name, "stats.xlsx");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ id: "lamps", name: "Lamps", rev: 0, draft: "draft.json", teams: [{ team: TEAM }] }));
+    const s = await loadShell(name, { signedIn: true, env: { STUDIO_PROJECTS: root, STUDIO_TEST_STATS: out },
+      thread: (verb) => Promise.resolve(verb === "statsFor" ? { folder: "f", head: [], rows: [], refused: [] } : verb === "exportStatsBook" ? { file: out } : { verb }) });
+    fs.writeFileSync(path.join(SCRATCH, name, "desk-seats.json"), JSON.stringify({ [TEAM]: { desks: { [DESK]: { state: "seated", seat: WHO }, [STRAY]: { state: "none" } } } }));
+    const at = path.join(SCRATCH, name, "licence-service.json"), handed = [];
+    for (const v of [undefined, false, "true", 1, true]) {
+      const st = JSON.parse(fs.readFileSync(at, "utf8"));
+      if (v === undefined) delete st.statsPeople; else st.statsPeople = v;
+      fs.writeFileSync(at, JSON.stringify(st));
+      s.calls.length = 0;
+      await s.ask("studio:stats", dir, WHO);
+      const pick = await s.ask("studio:stats-export-pick", "t", "n", "k");
+      await s.ask("studio:stats-export", dir, pick && pick.file, "{}", WHO);
+      const read = (s.calls.find((c) => c[0] === "statsFor") || [])[2], book = (s.calls.find((c) => c[0] === "exportStatsBook") || [])[4];
+      handed.push([!!read && !!book, read && read.people, read && read.who, book && book.people, book && book.who, (await s.mod.seatsShownNow(TEAM)).statsPeople]);
+    }
+    s.done();
+    const people = { of: { [TEAM]: { [DESK]: WHO } }, said: { [WHO]: { name: "", address: "" } } };
+    check(handed.slice(0, 4).every((h) => JSON.stringify(h) === JSON.stringify([true, undefined, undefined, undefined, WHO, false]))
+          && JSON.stringify(handed[4]) === JSON.stringify([true, people, WHO, people, WHO, true]),
+      "2zg the statistics are asked for nobody by name unless the organisation's choice reads true, a workbook of one person is then the thread's to refuse,"
+      + " and with it whose each computer is comes from the seat book: " + JSON.stringify(handed));
   }
 
   /* 2zb A REMOVAL ON A COMPUTER THAT CANNOT KEEP THE NEW KEY (board 885, S1, the read's E6): refused before the thread is

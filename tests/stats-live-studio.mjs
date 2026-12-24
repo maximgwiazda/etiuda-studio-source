@@ -27,6 +27,7 @@ import { newTeam, withChannel, withDesk, writeTeam, heldTeam } from "../src/team
 import { folderStamp, WATCH_MS } from "../src/team-watch.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { uiScripts } from "./ui-code.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -72,13 +73,13 @@ function signed(obj, deskId, by) {
 /* The project led() made last: a desk's answer names its catalog by that id, as a desk on it does. */
 let CATALOG_ID = "";
 function answer(desk, cards) {
-  return {
+  return asSent({
     format: 1, kind: "etiuda-desk-stats", desk, engine: "test",
     period: { from: "2026-09-16", to: "2026-10-15" }, sync: "2026-10-07 09:00",
     cards: cards || [{ id: "c-harbour", n: 4, at: "2026-10-03" }],
     intents: [], misses: 0, langs: { en: 1 }, since: "2026-10-01", pairs: [],
     catalog: { id: CATALOG_ID, rev: 2 }, hash: "h-harbour",
-  };
+  });
 }
 function sealTo(share, team, deskId, obj, o) {
   const sign = !(o && o.unsigned);

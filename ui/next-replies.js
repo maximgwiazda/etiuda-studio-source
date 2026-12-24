@@ -975,7 +975,7 @@
   async function nextLoad() {
     const dir = S.open.dir, r = await API.stats(dir);
     if (!onDir(dir)) return false;
-    if (r && !r.error) { S.stats = r; S.statsAll = {}; }
+    if (r && !r.error) { S.stats = core.whoShown(r); S.statsAll = {}; }
     paint();
     return true;
   }

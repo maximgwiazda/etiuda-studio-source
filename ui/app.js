@@ -150,7 +150,7 @@
    * its content box (.is-cut in index.html fades it); a box of lines that runs out is cut at its foot
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
-  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.reg.pt-archive .cf-n,.pt-archive .w-b del,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.cn-idea .tt,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
+  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.reg.pt-archive .cf-n,.pt-archive .w-b del,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.cn-idea .tt,.st-bars .tt,.sm-twin .nd,.st-names .tt,.st-who .nm,"
     + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.edp-says,"
@@ -3345,7 +3345,7 @@
     const dir = S.teamRead = S.open.dir;
     Promise.resolve().then(() => API.stats(dir)).then((r) => {
       if (!S.open || S.open.dir !== dir || S.screen !== "project" || S.stats || !r || r.error) return;
-      S.stats = r; S.statsAll = {};
+      S.stats = whoShown(r); S.statsAll = {};
       const c = S.sel ? cardById(S.sel) : null;
       if (c) nextPaint(c);
     }, () => {});
@@ -12320,8 +12320,14 @@
   const stMore = (key, all) => '<button class="btn sm st-more" data-act="stats-more" data-v="' + key + '">'
     + esc(T("Show all: {N}", { N: stNum(all) })) + "</button>";
 
-  /** The rows of the page, each a sentence and its figure, for the answer on screen. */
-  function monthRows(t) {
+  /** Two replies one after the other, as the diagram draws them: the team's dots, or, `lit`, the link that is there. */
+  const smTwin = (pr, lit) => '<span class="sm-twin" aria-hidden="true"><span class="nd">' + esc(titleShown(cardById(pr.from))) + "</span>"
+    + '<svg viewBox="0 0 64 26"><path class="dots" d="M4 13H52"></path><path class="solid' + (lit ? " lit" : "")
+    + '" d="M4 13H52" pathLength="1"></path><path class="hd' + (lit ? " lit" : "") + '" d="M52 8L61 13L52 18z"></path>'
+    + '<text x="30" y="6">' + esc(stNum(pr.n) + "×") + "</text></svg>"
+    + '<span class="nd">' + esc(titleShown(cardById(pr.to))) + "</span></span>";
+  /** The rows of the page, each a sentence and its figure, for the answer on screen. `one` is a person's figures (statsOne): what is said of them alone. */
+  function monthRows(t, one) {
     const v = t.views, rows = [];
     const c = v.coverage, team = v.team;
     /* Every figure below rests on the computers counted: those on this catalog with an answer for this period. */
@@ -12351,7 +12357,7 @@
     }
     /* The team's habit the catalog lacks, and the act that answers it, which rewrites its own sentence. */
     const linked = S.statsLinked && S.open && S.statsLinked.dir === S.open.dir ? S.statsLinked : null;
-    const paths = statsPaths(), pr = linked || paths[0];
+    const paths = one ? [] : statsPaths(), pr = one ? null : linked || paths[0];
     if (pr && cardById(pr.from) && cardById(pr.to)) {
       const times = smTimes(pr.n);
       const said = linked
@@ -12370,15 +12376,12 @@
           + (more.length && !authorOn() ? '<button class="btn sm" data-act="nr-show" data-sug data-id="' + esc(more[0].from) + '">'
             + I("paths") + esc(T("Show {N} more on the diagram", { N: more.length })) + "</button>" : "")
           + "</span>",
-        f: '<span class="sm-twin" aria-hidden="true"><span class="nd">' + esc(titleShown(cardById(pr.from))) + "</span>"
-          + '<svg viewBox="0 0 64 26"><path class="dots" d="M4 13H52"></path><path class="solid' + (linked ? " lit" : "")
-          + '" d="M4 13H52" pathLength="1"></path><path class="hd' + (linked ? " lit" : "") + '" d="M52 8L61 13L52 18z"></path>'
-          + '<text x="30" y="6">' + esc(stNum(pr.n) + "×") + "</text></svg>"
-          + '<span class="nd">' + esc(titleShown(cardById(pr.to))) + "</span></span>" });
+        f: smTwin(pr, linked) });
     }
+    if (one) rows.push(...oneRows(one));
     /* Candidates to retire. */
     const rot = v.rotting;
-    if (rot.all > 0) {
+    if (!one && rot.all > 0) {
       const n = rot.all, first = (rot.rows || []).slice(0, 3);
       const vars = { COUNT: smFig(n), CARDS: smMarked(C(n, "{N} reply", "{N} replies"), n),
         WHO: counted === 2 ? T("neither of the two computers counted")
@@ -12408,7 +12411,10 @@
       const most = asked[0] && clause[asked[0].id] && !(asked[1] && asked[1].n === asked[0].n) ? asked[0] : null;
       const vars = most ? { MISSES: smFig(m), INTENT: clause[most.id], TIMES: smTimes(most.n) } : { MISSES: smFig(m) };
       const said = most
-        ? (m === 0 ? T("Every search found something. The team was asked most about “{INTENT}”, {TIMES}.", vars)
+        ? one ? (m === 0 ? T("Every search found something. The most asked about was “{INTENT}”, {TIMES}.", vars)
+          : m === 1 ? T("One search found nothing. The most asked about was “{INTENT}”, {TIMES}.", vars)
+          : T("{MISSES} searches found nothing. The most asked about was “{INTENT}”, {TIMES}.", vars))
+          : (m === 0 ? T("Every search found something. The team was asked most about “{INTENT}”, {TIMES}.", vars)
           : m === 1 ? T("One search found nothing. The team was asked most about “{INTENT}”, {TIMES}.", vars)
           : T("{MISSES} searches found nothing. The team was asked most about “{INTENT}”, {TIMES}.", vars))
         : (m === 0 ? T("Every search found something.")
@@ -12419,7 +12425,7 @@
     }
     /* Who has the newest revision, among every computer that has reported. */
     const ad = v.adoption, rel = ad.release, all = ad.on + ad.behind + ad.ahead + ad.other;
-    if (rel && all > 0) {
+    if (!one && rel && all > 0) {
       /* The figure is the rev, its date after it in the sentence's own type (board 902). */
       const ed = hasRev(rel.rev) ? smFig(T("rev {REV}", { REV: rel.rev })) + (rel.edition ? " (" + edDay(rel.edition) + ")" : "")
         : smFig(edDay(rel.edition));
@@ -12441,6 +12447,22 @@
         { c: "older", n: ad.behind, t: T("Older") }, { c: "ahead", n: ad.ahead, t: T("On a newer one") },
         { c: "open", n: ad.other, t: T("Another catalog or none") }]) });
     }
+    return rows;
+  }
+
+  /* ONE PERSON'S FIGURES (t.who, src/stats.mjs personOf), where one is chosen. The answer's own stay the team's, which the diagram and the
+     editors read: what the page says of a person is read from here alone. */
+  const statsOne = (t) => (t && t.who) || null;
+  const personSaid = (p) => (p && knownName(p.name)) || T("Name not known");
+  /** What only a person's page says: what they send next, and what the others use that they do not. A pair met once is no habit. */
+  function oneRows(one) {
+    const rows = [], pr = (one.views.team.pairs || []).find((p) => cardById(p.from) && cardById(p.to));
+    if (pr && pr.n > 1) rows.push({ key: "path", s: smSay(T("After {A}, the next reply was most often {B}, {TIMES}.", { TIMES: smTimes(pr.n) }), { A: smCard(pr.from), B: smCard(pr.to) }),
+      f: smTwin(pr, nextIds(cardById(pr.from)).indexOf(pr.to) >= 0) });
+    const others = (one.others || []).filter((x) => cardById(x.id)), NAME = (knownName(one.name) || T("this person")).replace(/ /g, String.fromCharCode(160));
+    if (others.length) rows.push({ key: "others", s: smSay(others.length === 1 ? T("Others on the team used one reply that {NAME} did not.", { NAME })
+      : T("Others on the team used {COUNT} replies that {NAME} did not.", { COUNT: smFig(others.length), NAME })),
+      f: stBars("others", others.map((x) => ({ name: titleShown(cardById(x.id)), n: x.n }))) });
     return rows;
   }
 
@@ -12473,13 +12495,14 @@
 
   /** The page's body: the sentences, or the one line that says nobody has answered, and what is missing. */
   function monthHtml(t) {
-    const v = t.views;
-    const rows = v.answers.desks ? monthRows(t) : [];
-    const body = !v.answers.desks ? (statsMissingRows(t).length ? "" : '<div class="dashed">' + esc(T("No team member has answered yet.")) + "</div>")
+    const one = statsOne(t), v = one ? one.views : t.views, left = one ? one.missing : t;
+    const rows = !v.answers.desks ? [] : one ? monthRows(Object.assign({}, t, { views: v, teams: [] }), one) : monthRows(t);
+    const body = !v.answers.desks ? (statsMissingRows(left).length ? "" : '<div class="dashed' + (one ? " st-none" : "") + '">'
+        + esc(one ? T("No figures for this catalog yet.") : T("No team member has answered yet.")) + "</div>")
       : !rows.length ? ""
       : '<div class="pane st-month" id="stBody">' + rows.map((r) => '<div class="sm-row' + (r.act ? " act" : "") + '" data-row="' + r.key + '">'
         + '<p class="sm-s">' + r.s + '</p><div class="sm-f">' + r.f + "</div></div>").join("") + "</div>";
-    return body + statsMissingHtml(t);
+    return body + statsMissingHtml(left);
   }
 
   /** While the share is read: the head, and each row holding its place as two quiet lines (M19 said once). */
@@ -12576,6 +12599,14 @@
     return T(n === 1 ? "{FROM} to {TO}, 1 computer, as of {TIME}" : "{FROM} to {TO}, {N} computers, as of {TIME}",
       { FROM: smDay(from), TO: smDay(to), N: stNum(n), TIME: spanAsOf(answers.asOf) });
   }
+  /** The same for one person, by the day and never the minute (src/stats.mjs personOf), and where only some of the days were counted, which.
+   *  The team's line keeps its room under it, so nothing in the band moves from one to the other; a person without figures has that room alone. */
+  function oneReading(t, one, from, to) {
+    const a = one.views.answers, n = a.own | 0, DAY = smDay(a.asOf);
+    const line = !n ? "" : one.part ? T("Only {FROM} to {TO}, as of {DAY}", { FROM: smDay(one.from), TO: smDay(one.to), DAY })
+      : T(n === 1 ? "{FROM} to {TO}, 1 computer, as of {TIME}" : "{FROM} to {TO}, {N} computers, as of {TIME}", { FROM: smDay(from), TO: smDay(to), N: stNum(n), TIME: DAY });
+    return '<span class="sp-read one' + (one.part ? " part" : "") + '"><span>' + esc(line) + '</span><span class="room" aria-hidden="true">' + esc(spanReading(t, from, to)) + "</span></span>";
+  }
   function statsSpanBand(t) {
     if (!t || !t.folder || t.refusal) return "";
     const presets = Array.isArray(t.spanPresets) ? t.spanPresets : null;
@@ -12612,7 +12643,7 @@
       + '<div class="sp-top"><span class="sp-lbl">' + esc(T("Counting period")) + "</span>"
       + (buttons ? '<div class="sp-presets" role="radiogroup" aria-label="' + esc(T("Counting period")) + '">' + buttons + "</div>" : "")
       + '<span class="spacer"></span>'
-      + (reading ? '<span class="sp-read">' + esc(reading) + "</span>" : "")
+      + (has && !S.spanHold && statsOne(t) ? oneReading(t, statsOne(t), ends.from, ends.to) : reading ? '<span class="sp-read">' + esc(reading) + "</span>" : "")
       + "</div>"
       + (has ? '<div class="sp-track"><div class="sp-rail"></div>' + spanMarks(ends.first, ends.today)
         + '<span class="sp-mlbl first" style="left:0">' + esc(smDay(ends.first)) + "</span>"
@@ -12775,11 +12806,11 @@
     if (!{ ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1, ArrowUp: 1, PageDown: 1, PageUp: 1, Home: 1, End: 1 }[e.key]) return;
     spanBandRelease(S.spanHold.from, S.spanHold.to);
   });
-  /** The workbook's suggested name: the project's, and the days the head is counting, as ISO
+  /** The workbook's suggested name: the project's, the person's where it is one person's, and the days the head is counting, as ISO
    *  dates. A slash is not a character a file name can keep. */
   function statsExportName(t) {
-    const raw = String((S.open && S.open.name) || "").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
-    const PROJECT = raw || "statistics";
+    const kept = (v) => String(v || "").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
+    const PROJECT = (kept(S.open && S.open.name) || "statistics") + (statsOne(t) ? ", " + kept(personSaid(t.who)) : "");
     const days = t && t.days;
     if (days && days.from && days.to) {
       return T("{PROJECT}, statistics {FROM} to {TO}.xlsx", { PROJECT, FROM: days.from, TO: days.to });
@@ -12790,10 +12821,93 @@
     if (!t || !t.folder || t.refusal || !t.views) return "";
     return '<button class="btn" data-act="stats-export">' + I("export") + esc(T("Export to Excel…")) + "</button>";
   }
-  /** The head: the name and the export. */
+  /** The head: the name, whose figures these are where the organisation shows each person's, and the export. */
   function statsHead(t) {
-    return '<div class="st-head"><h1>' + esc(T("Statistics")) + '</h1><span class="spacer"></span>' + statsExportButton(t) + "</div>";
+    const on = !!t && Array.isArray(t.people), who = statsOne(t), name = who ? personSaid(who) : T("Whole team"); /* plant:sp-page */
+    return '<div class="st-head"><h1>' + esc(T("Statistics")) + "</h1>" + (on ? '<button class="btn st-who" data-act="stats-who" aria-haspopup="menu" aria-expanded="' + !!S.whoMenu + '" title="' + esc(name) + '">'
+      + I(who ? "user" : "desks") + '<span class="nm">' + esc(name) + "</span>" + I("chevron-down") + "</button>" : "")
+      + '<span class="spacer"></span>' + statsExportButton(t) + "</div>" + (on && S.whoMenu ? whoMenuHtml(t) : "");
   }
+  /* WHOSE FIGURES, in the Team page's own list of teams: the whole team, then everyone on it in the answer's order, with how often each used
+     the catalog in the period. Which person is chosen is kept by the catalog while its tab is open. */
+  const whoAt = new Map();
+  const whoForget = (dir) => { whoAt.delete(dir); };
+  /** A statistics answer as it may be shown now: one asked for before the organisation chose the whole team only carries nobody. */
+  function whoShown(r) {
+    if (r && S.lic && S.lic.statsPeople !== true) { delete r.people; delete r.who; } /* plant:sp-late-answer */
+    return r;
+  }
+  /** The organisation's choice of whose figures are shown, read again: what the page holds follows it at once, the Team page's buttons too. */
+  function whoTurned() {
+    const on = !!S.lic && S.lic.statsPeople === true, seats = S.desks && S.desks.seats, t = S.stats;
+    const team = !!seats && (seats.statsPeople === true) !== on, page = !!t && !!t.views && !!t.people !== on;
+    if (team) seats.statsPeople = on;
+    if (!on) { whoAt.clear(); S.whoMenu = false; whoShown(t); }
+    if (signedOut()) return;
+    if (page && S.screen === "project" && S.open && S.section === "stats") { paintStats(); statsLoad(); }
+    else if (team && S.screen === "projects" && S.home === "team") paintMain();
+  }
+  function whoMenuHtml(t) {
+    const all = t.people, who = statsOne(t);
+    const row = (v, name, n, on, more) => '<button class="mi" role="menuitem" data-act="stats-who-pick" data-v="' + esc(v) + '" tabindex="-1"' + (on ? ' aria-current="true"' : "") + ">"
+      + (on ? I("accept") : '<span class="ic"></span>') + "<span>" + esc(name) + "</span>" + (more ? "<em>" + esc(more) + "</em>" : "")
+      + (n == null ? "<em>" + esc(T("No figures yet")) + "</em>" : "<small>" + esc(stNum(n)) + "</small>") + "</button>";
+    return '<div class="menu-list tp-menu tm-menu who-menu" role="menu" tabindex="-1" data-who-menu aria-label="' + esc(T("Whose figures")) + '">'
+      + (all.length > 8 ? '<input class="field" id="whoFind" type="text" autocomplete="off" spellcheck="false" placeholder="' + esc(T("Search team members")) + '" aria-label="' + esc(T("Search team members")) + '">' : "")
+      + '<p class="cap" aria-hidden="true">' + esc(T("Uses in the period")) + "</p>"
+      + '<div class="tm-teams">' + row("", T("Whole team"), t.views.team.uses, !who) + "<hr>"
+      + all.map((p) => row(p.person, personSaid(p), p.uses, !!who && who.person === p.person, p.address)).join("")
+      + '<p class="none" hidden>' + esc(T("No one matches.")) + "</p></div></div>";
+  }
+  /** The list out of the page at any other press, whose act then paints or does not. */
+  function whoGone() {
+    S.whoMenu = false;
+    const menu = document.querySelector("#main [data-who-menu]"), b = document.querySelector('#main [data-act="stats-who"]');
+    if (menu) menu.remove();
+    if (b) b.setAttribute("aria-expanded", "false");
+  }
+  /** An answer that landed under the list, once the act `went` that shut it has ended: one that reads the page itself has taken it. */
+  function whoLateRead(went) {
+    const read = () => { if (S.whoLate && S.screen === "project" && S.open && S.section === "stats") statsLoad(); };
+    if (went && typeof went.then === "function") went.then(read, read); else read();
+  }
+  /** The list shut with nobody chosen; `back` hands the hand to its button. An answer that landed while it was open is read now. */
+  function whoShut(back) {
+    if (!S.whoMenu) return;
+    S.whoMenu = false;
+    if (S.screen !== "project" || S.section !== "stats") return;
+    paintStats();
+    whoHand(back);
+    if (S.whoLate) statsLoad();
+  }
+  function whoHand(back) { const b = back && document.querySelector('#main [data-act="stats-who"]'); if (b) b.focus({ preventScroll: true }); }
+  /** The rows the words typed leave: a person any word of whose name, or the whole of it, begins so. */
+  function whoFind(typed) {
+    const q = searchFold(typed);
+    let n = 0;
+    document.querySelectorAll("#main [data-who-menu] .mi").forEach((b) => {
+      const name = searchFold(b.children[1].textContent), hit = !q || (!!b.getAttribute("data-v") && [name].concat(name.split(/\s+/)).some((w) => w.startsWith(q)));
+      b.hidden = !hit; if (hit) n++;
+    });
+    const hr = document.querySelector("#main [data-who-menu] hr"), none = document.querySelector("#main [data-who-menu] .none");
+    if (hr) hr.hidden = !!q;
+    if (none) none.hidden = n > 0;
+  }
+  document.addEventListener("input", (e) => { if (e.target && e.target.id === "whoFind") whoFind(e.target.value); });
+  /* The list's keys, as the Menu's: the arrows, Home and End walk the rows; from the first, Up goes back to the search. Capture, as there. */
+  document.addEventListener("keydown", (e) => {
+    if (!S.whoMenu || !document.querySelector("#main [data-who-menu]")) return;
+    const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === "Escape") { take(); whoShut(true); return; }
+    if (e.key === "Tab") { whoShut(true); return; }
+    const find = $("#whoFind"), typing = !!find && e.target === find, rows = Array.from(document.querySelectorAll("#main [data-who-menu] .mi")).filter((b) => !b.hidden);
+    if (typing && e.key === "Enter") { take(); const to = rows.find((b) => b.getAttribute("data-v")) || rows[0]; if (to && find.value.trim()) to.click(); return; }
+    if (typing && (e.key === "Home" || e.key === "End")) return;
+    const at = rows.indexOf(document.activeElement), to = { ArrowDown: at + 1, ArrowUp: at < 0 ? rows.length - 1 : at - 1, Home: 0, End: rows.length - 1 }[e.key];
+    if (to == null || !rows.length) return;
+    take();
+    if (to < 0 && find) find.focus(); else rows[(to + rows.length) % rows.length].focus();
+  }, true);
 
   /* ---- THE MOTION OF THE ANSWER LANDING --------------------------------------------------------------------------
    * The rows rise in turn (move, 110 ms apart), the figures count up (celebrate), the shares fill (wash) and the bars
@@ -12868,6 +12982,8 @@
     $("#main").innerHTML = '<div class="pad st-pad">' + statsHead(t) + statsSpanBand(t) + body
       + sentLine(S.sent)
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
+    const menu = S.whoMenu ? document.querySelector("#main [data-who-menu]") : null, at = menu && document.querySelector('#main [data-act="stats-who"]');
+    if (menu && at) { const r = at.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 6) + "px"; menu.style.left = Math.round(r.left) + "px"; }
     if (arrive) statsLand();
   }
 
@@ -13014,20 +13130,22 @@
        the way in, and the file's own two lines then come back from the folder rather than from
        what this window remembers having written. An export named on the way out of another
        section is that section's file, so this visit starts without it. */
-    S.statsLinked = null; S.sent = ""; S.spanHold = null;
-    const dir = S.open.dir;
-    const r = await API.stats(dir);
-    if (!onDir(dir)) return false;
+    S.statsLinked = null; S.sent = ""; S.spanHold = null; S.whoLate = false;
+    const dir = S.open.dir, who = whoAt.get(dir) || "";
+    const r = await API.stats(dir, who);
+    if (!onDir(dir) || (whoAt.get(dir) || "") !== who) return false; /* plant:sp-asked-last */
     if (!r || r.error) {
       S.stats = { folder: null, head: [], rows: [], refused: [], total: null, refusal: null };
       S.err = errOf(r); paint(); return true;
     }
+    whoShown(r);
+    if (!r.who) whoAt.delete(dir); /* off the team since, or no longer shown */
     S.stats = r; S.err = null; S.statsAll = {};
     /* the answer lands: the page draws it arriving, once (statsLand), and says so once */
     statsArrive = S.section === "stats";
     paint();
     statsArrive = false;
-    if (S.section === "stats" && r.views) statsSay(T("The team members' answers are in."));
+    if (S.section === "stats" && r.views) statsSay((r.who ? personSaid(r.who) + ". " : "") + T("The team members' answers are in."));
     return true;
   }
 
@@ -13218,7 +13336,7 @@
     }
     if (S.screen !== "project" || !S.open) return;
     if (S.section === "stats" && S.stats && S.stats.folder === folder) {
-      if (!S.cover) statsLoad();
+      if (S.whoMenu) S.whoLate = true; else if (!S.cover) statsLoad();
       return;
     }
     if (!S.desks || !S.desks.folder || S.desks.folder !== folder) return;
@@ -14695,7 +14813,7 @@
   async function removeGo(was) {
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
-    if (gone) { imForget(was.dir); pbForget(was.dir); nrForget(was.dir); }
+    if (gone) { imForget(was.dir); pbForget(was.dir); nrForget(was.dir); whoForget(was.dir); }
     const listed = await API.projects();
     if (listed && !listed.error) {
       S.projects = listed.projects || [];
@@ -16803,7 +16921,7 @@
     if (S.ctx) ctxShow(false);
     if (S.tabList) tabListShow(false);
     if (S.acctPop) acctPopShow(false);
-    S.tpMenu = false;
+    S.tpMenu = false; S.whoMenu = false;
     if (S.tour != null) tourAway();
     arriveHide();
     signedOutCover(); /* plant:so-door-cover */
@@ -18106,7 +18224,7 @@
     if (at < 0) return false;
     const here = tabOn() === dir, closing = S.tabs[at];
     tabsDrop((t) => t === closing);
-    nrForget(dir);
+    nrForget(dir); whoForget(dir);
     const gone = await API.discardUntouched(dir);
     const removed = !!(gone && !gone.error && gone.removed);
     if (!here) {
@@ -19550,6 +19668,25 @@
       paint();
       statsSay(T("Replies, with these {CARDS} selected.", { CARDS: C(ids.length, "{N} reply", "{N} replies"), N: ids.length }));
     },
+    "stats-who": () => {
+      if (S.whoMenu) { whoShut(true); return; }
+      S.whoMenu = true; paintStats();
+      const now = document.querySelector("#main [data-who-menu] [aria-current]"), first = $("#whoFind") || now;
+      if (now) now.scrollIntoView({ block: "nearest" });
+      if (first) first.focus({ preventScroll: true });
+    },
+    "stats-who-pick": async (el) => {
+      const who = el.getAttribute("data-v") || "", dir = S.open.dir;
+      whoAt.set(dir, who); S.whoMenu = false;
+      paintStats(); whoHand(true);
+      if (await statsLoad()) whoHand(document.activeElement === document.body);
+    },
+    /* From a person's row on the Team page: that catalog, and their figures in it. */
+    "stats-who-see": async (el) => {
+      const dir = el.getAttribute("data-dir");
+      whoAt.set(dir, el.getAttribute("data-v") || "");
+      await openToSection(dir, "stats");
+    },
     /* THE COUNTING PERIOD, rewritten at once. A greyed preset does not write. data-v is the token. */
     "stats-span": async (el) => {
       if (!el || el.disabled || (el.hasAttribute && el.hasAttribute("disabled"))
@@ -19577,7 +19714,8 @@
         title: T("Title"), category: T("Category"), status: T("Status"), retired: T("Retired"), copies: T("Copies in the period"),
         copiesLang: T("Copies, {LANG}"), count: T("Searches in the period"), intent: T("Scenario"),
         times: T("Times asked"), totals: T("All replies"), unranked: T("Copies not counted by day (not in the ranking)"), lang: S.uiLang,
-      }));
+        people: T("People"), name: T("Name ##person"), uses: T("Uses"), used: T("Replies used"), misses: T("Searches without result"), unnamed: T("Name not known"),
+      }), statsOne(t) ? t.who.person : "");
       if (!onDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }
       S.err = null; S.sent = r.file; paintMain();
@@ -19965,11 +20103,14 @@
        Remove sends its folder to the Recycle Bin, as the Undo bar closes on every other change (board 901). */
     if (S.ctx && act !== "ctx-item") ctxShow(false);
     if (S.tpMenu && act !== "tp-team-menu") S.tpMenu = false;
+    const list = S.whoMenu && act !== "stats-who";
+    if (list) whoGone();
     if (S.removing && act !== "project-undo" && SELECTING.indexOf(act) < 0) removeCommit(); /* plant:txpr-pr6 */
     /* a press while a window travels takes the travel down at once, as a press took the places' overlay down */
     if (S.places) travelStop();
     const inBubble = !!(el.closest && el.closest("#dlg"));
     const went = ACTS[act](el);
+    if (list) whoLateRead(went);
     /* An act the bubble's own button runs is in flight until it answers: a press elsewhere waits for it (coverAway). */
     if (went && typeof went.then === "function" && inBubble) {
       coverFlight++; /* plant:cover-flight */
@@ -20057,6 +20198,7 @@
     if (away) return; /* plant:cover-only */
     if (S.tabList && !el && !e.target.closest("#tabList")) tabListShow(false);
     if (S.tpMenu && !el && !e.target.closest("[data-tp-menu]")) { S.tpMenu = false; paint(); }
+    if (S.whoMenu && !el && !e.target.closest("[data-who-menu]")) whoShut(false);
     /* The second click of a double click answers nothing in Review: by then the button under the pointer may be another row's. */
     if (el && e.detail > 1 && el.getAttribute("data-act") === "stk-a") el = null;
     if (el && el.tagName !== "SELECT") run(el);
@@ -20964,7 +21106,7 @@
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
     phraseHtml, prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
     CTX_KINDS, cardNameField, catalogMoving: () => renaming, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,
-    paintStatus, repliesOf, seeHtml, shaped, testNow: vrTest, touchRail, unUndo
+    paintStatus, repliesOf, whoShown, whoTurned, seeHtml, shaped, testNow: vrTest, touchRail, unUndo
   };
   /* The table of the catalog's pages (ui/page-table.js). */
   const {

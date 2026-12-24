@@ -55,7 +55,10 @@ CREATE TABLE IF NOT EXISTS licences (
   entra_at INTEGER,
   -- The owner's other domains an invitation may be emailed to, comma-joined (migrations/0069_invite_mail.sql; core.mjs inviteMail).
   mail_domains TEXT,
-  seats_held INTEGER NOT NULL DEFAULT 0 -- seats not freed (seen_at above 0), kept by the triggers beside seats (core.mjs heldRoom)
+  seats_held INTEGER NOT NULL DEFAULT 0, -- seats not freed (seen_at above 0) as the triggers beside seats keep them (core.mjs heldRoom)
+  -- Whose figures team leaders see (migrations/0082_stats_people.sql and core.mjs licence/set): 1 is the whole team and each person and 0 the team only.
+  -- No comma in this comment or the one above: the undo drops this column and SQLite cuts the kept table text back to the nearest comma.
+  stats_people INTEGER NOT NULL DEFAULT 1 CHECK (stats_people IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS licences_by_email ON licences (email_hash);
 CREATE UNIQUE INDEX IF NOT EXISTS licences_one_trial ON licences (trial_unit) WHERE trial_unit IS NOT NULL;

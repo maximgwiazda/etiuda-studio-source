@@ -67,6 +67,8 @@
  * ask/refuse {ask, lead, t, sig} by a lead, or {kind, key, t, sig}, the asker taking it back; invite and invite/withdraw {address, lead, t, sig[, team]}; and person/admit {ask, lead, t, sig[, team]}
  * beside its code form; invite/decline {licence, from, lead, t, sig}, a team leader whom an invitation cannot move turning it down. invite takes lang too, and answers whether its email went (mail.mjs); licence/set {inviteDomains, lead, t, sig} sets
  * the other domains an invitation may be emailed to, never a public mail service. A personal account's licence may invite any address.
+ * licence/set {statsPeople, lead, t, sig} by the owner or a co-administrator chooses whose figures team leaders see; check, signin and
+ * signin/renew answer it as statsPeople, and org/teams to the administrators.
  * seat/desk, once a lead's forward of a desk's token, is no route now: it is answered "not there" (404), as any unknown route is.
  * So is the front door (activate, activate/email, activate/confirm, trial, trial/confirm): a purchase key, an emailed code
  * and a trial by code bind nothing, since signing in is the only way to hold a paid seat.
@@ -1523,7 +1525,7 @@ function makeService(o) {
     return r && r.fresh_at > since ? r.person : null;
   }
 
-  const LICENCE_COLUMNS = "id, org, seats, updates_until, paid_until, refunded, trial_ends, trial_unit, grace_days, owner, org_desks, seat_source, entra_at, key_hash";
+  const LICENCE_COLUMNS = "id, org, seats, updates_until, paid_until, refunded, trial_ends, trial_unit, grace_days, owner, org_desks, seat_source, entra_at, key_hash, stats_people";
   /* How long a seat on `row` counts after its last proof, and a desk's certificate on it runs. */
   const windowOf = row => (row && row.seat_source === "entra" ? ENTRA_PROOF_MS : PROOF_MS);
 
@@ -2243,6 +2245,8 @@ function makeService(o) {
   /* What the owner of a paid licence is told of its switch. */
   const switchOf = (row, owner) => (owner && row && (row.trial_ends === null || row.trial_ends === undefined)
     ? { orgDesks: row.org_desks === 1 } : {});
+  /* Whose figures a team leader on licence `row` sees, told to Studio beside its check, sign-in and renewal, and to no desk. */
+  const statsOf = row => (row ? { statsPeople: row.stats_people === 1 } : {});
   /* What an ok answer for a key bound through a person adds: its seat's code, whether it owns the licence, a proof due, the ask. */
   const whoOf = h => (h.person ? Object.assign({ me: h.me, owner: h.owner }, h.due ? { proof: "due" } : {}, h.ask ? { ask: "owner" } : {},
     switchOf(h.row, h.owner), h.managed ? { managed: true } : {}, h.cause ? { cause: h.cause } : {}) : h.managed ? { managed: true } : {}); /* plant:who-managed */
@@ -2417,6 +2421,7 @@ function makeService(o) {
   const paidDays = row => (row.trial_ends !== null && row.trial_ends !== undefined ? {} : { paidDay: paidDayOf(row.paid_until), updatesDay: paidDayOf(Date.parse(row.updates_until)) });
   async function signedIn(cfg, row, lead, now, who0, db, env) {
     const who = Object.assign({ ref: await refOf(cfg, row.id) }, who0, switchOf(row, who0.owner), await trialsOfKey(db, lead)); /* plant:studio-trials */
+    Object.assign(who, statsOf(row)); /* plant:stats-signin */
     Object.assign(who, await administersOf(cfg, db, lead, now)); /* plant:administers-signin */
     Object.assign(who, await buyerOfKey(db, env, lead, now)); /* plant:studio-buyer */
     Object.assign(who, await leftOfKey(db, cfg, lead, now)); /* plant:studio-left */
@@ -3331,8 +3336,8 @@ function makeService(o) {
   const actsAs = (mine, admin) => (admin && admin.via === "coadmin" ? { licence: mine.licence, person: admin.owner } : mine);
   /* THE DIRECTORY'S ADMINISTRATOR, READING (seat/list, its find, team/list): on the licence the request names, whose seats follow Entra and
      which runs, the key keySeated admits there whose person's latest proved sign-in held Etiuda.Admin (persons.roles), or a key bound to
-     nothing holding that licence's administrator's card proved within ENTRA_PROOF_DAYS (directory_cards). It admits no act: each still takes a
-     fresh token (adminByToken). {licence, person, via: "directory", owner} or null. */
+     nothing holding that licence's administrator's card proved within ENTRA_PROOF_DAYS (directory_cards). It admits one act, the choice of whose
+     figures team leaders see (statsByEntra); every other takes a fresh token (adminByToken). {licence, person, via: "directory", owner} or null. */
   async function directoryOf(c, lead) {
     const id = await namedOf(c, lead);
     if (id === null) return null;
@@ -3348,6 +3353,16 @@ function makeService(o) {
         + "AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.person = d.person AND p.signed_at > d.proved_at AND (p.roles & " + ROLE_BITS.admin + ") = 0)") /* plant:dir-card-role */
         .bind(lead, id, c.now - ENTRA_PROOF_MS).first(); /* plant:dir-card */
     return who ? { licence: id, person: who.person, via: "directory", owner: l.owner } : null;
+  }
+  /* WHO CHOOSES WHOSE FIGURES TEAM LEADERS SEE where the seats follow Entra, on the licence the request names: its directory's administrator,
+     as directoryOf knows them, or its owner where one is named. The log names them as it names the directory's other acts. */
+  async function statsByEntra(c, lead) {
+    const dir = await directoryOf(c, lead);
+    if (dir) return { licence: dir.licence, person: dir.person, via: "admin" };
+    const L = await namedOf(c, lead), m = L === null ? null : await keySeated(c.db, lead, c.now);
+    if (!m || m.licence !== L) return null;
+    const own = await c.db.prepare("SELECT 1 AS o FROM licences WHERE id = ?1 AND owner = ?2 AND seat_source = 'entra'").bind(L, m.person).first();
+    return own ? { licence: L, person: m.person, via: "owner" } : null; /* plant:stats-entra-owner */
   }
   /* THE GATE'S DIRECTORY ARM, for a licence whose seats follow Entra: the call carries the person's ID token and the licence service's access
      token, signed under the Studio key b.lead over `bytes`, which name both tokens' hashes and the seed, and is judged as licence/admin judges
@@ -5212,6 +5227,7 @@ function makeService(o) {
       /* A lead's answer names its licence's public reference, which its desks' certificates name (refOf). */
       const who = Object.assign(h.row && !h.row.refunded ? { ref: await refOf(c.cfg, h.row.id) } : {}, whoOf(h), await erasedFor(c.db, b.lead, h, c.now),
         await asksFor(c.db, b.lead, h, c.now), await trialsOfKey(c.db, b.lead)); /* plant:check-trials */
+      Object.assign(who, statsOf(h.row)); /* plant:stats-check */
       Object.assign(who, await buyerOfKey(c.db, c.env, b.lead, c.now)); /* plant:check-buyer */
       Object.assign(who, await administersOf(c.cfg, c.db, b.lead, c.now)); /* plant:administers-check */
       Object.assign(who, await leftOfKey(c.db, c.cfg, b.lead, c.now)); /* plant:check-left */
@@ -6451,6 +6467,7 @@ function makeService(o) {
         frame = { as: admin.via, you: await out(admin.person), owner: row.owner ? await out(row.owner) : null, counts: await seatCounts(c.db, row, c.now),
           window: row.seat_source === "entra" ? ENTRA_PROOF_DAYS : PROOF_DAYS, leaders: leaderOuts, orgDesks: extras.orgDesks,
           coadmins: extras.coadmins, lapsed: extras.lapsed, transfer: extras.transfer || null, notes: extras.notes || [], noOwner: extras.noOwner === true };
+        frame.statsPeople = row.stats_people === 1; /* plant:stats-org */
         /* The owner's other domains an invitation may be emailed to, for whoever may set them; none is given where the seats follow Entra, or
            on a personal account's licence, which may invite any address. */
         if (admin.via !== "directory" && row.seat_source !== "entra" && !await personalOwner(c, L)) {
@@ -7023,18 +7040,23 @@ function makeService(o) {
     /* THE OWNER'S SWITCH (decision 47's addition): a key leadOf finds owning the licence sets whether colleagues' desks are seated
        by the organisation admission (orgDesks true) or only people admitted by name are. Turned off, in the same batch every desk
        the organisation seats now (proved, seen within the grace) and no lead admitted is admitted by name as the owner's, so
-       nobody seated is dropped; a guest of its directory, whom that choice seats no more (guestOf), is not; turned on, nothing that exists changes. Anyone but the owner is answered as a key with no seat. */
+       nobody seated is dropped; a guest of its directory, whom that choice seats no more (guestOf), is not; turned on, nothing that exists changes. Anyone but the owner is answered as a key with no seat.
+       The same route takes `statsPeople`, whose figures team leaders see, from the owner or a co-administrator, and where the seats follow Entra
+       from those statsByEntra admits: that one column changes. */
     async "licence/set"(c) {
       const b = c.body;
       const domains = b.inviteDomains !== undefined, list = domains ? domainList(b.inviteDomains) : null;
-      if (!exactly(b, [domains ? "inviteDomains" : "orgDesks", "lead", "t", "sig"]) || (domains ? !list : typeof b.orgDesks !== "boolean")
+      const stats = b.statsPeople !== undefined, field = domains ? "inviteDomains" : stats ? "statsPeople" : "orgDesks";
+      if (!exactly(b, [field, "lead", "t", "sig"]) || (domains ? !list : typeof b[field] !== "boolean")
           || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
       const no = await signedOk(c.db, c.cfg, namedBytes(c, domains ? Q.inviteDomainsBytes({ inviteDomains: b.inviteDomains, lead: b.lead, t: b.t })
+        : stats ? Q.statsPeopleBytes({ statsPeople: b.statsPeople, lead: b.lead, t: b.t })
         : Q.licenceSetBytes({ orgDesks: b.orgDesks, lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
-      if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-set */
-      const mine = await adminOf(c, b.lead); /* plant:set-owner */
+      const entra = stats ? await statsByEntra(c, b.lead) : null; /* plant:stats-entra */
+      if (!entra && await managedKey(c.db, b.lead)) return managed(); /* plant:managed-set */
+      const mine = entra || await adminOf(c, b.lead); /* plant:set-owner */
       if (!mine) return gateRefused(c);
       if (domains) {
         const open = list.find(publicDomain);
@@ -7042,6 +7064,11 @@ function makeService(o) {
         await c.db.batch([c.db.prepare("UPDATE licences SET mail_domains = ?2 WHERE id = ?1").bind(mine.licence, list.length ? list.join(",") : null),
           adminAct(c, mine, "licence/set", { what: "inviteDomains" })]);
         return answer(200, { ok: true, inviteDomains: list });
+      }
+      if (stats) {
+        await c.db.batch([c.db.prepare("UPDATE licences SET stats_people = ?2 WHERE id = ?1").bind(mine.licence, b.statsPeople ? 1 : 0), /* plant:stats-write */
+          adminAct(c, mine, "licence/set", { what: b.statsPeople ? "statsPeople:on" : "statsPeople:off" })]);
+        return answer(200, { ok: true, statsPeople: b.statsPeople });
       }
       const SEATED = "FROM seats s WHERE s.licence = ?1 AND s.proved_at > 0 "
         + "AND s.seen_at > ?2 - (SELECT grace_days FROM licences WHERE id = ?1) * ?3 "

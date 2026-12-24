@@ -60,6 +60,7 @@
  *   m37  0076 says of no order from before that the person left, and its undo leaves the rest as it stood
  *   m38  0078 tells a freed key to its leader's teams whose door is closed, each team once, and its undo tells by the doors alone again
  *   m39  0081 says of no freed key from before that its person was removed, a freeing after it says none either, and its undo leaves the rest as it stood
+ *   m40  0082 shows each person on every licence, takes no third choice, and is undone, on a database made from schema.sql too
  *   m36  0073 keeps a picture while a name or an address is kept, drops it when both are cleared, and its undo leaves the rest as it stood
  */
 import crypto from "node:crypto";
@@ -87,7 +88,7 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
    team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation; m30, when a
    person was put on a team; m31, the invitation's email; m32, a removal heard of late; m33, a catalog offered to another leader's team; m34, an owner
    who does not sign in; m35, an invitation declined; m36, a person's picture. */
-const EXPECTED = 1 + 1 + 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+const EXPECTED = 1 + 1 + 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -324,6 +325,7 @@ async function runLegs(migDir, checkFn, mods) {
   await leftLegs(migDir, checkFn, migs);
   await freedTeamsLegs(migDir, checkFn, migs);
   await removedLeadsLegs(migDir, checkFn, migs);
+  await statsPeopleLegs(migDir, checkFn, migs);
   await pictureLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
@@ -1228,6 +1230,30 @@ async function removedLeadsLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ rows: "k1 5 0 0,k2 6 0 0", named: "k1 3 0 0 / k1 3 7 0", unkept: "k1 0 5,k2 0 7 / 7 1", words: "0,7,-8,-8,9", undone: true, left: 2 }),
     "m39 0081 says of no freed key from before, nor of one the triggers name after it, that its person was removed, keeps on the team's record the later of a removal and a role given back, and the keys told it where none was kept, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+/* m40: WHOSE FIGURES TEAM LEADERS SEE (0082_stats_people.sql) over a database just before it. */
+async function statsPeopleLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0082_stats_people.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0082")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('l', 'f', 'Acme Tools', 2, '2027-11-02', 9)");
+    let other = "taken";
+    try { db.raw.exec("UPDATE licences SET stats_people = 2"); } catch { other = "refused"; }
+    got = { rows: db.raw.prepare("SELECT group_concat(stats_people) AS t FROM licences").get().t, other };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    Object.assign(got, { undone: shape() === was, left: db.raw.prepare("SELECT COUNT(*) AS n FROM licences").get().n });
+    /* A database made from schema.sql keeps the comments in its table's text, which SQLite cuts at a comma when it drops the last column. */
+    const made = standInD1(SCHEMA), names = () => made.raw.prepare("PRAGMA table_info(licences)").all().map(c => c.name), held = names();
+    let fresh = "undone";
+    try { made.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8")); } catch (e) { fresh = String(e.message); }
+    got.fresh = fresh === "undone" && names().join() !== held.filter(n => n !== "stats_people").join() ? "other columns" : fresh;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ rows: "1,1", other: "refused", undone: true, left: 2, fresh: "undone" }),
+    "m40 0082 shows each person on every licence, one from before and one made after, takes no third choice, and its undo leaves the rest as it stood, on a database made from schema.sql too: " + JSON.stringify({ has, got }));
 }
 /* m32: A REMOVAL HEARD OF LATE (0071_removals.sql) over a database just before it, an admission and one an order kept in it. */
 async function removalLegs(migDir, checkFn, migs) {

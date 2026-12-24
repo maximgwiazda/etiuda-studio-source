@@ -537,6 +537,30 @@
   }
   document.addEventListener("input", (e) => { if (e.target && e.target.id === "ogDomains") st().domTyped = e.target.value; });
   document.addEventListener("change", (e) => { if (e.target && e.target.id === "ogDomains") domainsSave(e.target); });
+  /* WHOSE FIGURES TEAM LEADERS SEE, the licence shown's choice as org/teams gives it: everyone this page is for chooses it, the directory's
+     administrator too. */
+  function statsHtml(m) {
+    if (typeof m.org.statsPeople !== "boolean") return "";
+    const label = T("Statistics team leaders see"), each = T("Whole team and each person"), team = T("Whole team only"), on = m.org.statsPeople;
+    const radio = (v, words) => '<span class="radio' + (v === on ? " on" : "") + '" role="radio" aria-checked="' + (v === on) + '" tabindex="' + (v === on ? "0" : "-1") + '" data-act="og-stats" data-v="' + (v ? "on" : "off") + '">' + esc(words) + "</span>";
+    return '<span class="lbl">' + esc(label) + '</span><span role="radiogroup" class="who" data-og-stats aria-label="' + esc(label) + '">' + radio(true, each) + radio(false, team) + "</span>";
+  }
+  /* A choice shows at once as the service confirms it; refused, it stands as it was with why under it, and where no answer came it is read again. */
+  async function statsSet(v) {
+    const g = st(), m = model();
+    if (!API || !API.licenceStatsPeople || !m || g.statsBusy || m.org.statsPeople === v) return;
+    Object.assign(g, { statsBusy: true, statsSaid: null });
+    let r = null;
+    try { r = await API.licenceStatsPeople(v, shownRef()); } catch { r = null; } finally { g.statsBusy = false; }
+    if (r && !r.error) {
+      if (r.lic && !r.lic.error) { S.lic = r.lic; core.whoTurned(); }
+      if (g.data && g.data.org) g.data.org = Object.assign({}, g.data.org, { statsPeople: r.statsPeople });
+    } else if (!r || (r.said && r.said.why === "unknown")) g.statsSaid = (await readAfter(false)) ? ADM.notConfirmed("") : ADM.notRead();
+    else g.statsSaid = errOf(r) || T("Cannot reach the licence service.");
+    redraw();
+    const now = document.querySelector('#main [data-og-stats] [aria-checked="true"]');
+    if (now && (!document.activeElement || document.activeElement === document.body)) now.focus({ preventScroll: true });
+  }
   /* WHO MAY TAKE A SEAT, and what waits on the seats, over everyone's list in the place the list leaves for the page: the list draws the
      seats line itself. */
   function whoHtml(m) {
@@ -547,9 +571,10 @@
     const who = managed() ? esc(T("Anyone your company's Microsoft sign-in allows"))
       : whoOn() ? '<span role="radiogroup" class="who" aria-label="' + esc(T("Who may take a seat")) + '">' + radio("off", T("People a team leader adds")) + radio("on", T("Anyone at the company")) + "</span>"
         : esc(S.lic && S.lic.orgDesks ? T("Anyone at the company") : T("People a team leader adds"));
-    let h = '<div class="ph-lic" data-og-licence><span class="lbl">' + esc(T("Who may take a seat")) + "</span>" + (guests ? '<span class="dom">' + who + "<small data-og-guests>" + esc(T("Guests and people from other companies in the Microsoft directory get a seat once a team leader accepts them.")) + "</small></span>" : who) + domainsHtml(m) + "</div>"
+    let h = '<div class="ph-lic" data-og-licence><span class="lbl">' + esc(T("Who may take a seat")) + "</span>" + (guests ? '<span class="dom">' + who + "<small data-og-guests>" + esc(T("Guests and people from other companies in the Microsoft directory get a seat once a team leader accepts them.")) + "</small></span>" : who) + domainsHtml(m) + statsHtml(m) + "</div>"
       + (st().domSaid ? '<p class="vb-said ph-note" data-domains-refused>' + esc(saidText(st().domSaid)) + "</p>" : "")
-      + (S.licSwitchSaid ? '<p class="vb-said ph-note" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</p>" : "");
+      + (S.licSwitchSaid ? '<p class="vb-said ph-note" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</p>" : "")
+      + (st().statsSaid ? '<p class="vb-said ph-note" data-stats-refused>' + esc(saidText(st().statsSaid)) + "</p>" : "");
     if (over(m) && !managed()) h = '<div class="ph-fact amber" data-og-over><span class="ring" aria-hidden="true"></span><span class="tt"><b>' + esc(T("More seats are in use than bought: {N} of {M}", { N: N(m.held), M: N(m.of) }))
       + "</b><small>" + esc(T("Release {N} here, or buy more in Settings, Account. Otherwise the service keeps the owner, the people chosen to stay and then those seated longest.", { N: N(m.held - m.of) })) + "</small></span></div>" + h;
     if (ask) h += '<div class="ph-fact violet" data-og-ask><span class="ring v" aria-hidden="true"></span><span class="tt"><b>' + esc(T("Who may take a seat is asked once, when the licence arrives")) + "</b><small>"
@@ -765,7 +790,7 @@
   function keepFor() {
     const g = st(), k = readKey();
     if (g.key === k) return;
-    Object.assign(g, { key: k, data: null, orgSaid: null, peopleSaid: null, scope: null, open: null, act: null, notes: [], q: "", asked: new Set(), view: "org", domTyped: null, domSaid: null });
+    Object.assign(g, { key: k, data: null, orgSaid: null, peopleSaid: null, scope: null, open: null, act: null, notes: [], q: "", asked: new Set(), view: "org", domTyped: null, domSaid: null, statsSaid: null });
     FOUND = null;
   }
   async function orgLoad(which) {
@@ -1484,6 +1509,7 @@
     "og-act-pick": (el) => { const a = st().act; if (!a) return; a.pick = el.getAttribute("data-v"); actRedraw(); const li = document.querySelector('#ogActRows [data-v="' + cssq(a.pick) + '"]'); if (li) li.focus(); },
     "og-act-close": () => actClose(),
     "og-act-go": () => actGo(),
+    "og-stats": (el) => statsSet(el.getAttribute("data-v") === "on"),
     "og-dismiss": (el) => (API && API.licenceLapseDismiss ? adminRun(() => API.licenceLapseDismiss(el.getAttribute("data-v"), shownRef())) : null),
   };
   /* Opening the tab, from the menu or its key; the page reads afresh each time it comes to the front. */

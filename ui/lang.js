@@ -1188,6 +1188,28 @@
       "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o „{INTENT}”: {TIMES}.",
     "{MISSES} searches found nothing. The team was asked most about “{INTENT}”, {TIMES}.":
       "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o „{INTENT}”: {TIMES}.",
+    /* One person's figures: the designer's words. */
+    "Whole team": "Cały zespół",
+    "Whose figures": "Czyje dane",
+    "Uses in the period": "Użycia w\u00a0okresie",
+    "No figures yet": "Jeszcze bez danych",
+    "No figures for this catalog yet.": "Nie ma jeszcze danych o\u00a0korzystaniu z\u00a0tego katalogu.",
+    "Only {FROM} to {TO}, as of {DAY}": "Tylko od {FROM} do {TO}, stan z\u00a0{DAY}",
+    "After {A}, the next reply was most often {B}, {TIMES}.": "Po odpowiedzi {A} najczęściej następowała odpowiedź {B} ({TIMES}).",
+    "Others on the team used one reply that {NAME} did not.": "Inni w\u00a0zespole korzystają z\u00a0jednej odpowiedzi, z\u00a0której {NAME} nie korzysta.",
+    "Others on the team used {COUNT} replies that {NAME} did not.": "Inni w\u00a0zespole korzystają z\u00a0{COUNT} odpowiedzi, z\u00a0których {NAME} nie korzysta.",
+    "this person": "ta osoba",
+    "Every search found something. The most asked about was “{INTENT}”, {TIMES}.":
+      "Każde wyszukiwanie coś znalazło. Najczęściej pytano o\u00a0„{INTENT}”: {TIMES}.",
+    "One search found nothing. The most asked about was “{INTENT}”, {TIMES}.":
+      "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o\u00a0„{INTENT}”: {TIMES}.",
+    "{MISSES} searches found nothing. The most asked about was “{INTENT}”, {TIMES}.":
+      "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o\u00a0„{INTENT}”: {TIMES}.",
+    /* The workbook's sheet of people. */
+    "Uses": "Użycia",
+    "Replies used": "Użyte odpowiedzi",
+    "Searches without result": "Wyszukiwania bez wyniku",
+    "This person's figures are no longer available here, so nothing was exported.": "Dane tej osoby nie są już tutaj dostępne, więc niczego nie wyeksportowano.",
     "Every computer holds the newest revision, {EDITION}.":
       "Każdy komputer ma najnowszą wersję, {EDITION}.",
     "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}.":
@@ -4334,6 +4356,12 @@
     "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wersje od zespołu znów zaczną docierać.",
     "Who may take a seat":
       "Kto może zająć miejsce",
+    "Statistics team leaders see":
+      "Statystyki dla liderów zespołów",
+    "Whole team and each person":
+      "Cały zespół i\u00a0każda osoba",
+    "Whole team only":
+      "Tylko cały zespół",
     "Keep this choice": "Zachowaj ten wybór",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko właściciel licencji może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
     "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.":

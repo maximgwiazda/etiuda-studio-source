@@ -98,7 +98,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "editHtml",
   /* review in place (board 862, tests/review-in-place.mjs) */
   "rvRow", "rvAsideHtml", "inboxBase", "inboxTook", "arriveShow", "arriveHide",
-  /* the statistics page (board 862, tests/stats-words.mjs) */
+  /* the statistics page (board 862, tests/stats-words.mjs), tests/stats-person.mjs */
   "paintStats", "statsLoad", "monthRows", "statsPaths",
   "spanBandKey", "spanBandRelease", "statsSpanBand",
   /* The designer's vision ideas (board 862, tests/vision-gamma.mjs) */

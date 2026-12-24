@@ -220,7 +220,7 @@
     const loadedLine = (name) => {
       if (!inUse || inUse.k === "unread") return null;
       const st = u.waiting ? "wait" : u.landed ? "in" : (u.refused || u.lapsed || u.unopened) ? "not" : ""; /* plant:tp-imp-not */
-      return { name: name || inUse.name, k: inUse.k, rev: inUse.rev, loaded: true, st, date: u.askedAt, desk: c.id,
+      return { name: name || inUse.name, cat: (c.mate && c.mate.catalog && c.mate.catalog.id) || "", k: inUse.k, rev: inUse.rev, loaded: true, st, date: u.askedAt, desk: c.id,
         act: st === "wait" ? "withdraw" : st === "in" ? (landedDir ? "open" : "") : u.importable ? "import" : "", dir: landedDir };
     };
     const lines = [];
@@ -251,7 +251,18 @@
     const shared = per[0].filter((l) => keys.every((ks) => ks.indexOf(key(l)) >= 0)), sk = shared.map(key);
     return shared.concat(...per.map((ls, k) => ls.filter((l) => sk.indexOf(key(l)) < 0).map((l) => Object.assign({}, l, { pc: desks[k].n }))));
   }
-  function tpLineHtml(l) {
+  /** The way to a person's figures, on each of the team's catalogs, where the organisation shows them: the catalog by its id where the computer
+   *  says it, else by its name where the team has one of that name. `led` are the catalogs an earlier line led to. */
+  function tpStats(l, p, team, led) {
+    const on = !!(S.desks && S.desks.seats && S.desks.seats.statsPeople === true); /* plant:sp-team-page */
+    if (!on || !p.person || (l.k !== "team" && l.k !== "old")) return "";
+    const all = teamProjects(team).filter((x) => x && x.dir), named = all.filter((x) => x.name === l.name);
+    const to = (l.cat && all.find((x) => String(x.id) === String(l.cat))) || (named.length === 1 ? named[0] : null);
+    if (!to || led.has(to.dir)) return "";
+    led.add(to.dir);
+    return tpBtn("statistics", T("Statistics"), "stats-who-see", ' data-dir="' + esc(to.dir) + '" data-v="' + esc(p.person) + '"');
+  }
+  function tpLineHtml(l, p, team, led) {
     const nb = (s) => String(s).replace(/ /g, "\u00a0");
     const what = l.st === "wait" ? nb(T("requested {DATE}", { DATE: tpDay(Date.parse(l.date || "") || NaN) || window.STUDIO_T.D(l.date || "") })) + " · " + nb(T("arrives when their desk next starts"))
       : [l.k === "team" ? (l.loaded && l.rev !== "" && l.rev != null ? T("rev {N} ##short", { N: l.rev }) : "")
@@ -264,7 +275,7 @@
         + '"' + (l.act === "copy" ? ' data-ref="' + esc(l.ref) + '"' : "")) : "";
     return '<div class="cline' + (l.k === "team" ? "" : l.k === "old" ? " ring" : " own") + (l.st === "wait" ? " wait" : "") + '" data-tp-line>' + I("catalog")
       + '<span class="ct"><b>' + esc(l.name) + "</b>" + (what ? "<small>" + esc(what) + "</small>" : "") + "</span>"
-      + '<span class="ba">' + (l.pc ? '<span class="pcn">' + l.pc + "</span>" : "") + (l.loaded ? tpBadge(T("in use")) : "") + act + "</span></div>";
+      + '<span class="ba">' + (l.pc ? '<span class="pcn">' + l.pc + "</span>" : "") + (l.loaded ? tpBadge(T("in use")) : "") + act + tpStats(l, p, team, led) + "</span></div>";
   }
   /* WHAT STUDIO KNOWS, one strip: when they joined (where this Studio kept it), last seen, the Etiuda version, the computers. For a
      person on several computers each computer keeps its numbered line. A computer with no person shows only when it joined. */
@@ -288,7 +299,7 @@
   }
   /** A PERSON OPENED: the label and the catalogs, the strip, the removal's note while it waits, and the foot with the address and Remove. */
   function tpPartHtml(p, team) {
-    const lines = p.state === "nosign" ? [] : tpLines(p, team);
+    const lines = p.state === "nosign" ? [] : tpLines(p, team), led = new Set();
     /* A desk whose copies sealed to this team leader do not open on this computer says so, and shows nothing of them (board 962, stage 3). */
     const locked = p.state === "nosign" ? false : p.desks.some((c) => c.u && c.u.copiesLocked);
     /* A computer whose catalog Studio could not open says so and why, with its number where there are several. */
@@ -299,7 +310,7 @@
       + shut.map((c) => '<p class="n" data-tp-shut="' + esc(c.id) + '">' + (p.desks.length > 1 ? '<span class="pcn">' + c.n + "</span> " : "") + esc(shutSaid(c.u)) + "</p>").join("")
       + (locked ? '<p class="n" data-copies-locked>' + esc(T("This desk keeps copies of unlisted catalogs, but they cannot be opened on this computer, so nothing of them is shown.")) + "</p>" : "")
       + (lines.length ? '<div><p class="lab">' + esc(p.desks.length > 1 ? T("Catalogs on their computers") : T("Catalogs on this desk")) + '</p><div class="clines">'
-        + lines.map(tpLineHtml).join("") + "</div></div>" : "")
+        + lines.map((l) => tpLineHtml(l, p, team, led)).join("") + "</div></div>" : "")
       + (p.state !== "waitrm" && p.why.length ? '<div class="hint" data-tp-why>' + I("info") + "<span>" + esc(window.STUDIO_T.bound(() => p.why.map(TP_WHY).join(" "))) + "</span></div>" : "")
       + tpFacts(p)
       + (p.state === "waitrm" ? '<div class="hint" data-member-waiting="' + esc(p.desks[0].id) + '">' + I("clock") + "<span>" + esc(window.STUDIO_T.bound(() => T("Takes effect once this computer is online and up to date with the team."))) + "</span></div>" : "") /* plant:rmo-row-page */

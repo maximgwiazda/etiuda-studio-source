@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { readStats, readStatsAll, rowOf } from "../src/stats.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -37,13 +38,13 @@ async function leg(line, fn) {
   catch (e) { check(false, line + " (threw: " + String(e && e.message || e).split("\n")[0].slice(0, 180) + ")"); }
 }
 function estat(desk, rev) {
-  return {
+  return asSent({
     format: 1, kind: "etiuda-desk-stats", desk, engine: "test",
     period: { from: "2026-10-01", to: "2026-10-07" }, sync: "2026-10-07",
     cards: [{ id: "c-harbour", n: 1, at: "2026-10-03" }], intents: [], misses: 0,
     langs: { en: 1 }, since: "2026-10-01", pairs: [],
     catalog: { id: "c-north-lamp", rev }, hash: "h-harbour",
-  };
+  });
 }
 function boxPair() {
   const pair = crypto.generateKeyPairSync("x25519");

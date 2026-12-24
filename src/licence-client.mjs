@@ -1114,6 +1114,8 @@ function keepWho(st, a) {
   if (typeof a.me === "string" && SEAT_CODE.test(a.me)) next.signinCode = a.me;
   if (typeof a.owner === "boolean") next.signinOwner = a.owner;
   if (typeof a.ref === "string" && /^[0-9a-f]{32}$/.test(a.ref)) next.licenceRef = a.ref; /* plant:a1-keep-ref */
+  /* Whose figures team leaders see on this person's licence: the last answer that says it stands until another does. */
+  if (typeof a.statsPeople === "boolean") next.statsPeople = a.statsPeople; /* plant:stats-keep */
   /* A team is its lead's own (decision 47, held for a ruling): a lead on a trial of their own whose organisation holds a paid
      licence is told to ask its owner, and the owner of a paid licence is told its switch; each answer says it afresh. */
   if (a.ask === "owner") next.signinAskOwner = true; else delete next.signinAskOwner; /* plant:t-keep-ask */
@@ -1280,10 +1282,11 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
 }
 
 /** Whether what a check or a renewal left, `now`, differs from `was` in what the page shows at once: the sign-in newly asked for, or the
- *  sign-in here ended from elsewhere, or standing again. */
+ *  sign-in here ended from elsewhere, or standing again, or another choice of whose figures team leaders see. */
 function signinTurned(was, now) {
   const o = (x) => (x && typeof x.signinOut === "string" ? x.signinOut : "");
-  return !!now && ((now.signinAsk === true && !(was && was.signinAsk === true)) || o(now) !== o(was));
+  return !!now && ((now.signinAsk === true && !(was && was.signinAsk === true)) || o(now) !== o(was)
+    || (now.statsPeople === true) !== !!(was && was.statsPeople === true));
 }
 
 /** Whether a check's answer `a`, with the state `st` it left, renews the sign-in at once: the licence or trial runs, this Studio is
@@ -1658,7 +1661,7 @@ async function orgTeams(ask, open, now) {
   const admins = adminsOf(a, orgDay);
   const counts = a.counts && Number.isSafeInteger(a.counts.held) && Number.isSafeInteger(a.counts.of) ? { held: a.counts.held, of: a.counts.of } : null;
   return { ok: true, org: { as: a.as, you: orgPerson(a.you), owner: orgPerson(a.owner), counts, window: Number.isSafeInteger(a.window) && a.window > 0 ? a.window : null,
-    leaders: (Array.isArray(a.leaders) ? a.leaders : []).filter((p) => PERSON_RE.test(String(p))), orgDesks: a.orgDesks === true,
+    leaders: (Array.isArray(a.leaders) ? a.leaders : []).filter((p) => PERSON_RE.test(String(p))), orgDesks: a.orgDesks === true, statsPeople: typeof a.statsPeople === "boolean" ? a.statsPeople : null,
     coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, away: admins.away || null, request: admins.request || null, teams,
     inviteDomains: Array.isArray(a.inviteDomains) ? a.inviteDomains.filter((d) => typeof d === "string" && d.length <= 253).slice(0, 50) : null } };
 }
@@ -1778,6 +1781,13 @@ async function refuseAsk(ask, open, id, now) {
 async function setOrgDesks(ask, open, on, now) {
   const lead = open.public, t = Math.floor(now), orgDesks = on === true;
   return call(ask, "licence/set", Object.assign({ orgDesks, lead, t, sig: signHex(open, Q.licenceSetBytes(Object.assign({ orgDesks, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+
+/** Whose figures team leaders see (licence/set), signed by the owner's or a co-administrator's key: true, the whole team and each person;
+ *  false, the whole team only. {ok, statsPeople} or a refusal ("no-seat": neither). */
+async function setStatsPeople(ask, open, on, now) {
+  const lead = open.public, t = Math.floor(now), statsPeople = on === true;
+  return call(ask, "licence/set", Object.assign({ statsPeople, lead, t, sig: signHex(open, Q.statsPeopleBytes(Object.assign({ statsPeople, lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
 
 /* ---- A SEAT FREED (board 980) ----------------------------------------------------------------------------------------------
@@ -2174,7 +2184,7 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, PAID_ENDED,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamLeader, makeLead, stopLead,
-  invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
+  invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setStatsPeople, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, catalogOffers, catalogOffer, catalogOfferAlso, catalogAnswer, catalogStop, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, policyRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,

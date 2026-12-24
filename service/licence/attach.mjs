@@ -159,12 +159,14 @@ function attachStatements(o) {
      the team they were on, and the first seated are carried there while it has seats; the rest stay admitted, seated by their next sign-in
      once a seat is free, and are kept as left for want of a seat (departures, 'no-seat'), so they and the owner are told. One who left the
      trial before, their seat freed or gone elsewhere, is not on it and not carried. The trial's removals and its co-administrators, pending
-     addresses included, hold on the paid licence too; the owner is never their own co-administrator. */
+     addresses included, hold on the paid licence too; the owner is never their own co-administrator. The whole team only, chosen for team
+     leaders' statistics on a trial or a refunded licence of theirs, holds there too. */
   const TRIALS = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + ")";
+  const LEFT = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND (trial_ends IS NOT NULL OR refunded = 1) AND id <> " + L(q) + ")";
   const SEATED = (q, s) => s + ".licence IN " + TRIALS(q) + " AND " + s + ".person IS NOT " + OWNER(q) + " AND " + s + ".proved_at > 0"; /* plant:carry-seated */
   const ROOM = q => "((SELECT seats FROM licences WHERE id = " + L(q) + ") - (SELECT COUNT(*) FROM seats o WHERE o.licence = " + L(q) + " AND o.proved_at > 0))";
-  /* The trial's removals and co-administrators are carried by the licence's first order alone: a later one adding seats leaves the paid
-     licence's own revokes and lifted removals as they stand. */
+  /* The trial's removals, co-administrators and choice are carried by the licence's first order alone: a later one adding seats leaves the
+     paid licence's own revokes, lifted removals and choice as they stand. */
   const FIRST = q => "NOT EXISTS (SELECT 1 FROM orders WHERE licence = " + L(q) + " AND tag <> " + q(o.tag) + ")"; /* plant:carry-first-order */
   out.push(
     statement(q => "INSERT INTO admits (licence, provider, org) SELECT " + L(q) + ", s.provider, " + q(o.personPrefix) + " || s.person FROM seats s WHERE "
@@ -182,11 +184,11 @@ function attachStatements(o) {
       + TRIALS(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
     statement(q => "INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) SELECT " + L(q) + ", person, address, added_by, added_at, became_at "
       + "FROM co_admins WHERE licence IN " + TRIALS(q) + " AND person IS NOT " + OWNER(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
+    statement(q => "UPDATE licences SET stats_people = 0 WHERE id = " + L(q) + " AND EXISTS (SELECT 1 FROM licences WHERE id IN " + LEFT(q) + " AND stats_people = 0) AND " + FIRST(q) + " AND " + G(q)), /* plant:carry-stats */
   );
   /* 6: THE TEAMS AND WHAT STANDS WITH THEM, from each trial of the owner's and each licence of theirs that was refunded: the lasting record of
      each team, its doors, its orders and how they ended, so no team is left on a licence that has gone. Of a trial also its open requests and
      invitations, its leaders who were carried, and the places of their computers. A row the paid licence already holds stands. */
-  const LEFT = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND (trial_ends IS NOT NULL OR refunded = 1) AND id <> " + L(q) + ")";
   /* And every other team of the owner's own, but one they were removed from or have just left behind: it goes with their keys. The text stays short: the
      operator's script hands it all to a command line, which Windows ends at 32,767 characters. */
   const THEIRS = q => " OR (person = " + OWNER(q) + " AND ended_at = 0 AND removed <= 0"

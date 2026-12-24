@@ -42,6 +42,7 @@ import * as Studio from "../src/studio.mjs";
 import * as StatsView from "../src/stats.mjs";
 import { viewInput } from "../src/publish.mjs";
 import { clearScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { publishAt } from "./plain-publish.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -638,7 +639,7 @@ await leg("cp20", async () => {
 
 await leg("cp12", async () => {
   const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10), days = { from: day(29), to: day(0) };
-  const answer = (name, n) => ({ name, data: { format: 1, kind: "etiuda-desk-stats", desk: name, period: days, sync: day(0) + " 09:00", cards: [{ id: first, n, at: day(1) }], intents: [], misses: 1, langs: { en: n }, since: day(29), pairs: [], catalog: { id: CAT, rev: REV }, hash: "h" } });
+  const answer = (name, n) => ({ name, data: asSent({ format: 1, kind: "etiuda-desk-stats", desk: name, period: days, sync: day(0) + " 09:00", cards: [{ id: first, n, at: day(1) }], intents: [], misses: 1, langs: { en: n }, since: day(29), pairs: [], catalog: { id: CAT, rev: REV }, hash: "h" }) });
   const views = StatsView.viewsOf([answer("k-1", 5), answer("k-2", 7)], Object.assign(viewInput(dir), { days, today: day(0) }));
   const p = await open(world([row(0), row(1)], 2, { stats: { error: null, folder: "x", folders: ["x", "y"], head: [], rows: [], refused: [], quiet: [{ desk: "Dev Rowe", since: "-", team: id(1) }], unknown: [], live: { n: 2, time: "09:00" }, span: "rolling-30", days, spanOmit: [], spanOmitDay: [], away: [], part: [], refusal: null, notPaths: [],
     removedLeft: [], views, teams: [{ id: id(0), name: NAMES[0], desks: 1, uses: 5, misses: 1 }, { id: id(1), name: NAMES[1], desks: 1, uses: 7, misses: 1 }], blocks: [], spanTrack: {}, spanPresets: [] } }));

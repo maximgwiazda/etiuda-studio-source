@@ -61,7 +61,7 @@ import * as Pass from "./authored-pass.mjs";
 import { ANSWERS_FILE, answeredElsewhere, answersKey, flagsSent, homesOf, keepFormer, setAsideAnswers } from "./authored-answers.mjs";
 import { DESK_FILE_HEADER, unmarked } from "./format-fields.mjs";
 import { OTHERS_STAY, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown, othersOf, withOthers, othersTold, othersShown } from "./on-teams.cjs";
-import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
+import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf, peopleOf, personOf, rowFor, entryOf, coveredBy,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
 import { writeStatsBook } from "./stats-book.mjs";
 import { readAllTeams } from "./team-reader.mjs";
@@ -6628,7 +6628,12 @@ function spanDeskName(team, r) {
  *  THE REFUSAL IS A FIELD AND NOT A THROW: a share that has no stats folder yet is the ordinary
  *  state of a share published to this morning, and the screen says what it read rather than
  *  showing an error box over a project that is perfectly well. `refusal` rather than `error`
- *  because the shell's own envelope owns that name. */
+ *  because the shell's own envelope owns that name.
+ *
+ *  ONE PERSON'S FIGURES ARE GIVEN ONLY WHERE THE CALLER HANDS `o.people`, {of: {team: {desk: person}}, said: {person: {name, address}}}: whose each
+ *  computer is, as the shell knows it, and only where the organisation shows them. Then the answer carries `people`, everyone on the catalog's
+ *  teams (src/stats.mjs peopleOf), and, for `o.who` one of them, `who`: their name and their figures (personOf), with what is missing of them
+ *  in the answer's own fields. The figures beside them stay the team's. */
 async function statsFor(dir, o) {
   const home = path.resolve(dir);
   const found = projectAt(home);
@@ -6657,21 +6662,19 @@ async function statsFor(dir, o) {
   let span = null;
   try { span = spanOfAll(teams.map((t) => t.folder), open, opts.now); keys = statsKeysOf(read, open); } catch (e) { return failed(e); }
   try { for (const t of teams) Object.assign(t, await teamAnswers(t.folder, t.team, keys, removedAt(opts.removed, t.team.id))); } catch (e) { return failed(e); }
-  countedOnce(teams);
   let input = {};
-  try { input = viewInput(home); } catch (e) { input = {}; }
+  try { input = viewInput(home); } catch (e) { input = { catalogId: found.project.id || null }; }
+  countedOnce(teams, input.catalogId);
   /* AN ANSWER THAT COUNTS A DIFFERENT PERIOD is left out of the figures. One that ends on an
      earlier day of this same span still counts. A desk since removed is left out and not named.
      The row stays in the table either way. */
   const omit = [], omitDay = [], omitTeam = [];
   for (const t of teams) t.inSpan = t.got.rows.filter((r) => {
     if (periodMatches(r, span)) return true; /* plant:span-559-omit */
-    /* An answer last sent before the period began says when; any other counted another period. */
-    const sent = String((r.data && r.data.sync) || "").slice(0, 10);
     if (!r.removed) {
       omit.push(spanDeskName(t.team, r));
       omitTeam.push(t.team.id);
-      omitDay.push(ymd(sent) && span.days && span.days.from && sent < span.days.from ? sent : "");
+      omitDay.push(omittedDay(r, span));
     }
     return false;
   });
@@ -6679,23 +6682,44 @@ async function statsFor(dir, o) {
   const inSpan = teams.flatMap((t) => t.inSpan), over = Object.assign({}, input, { days: span.days, today: spanCounted("rolling-7", opts.now).to });
   const views = viewsOf(inSpan, over);
   /* The answers the figures name: who is on another catalog, and who was counted for part of the period only. */
-  const rowNamed = new Map(teams.flatMap((t) => t.inSpan.map((r) => [r.name, { r, team: t.team }])));
+  const rowNamed = new Map(teams.flatMap((t) => t.inSpan.filter((r) => !r.removed).map((r) => [r.name, { r, team: t.team }])));
   const nameOf = (id) => { const x = rowNamed.get(id); return spanDeskName(x && x.team, x && x.r); };
   const teamOfRow = (id) => { const x = rowNamed.get(id); return x ? x.team.id : ""; };
   const away = views.answers.away.map(nameOf);
   const part = views.answers.part.map((p) => ({ name: nameOf(p.name), team: teamOfRow(p.name), from: p.from, to: p.to }));
-  const track = spanTrackOf(teams.flatMap((t) => t.got.rows), opts.now);
+  const track = spanTrackOf(teams.flatMap((t) => t.got.rows), opts.now, input.catalogId);
   const presets = spanPresetRows(opts.now, track.first);
   /* Every row says which team it is of. */
   const each = (pick) => teams.flatMap((t) => pick(t).map((x) => Object.assign(x, { team: t.team.id })));
   const times = teams.map((t) => t.got.live.time).filter((x) => x && x !== "-").sort();
-  return Object.assign(bare, {
+  const people = opts.people ? catalogPeople(teams, opts.people) : null, asked = people && opts.who ? people.find((p) => p.person === opts.who) : null;
+  /* What is missing of one person: a computer of theirs that counted another period, could not be reached or could not be read. */
+  const missing = (ids) => {
+    const their = new Set(ids), own = (pick) => teams.flatMap((t) => pick(t).map((x) => ({ x, team: t.team.id }))).filter((e) => their.has(e.x.desk || e.x.name));
+    const other = teams.flatMap((t) => t.got.rows.filter((r) => !r.removed && their.has(r.name) && t.inSpan.indexOf(r) < 0).map((r) => ({ r, team: t.team.id })));
+    const unread = own((t) => t.got.unknown || []), refused = own((t) => t.got.refused);
+    return { spanOmit: other.map(() => asked.name), spanOmitTeam: other.map((x) => x.team), spanOmitDay: other.map((x) => omittedDay(x.r, span)),
+      unknown: unread.map((e) => ({ desk: asked.name, team: e.team })), refused: refused.map((e) => ({ person: asked.name, team: e.team })) };
+  };
+  /* Whose each computer is, those removed among them where the removal or the seat book says. */
+  const gone = new Map(teams.flatMap((t) => Object.entries(removedAt(opts.removed, t.team.id) || {}))), whose = new Map();
+  if (asked) {
+    for (const [d, r] of gone) if (r && r.person) whose.set(d, r.person);
+    for (const t of teams) for (const [d, p] of Object.entries((opts.people.of || {})[t.team.id] || {})) whose.set(d, p);
+  }
+  const deskIds = (mine) => Array.from(whose.keys()).filter((d) => (whose.get(d) === asked.person) === mine);
+  /* A removed computer whose figures could not be placed, taken off within the period, that is theirs or nobody's known. */
+  const lost = () => teams.some((t) => t.removedLeft.some((l) => { const d = l.name.split("/")[1], at = +(gone.get(d) || {}).at; return (whose.get(d) || asked.person) === asked.person && !(at < Date.parse(span.days.from)); }));
+  return Object.assign(bare, !people ? {} : { people: peopleOf(inSpan, people, over) }, !asked ? {} : {
+    who: Object.assign({ person: asked.person, name: asked.name, missing: missing(asked.ids) },
+      personOf(inSpan, asked.ids, deskIds(false), over, { rows: teams.flatMap((t) => t.got.rows), gone: deskIds(true), lost: lost() })) }, {
     head: HEAD.split("\t"),
-    rows: each((t) => t.got.rows.map(r => Object.assign({ name: r.name, person: spanDeskName(t.team, r), cells: rowOf(r.data).split("\t") },
+    rows: each((t) => t.got.rows.map(r => Object.assign({ name: r.name, person: spanDeskName(t.team, r), cells: rowOf(r.data, input.catalogId).split("\t") },
       r.removed ? { removed: true } : {}))),
     refused: each((t) => t.got.refused.map(r => ({ name: r.name, person: rosterName(t.team, r.name) || "",
                                      lines: refusalLines(r), extra: r.extra, keys: r.keys }))),
-    quiet: each((t) => (t.got.quiet || []).map((q) => ({ desk: rosterName(t.team, q.desk) || q.desk, since: q.since || "-" }))),
+    quiet: each((t) => (t.got.quiet || []).map((q) => ({ desk: rosterName(t.team, q.desk) || q.desk, since: q.since || "-" })))
+      .concat(views.answers.notYet.map((id) => ({ desk: nameOf(id), since: "-", team: teamOfRow(id) }))),
     unknown: each((t) => (t.got.unknown || []).map((q) => ({ desk: rosterName(t.team, q.desk) || q.desk }))),
     live: { n: teams.reduce((n, t) => n + t.got.live.n, 0), time: times.length ? times[times.length - 1] : "-" },
     span: span.span, days: span.days, removedLeft: each((t) => t.removedLeft),
@@ -6705,6 +6729,25 @@ async function statsFor(dir, o) {
     blocks: viewBlocks(views),
     spanOmit: omit, spanOmitDay: omitDay, spanOmitTeam: omitTeam, away, awayTeam: views.answers.away.map(teamOfRow), part, spanTrack: track, spanPresets: presets,
   });
+}
+/* An answer last sent before the period began says when, that day; any other left out counted another period, and says "". */
+function omittedDay(r, span) {
+  const sent = String((r.data && r.data.sync) || "").slice(0, 10);
+  return ymd(sent) && span.days && span.days.from && sent < span.days.from ? sent : "";
+}
+/* EVERYONE ON THE CATALOG'S TEAMS, each once with all their computers, whichever of the teams those are on: {person, name, address, ids}. Whose a computer is
+   comes from `known` (statsFor's `o.people`); one whose person is not known there is in nobody's figures, and stays in the team's. */
+function catalogPeople(teams, known) {
+  const of = known.of || {}, said = known.said || {}, all = new Map();
+  for (const t of teams) for (const e of t.team.roster || []) {
+    const id = e && e.desk ? String(e.desk.id) : "", person = id && (of[t.team.id] || {})[id]; /* plant:sp-known */
+    if (!person) continue;
+    const p = all.get(person) || { person, name: personName((said[person] || {}).name), address: String((said[person] || {}).address || ""), ids: [] }; /* plant:sp-joined */
+    if (!p.name) p.name = personName(rosterName(t.team, id)) || "";
+    if (p.ids.indexOf(id) < 0) p.ids.push(id);
+    all.set(person, p);
+  }
+  return Array.from(all.values());
 }
 /* ONE PERIOD FOR EVERY TEAM OF THE CATALOG: the one chosen last, by its file's time, is written to a team counting another, and the rolling
    thirty days where none has one. */
@@ -6748,15 +6791,20 @@ async function teamAnswers(folder, team, keys, removedRec) {
   const got = await readStatsAll(folder, { roster, open: opener, removed: formerly, signed: keys.length > 0 });
   return { removedLeft, got: Object.assign(got, { rows: got.rows || [], refused: got.refused || [], live: got.live || { n: 0, time: "-" } }) };
 }
-/* A PERSON WHO MOVED IS COUNTED ONCE: a desk's answer to the team it is on holds every day it kept, those of the team it came from among them,
-   so an answer that desk left at another team of this catalog is no row. Two of one kind: the later by its own stamp. */
-function countedOnce(teams) {
+/* A DAY IS COUNTED ONCE. A desk that moved sends the team it is on no day before it joined, so what it left at another team of this catalog
+   stays a row, unless the later begins before the earlier ends: then only the answer to the team it is on is. The day it joined is in both. Two of one kind: the later by its own stamp. */
+function countedOnce(teams, catalogId) {
+  const apart = (left, on) => { /* plant:sp-moved */
+    if (!entryOf(left.data, catalogId) || !entryOf(on.data, catalogId)) return true;
+    const until = coveredBy(rowFor(left, catalogId)).to, since = ymd(entryOf(on.data, catalogId).since);
+    return !!(until && since && until <= since); /* plant:sp-moved-day */
+  };
   const best = new Map(), sync = (r) => String((r.data && r.data.sync) || "");
   for (const t of teams) for (const r of t.got.rows) {
     const was = best.get(r.name);
     if (!was || (!!was.removed !== !!r.removed ? was.removed : sync(r) > sync(was))) best.set(r.name, r);
   }
-  for (const t of teams) t.got.rows = t.got.rows.filter((r) => best.get(r.name) === r); /* plant:ct-stats-once */
+  for (const t of teams) t.got.rows = t.got.rows.filter((r) => { const b = best.get(r.name); return b === r || (!!r.removed && !b.removed && apart(r, b)); }); /* plant:ct-stats-once */
 }
 
 /* A SHEET NAME EXCEL WILL KEEP: 31 characters, and none of the marks a sheet name refuses.
@@ -6804,7 +6852,10 @@ function tagWords(tag, lang, primary) {
  *  sent for that card and language, and a language a desk did not count stays empty.
  *  Every sheet reads the team's figures whose Uses the view paints, whether or not the desks named
  *  their languages. The cards rank as on the screen, by the answers counted by day; the copies the
- *  total holds beyond them, from answers that hold every copy, are one row of their own. */
+ *  total holds beyond them, from answers that hold every copy, are one row of their own.
+ *
+ *  WITH `o.who` THE BOOK IS THAT PERSON'S, and is not written where the figures are not given or the person is no longer among them: the file already
+ *  carries their name. The whole team's gains a sheet of its people, where the caller hands them (statsFor's `o.people`). */
 async function exportStatsBook(dir, file, words, o) {
   const said = words && typeof words === "object" && !Array.isArray(words) ? words : {};
   const word = (k) => String(said[k] == null ? "" : said[k]);
@@ -6813,13 +6864,14 @@ async function exportStatsBook(dir, file, words, o) {
   if (!facts.folder || !facts.views) {
     throw refuse("Assign this catalog to a team before publishing.");
   }
+  if (o && o.who && !facts.who) throw refuse("This person's figures are no longer available here, so nothing was exported."); /* plant:sp-export-gone */
   const found = readProject(path.resolve(dir));
   const draft = found.draft;
   const primary = primaryOf(draft);
   const codes = ((draft && draft.langs) || []).map((l) => l && l.code).filter(Boolean);
   const asked = word("lang");
   const lang = codes.indexOf(asked) >= 0 ? asked : primary;
-  const views = facts.views;
+  const views = facts.who ? facts.who.views : facts.views;
   const team = views.team || { uses: 0, misses: 0, intents: [], langs: [] }; /* plant:sxe9-one-total */
   const langs = Array.isArray(team.langs) ? team.langs : [];
   const sent = views.cardLangs && typeof views.cardLangs === "object" && !Array.isArray(views.cardLangs)
@@ -6873,13 +6925,16 @@ async function exportStatsBook(dir, file, words, o) {
     const n = Number(item.n);
     intentRows.push([name, Number.isFinite(n) ? n : 0]);
   }
-  const names = uniqueSheetTitles([word("cards"), word("searches"), word("intents")]);
+  /* One without figures keeps their row, its cells empty: nothing was counted, which is not nought. */
+  const people = facts.who || !facts.people ? null : [[word("name"), word("uses"), word("used"), word("misses")]].concat(facts.people.map((p) =>
+    [(p.name || word("unnamed")) + (p.address ? " (" + p.address + ")" : ""), p.uses, p.used, p.misses]));
+  const names = uniqueSheetTitles([word("cards"), word("searches"), word("intents")].concat(people ? [word("people")] : []));
   writeStatsBook(String(file || ""), {
     sheets: [
       { name: names[0], rows: cardRows },
       { name: names[1], rows: searches },
       { name: names[2], rows: intentRows },
-    ],
+    ].concat(people ? [{ name: names[3], rows: people }] : []),
   });
   return { file: String(file || "") };
 }

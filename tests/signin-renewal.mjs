@@ -886,10 +886,10 @@ const mainLine = (head) => { const at = MAIN_TEXT.indexOf("\n" + head); return a
 function seatShell(box) {
   const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (s) => { box.st = s; },
     licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, signInIo: async () => io,
-    accountRenewed: async () => {}, replacingNext: () => "", licenceSignal: () => { box.signals = (box.signals || 0) + 1; } };
+    accountRenewed: async () => {}, replacingNext: () => "", statsChosen: 0, licenceSignal: () => { box.signals = (box.signals || 0) + 1; } };
   const names = Object.keys(stands);
   const text = [mainLine("const SEAT_RENEW_MS"), mainLine("const SEAT_TAKEN_FRESH_MS"), "let seatRenewAt = 0, seatTakenAt = 0;", "const relaySeatRefused = new Set();"]
-    .concat(["seatCertNow", "sameSignIn", "seatRenewStep", "seatRenewNow", "relaySeatTold", "seatTaken"].map(mainFn)).join("\n")
+    .concat(["seatCertNow", "sameSignIn", "chosenKept", "seatRenewStep", "seatRenewNow", "relaySeatTold", "seatTaken"].map(mainFn)).join("\n")
     + "\nreturn { relaySeatTold, seatRenewNow };";
   return new Function(...names, text)(...names.map((n) => stands[n]));
 }
@@ -966,10 +966,10 @@ function checkShell(box, door, opened) {
     licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: opened || (async () => box.key), leadPub: async () => box.key.public,
     signInIo: async () => Object.assign({}, io, door ? { ask: door } : {}), accountRenewed: async () => {}, keyEndOwedStep: async () => {}, revokedSerialNow: async () => 0, keepRevokedSerial: async () => {},
     licenceCtx: async () => ctx(), wire: { licenceRequest: door || ask }, process: { stderr: { write: () => true } }, seatedNow: async () => false,
-    seatRenewNow: async () => {}, leadStoreLook: () => {}, relaySync: () => {}, relayBusy: false, erasedStep: async () => {},
+    seatRenewNow: async () => {}, leadStoreLook: () => {}, relaySync: () => {}, relayBusy: false, erasedStep: async () => {}, statsChosen: 0,
     licenceSignal: () => { box.signals++; } };
   const names = Object.keys(stands);
-  return new Function(...names, mainFn("sameSignIn") + "\n" + mainFn("licenceStep") + "\nreturn licenceStep;")(...names.map((n) => stands[n]));
+  return new Function(...names, mainFn("sameSignIn") + "\n" + mainFn("chosenKept") + "\n" + mainFn("licenceStep") + "\nreturn licenceStep;")(...names.map((n) => stands[n]));
 }
 /* The daily check tells the page the same way: signed out everywhere with no relay to say so, the shell's own licenceStep, forced as Check
    now forces it, meets the service's signin, asks for the sign-in and sends the one licence signal. */

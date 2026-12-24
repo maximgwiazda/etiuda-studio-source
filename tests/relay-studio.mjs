@@ -324,6 +324,7 @@ import { publishAt, onTeamRecord, oneTeam } from "./plain-publish.mjs";
 import { pageLine, markHolder } from "./plant-copy.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { dayWords } from "./date-words.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -807,7 +808,7 @@ LEGS.rs8 = async () => {
   put(folder, rel, "{\"before\":1}\n");
   /* The statistics as Studio counts them: the record in the totals, marked, never live; other bytes nothing at all. */
   const recordSha = files[rel];
-  const open = () => "{\"desk\":\"" + id + "\",\"cards\":[{\"id\":\"c-lamp\",\"n\":3}],\"sync\":\"2026-10-17T09:00:00.000Z\"}";
+  const open = () => "{\"desk\":\"" + id + "\",\"catalogs\":[{\"id\":\"lamps\",\"rev\":1,\"cards\":[{\"id\":\"c-lamp\",\"n\":3}]}],\"sync\":\"2026-10-17T09:00:00.000Z\"}";
   const live = readStats(folder, { roster: [], open, removed: { [id]: recordSha } });
   put(folder, rel, "{\"after\":2}\n");
   const afterRead = readStats(folder, { roster: [], open, removed: { [id]: recordSha } });
@@ -1765,13 +1766,13 @@ function inUseDoc(desk, cat) {
 }
 /* The statistics body the roster's key signs, the shape statsFor counts. */
 function statsBody(desk, n, catalogId) {
-  const obj = {
+  const obj = asSent({
     format: 1, kind: "etiuda-desk-stats", desk: "Quay desk", engine: "test",
     period: { from: "2026-10-01", to: "2026-10-07" }, sync: "2026-10-07 09:00",
     cards: [{ id: "c-quay", n: n, at: "2026-10-03" }],
     intents: [], misses: 0, langs: { en: 1 }, since: "2026-10-01", pairs: [],
     catalog: { id: catalogId || "quay-lamps", rev: 1 }, hash: "h-quay",
-  };
+  });
   const out = Object.assign({}, obj, { sig: { alg: "Ed25519", keyId: desk.keyId } });
   out.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(out), desk.privateKey).toString("hex");
   return out;

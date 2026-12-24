@@ -47,6 +47,7 @@ import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { emitter, answerFrom } from "./desk-emitter.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 import { momentWords } from "./date-words.mjs";
 
@@ -91,7 +92,7 @@ async function teamOn(share, catalog, desks, lead) {
    arithmetic below reads the answers and not the module that opened them. */
 /* Every answer this leg writes is signed here, whatever obj carries: 3a's and 3d's answers are signed ones. */
 function seal(share, team, pair, obj) {
-  const inner = Object.assign({}, obj, { sig: { alg: "Ed25519", keyId: pair.id } });
+  const inner = Object.assign({}, asSent(obj), { sig: { alg: "Ed25519", keyId: pair.id } });
   inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), pair.priv)
     .toString("hex");
   const env = Engine.statsRules().sealStatsLead(team.lead.box, team.id, team.lead.keyId, pair.id,
@@ -99,7 +100,7 @@ function seal(share, team, pair, obj) {
   const dir = path.join(share, "desks", pair.id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "stats.estat"), jsonText(env));
-  return inner;
+  return obj;
 }
 
 /* The project the section is read from: a generated pile imported into a draft, with the share

@@ -46,6 +46,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { copyPlants } from "./plant-copy.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { denyBinds, WRITE } from "./deny-binds.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
@@ -572,7 +573,7 @@ async function legPage() {
     intents: [{ id: intent, n: 5 }], misses: 3, langs: { pl: 9 }, since: "2026-10-01", pairs: [],
     catalog: { id: made.draft.id, rev: 1 }, hash: "h-harbour",
   };
-  const signed = Object.assign({}, body, { sig: { alg: "Ed25519", keyId: deskId } });
+  const signed = Object.assign({}, asSent(body), { sig: { alg: "Ed25519", keyId: deskId } });
   signed.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed), priv).toString("hex");
   const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, deskId, JSON.stringify(signed));
   fs.mkdirSync(path.join(share, "desks", deskId), { recursive: true });
@@ -876,7 +877,7 @@ async function legPeriodTotalsAndRetired() {
     intents: [], misses: 0, langs: { en: 10 }, pairs: [],
     catalog: { id: made.draft.id, rev: 1 }, hash: "h-inventory",
   };
-  const signed1 = Object.assign({}, body1, { sig: { alg: "Ed25519", keyId: deskId1 } });
+  const signed1 = Object.assign({}, asSent(body1), { sig: { alg: "Ed25519", keyId: deskId1 } });
   signed1.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed1), priv1).toString("hex");
   const env1 = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, deskId1, JSON.stringify(signed1));
   fs.mkdirSync(path.join(share, "desks", deskId1), { recursive: true });
@@ -890,7 +891,7 @@ async function legPeriodTotalsAndRetired() {
     intents: [], misses: 0, langs: { en: 4 }, pairs: [],
     catalog: { id: made.draft.id, rev: 1 }, hash: "h-inventory",
   };
-  const signed2 = Object.assign({}, body2, { sig: { alg: "Ed25519", keyId: deskId2 } });
+  const signed2 = Object.assign({}, asSent(body2), { sig: { alg: "Ed25519", keyId: deskId2 } });
   signed2.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed2), priv2).toString("hex");
   const env2 = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, deskId2, JSON.stringify(signed2));
   fs.mkdirSync(path.join(share, "desks", deskId2), { recursive: true });
@@ -985,7 +986,7 @@ async function legPeriodTotalMatchesScreen() {
     team = withDesk(team, { id: daily.id, key: daily.pub, box: crypto.randomBytes(32).toString("hex") }, "Forklift");
     const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
     const sealAs = (who, body) => {
-      const signed = Object.assign({}, body, { sig: { alg: "Ed25519", keyId: who.id } });
+      const signed = Object.assign({}, asSent(body), { sig: { alg: "Ed25519", keyId: who.id } });
       signed.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed), who.priv).toString("hex");
       const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, who.id, JSON.stringify(signed));
       fs.mkdirSync(path.join(share, "desks", who.id), { recursive: true });

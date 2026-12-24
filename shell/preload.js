@@ -183,6 +183,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   keysReplace: () => ipcRenderer.invoke("studio:keys-replace"),
   licenceTeam: () => ipcRenderer.invoke("studio:licence-team"),
   licenceSwitch: (on) => ipcRenderer.invoke("studio:licence-switch", on),
+  licenceStatsPeople: (on, shown) => ipcRenderer.invoke("studio:licence-stats-people", on, shown),
   licenceInviteDomains: (typed, shown) => ipcRenderer.invoke("studio:licence-invite-domains", typed, shown),
   /* The lead's list of people who signed in, on a team's screen, each by pseudonym, and one admitted from the list (board 980, 1017). */
   peopleList: (dir) => ipcRenderer.invoke("studio:people-list", dir),
@@ -309,9 +310,9 @@ contextBridge.exposeInMainWorld("STUDIO", {
   publishPlan: (dir) => ipcRenderer.invoke("studio:publish-plan", dir),
   publish: (dir, o) => ipcRenderer.invoke("studio:publish", dir, o),
   setStatsSpan: (dir, span) => ipcRenderer.invoke("studio:stats-span", dir, span),
-  stats: (dir) => ipcRenderer.invoke("studio:stats", dir),
+  stats: (dir, who) => ipcRenderer.invoke("studio:stats", dir, who),
   statsExportPick: (title, name, kind) => ipcRenderer.invoke("studio:stats-export-pick", title, name, kind),
-  statsExport: (dir, file, words) => ipcRenderer.invoke("studio:stats-export", dir, file, words),
+  statsExport: (dir, file, words, who) => ipcRenderer.invoke("studio:stats-export", dir, file, words, who),
   reveal: (dir) => ipcRenderer.invoke("studio:reveal", dir),
 
   /* THE OBJECT MENUS' VERBS (board 901): text to the clipboard, written by the shell because the page's own clipboard is

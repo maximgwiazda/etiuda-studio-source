@@ -18,6 +18,7 @@ import { makeKeyFile } from "../src/sign.mjs";
 import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { readStatsAll, viewsOf } from "../src/stats.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { readWorkbook, sheetGrid } from "../src/workbook.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
@@ -82,7 +83,7 @@ async function exportBook(name, withLangs) {
   const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
   const body = answer(cardX, withLangs);
   body.catalog = { id: made.draft.id, rev: 1 };
-  const signed = Object.assign({}, body, { sig: { alg: "Ed25519", keyId: who.id } });
+  const signed = Object.assign({}, asSent(body), { sig: { alg: "Ed25519", keyId: who.id } });
   signed.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed), priv).toString("hex");
   const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, who.id, JSON.stringify(signed));
   fs.mkdirSync(path.join(share, "desks", who.id), { recursive: true });
@@ -125,15 +126,15 @@ clearScratch(SCRATCH);
 fs.mkdirSync(path.join(judgeDir, "desks", desk), { recursive: true });
 fs.writeFileSync(path.join(judgeDir, "desks", desk, "stats.estat"), "{}\n");
 
-const good = answer("card-x", true);
+const good = asSent(Object.assign(answer("card-x", true), { catalog: { id: "c-lang", rev: 1 } }));
 const phrase = JSON.parse(JSON.stringify(good));
-phrase.cards[0].langs["good morning"] = 4;
+phrase.catalogs[0].cards[0].langs["good morning"] = 4;
 
 const signedGood = await readStatsAll(judgeDir, { roster: [desk], signed: true, open: () => JSON.stringify(good) });
 const signedBad = await readStatsAll(judgeDir, { roster: [desk], signed: true, open: () => JSON.stringify(phrase) });
 const unsignedGood = await readStatsAll(judgeDir, { roster: [desk], signed: false, open: () => JSON.stringify(good) });
 const unsignedBad = await readStatsAll(judgeDir, { roster: [desk], signed: false, open: () => JSON.stringify(phrase) });
-const summed = signedGood.rows.length ? viewsOf(signedGood.rows, { cards: [{ id: "card-x", title: "Card X" }] }).cardLangs : null;
+const summed = signedGood.rows.length ? viewsOf(signedGood.rows, { catalogId: "c-lang", cards: [{ id: "card-x", title: "Card X" }] }).cardLangs : null;
 const bag = summed && summed["card-x"];
 
 check(signedGood.rows.length === 1 && signedGood.refused.length === 0

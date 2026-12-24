@@ -19,6 +19,7 @@ import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 
@@ -361,11 +362,11 @@ async function main(argv) {
     }, "Lamp desk");
     const wrote8 = await writeTeam(share, team8, { key: keyAt8, passphrase: PASS8 });
     const pairs = [[id.a, id.q, 7], [id.a, id.b, 3], [id.a, id.d, 2], [id.a, id.r, 1]];
-    const inner8 = {
+    const inner8 = asSent({
       format: 1, kind: "etiuda-statistics", desk: "dtest-one", engine: "2.0.0-dev",
       period: { from: "2026-09-01", to: "2026-09-30" }, sync: "2026-09-30 13:00",
       cards: [{ id: id.a, n: 3 }], intents: [], misses: 0, langs: { en: 3 },
-      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: made.draft.id, rev: 1 }, hash: "djb2:0" };
+      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: made.draft.id, rev: 1 }, hash: "djb2:0" });
     inner8.sig = { alg: "Ed25519", keyId: desk8 };
     inner8.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner8), deskPriv).toString("hex");
     const env8 = Engine.statsRules().sealStatsLead(wrote8.team.lead.box, wrote8.team.id, wrote8.team.lead.keyId, desk8, JSON.stringify(inner8));

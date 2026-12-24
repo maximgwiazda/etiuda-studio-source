@@ -14,6 +14,10 @@
  *   ad19 the shell: a seat/list refusal is handed on as its reason
  *   ad20 the client signs Change team leader over requests.mjs teamLeaderBytes, to a pseudonym or to no team leader ("-"), sending
  *       nothing for what is no team id or no pseudonym
+ *   ad100 whose figures team leaders see: the shell keeps what its quiet check last read and answers it with the licence, never read being the
+ *       whole team only; a change made here is kept at once where it is the licence this person sits on, and no other
+ *   ad101 under Who may take a seat, the owner and a co-administrator choose it, a refused change stands as it was with why under it, the
+ *       directory's administrator chooses as they do; English and Polish
  *   ad30 no Polish string of these pairs holds a fixed name: every person, address, organisation and day is a slot
  *   ad32 the client signs the search, a co-administrator added by address and by pseudonym, one removed, the transfer and a removal from
  *       the licence over requests.mjs's bytes with the licence named, and reads each answer as the service recorded it (no code kept); the
@@ -87,7 +91,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad84", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad96", "ad60", "ad61"]);
+const NODE_LEGS = new Set(["ad84", "ad100", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad96", "ad60", "ad61"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
@@ -609,6 +613,12 @@ function orgMemory(n) {
       return res(200, { ok: true, as: "owner", you: owner, owner, counts: { held: people.filter((p) => p.seat === "held").length, of: n + 5 }, window: 30,
         leaders: t.map((x) => x.lead).filter(Boolean), orgDesks: false, coadmins: M.coadmins, lapsed: M.lapsed, transfer: null, notes: [], teams: t, ...(M.frame || {}),
         ...(M.domains ? { inviteDomains: M.domains } : {}) }); }
+    if (route === "licence/set" && typeof b.statsPeople === "boolean") {
+      (M.stats = M.stats || []).push([b.statsPeople, b.licence, typeof b.sig]);
+      if (M.statsNo) return res(409, { ok: false, reason: M.statsNo });
+      M.frame = Object.assign({}, M.frame, { statsPeople: b.statsPeople });
+      return res(200, { ok: true, statsPeople: b.statsPeople });
+    }
     if (route === "licence/set" && b.inviteDomains) { (M.set = M.set || []).push([b.inviteDomains, b.licence, typeof b.sig]); M.domains = b.inviteDomains; return res(200, { ok: true, inviteDomains: M.domains }); }
     if (route === "org/people") { M.sent.push(route); return res(200, { ok: true, people: JSON.parse(JSON.stringify(people)) }); }
     if (route === "team/leader") { (M.leader = M.leader || []).push({ team: b.team, to: b.to, make: b.make === true }); return res(200, { ok: true, order: "ab".repeat(16), moved: 1, desks: 0 }); }
@@ -669,7 +679,7 @@ async function orgPage(browser, n, run, prep, state, lic) {
       ipcRenderer: { invoke: (ch, ...a) => ask(ch, ...a), on() {}, send() {}, removeListener() {}, removeAllListeners() {} }, webUtils: {} } : null);
     new Function("require", fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"))(fake);
     const via = ["licenceOrg", "licencePeople", "licencePeopleAct", "orgExport", "licenceOrgLeader", "licenceLeadMake", "licenceLeadStop", "licenceTeamLapseDismiss",
-      "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel", "licenceInviteDomains", "licenceOwnerRequest", "peoplePictures"];
+      "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel", "licenceInviteDomains", "licenceStatsPeople", "licenceOwnerRequest", "peoplePictures"];
     const { page, errors } = await boot(browser, { administers: OWNED, via, lic, size: [1440, 900],
       before: async (pg) => { await pg.exposeFunction("__viaShell", (k, ...a) => api[k](...a.map((x) => (x && Array.isArray(x.u8) ? Uint8Array.from(x.u8) : x)))); } });
     try {
@@ -1402,6 +1412,107 @@ Object.assign(LEGS, {
     check(Object.values(f).every(Boolean), "ad97 an owner who does not sign in is shown to a co-administrator alone, with Request ownership: Cancel sends nothing, a refusal has its own"
       + " sentence, the request stands with its day and its email and takes no second press; what came of it is said at the start once, and Done closes it at the service; English and Polish", { f, start: f.startAsked && f.startPassed && f.startLeft ? null : start, out, other, unsent });
   },
+  /* Whose figures team leaders see, as the shell keeps and answers it. */
+  async ad100() {
+    const out = await orgShell(async (ask, O, put) => {
+      let lead = "", said = {}, held = null;
+      const sent = [], res = (status, body) => ({ status, bytes: Buffer.from(JSON.stringify(body)) });
+      O.ask = async (route, bytes) => {
+        const b = JSON.parse(Buffer.from(bytes).toString("utf8"));
+        lead = b.lead || lead;
+        if (route === "check") { const a = res(200, Object.assign({ ok: true, administers: OWNED }, said)); if (held) { held.asked(); await held.go; } return a; }
+        if (route === "licence/set") { sent.push([b.statsPeople, b.licence, typeof b.sig]); return said.no ? res(409, { ok: false, reason: said.no }) : res(200, { ok: true, statsPeople: b.statsPeople }); }
+        if (route === "seat/list") return res(200, { ok: true, seats: [], counts: { held: 1, of: 2 } });
+        return res(404, { ok: false, reason: "none" });
+      };
+      const now = async () => (await ask("studio:licence")).statsPeople;
+      O.check = true;
+      put({ licenceRef: REF("1a") });
+      await ask("studio:licence-seats");
+      put({ licenceRef: REF("1a"), lead });
+      const got = { never: await now() };
+      for (const [k, v] of [["read", { statsPeople: true }], ["silent", {}], ["off", { statsPeople: false }]]) {
+        said = v;
+        await ask("studio:licence-check");
+        got[k] = await now();
+      }
+      said = {};
+      got.changed = (await ask("studio:licence-stats-people", true, REF("1a"))).statsPeople;
+      got.kept = await now();
+      said = { no: "stale" };
+      got.refused = !!(await ask("studio:licence-stats-people", false, REF("1a"))).error;
+      got.stood = await now();
+      /* A licence administered from here on which this person holds no seat. */
+      said = {};
+      put({ licenceRef: REF("2b"), lead, statsPeople: false });
+      got.other = (await ask("studio:licence-stats-people", true, REF("1a"))).statsPeople;
+      got.mine = await now();
+      /* A check answered before the choice and landing after it. */
+      put({ licenceRef: REF("1a"), lead, statsPeople: false });
+      said = { statsPeople: false };
+      let go = null;
+      const asked = new Promise((r) => { held = { asked: r }; });
+      held.go = new Promise((r) => { go = r; });
+      const check1 = ask("studio:licence-check");
+      await asked;
+      said = {}; held = null;
+      await ask("studio:licence-stats-people", true, REF("1a"));
+      go(); await check1;
+      got.raced = await now();
+      said = { statsPeople: false };
+      await ask("studio:licence-check");
+      got.next = await now();
+      said = {};
+      /* An owner on a trial, who lists no licence to administer. */
+      put({ licenceRef: REF("1a"), lead, signinOwner: true, signinAdministers: [], adminLicence: "" });
+      got.trial = (await ask("studio:licence-stats-people", true)).statsPeople;
+      got.tried = await now();
+      /* Neither owner nor co-administrator: nothing is sent. */
+      put({ licenceRef: REF("1a"), lead, signinOwner: false, signinAdministers: [] });
+      got.nobody = !!(await ask("studio:licence-stats-people", true)).error;
+      /* The directory's administrator, signed in with a seat, then by the administrator's card with none. */
+      put({ licenceRef: REF("1a"), lead, signinOwner: false, signinAdministers: DIRECTORY, statsPeople: true });
+      got.directory = (await ask("studio:licence-stats-people", false, REF("1a"))).statsPeople;
+      got.seated = await now();
+      put({ by: "admin", lead, adminCard: { licence: REF("1a"), org: "Harbour Ltd", seats: { held: 1, of: 2 } } });
+      got.card = (await ask("studio:licence-stats-people", true, REF("1a"))).statsPeople;
+      return { got, sent };
+    });
+    const want = { never: false, read: true, silent: true, off: false, changed: true, kept: true, refused: true, stood: true, other: true, mine: false, raced: true, next: false, trial: true, tried: true, nobody: true, directory: false, seated: false, card: true };
+    check(JSON.stringify(out.got) === JSON.stringify(want) && out.sent.length === 7 && out.sent.every((x) => x[1] === REF("1a") && x[2] === "string"),
+      "ad100 the shell answers whose figures team leaders see as its check last read it, the whole team only where it never did, and keeps a change made"
+      + " here for the licence its person sits on alone, over a check that began before it", out);
+  },
+  /* The control in Administration, People. */
+  async ad101(browser) {
+    const run = (frame, pl, state) => orgPage(browser, 4, async (page, M, errors) => {
+      const read = () => page.evaluate(() => {
+        const t = (e) => (e ? e.textContent.replace(/\u00a0/g, " ").trim() : ""), box = document.querySelector("#main [data-og-licence]");
+        const row = document.querySelector("#main [data-og-stats]"), lbl = row ? row.previousElementSibling : null;
+        const radios = row ? Array.from(row.querySelectorAll('[role="radio"]')) : [];
+        return { label: t(lbl), words: radios.map(t), on: radios.filter((r) => r.getAttribute("aria-checked") === "true").map(t).join(), under: !!box && !!row && box.contains(row) && box.firstElementChild !== lbl, said: t(document.querySelector("#main [data-stats-refused]")) };
+      });
+      const pick = async (v) => { await press(page, '#main [data-og-stats] [data-act="og-stats"][data-v="' + v + '"]'); await W(600); return read(); };
+      const before = await read();
+      if (!before.words.length) return { before, sent: M.stats || [], errors };
+      const off = await pick("off");
+      M.statsNo = "stale";
+      const refused = await pick("on");
+      M.statsNo = null;
+      const back = await pick("on");
+      return { before, off, refused, back, sent: M.stats || [], errors };
+    }, (M) => { M.frame = frame; }, state || {}, pl ? { __pl: true } : {});
+    const en = await run({ statsPeople: true }), pl = await run({ as: "coadmin", statsPeople: true }, true),
+      dir = await run({ as: "directory", statsPeople: true }, false, { signinOwner: false, signinAdministers: DIRECTORY });
+    const at = (o, label, words) => o.before.label === label && o.before.words.join("|") === words.join("|") && o.before.on === words[0] && o.before.under && o.before.said === ""
+      && !!o.off && o.off.on === words[1] && o.off.said === "" && o.refused.on === words[1] && o.refused.said !== "" && o.back.on === words[0] && o.back.said === ""
+      && o.sent.map((x) => x[0]).join() === "false,true,true" && o.sent.every((x) => /^[0-9a-f]{16,32}$/.test(String(x[1])) && x[2] === "string") && o.errors.length === 0;
+    const f = { en: at(en, "Statistics team leaders see", ["Whole team and each person", "Whole team only"]), refused: !!en.refused && en.refused.said === SAID_EN.stale,
+      pl: at(pl, "Statystyki dla liderów zespołów", ["Cały zespół i każda osoba", "Tylko cały zespół"]), polish: !!pl.refused && pl.refused.said === plOf(SAID_EN.stale),
+      directory: at(dir, "Statistics team leaders see", ["Whole team and each person", "Whole team only"]) };
+    check(Object.values(f).every(Boolean), "ad101 under Who may take a seat the owner and a co-administrator choose whose statistics team leaders see, a refused change stands as it was"
+      + " with why under it, the directory's administrator chooses as they do, English and Polish", { f, en, pl, dir });
+  },
   async ad98(browser) {
     const { page, errors } = await boot(browser, {});
     const N = 5000;
@@ -1559,6 +1670,9 @@ function stubbedTree() {
     'import * as R from "./licence-client-real.mjs";', "const O = () => globalThis.__adOrg;",
     "export const orgTeams = (ask, ...a) => R.orgTeams(O() ? O().ask : ask, ...a);", "export const setInviteDomains = (ask, ...a) => R.setInviteDomains(O() ? O().ask : ask, ...a);",
     "export const orgPeople = (ask, ...a) => R.orgPeople(O() ? O().ask : ask, ...a);",
+    "export const setStatsPeople = (ask, ...a) => R.setStatsPeople(O() ? O().ask : ask, ...a);",
+    /* The quiet check only where a leg asks for it (O().check). */
+    "export const quietCheck = (ask, ...a) => R.quietCheck(O() && O().check ? O().ask : ask, ...a);",
     "export const fetchPictures = (ask, ...a) => R.fetchPictures(O() ? O().ask : ask, ...a);",
     "export const peopleAct = (ask, ...a) => R.peopleAct(O() ? O().ask : ask, ...a);",
     "export const seatList = (ask, ...a) => (D().seatList ? D().seatList(ask, ...a) : R.seatList(O() ? O().ask : ask, ...a));",
@@ -1764,6 +1878,12 @@ async function orgShell(run) {
 }
 
 const PLANTS = [
+  /* Whose figures team leaders see (ad100): kept from the check, answered with the licence, and kept for this person's licence alone. */
+  { mark: "stats-directory-shell", leg: "ad100", rel: "shell/main.js", line: "  if (typeof on !== \"boolean\" || !adminHere(was)) throw R.refuse(licenceSaid(\"refused\"));" },
+  { mark: "stats-keep", leg: "ad100", rel: "src/licence-client.mjs", line: "  void 0;" },
+  { mark: "stats-state", leg: "ad100", rel: "shell/main.js", line: "    statsPeople: false," },
+  { mark: "stats-chosen", leg: "ad100", rel: "shell/main.js", line: "  return state;" },
+  { mark: "stats-own", leg: "ad100", rel: "shell/main.js", line: "  writeServiceState(Object.assign({}, st, { statsPeople: on }));" },
   { mark: "seat-find-client", leg: "ad32", rel: "src/licence-client.mjs", line: "      leader: x.leader === true, coadmin: x.coadmin === true, owner: x.owner === true, you: x.you === true, code: x.code }));" },
   { mark: "coadmin-add-typed", leg: "ad32", rel: "shell/main.js", line: "    void keepTyped;" },
   { mark: "said-administrator", leg: "ad44", rel: "shell/main.js", line: "  \"administrator\": \"Nothing was changed.\"," },

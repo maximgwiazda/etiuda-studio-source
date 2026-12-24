@@ -245,6 +245,7 @@ let doorButtonsWere = false;
     if (!r || r.error) return;
     const door = S.home === "door"; /* plant:so-back-signal */
     S.lic = r; /* plant:licence-reread */
+    core.whoTurned();
     /* The AI service as it stood while the organisation's settings were unread is read again. */
     if (S.ai && S.ai.unread) await aiLoad().catch(() => null);
     switchAsk();

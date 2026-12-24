@@ -58,6 +58,7 @@ const DOMAINS = Object.freeze({
   leadMake: "etiuda-licence-lead-make",
   leadStop: "etiuda-licence-lead-stop",
   licenceSet: "etiuda-licence-licence-set",
+  statsPeople: "etiuda-licence-stats-people",
   licenceAdmin: "etiuda-licence-licence-admin",
   signinManaged: "etiuda-licence-signin-managed",
   signinDeskManaged: "etiuda-licence-signin-desk-managed",
@@ -265,6 +266,9 @@ const leadStopBytes = ({ person, lead, t, licence }) => lines(DOMAINS.leadStop, 
 /** The owner setting its licence's switch (decision 47's addition): "1" where colleagues' desks are seated by themselves, "0"
  *  where only people admitted are, the lead, t. Signed by the owner's key. */
 const licenceSetBytes = ({ orgDesks, lead, t, licence }) => lines(DOMAINS.licenceSet, ([orgDesks === true ? "1" : "0", lead, t]).concat(licenceLine(licence)));
+/** The company's choice of whose figures team leaders see (licence/set): "1" the whole team and each person, "0" the whole team only, the
+ *  lead, t. Signed by the owner's or a co-administrator's key. */
+const statsPeopleBytes = ({ statsPeople, lead, t, licence }) => lines(DOMAINS.statsPeople, ([statsPeople === true ? "1" : "0", lead, t]).concat(licenceLine(licence)));
 /** The owner's other domains an invitation may be emailed to (licence/set), comma-joined, the lead, t. Signed by the owner's key. */
 const inviteDomainsBytes = ({ inviteDomains, lead, t, licence }) => lines(DOMAINS.inviteDomains, ([inviteDomains.join(","), lead, t]).concat(licenceLine(licence)));
 /** The administrator's card on a licence whose seats follow Entra (decision 49): the provider, the ID token's hash, the Studio key,
@@ -598,7 +602,7 @@ function pictureShape(b) {
 const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\n" + String(seed));
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes, personPictureBytes, personPicturesBytes, pictureShape, pictureNormalise, PICTURE_SIDE, PICTURE_BYTES,
-  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, teamLeaveBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, inviteDomainsBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, inviteDeclineBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
+  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, teamLeaveBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, statsPeopleBytes, inviteDomainsBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, inviteDeclineBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
   teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, catalogOffersBytes, catalogOfferBytes, catalogOfferAlsoBytes, catalogAnswerBytes, catalogStopBytes, catalogStopAllBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
   coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes, ownerRequestBytes, orgTeamsBytes, orgPeopleBytes, seatFreeManyBytes, personRemoveManyBytes,
   licenceLine, sha256Hex, hashLine, toHex };

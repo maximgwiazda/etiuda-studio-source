@@ -142,6 +142,7 @@
   "tests/publish-tree.mjs": 2,
   "tests/rev-dated.mjs": 2,
   "tests/stats-lang.mjs": 2,
+  "tests/stats-person.mjs": 2,
   "tests/stats-words.mjs": 2,
   "tests/sync-conflict.mjs": 2,
   "tests/tag-window.mjs": 2,

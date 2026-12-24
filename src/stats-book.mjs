@@ -1,4 +1,4 @@
-/* THE STATISTICS WORKBOOK. One .xlsx, three sheets, and no dependency: a zip of SpreadsheetML,
+/* THE STATISTICS WORKBOOK. One .xlsx and no dependency: a zip of SpreadsheetML,
  * the same shape tools/fixtures/workbook.mjs writes for the harness and src/workbook.mjs reads.
  * Text is a shared string in UTF-8, so a Polish letter does not depend on the Excel locale, and
  * a number is a number cell (no t attribute), so Excel does not have to guess a separator.

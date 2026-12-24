@@ -1243,7 +1243,7 @@ const OPEN_STOPPED = new Set([
      licence whose owner was erased, an act on the licence beside the transfer that shows and changes no project. */
   "studio:licence", "studio:licence-signin", "studio:licence-signin-stop", "studio:licence-signin-again", "studio:licence-signout", "studio:account-switch",
   "studio:signin-door", "studio:licence-check", "studio:licence-team",
-  "studio:licence-switch", "studio:licence-seats", "studio:licence-choose", "studio:licence-invite-domains",
+  "studio:licence-switch", "studio:licence-stats-people", "studio:licence-seats", "studio:licence-choose", "studio:licence-invite-domains",
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw",
   "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-take", "studio:licence-owner-request", "studio:licence-told-close",
   "studio:licence-org", "studio:licence-people", "studio:licence-people-act",
@@ -6568,6 +6568,7 @@ async function licenceNow() {
     /* A team's relay refused this Studio's seat (a licence that follows Entra): "removed" where the service found no role, else "renew". */
     relaySeat: st.by === "signin" && relaySeatRefused.size ? (st.signinNoRole === true ? "removed" : "renew") : "",
     orgDesks: ownerHere(st) && typeof st.orgDesks === "boolean" ? st.orgDesks : null,
+    statsPeople: statsPeopleNow(), /* plant:stats-state */
     /* Whether the account signed in belongs to a company's Microsoft directory, which may hold guests. */
     signinDirectory: st.by === "signin" && st.provider === "microsoft" && typeof st.signinOrg === "string" && st.signinOrg !== "" && st.signinOrg !== "personal",
     orgDesksAsk: ownerHere(st) && typeof st.orgDesks === "boolean" && !!st.licenceRef
@@ -6581,6 +6582,9 @@ async function licenceNow() {
     ...managedShown(), ...(policyWaits() ? { buy: null } : {}), ...policyUnreadShown(),
   };
 }
+/* WHOSE FIGURES THIS PERSON MAY SEE, as Studio last read it for the licence their seat is on (the company's choice): true only where
+   that was the whole team and each person; never read is false. A person's figures reach the page or an export only where this is true. */
+function statsPeopleNow() { return readServiceState().statsPeople === true; }
 /* THE LICENCE AS THE COVER SAYS IT: from the service's answer kept beside the sign-in (licenceShown, src/licence-client.mjs keepWho) and
    whether this Studio's own certificate holds. With the certificate holding: the
    trial and its end, or the licence, its organisation, seats and updates as the service last said them (null where it said none, and the
@@ -6709,6 +6713,7 @@ async function licenceAct(way, act, sealed, provider, apart) {
   delete next.signinLeft;
   delete next.signinTold;
   delete next.signinAddress;
+  delete next.statsPeople;
   delete next.signinName;
   delete next.signinPerson;
   delete next.signinNoLicence;
@@ -6982,7 +6987,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    computer; from a sign-in made before a computer had a key of its own, the signing key is, unless another of the person's computers still holds
    it. A service not reached leaves the sign-out done here, keeps the key aside and asks again at each check until the service has ended it
    (keyEndOwedStep), and Account says so meanwhile (`keyEndOwed`). */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinOut", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinTold", "signinAddress", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft", "pictureSent", "pictureWait"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinOut", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinTold", "signinAddress", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft", "pictureSent", "pictureWait", "statsPeople"]; /* plant:ma-signout */
 /* SIGNING OUT, ONE ACT: a sign-out asks nothing, waits for nothing and deletes nothing Studio made here for the person. All of it waits whole,
    sealed as it is, in the person's own folder (asideMarked), out of reach of whoever signs in next, and comes back when they sign in
    here, beside what their account then holds; a change that has not reached the account by then goes to it after that sign-in. A managed
@@ -7615,13 +7620,13 @@ async function placeLanded(pair) {
    made again. */
 async function leadStoreRebind() {
   try {
-    const C = await licenceClient(), st = readServiceState(), open = await leadOpen();
+    const C = await licenceClient(), st = readServiceState(), chosen = statsChosen, open = await leadOpen();
     if (st.by !== "signin" || !open || st.lead === open.public) return;
     const r = await C.renewSignIn(await signInIo(), C.providerOf(st.provider), open, st.refreshSealed, Date.now, st.signinAccess === true);
     if (!sameSignIn(st, readServiceState()) || !r.answer || r.answer.ok !== true) return;
     const got = await C.take(r.answer, await licenceCtx(open.public, Date.now()));
     const now = Date.now();
-    writeServiceState(Object.assign({}, readServiceState(), C.keepWho({}, r.answer), { lead: open.public, checked: now, tried: now },
+    writeServiceState(Object.assign({}, readServiceState(), chosenKept(C.keepWho({}, r.answer), chosen), { lead: open.public, checked: now, tried: now },
       r.refreshSealed ? { refreshSealed: r.refreshSealed } : {}));
     if (got.grant === "kept") relaySync();
   } catch (err) { process.stderr.write("studio  the sign-in was not renewed under the key the account carries: " + String(err && err.message || err) + "\n"); }
@@ -8432,6 +8437,24 @@ answer("studio:licence-switch", async (e, on) => guard(async () => {
   return Object.assign(await licenceNow(), { seatsNow: await leadSeatsNow() });
 }));
 answer("studio:licence-seats", async () => guard(async () => leadSeatsNow()));
+/* A CHECK BEGUN BEFORE A CHOICE MADE HERE may carry the answer from before it, so what it leaves keeps the choice: `at` is statsChosen as it began. */
+let statsChosen = 0;
+function chosenKept(state, at) {
+  return at === statsChosen ? state : Object.assign({}, state, { statsPeople: readServiceState().statsPeople }); /* plant:stats-chosen */
+}
+/* WHOSE FIGURES TEAM LEADERS SEE (licence/set), on the licence the Administration tab shows: by the owner, a trial's too, a co-administrator
+   or the directory's administrator, who may do so on a managed computer. Kept at once only where this person's seat is on that licence. */
+answer("studio:licence-stats-people", async (e, on, shown) => guard(async () => {
+  const R = await refusal(), C = await licenceClient(), was = readServiceState();
+  if (typeof on !== "boolean" || !(adminHere(was) || directoryShown(was))) throw R.refuse(licenceSaid("refused")); /* plant:stats-directory-shell */
+  shownHolds(R, was, String(shown == null ? "" : shown));
+  const open = await leadReady(R);
+  const a = await C.setStatsPeople(wire.licenceRequest, open, on, Date.now());
+  if (!a || a.ok !== true) throw adminNo(R, a);
+  const st = readServiceState();
+  if (!open.licence || open.licence === st.licenceRef) { statsChosen += 1; writeServiceState(Object.assign({}, st, { statsPeople: on })); } /* plant:stats-own */
+  return { statsPeople: on, lic: await licenceNow() };
+}));
 /* THE OWNER'S OTHER DOMAINS an invitation may be emailed to, as typed with commas, set on the licence the Administration tab shows. */
 answer("studio:licence-invite-domains", async (e, typed, shown) => guard(async () => {
   const R = await refusal(), list = String(typed == null ? "" : typed).slice(0, 4000).split(/[\s,;]+/).map((d) => d.replace(/^@/, "").toLowerCase()).filter(Boolean);
@@ -8562,12 +8585,13 @@ function seatRefNow() {
 /* WHO EACH COMPUTER'S PERSON IS, BY THEIR FULL NAME: the lead's list names a person (peopleHeard, at each read of it) and the seat book says
    whose a desk is, and the two are matched here alone. The names stay in memory on this side; what keeps them is the team's own file
    (namesPass), which every screen and every member reads. */
-const peopleNamed = new Map();
+const peopleNamed = new Map(), peopleAddressed = new Map();
 function peopleHeard(people) {
   for (const p of Array.isArray(people) ? people : []) {
     if (!p || typeof p.person !== "string") continue;
     const name = fullName(p.name);
     if (name) peopleNamed.set(p.person, name); else peopleNamed.delete(p.person);
+    if (typeof p.address === "string" && p.address) peopleAddressed.set(p.person, p.address); else peopleAddressed.delete(p.person);
   }
 }
 /** The full name of each desk's person on team `teamId`, {desk id: name}; a desk whose person or name is not known is left out, and every
@@ -8627,7 +8651,8 @@ async function seatsShown(teamId) {
     if (who) out[d].person = who; /* plant:tp-person-shown */
     if (kept && Number.isFinite(kept.at)) out[d].joined = kept.at;
   }
-  return { signedIn: st.by === "signin", desks: out };
+  /* Whether a person's row leads to their figures. */
+  return { signedIn: st.by === "signin", desks: out, statsPeople: statsPeopleNow() };
 }
 /* FREE SEAT LEFT STUDIO (the owner's ruling: "remove"): a desk's seat is released by Remove, or by itself after
    the wait; the lead seats' own Free in Account (studio:licence-seat-free) is another act and stays. */
@@ -10239,8 +10264,10 @@ async function seatRenewStep() {
   if (st.by !== "signin" || !open) return;
   /* Made under the new key, its certificate would be kept as the former one's. */
   if (replacingNext()) return;
+  const chosen = statsChosen;
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   if (!sameSignIn(st, readServiceState())) return;
+  after.state = chosenKept(after.state, chosen);
   writeServiceState(after.state);
   if (C.signinTurned(st, after.state)) licenceSignal(); /* plant:licence-told */
   if (after.account) await accountRenewed(st.provider, after.account);
@@ -10285,7 +10312,7 @@ function licenceStart(force) {
 }
 async function licenceStep(force) {
   await keyEndOwedStep(); /* plant:key-end-owed-step */
-  const C = await licenceClient(), st = readServiceState(), lead = await leadPub(), now = Date.now();
+  const C = await licenceClient(), st = readServiceState(), lead = await leadPub(), now = Date.now(), chosen = statsChosen;
   const plan = C.planFor(force ? Object.assign({}, st, { tried: 0, checked: 0 }) : st, lead, now, await revokedSerialNow());
   if (plan === "none" || plan === "ask") return { plan };
   const open = await leadOpen();
@@ -10295,6 +10322,7 @@ async function licenceStep(force) {
   if (st.by === "admin") { /* plant:admin-step */
     const after = await C.adminCheck(await signInIo(), C.providerOf(st.provider), readServiceState(), open, Date.now);
     if (!sameSignIn(st, readServiceState())) return { plan };
+    after.state = chosenKept(after.state, chosen);
     const ok = !!after.answer && after.answer.ok === true;
     writeServiceState(ok ? Object.assign(after.state, { lead: open.public, checked: now, tried: now }) : after.state);
     if (!ok) process.stderr.write("studio  the administrator's check was not answered: " + String(after.answer && after.answer.reason) + "\n");
@@ -10306,6 +10334,7 @@ async function licenceStep(force) {
   const was = readServiceState();
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now);
   if (!sameSignIn(was, readServiceState())) return { plan };
+  after.state = chosenKept(after.state, chosen);
   writeServiceState(after.state);
   if (C.signinTurned(was, after.state)) licenceSignal(); /* plant:licence-told-check */
   if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
@@ -11096,12 +11125,27 @@ answer("studio:stats-span", async (e, dir, span) => guard(async () => {
 
 /* READ ONLY, AND THE PAGE NAMES A PROJECT RATHER THAN A FOLDER: what is read is the project's
    own published folder, opened with the lead's box, which this process holds and the page does not. */
-answer("studio:stats", async (e, dir) => guard(async () => {
+/* ONE PERSON'S FIGURES ARE HANDED OUT ONLY WHERE THE ORGANISATION SHOWS THEM (statsPeopleNow), the page's list hidden or not: elsewhere nothing says
+   whose a computer is, so the thread has nobody to answer for. Whose each computer is comes from the seat book, as the Team page joins
+   them (personOfDesk), and a name and an address from the leader's list (peopleNamed). */
+function statsWho(project, who) {
+  if (!statsPeopleNow()) return {}; /* plant:sp-shell */
+  const books = readSeatBooks(), of = {}, said = {};
+  for (const { team } of OnTeams.teamsOf(projectRecord(project))) {
+    of[team] = {};
+    for (const d of Object.keys((books[team] && books[team].desks) || {})) {
+      const p = personOfDesk(team, d, books);
+      if (p) { of[team][d] = p; said[p] = { name: peopleNamed.get(p) || "", address: peopleAddressed.get(p) || "" }; }
+    }
+  }
+  return Object.assign({ people: { of, said } }, PERSON_ID.test(String(who || "")) ? { who: String(who) } : {});
+}
+answer("studio:stats", async (e, dir, who) => guard(async () => {
   await signInWaits("Statistics wait for sign-in."); /* plant:f5-stats */
   const project = reviewDir(dir);
-  const facts = await thread.call("statsFor", project, withHere({
+  const facts = await thread.call("statsFor", project, withHere(Object.assign({
     key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(project),
-  }));
+  }, statsWho(project, who))));
   /* The folder is watched from here too, so an answer that lands repaints the page. */
   if (facts && !facts.refusal) for (const folder of facts.folders || []) await armUseWatch(folder);
   return facts;
@@ -11121,7 +11165,7 @@ answer("studio:stats-export-pick", async (e, title, name, kind) => guard(async (
   return { file: chosen.keep("stats-xlsx", (r.canceled || !r.filePath) ? null : r.filePath) };
 }));
 
-answer("studio:stats-export", async (e, dir, file, words) => !chosen.took("stats-xlsx", file, true)
+answer("studio:stats-export", async (e, dir, file, words, who) => !chosen.took("stats-xlsx", file, true)
   ? unchosen("studio:stats-export", file) : guard(async () => {
   let said = {};
   try {
@@ -11135,7 +11179,10 @@ answer("studio:stats-export", async (e, dir, file, words) => !chosen.took("stats
     copies: cell("copies", 80),
     copiesLang: cell("copiesLang", 80), count: cell("count", 80), intent: cell("intent", 80),
     times: cell("times", 80), totals: cell("totals", 80), unranked: cell("unranked", 80), lang: cell("lang", 16),
-  }, withHere({ key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(reviewDir(dir)) }));
+    people: cell("people", 31), name: cell("name", 80), uses: cell("uses", 80), used: cell("used", 80), misses: cell("misses", 80), unnamed: cell("unnamed", 80),
+  }, withHere(Object.assign({ key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(reviewDir(dir)) },
+    /* a person asked for stands even where none is given, so the book is refused and never the whole team's under their name */
+    who ? { who: String(who) } : {}, statsWho(reviewDir(dir), who))));
 }));
 
 /* THE ADMINISTRATION PAGE'S WORKBOOK: the page builds the .xlsx of the people it lists and hands its bytes, a suggested name and the dialog's

@@ -24,6 +24,7 @@ import { makeKeyFile } from "../src/sign.mjs";
 import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { asSent } from "./stats-answer.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { dayWords } from "./date-words.mjs";
@@ -101,7 +102,7 @@ function pair(fill) {
   return { id: "k-" + crypto.createHash("sha256").update(Buffer.from(key, "hex")).digest("hex").slice(0, 16), key, priv };
 }
 function seal(share, team, who, obj) {
-  const inner = Object.assign({}, obj, { sig: { alg: "Ed25519", keyId: who.id } });
+  const inner = Object.assign({}, asSent(obj), { sig: { alg: "Ed25519", keyId: who.id } });
   inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), who.priv).toString("hex");
   const env = Engine.statsRules().sealStatsLead(team.lead.box, team.id, team.lead.keyId, who.id, JSON.stringify(inner));
   const dir = path.join(share, "desks", who.id);
