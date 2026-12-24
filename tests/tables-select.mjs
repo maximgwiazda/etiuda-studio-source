@@ -209,6 +209,15 @@ const state = (page) => page.evaluate(() => {
     focus: document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute("data-id") : null,
   };
 });
+/** The state with every editor two replies opened: one fits this window, so the other is brought back by the round button. */
+const opened = async (page) => {
+  const first = await state(page);
+  if (await page.evaluate(() => { const b = document.querySelector("#discEds"); if (!b || !b.getClientRects().length) return false; b.click(); return true; })) {
+    await sleep(500);
+    first.cards = first.cards.concat((await state(page)).cards);
+  }
+  return first;
+};
 const closeAll = async (page) => {
   await page.keyboard.press("Escape"); await sleep(120);
   await page.evaluate(() => { document.querySelectorAll('.edw [data-act="ed-x"]').forEach((b) => b.click()); });
@@ -307,7 +316,7 @@ try {
     f.menu = m.length >= 4 && m[0] === "2 replies" && edit === 1 && m.indexOf("Duplicate") >= 0 && del === m.length - 1 && m[del - 1] === "-" && seen.menu.chosen.length === 2
       && !m.some((x) => /^(Open|Rename|Copy|Show on the diagram|Retire|Restore)/.test(x));
     await pressMenu(page, "Edit");
-    seen.edit = await state(page);
+    seen.edit = await opened(page);
     f.edit = seen.edit.cards.indexOf(R[0]) >= 0 && seen.edit.cards.indexOf(R[2]) >= 0;
     await closeAll(page);
     await click(page, titleOf(R[0]));
@@ -364,7 +373,7 @@ try {
     const editAt = seen.bar.findIndex((x) => /:Edit$/.test(x));
     f.offers = editAt >= 0;
     if (editAt >= 0) { await page.evaluate((i) => document.querySelectorAll("#bulk [data-act]")[i].click(), editAt); await sleep(400); await frames(page); }
-    seen.after = await state(page);
+    seen.after = await opened(page);
     f.opens = seen.after.cards.indexOf(R[1]) >= 0 && seen.after.cards.indexOf(R[3]) >= 0;
     f.clean = page.__errs.length === 0;
     await page.close();

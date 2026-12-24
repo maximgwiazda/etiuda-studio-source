@@ -32,6 +32,20 @@ export function markHolder(root, rel, mark) {
   return holders[0];
 }
 
+/* What a child stopped at its time limit leaves behind: ending it on Windows ends that process alone, so the browser it started would
+   stay open. The processes `pid` started, begun after it, are closed by number with what they started; true where it could look. */
+export function closeLeft(pid, since) {
+  if (process.platform !== "win32" || !Number.isInteger(pid)) return false;
+  const look = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process -Filter 'ParentProcessId=" + pid + "' | ForEach-Object { \"$($_.ProcessId) $(([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds())\" }"],
+    { encoding: "utf8", timeout: 30000, windowsHide: true });
+  if (look.status !== 0) return false;
+  for (const l of String(look.stdout || "").split(/\r?\n/)) {
+    const [left, at] = l.trim().split(" ").map(Number);
+    if (left > 0 && at >= since) spawnSync("taskkill.exe", ["/PID", String(left), "/T", "/F"], { stdio: "ignore", timeout: 30000, windowsHide: true });
+  }
+  return true;
+}
+
 export function copyPlants({ root, self, label, onlyVar, plants, check, skip, timeout }) {
   if (PLANTS_OFF) {
     for (const p of plants) skip("plant " + p.mark + " turns " + p.leg + " red in a scratch copy (ETIUDA_PLANTS=off)");
@@ -57,12 +71,14 @@ export function copyPlants({ root, self, label, onlyVar, plants, check, skip, ti
       let out = "", status = null;
       try {
         fs.writeFileSync(file, lines.join(nl));
+        const since = Date.now();
         const run = spawnSync(process.execPath, [child], {
           cwd: copy, encoding: "utf8", timeout: timeout || 180000,
           env: Object.assign({}, process.env, { [onlyVar]: p.leg, ETIUDA_PLANTS: "off" }),
         });
         out = String(run.stdout || "") + String(run.stderr || "");
         status = run.status;
+        if (run.error && run.error.code === "ETIMEDOUT") { closeLeft(run.pid, since); out += " (stopped at its time limit)"; }
       } finally {
         fs.writeFileSync(file, buf);
       }
