@@ -94,7 +94,7 @@
     /* A change of team leader that ended without effect, what happened and where the team stands, shown together. The lapse names no span:
        the order runs longer where the new leader's desks never came to it. */
     "The change of team leader was withdrawn.": "Zmianę lidera zespołu wycofano.",
-    "The change of team leader lapsed: the new team leader's Studio did not take the team over in time.": "Zmiana lidera zespołu wygasła: Studio nowego lidera zespołu nie przejęło zespołu na czas.",
+    "The change of team leader lapsed: the new team leader's Studio did not take the team over.": "Zmiana lidera zespołu wygasła: Studio nowego lidera zespołu nie przejęło zespołu.",
     "{OLD} stays team leader.": "Lider zespołu bez zmian: {OLD}.",
 
     /* F5 and F9, the copywriter's (ffffa87c and 56e3a11d) */
@@ -1373,6 +1373,7 @@
     "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category": "Kategorię „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
     "“{TITLE}” was deleted elsewhere, so its editor was closed and its unsaved changes were not kept. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty, a niezapisane zmiany nie zostały zachowane.",
     "An editor of this catalog has unsaved changes. Save or cancel them first.": "Edytor tego katalogu ma niezapisane zmiany. Najpierw należy je zapisać albo anulować.",
+    "The primary language cannot change until then.": "Do tego czasu nie można zmienić języka głównego.",
     "An editor of this catalog holds a new entry. Create or cancel it first.": "W edytorze tego katalogu jest nowy wpis. Najpierw należy go utworzyć albo anulować.",
     /* The editor's one line where its entry and another writer changed the same field: the desk's own pairs (ui-lang.js), word for word. */
     "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
@@ -3452,6 +3453,7 @@
     "Its category is not in the catalog, so this reply is in “No category”.": "Jej kategorii nie ma w katalogu, więc odpowiedź jest w kategorii „Bez kategorii”.",
     "That category is not in the catalog, so this reply stays where it was.": "Tej kategorii nie ma w katalogu, więc odpowiedź zostaje tam, gdzie była.",
     "Its scenario is not in the catalog, so this reply is saved without it.": "Jej sytuacji nie ma w katalogu, więc odpowiedź zapisano bez niej.",
+    "Its next reply is not in the catalog, so this reply is saved without it.": "Jej kolejnej odpowiedzi nie ma w\u00a0katalogu, więc odpowiedź zapisano bez niej.",
     "Replies in “No category”: {N}.": "Odpowiedzi w kategorii „Bez kategorii”:\u00a0{N}.",
     "Replies left in their category: {N}.": "Odpowiedzi pozostawione w swojej kategorii:\u00a0{N}.",
     "Stayed where it was": "Została tam, gdzie była",
@@ -3468,6 +3470,7 @@
     "No longer a supporting category": "Już nie jest kategorią wspierającą",
     "Changed: {FIELD}": "Zmieniono: {FIELD}",
     "Replies saved without a scenario: {N}.": "Odpowiedzi zapisane bez sytuacji:\u00a0{N}.",
+    "Replies saved without a next reply: {N}.": "Odpowiedzi zapisane bez kolejnej:\u00a0{N}.",
     "Rejected: {TITLE}": "Odrzucono: {TITLE}",
     "Left as it is: {TITLE}": "Bez zmian: {TITLE}",
     "Marked as a commitment: {TITLE}": "Oznaczono jako zobowiązanie: {TITLE}",
@@ -4828,7 +4831,7 @@
       "Ta osoba będzie mogła zarządzać wszystkimi poza właścicielem oraz dodawać i usuwać współadministratorów.",
     "You may first be asked to sign in in the browser.": "Najpierw może być potrzebne zalogowanie w przeglądarce.",
     "The seats are free at once, and Etiuda signs these people out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.":
-      "Miejsca od razu będą wolne, a Etiuda wyloguje te osoby przy najbliższym sprawdzeniu. Ich katalogi i zespoły pozostają bez zmian, a zsynchronizowana kopia pracy osoby bez miejsca jest przechowywana przez około 90 dni.",
+      "Miejsca zwolnią się od razu, a\u00a0Etiuda wyloguje te osoby przy najbliższym sprawdzeniu. Zwolnienie miejsc nie usuwa ich katalogów ani zespołów, a\u00a0zsynchronizowana kopia pracy osoby bez miejsca będzie przechowywana przez około 90\u00a0dni.",
     "Signing in takes a seat again, while one is free. To keep someone out, use Remove from licence.":
       "Zalogowanie ponownie zajmuje miejsce, jeśli któreś jest wolne. Aby zablokować dostęp, należy usunąć osobę z licencji.",
     "These people lose access to Etiuda, and their seats on the licence become available to others at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The teams' catalogs do not change, and the licence's owner or an administrator can add them again.":
@@ -4898,7 +4901,15 @@
     "Transfer ownership": "Przenieś własność",
     "Make team leader": "Ustanów liderem zespołu",
     "Remove as team leader": "Odbierz rolę lidera zespołu",
-    "{PERSON}'s access as team leader ends at once. Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.": "Dostęp tej osoby jako lidera zespołu kończy się od razu. Dopóki nie zostanie wybrany nowy lider, nikt nie może dołączyć do zespołu. Członkowie zachowują katalogi, które mają. Bez nowego lidera wymiana odpowiedzi między nimi może z\u00a0czasem ustać.",
+    "{PERSON}'s access as team leader ends at once.": "Dostęp tej osoby jako lidera zespołu kończy się od razu.",
+    "Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.":
+      "Dopóki nie zostanie wybrany nowy lider, nikt nie może dołączyć do zespołu. Członkowie zachowują katalogi, które mają. Bez nowego lidera wymiana odpowiedzi między nimi może z\u00a0czasem ustać.",
+    "Until new team leaders are chosen, nobody can join these teams. Members keep the catalogs they have. Without a new team leader, sharing within a team may stop in time.":
+      "Dopóki nie zostaną wybrani nowi liderzy, nikt nie może dołączyć do tych zespołów. Członkowie zachowują katalogi, które mają. W\u00a0zespole bez nowego lidera wymiana odpowiedzi może z\u00a0czasem ustać.",
+    "The change of team leader for {TEAM} is withdrawn, and {LEADER} stays its team leader.": "Zmiana lidera zespołu {TEAM} zostanie wycofana. Liderem pozostanie {LEADER}.",
+    "The changes of team leader for {TEAMS} are withdrawn, and these teams keep their team leaders.": "Zmiany liderów zostaną wycofane. Dotychczasowych liderów zachowają zespoły: {TEAMS}.",
+    "The change of team leader for {TEAM} is withdrawn.": "Zmiana lidera zespołu {TEAM} zostanie wycofana.",
+    "The changes of team leader for {TEAMS} are withdrawn.": "Zmiany liderów zostaną wycofane w\u00a0zespołach: {TEAMS}.",
     "This makes {PERSON} a team leader.": "Ta osoba otrzyma rolę lidera zespołu.",
     "On this team, not a team leader yet": "W tym zespole, bez roli lidera",
     "Not a team leader yet": "Bez roli lidera",
@@ -4937,7 +4948,7 @@
     "This account": "To konto",
     "Release {PERSON}'s seat": "Zwolnienie miejsca: {PERSON}",
     "The seat is free at once, and Etiuda signs this person out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.":
-      "Miejsce jest wolne od razu, a Etiuda wyloguje tę osobę przy następnym sprawdzeniu. Jej katalogi i zespoły zostają na miejscu, a bez miejsca w licencji zsynchronizowana kopia jej pracy jest przechowywana przez około 90 dni.",
+      "Miejsce zwolni się od razu, a\u00a0Etiuda wyloguje tę osobę przy najbliższym sprawdzeniu. Zwolnienie miejsca nie usuwa jej katalogów ani zespołów, a\u00a0zsynchronizowana kopia pracy osoby bez miejsca będzie przechowywana przez około 90\u00a0dni.",
     "Signing in takes a seat again, while one is free. To keep this person out, use Remove from licence.":
       "Ponowne zalogowanie znów zajmuje miejsce, o ile jakieś jest wolne. Aby zablokować dostęp, należy usunąć tę osobę z licencji.",
     "Copy the name ##person": "Kopiuj imię i nazwisko",

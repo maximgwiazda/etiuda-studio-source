@@ -745,7 +745,7 @@
     }).join("");
     /* A change of team leader that ended without effect: what happened, then where the team stands, together (src/move.mjs endedOf). */
     const e = v.ended;
-    const ended = !e ? "" : line("ended", e.kind === "lapsed" ? T("The change of team leader lapsed: the new team leader's Studio did not take the team over in time.") : T("The change of team leader was withdrawn.")) /* plant:mv-line-ended */
+    const ended = !e ? "" : line("ended", e.kind === "lapsed" ? T("The change of team leader lapsed: the new team leader's Studio did not take the team over.") : T("The change of team leader was withdrawn.")) /* plant:mv-line-ended */
       + (e.old ? line("ended-stands", T("{OLD} stays team leader.", { OLD: e.old })) : ""); /* plant:mv-line-stands */
     return gone + ins + ended;
   }
@@ -1057,7 +1057,7 @@
       /* A team with no leader says so first, and takes an administrator to the choice. */
       const admin = ownerOn() || !!(S.lic && Array.isArray(S.lic.administers) && S.lic.administers.length);
       rows.push(tmRow("leader", esc(T("This team has no team leader. Its people keep the catalogs they have, but nobody can be added or removed.")),
-        '<p class="tm-dim">' + esc(team.move.ended.kind === "lapsed" ? T("The change of team leader lapsed: the new team leader's Studio did not take the team over in time.") : T("The change of team leader was withdrawn.")) + "</p>"
+        '<p class="tm-dim">' + esc(team.move.ended.kind === "lapsed" ? T("The change of team leader lapsed: the new team leader's Studio did not take the team over.") : T("The change of team leader was withdrawn.")) + "</p>"
         + (admin ? tpBtn("administration", T("Choose a team leader…"), "tm-leader", ' data-team="' + esc(team.id) + '"', "go") : '<p class="tm-dim">' + esc(T("An administrator of the licence chooses one.")) + "</p>"), "look"));
     }
     if (d && d.team) rows.push(tmPeopleRow(people, (Array.isArray(team.catalogs) ? team.catalogs : []).filter(Boolean).length), tmWaiting(d, led), tmOutcome(dir));

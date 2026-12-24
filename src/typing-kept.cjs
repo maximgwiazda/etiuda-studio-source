@@ -1,7 +1,7 @@
 "use strict";
 /* WHAT IS TYPED IN THE EDITORS AND NOT SAVED, KEPT ON THIS COMPUTER'S DISK, so Windows ending, or the program ended, loses none of it.
  *
- * One file of Studio's own data folder, {format, due, open}, each a list of entries {dir, w}, {dir, im} or {dir, pb} the page hands over as plain data
+ * One file of Studio's own data folder, {format, due, open}, each a list of entries {dir, w}, {dir, im} or {dir, pb} the page hands over as plain data (a `w` with `shut` is a closed editor's)
  * (ui/app.js editorsAsideNow) and this file never reads into. `open` is what the page's editors hold now, replaced whole at each write;
  * `due` what an earlier start could not give back. It is the work of the account whose work is here (shell/main.js WORK_NAMES), so it is
  * set aside and brought back with it; it is in no catalog's folder and in nothing that travels.
@@ -56,9 +56,9 @@ function typingKept(o) {
   }
   return {
     put,
-    /** The window closes, or the person signs out, with their leave to lose what the editors hold: a waiting import and a
-     revision's note are no editor's, and stay. */
-    closing: () => put(last.filter((x) => x.im || x.pb)), /* plant:pb-closing */
+    /** The window closes, or the person signs out, with their leave to lose what the open editors hold: a closed editor's offer, a
+     waiting import and a revision's note stay. */
+    closing: () => put(last.filter((x) => x.im || x.pb || x.shut !== undefined)), /* plant:pb-closing */
     /** A page starts: what an earlier one held is due from here, read again from the file. */
     pageStarts: () => { due = null; list = null; sweep(); },
     /** The list to give back, or null; it stays kept until `given`. */

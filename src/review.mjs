@@ -276,6 +276,52 @@ function bringTags(draft, fresh, verdicts) {
   return { brought, without };
 }
 
+/* A next list holds entries, {to} and whatever else it says of the reply; the others a row names are plain ids. */
+const toOf = e => String((e && e.to) || "");
+
+/* The next replies one card row adds to its reply's list. */
+function nextBy(c) {
+  if (c.scope !== "card" || c.op === "remove") return [];
+  if (c.op === "add") return ((c.to && c.to.next) || []).map(toOf);
+  if (c.path !== "next") return [];
+  const had = (c.from || []).map(toOf);
+  return (c.to || []).map(toOf).filter(r => had.indexOf(r) < 0);
+}
+
+/* NO REPLY NAMES A NEXT REPLY THE DRAFT LACKS: one neither there nor accepted here is left off, by the reply's row. */
+function bringNext(draft, fresh, verdicts) {
+  const taken = fresh.filter(c => verdicts.get(c.key) === "accept");
+  const have = new Set((draft.cards || []).concat(taken.filter(c => c.scope === "card" && c.op === "add").map(c => c.to)).map(x => String(x && x.id)));
+  const without = new Map();
+  taken.forEach(c => {
+    const gone = nextBy(c).filter(r => !have.has(r));
+    if (gone.length) without.set(c.key, new Set(gone));
+  });
+  return without;
+}
+
+/* WHAT A REPLY WAS SAVED WITHOUT COMES INTO ITS LIST once it is accepted, where the file's list has it: after the nearest before
+   it that the reply lists, else first. `owing` are the decisions that left one off (`lacks`); each loses what has come in. */
+function payNext(catalog, proposal, owing, added) {
+  owing.forEach((d) => {
+    const id = String(parseKey(d.key).id);
+    const card = (catalog.cards || []).find(c => c && String(c.id) === id);
+    const theirs = ((proposal.cards || []).find(c => c && String(c.id) === id) || {}).next || [], order = theirs.map(toOf);
+    if (!card) return;
+    d.lacks.filter(r => added.has(r) && order.indexOf(r) >= 0).forEach((r) => {
+      const list = (card.next || []).slice(), has = list.map(toOf);
+      if (has.indexOf(r) >= 0) return;
+      const before = order.slice(0, order.indexOf(r)).reverse().find(x => has.indexOf(x) >= 0);
+      list.splice(before === undefined ? 0 : has.indexOf(before) + 1, 0, clone(theirs[order.indexOf(r)]));
+      card.next = list;
+    });
+    /* owed until the list holds it: a file that brings the reply without listing it pays nothing */
+    const held = (card.next || []).map(toOf);
+    d.lacks = d.lacks.filter(r => held.indexOf(r) < 0);
+    if (!d.lacks.length) delete d.lacks;
+  });
+}
+
 /* The catalog's category for a reply that has none, as the importer names it: the one it holds, or one to add. */
 function noCategory(F, NO, catalog) {
   const id = F.tagId(NO.key), tags = catalog.tags || [];
@@ -289,17 +335,19 @@ function noCategory(F, NO, catalog) {
 }
 
 /* An accepted row without what it cannot bring: a new reply goes to "No category", a move is not made (null), and a
-   scenario is not linked. */
+   scenario or a next reply is not linked. */
 function leftOff(c, gone, shelf) {
   if (c.op === "add") {
     const to = clone(c.to);
     if (gone.has(String(to.shelf))) to.shelf = shelf;
-    if (to.requests) to.requests = to.requests.filter(r => !gone.has(String(r)));
-    if (to.requests && !to.requests.length) delete to.requests;
+    ["requests", "next"].forEach((f) => {
+      if (to[f]) to[f] = to[f].filter(r => !gone.has(f === "next" ? toOf(r) : String(r)));
+      if (to[f] && !to[f].length) delete to[f];
+    });
     return Object.assign({}, c, { to });
   }
   if (c.path === "shelf") return null;
-  const left = c.to.filter(r => !gone.has(String(r)));
+  const left = c.to.filter(r => !gone.has(c.path === "next" ? toOf(r) : String(r)));
   return Object.assign({}, c, { to: left.length ? left : undefined });
 }
 
@@ -1222,6 +1270,7 @@ async function reviewProposal(o) {
   const moved = seen ? new Set(fresh.filter(c => verdicts.has(c.key) && !(Object.prototype.hasOwnProperty.call(seen, c.key) && seen[c.key] === c.fingerprint)).map(c => c.key)) : new Set(); /* plant:rv-seen-moved */
   moved.forEach(k => verdicts.delete(k));
   const { brought, without } = bringTags(draft, fresh, verdicts);
+  const unlisted = bringNext(draft, fresh, verdicts);
   const accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
   const rejected = fresh.filter(c => verdicts.get(c.key) === "reject");
   const pending = fresh.filter(c => !verdicts.has(c.key));
@@ -1241,15 +1290,16 @@ async function reviewProposal(o) {
   /* What the accepts put into the draft: a row that cannot bring its category or scenario lands without it. */
   let toApply = changes, none = null;
   const notMade = [], cameWithout = [];
-  if (without.size) {
+  if (without.size || unlisted.size) {
     none = noCategory(F, (await import("./import.mjs")).NO_CATEGORY, draft);
     toApply = changes.map((c) => {
-      const gone = without.get(c.key);
-      if (!gone) return c;
+      const tags = without.get(c.key), next = unlisted.get(c.key);
+      if (!tags && !next) return c;
+      const gone = new Set([...(tags || []), ...(next || [])]);
       const as = leftOff(c, gone, none.id);
       if (!as) notMade.push(c.key);
       else cameWithout.push({ key: c.key, category: c.op === "add" && gone.has(String(c.to.shelf)),
-        scenario: c.op !== "add" || (c.to.requests || []).some(r => gone.has(String(r))) });
+        scenario: !!tags && (c.op === "add" ? (c.to.requests || []).some(r => gone.has(String(r))) : c.path === "requests"), next: !!next });
       return as || c;
     });
   }
@@ -1260,6 +1310,9 @@ async function reviewProposal(o) {
     landed.catalog.tags = (landed.catalog.tags || []).concat([none.add]);
     brought.push(none.id);
   }
+  const added = new Set(accepted.filter(c => c.scope === "card" && c.op === "add").map(c => String(c.id)));
+  const owing = added.size ? (readLog(dir).decided || []).filter(d => (d.desk || "") === (under || "") && (d.lacks || []).some(r => added.has(r))) : [];
+  payNext(landed.catalog, proposal, owing, added);
   if (imported && landed.applied.length) declareSpoken(landed.catalog, proposal, landed.applied);
   /* Only an accept can put a marker line in: a look does not read the engine's marker rules. */
   const marked = accepted.length ? plainMarkerAmong(Engine.bodyRules(), draft.cards, landed.catalog.cards) : null;
@@ -1335,17 +1388,22 @@ async function reviewProposal(o) {
   log.reviews.push(entry);
   const decided = new Map((log.decided || []).map(d => [(d.desk || "") + " " + d.key, d]));
   const dated = deskId && rejected.length ? actAt(dir, log) : null;
+  owing.forEach((d) => { const k = (d.desk || "") + " " + d.key; if (decided.has(k)) decided.set(k, d); });
   accepted.concat(rejected).forEach(c => decided.set((under || "") + " " + c.key, Object.assign({
     key: c.key, decision: acceptedKeys.has(c.key) ? "accept" : "reject",
     fingerprint: c.fingerprint, from, by, at: dated && !acceptedKeys.has(c.key) ? dated(deskId, c.key, c.fingerprint, at) : at, source: entry.source, /* plant:aa-act-reject */
   }, under ? { desk: under } : {})));
-  /* A reply landed without its category or scenario still differs from the file there: that is settled with its acceptance. */
-  if (without.size) {
-    const cards = new Set(changes.filter(c => without.has(c.key)).map(c => String(c.id)));
+  /* A reply landed without its category, scenario or next reply still differs from the file there: that is settled with its
+     acceptance, a list keeping what it lacks for payNext. */
+  if (without.size || unlisted.size) {
+    const cardsOf = (map) => new Set(changes.filter(c => map.has(c.key)).map(c => String(c.id)));
+    const tagged = cardsOf(without), short = cardsOf(unlisted), lacked = new Map();
+    changes.forEach((c) => (unlisted.get(c.key) || []).forEach((r) => lacked.set(String(c.id), (lacked.get(String(c.id)) || new Set()).add(r))));
     proposalChanges(landed.catalog, proposal, F, { foreign: origin.foreign, base, desk: !!origin.desk })
-      .filter(c => c.scope === "card" && cards.has(String(c.id)) && (c.path === "shelf" || c.path === "requests"))
+      .filter(c => c.scope === "card" && (c.path === "next" ? short.has(String(c.id)) : (c.path === "shelf" || c.path === "requests") && tagged.has(String(c.id))))
       .forEach(c => decided.set((under || "") + " " + c.key, Object.assign({ key: c.key, decision: "accept",
-        fingerprint: c.fingerprint, from, by, at, source: entry.source }, under ? { desk: under } : {})));
+        fingerprint: c.fingerprint, from, by, at, source: entry.source }, under ? { desk: under } : {},
+        c.path === "next" ? { lacks: Array.from(lacked.get(String(c.id))) } : {})));
   }
   log.decided = Array.from(decided.values())
     .sort((a, b) => a.key.localeCompare(b.key) || String(a.desk || "").localeCompare(String(b.desk || "")));

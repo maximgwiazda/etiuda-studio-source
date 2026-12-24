@@ -455,7 +455,7 @@
     recentCleared: null, clearedMemory: false,
     trayNotes: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
     saving: 0, err: null, rv: null,
-    coverKind: "shelf", tagWin: null, eds: null, arch: null, pair: [], diff: null, sent: "",
+    coverKind: "shelf", tagWin: null, eds: null, shut: new Map(), acts: 0, arch: null, pair: [], diff: null, sent: "",
     up: null, asked: null, stats: null, statsAll: {}, desks: null, teamWant: "",
     teams: [], teamTab: 0, teamDir: "", teamPickDir: "", teamArch: {}, desksLoadedFor: "",
     audit: null,
@@ -1769,39 +1769,11 @@
     const inRow = t.closest('[data-act="tp-row"]'), inPart = t.closest("[data-tp-part]");
     if ((inRow && inRow.getAttribute("data-v") === key) || (inPart && inPart.getAttribute("data-tp-part") === key)) { e.preventDefault(); tpToggle(key, true); } /* plant:tp-escape */
   });
-  /* ---- THE OPENING (board 957) AND THE EMPTY PROJECTS SCREEN'S MARK ------------------------------
-   * Studio opens with first-round A: turning icon phiIcon 90 degrees (c-open) in violet #8b5cf6 over the window's
-   * own ground, landing in Studio's corner mark (.brand svg, 25 x 25 at 14, 6.5) with no jump, then the window arriving;
-   * nothing of the UI shows before landing; one clock with the corner logo.
-   * Studio draws its mark with the beam calculations kept within Studio's tree (do not move the pin).
-   * The empty Projects screen stands its mark over its block via pinned launch-mark.js syncLaunchMark. */
-  let launchLM = null, clockLM = null, bandStanding = "", openingMod = null;
-  /* ONE CLOCK FOR THE BAND, THE EMPTY SCREEN'S MARK AND THE LAUNCH: whichever turns the band (Studio's corner, which the
-     opening hands over into, else the pin's) is the phase the other two are given. */
-  let bandOwner = "", bandClock = null;
-  function launchModule() { return import("../engine/pinned/src/modules/launch-mark.js"); }
-  function clockModule() { return import("../engine/pinned/src/modules/fifth.js"); }
-  function openingModule() { return import("./opening.js"); }
-
-  /** The clock with the mark, so the band turns; a clock that cannot load leaves the band standing. */
-  function launchLoad() {
-    const clock = clockModule().then(bandTurn, () => {});
-    return launchModule().then((m) => clock.then(() => (launchLM = m)));
-  }
-  /** The band's mark turns with Studio's corner clock (c-open, 90 degrees), only while the page is shown and no quiet switch is on. */
-  function bandTurn(f) {
-    const m = $("#band .brand svg.mark"), path = m && m.querySelector("path");
-    if (clockLM || !f || !path) return;
-    clockLM = f;
-    bandStanding = m.outerHTML;
-    const op = (typeof StudioOpening !== "undefined" && StudioOpening) || openingMod;
-    if (op && op.wireStudioCorner) {
-      op.wireStudioCorner(path, { still: motionOff });
-      bandOwner = "corner"; bandClock = op.getCornerPhase || null;
-    } else if (f.wireFifth) {
-      f.wireFifth({ node: path, still: motionOff });
-      bandOwner = "pin"; bandClock = f.fifthPhase || null;
-    }
+  /* ---- THE LOGO AND THE OPENING (board 957) ------------------------------------------------------
+   * The band's mark turns and the still marks paint themselves (logo.js); the opening's mark flies into the band's and hands its
+   * turn over to it (opening.js). */
+  function markStart() {
+    EtiudaLogo.wireStillMarks("studio");
     /* The mark hears only a class on the root or the page's visibility, and the system's switch flips neither: turned on,
      * the mark stands at its next repaint, but turned off again it would stand until the window was hidden. So each flip
      * is mirrored into a class of its own on the root, which nothing styles, set from the start so a window opened under
@@ -1811,60 +1783,12 @@
       mirror();
       q.addEventListener("change", mirror);
     } catch (e) { /* no query here, and nothing to mirror */ }
-  }
-  const markClock = () => {
-    const phase = bandClock || (clockLM && clockLM.fifthPhase);
-    return phase ? { still: motionOff, phase } : { still: motionOff };
-  };
-
-  /** Each start of Studio: the opening animation plays over the window, landing in the corner mark before UI appears. */
-  function openingStart(ready) {
-    document.body.classList.add("e-launch");
-    const op = (typeof StudioOpening !== "undefined" && StudioOpening) || openingMod;
-    if (op && op.openingMark) {
-      return Promise.resolve(op.openingMark({
-        doc: document,
-        window: window,
-        ready,
-        still: motionOff,
-        focus: () => $("#q")
-      }));
-    }
-    return openingModule().then((m) => {
-      openingMod = m;
-      return m.openingMark({
-        doc: document,
-        window: window,
-        ready,
-        still: motionOff,
-        focus: () => $("#q")
-      });
-    }, () => {
-      document.body.classList.remove("e-launch");
-      return null;
-    });
+    EtiudaLogo.wireHeaderMark({ canvas: $("#band .brand .mark"), still: motionOff });
   }
 
+  /** Each start of Studio: the opening plays over the window, landing in the band's mark before the UI appears. */
   function launchStart(ready) {
-    if (typeof launchModule === "function" && launchModule.toString().indexOf("engine/pinned") < 0) {
-      document.body.classList.add("e-launch");
-      return launchLoad().then((m) => {
-        if (m && m.launchMark) {
-          return m.launchMark(Object.assign(markClock(), { app: "studio", region: $(".work"), ready,
-            covered: () => !$("#scrim").hidden, focus: () => $("#q") }));
-        }
-        return openingStart(ready);
-      }, () => { document.body.classList.remove("e-launch"); return null; });
-    }
-    launchLoad().catch(() => {});
-    return openingStart(ready);
-  }
-
-  /** The empty Projects screen stands the mark over its block, the same drawing where a launch is giving way onto it. */
-  function projectsMark() {
-    const host = listedProjects().length ? null : $("#main .projects>.none");
-    if (launchLM) launchLM.syncLaunchMark(host, markClock());
-    else if (host) launchLoad().then((m) => m.syncLaunchMark($("#main .projects>.none"), markClock()), () => {});
+    return StudioOpening.openingMark({ doc: document, window, ready, still: motionOff, focus: () => $("#q") });
   }
 
   /* A TEAM ON THE RELAY PUBLISHES INTO ITS MIRROR (board 926), a folder Studio keeps at <user data>/relay/<relay team id>
@@ -5020,7 +4944,7 @@
       k = into && e.win[into] && e.win[into].id ? into : edSlot("card"); /* plant:ckw-held */
       const was = e.win[k];
       /* stepping on from a window holding changes leaves them on the Undo bar, as the desk's arrows do */
-      if (was && was.id && edStaged(was)) edKeepUndo([{ kind: "card", w: was }]); /* plant:es-step-keeps */
+      if (was && was.id && edStaged(was)) edKeepUndo([{ kind: "card", w: was }], true); /* plant:es-step-keeps */
       e.win[k] = ceOpenState(id, was ? was.lang : null);
       edDrawn[k] = null;
     }
@@ -5765,6 +5689,41 @@
       get: () => { const l = window.STUDIO_T.lang(); if (l !== at) { at = l; words = say(); } return words; } });
     return u;
   }
+  /* CLOSED EDITORS' TYPING has a place of its own (S.shut, a list of offers for each catalog folder), which no change of the draft
+     takes. The bar says a later act's offer while one stands, else the last closed; only the bar's X or Esc puts one away. */
+  const shutHere = () => (S.screen === "project" && S.open ? (S.shut.get(S.open.dir) || []).filter((o) => !o.cat || o.cat === edCatalog()) : []);
+  function undoOffer() {
+    const here = S.screen === "project" && S.open ? S.open.dir : S.screen === "projects" ? "" : null;
+    if (S.undo && S.undo.dir === here && (here !== "" || S.undo.im) && !(S.undo.review && stkShown())) return S.undo; /* plant:stk-no-line */
+    return shutHere().pop() || null;
+  }
+  /** One closing's offer: its windows, `step` where Prev or Next left it, `at` when it was made among the acts an Undo takes back. */
+  const edOffer = (dir, cat, eds, step, at) => worded({ dir, cat, eds, step: !!step, at: at || ++S.acts },
+    () => (eds.length === 1 ? T("Editor closed") : T("Editors closed")));
+  /* none is dropped for its number: only the person puts one away */
+  const shutPush = (o) => { S.shut.set(o.dir, (S.shut.get(o.dir) || []).concat([o])); };
+  function shutDrop(o) {
+    const list = (S.shut.get(o.dir) || []).filter((x) => x !== o);
+    if (list.length) S.shut.set(o.dir, list); else S.shut.delete(o.dir);
+  }
+  /** A window that is open again is offered no more. */
+  function shutForget(dir, w) {
+    const list = (S.shut.get(dir) || []).map((o) => {
+      const eds = o.eds.filter((x) => x.w !== w);
+      return eds.length === o.eds.length ? o : eds.length ? edOffer(o.dir, o.cat, eds, o.step, o.at) : null;
+    }).filter(Boolean);
+    if (list.length) S.shut.set(dir, list); else S.shut.delete(dir);
+  }
+  /** A language removed leaves the closed editors' typing too, or bringing one back would write its text back. */
+  function shutDropLang(dir, code) {
+    const strip = (o, fields) => fields.forEach((f) => { if (o && o[f]) delete o[f][code]; });
+    const blocks = (r) => ((r && r.blocks) || []).forEach((b) => strip(b, ["label", "text"]));
+    (S.shut.get(dir) || []).forEach((o) => o.eds.forEach(({ w }) => {
+      if (w.hold) [w.hold.card, w.hold.base, w.hold.patch].forEach((c) => { strip(c, ["title", "body", "note"]); blocks(c && c.replies); });
+      if (w.carry) { strip(w.carry, ["title", "body", "note"]); blocks(w.carry.replies); }
+      [w.staged, w.base].forEach((c) => strip(c, ["text", "topic", "action"]));
+    }));
+  }
   function paintUndo() {
     onScreen("cards");
     const bar = $("#undo");
@@ -5799,15 +5758,13 @@
     }
     /* On Review each answer's row says it and holds its Undo, so no line stands at the foot; elsewhere the line does. */
     /* An import closed on the list of catalogs has its line there (ui/import-page.js). */
-    const here = S.screen === "project" && S.open ? S.open.dir : S.screen === "projects" ? "" : null;
-    if (!S.undo || S.undo.dir !== here || (here === "" && !S.undo.im) || (S.undo.review && stkShown())) { /* plant:stk-no-line */
-      bar.hidden = true; bar.innerHTML = ""; return;
-    }
-    const said = S.undo.bulk || S.undo.eds ? S.undo.said : T("Deleted the reply “{TITLE}”.", { TITLE: S.undo.title });
-    bar.innerHTML = (S.undo.bulk || S.undo.eds ? I("undo") : I("delete"))
+    const u = undoOffer();
+    if (!u) { bar.hidden = true; bar.innerHTML = ""; return; }
+    const said = u.bulk || u.eds ? u.said : T("Deleted the reply “{TITLE}”.", { TITLE: u.title });
+    bar.innerHTML = (u.bulk || u.eds ? I("undo") : I("delete"))
       + "<span>" + esc(said) + "</span>"
       /* a line with no Undo button shows no key for one */
-      + (S.undo.undone ? shut : '<button class="btn sm" data-act="card-undo">' + esc(T("Undo")) + "</button>" + keySpan);
+      + (u.undone ? shut : '<button class="btn sm" data-act="card-undo">' + esc(T("Undo")) + "</button>" + (u.eds && nrTakes(u) ? shut : keySpan));
     bar.hidden = false;
     undoLift();
     if (stkShown()) stkClear(); /* a line newly at the foot takes room the card in hand may be in */
@@ -5820,8 +5777,12 @@
     if (S.screen === "projects" && S.removing) { removeCommit(); return true; }
     if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory) { S.clearedMemory = false; paintUndo(); return true; }
     if (onScreenTab() && S.scTaken) { S.scTaken = null; paintUndo(); return true; }
-    if (S.undo && (S.screen === "project" && S.open ? S.undo.dir === S.open.dir : S.screen === "projects" && !!S.undo.im)) { S.undo = null; paintUndo(); return true; }
-    return false;
+    const u = undoOffer();
+    if (!u) return false;
+    if (u === S.undo) S.undo = null; else shutDrop(u);
+    paintUndo();
+    edKept.now();
+    return true;
   }
   const unUndo = () => { if (S.undo) { S.undo = null; paintUndo(); } if (S.clearedMemory || S.scTaken) { S.clearedMemory = false; S.scTaken = null; paintUndo(); } };
 
@@ -7795,6 +7756,7 @@
     if (list.indexOf(w.id) < 0 || !to) return;
     /* this window takes the card stepped to, or the window already showing it comes forward */
     const k = ceInto(to, key); /* plant:zk-step */
+    if (k) edStepBack(k);
     ceSelWas = S.sel; S.err = null; edBind(); paint(); edFocus(k || key);
     /* Done goes back to the card the arrows landed on, not the row first picked */
     const row = document.querySelector('#main tr.pick[data-id="' + CSS.escape(to) + '"]');
@@ -7811,11 +7773,12 @@
     if (!has) {
       const next = tagWinOpen(to.id);
       next.lang = w.lang;
-      if (edStaged(w)) edKeepUndo([{ kind: edKindOf(key), w }]); /* plant:es-tag-step-keeps */
+      if (edStaged(w)) edKeepUndo([{ kind: edKindOf(key), w }], true); /* plant:es-tag-step-keeps */
       e.win[key] = next;
       edDrawn[key] = null;
     }
     EDS.open(e.st, has || key, to.id);
+    edStepBack(has || key);
     S.err = null;
     edBind();
     paint();
@@ -8040,7 +8003,7 @@
       return false;
     }
     const held = edHeldIn(dir);
-    if (held.length) return edShowHeld(dir, held[0], how === "close").then(() => false); /* plant:es-whole-held */
+    if (held.length) return edShowHeld(dir, held[0], how).then(() => false); /* plant:es-whole-held */
     return true;
   }
   /** Every unsaved editor, and every new variable begun, with what it holds, as one text: an answer covers them as they stood when it was
@@ -8175,6 +8138,7 @@
     paintDiscs();
     if (!e.st.show) edFocusDesk();
   }
+  let escShut = null;
   /** Esc held: every editor closes at once, what is saved having gone to disk, a new entry's typing kept for the one Undo. */
   function edCloseAll() {
     const e = edsHere();
@@ -8186,18 +8150,41 @@
     e.win = {};
     edDrawn = {};
     S.tagWin = null; S.err = null;
-    /* The one in hand comes back last, so it is in front again. */
-    if (kept.length) edKeepUndo(kept.filter((x) => !x.front).concat(kept.filter((x) => x.front)));
+    /* The one in hand comes back last, so it is in front again; what the first press of this held Esc closed was in hand then. */
+    if (kept.length) {
+      const lead = escShut && shutHere().pop() === escShut ? escShut : null;
+      if (lead) shutDrop(lead);
+      edKeepUndo(kept.filter((x) => !x.front).concat(kept.filter((x) => x.front), lead ? lead.eds : []));
+    }
     paint();
     edFocusDesk();
     stkComeBack();
   }
-  /** The Undo bar's offer for windows closed with typing in them; a second close before it lapses joins the same offer. */
-  function edKeepUndo(list) {
+  /** A closing with typing in it: an offer of its own, the latest act's, so it takes the bar. */
+  function edKeepUndo(list, step) {
     if (!S.open || !list.length) return;
-    const prev = S.undo && S.undo.eds && S.undo.dir === S.open.dir ? S.undo.eds : [];
-    const all = prev.concat(list.map((x) => ({ kind: x.kind, w: x.w })));
-    S.undo = worded({ dir: S.open.dir, eds: all }, () => (all.length === 1 ? T("Editor closed") : T("Editors closed")));
+    shutPush(edOffer(S.open.dir, edCatalog(), list.map((x) => ({ kind: x.kind, w: x.w })), step));
+    S.undo = null;
+  }
+  /** Prev or Next back to an entry whose typing a step left behind: its window takes it again, stepping being no Cancel. */
+  function edStepBack(key) {
+    const e = edsHere(), cur = e && e.win[key], kind = edKindOf(key);
+    if (!cur || !cur.id || edStaged(cur)) return;
+    const o = shutHere().filter((x) => x.step && x.eds[0].kind === kind && x.eds[0].w.id === cur.id).pop();
+    if (!o) return;
+    const w = o.eds[0].w;
+    shutDrop(o);
+    w.lang = cur.lang; w.wayIn = cur.wayIn;
+    e.win[key] = w;
+    edDrawn[key] = null;
+    ED_KIND[kind].rebase(w);
+  }
+  /** Typing an act took with it comes back with that act's Undo, and is a closed editor's too, offered once that Undo goes. */
+  function edShutHeld(u, w) {
+    if (u.shut && u.shut.eds.some((x) => x.w === w)) return;
+    if (u.shut) shutDrop(u.shut);
+    u.shut = edOffer(u.dir, edCatalog(), (u.shut ? u.shut.eds : []).concat([{ kind: edKindFor(w), w }]), false);
+    shutPush(u.shut);
   }
   /** A deleted entry's window that held changes, kept with the Undo that brings the entry back: `held`, where `eds` is the offer for
    *  windows closed on their own. Nothing is kept where the Undo on offer does not bring back this very entry (`restores`). True where it
@@ -8205,37 +8192,40 @@
   function edHoldForUndo(w) {
     const u = S.undo;
     if (u && (u.restores || []).indexOf(w.id) >= 0 && S.open && u.dir === S.open.dir && edStaged(w)) u.held = (u.held || []).filter((x) => x !== w).concat([w]); /* plant:es-del-held */
-    return !!(u && u.held && u.held.indexOf(w) >= 0);
+    if (!u || !u.held || u.held.indexOf(w) < 0) return false;
+    edShutHeld(u, w);
+    return true;
   }
   /** The windows an Undo kept, each opened again over the entry it brought back; false where there is none. */
   function edHeldBack(held) {
     const back = (held || []).filter((w) => !w.id || ED_KIND[edKindFor(w)].saved(w));
-    back.forEach((w) => { delete w.deleting; edOpenTag(w); });
+    back.forEach((w) => { delete w.deleting; if (edOpenTag(w) !== "busy") shutForget(S.open.dir, w); });
+    if (back.length) paintUndo();   /* each opening painted while its offer still stood */
     return back.length > 0;
   }
   /** An Undo answered after another catalog came on screen is its own tab's: nothing goes into the page or the windows on screen. Its tab
-   *  reads the catalog again on return, and every window the delete closed with typing in it waits there on the Undo bar, whatever editors
-   *  that tab kept: edUndo makes them anew on return. */
+   *  reads the catalog again on return, and every window the delete closed with typing in it waits there on the Undo bar, as a closed
+   *  editor's (edShutHeld). */
   function undoAway(dir, u, r) {
     const tab = S.tabs.find((t) => t.dir === dir), place = tab && tab.place;
     if (!place || place.undo !== u) return;
     if (!r || r.error) { if (r && r.said && r.said.why === "undo-over") place.undo = null; return; }
-    const held = (u.held || []).filter(Boolean);
-    held.forEach((w) => { delete w.deleting; });
-    place.undo = held.length ? worded({ dir, eds: held.map((w) => ({ kind: w.kind, w })) }, () => (held.length === 1 ? T("Editor closed") : T("Editors closed"))) : null;
+    (u.held || []).filter(Boolean).forEach((w) => { delete w.deleting; });
+    place.undo = null;
   }
   /* A VARIABLE RENAMED IS RENAMED IN WHAT THE CATALOG'S OPEN EDITORS HOLD TOO, or their Save would write the old name back. */
   function edRenameHeld(dir, from, to) {
     const e = S.eds && S.eds.dir === dir ? S.eds : S.tabs.map((t) => t.place && t.place.eds).find((x) => x && x.dir === dir);
-    if (!e) return [];
+    const open = e ? Object.keys(e.win).map((k) => [k, e.win[k]]) : [];
+    const closed = (S.shut.get(dir) || []).flatMap((o) => o.eds.map((x) => [null, x.w]));
     const re = new RegExp("(?<!\\{)\\{" + from + "(?=[:}])", "g");
     const log = [];
     const swap = (o, w, at) => {
       if (typeof o === "string") { const now = o.replace(re, "{" + to); if (now !== o) log.push({ w, at, was: o, now }); return now; }
       return Array.isArray(o) ? o.map((v, i) => swap(v, w, at.concat(i))) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, swap(v, w, at.concat(k))])) : o;
     };
-    Object.keys(e.win).forEach((k) => {
-      const w = e.win[k], h = w && w.hold;
+    open.concat(closed).forEach(([k, w]) => {
+      const h = w && w.hold;
       if (!w) return;
       if (h) {
         ["card", "base"].forEach((c) => ["title", "body", "replies"].forEach((f) => { if (h[c][f] !== undefined) h[c][f] = swap(h[c][f], w, ["hold", c, f]); }));
@@ -8253,7 +8243,7 @@
         }
         if (w.lost === from) put(["lost"], "");
       }
-      edDrawn[k] = null;
+      if (k) edDrawn[k] = null;
     });
     edRekeyVars(e);
     return log;
@@ -8269,14 +8259,21 @@
     [S.eds].concat(S.tabs.map((t) => t.place && t.place.eds)).forEach(edRekeyVars);
     Object.keys(edDrawn).forEach((k) => { edDrawn[k] = null; });
   }
-  /** Undo: the windows come back as they were left, typing and all. */
+  /** Undo: the windows of the offer on the bar come back as they were left, typing and all, laid over the file as it stands. One
+   *  whose entry's window holds typing of its own stays on offer, so neither is lost. */
   function edUndo() {
-    const list = S.undo && S.undo.eds ? S.undo.eds : [];
-    S.undo = null;
-    /* one whose entry's window holds typing of its own stays on offer, so neither is lost */
-    const left = list.filter((x) => edOpenTag(x.w) === "busy");
-    if (left.length) { edKeepUndo(left); S.err = T("An editor of this catalog has unsaved changes. Save or cancel them first."); paint(); }
-    if (!list.length) paint();
+    const o = undoOffer();
+    if (!o || !o.eds) return;
+    const back = () => {
+      const left = o.eds.filter((x) => { delete x.w.deleting; return !edGiveBack({ cat: o.cat, w: x.w }); });
+      if (!left.length) return paintUndo();
+      shutPush(edOffer(o.dir, o.cat, left, false, o.at));
+      S.err = T("An editor of this catalog has unsaved changes. Save or cancel them first.");
+      paint();
+    };
+    shutDrop(o);
+    if (!V() && o.eds.some((x) => x.w.kind === "variable")) return varsLoad().then(back);   /* what it is laid over is read by the engine's module */
+    return back();
   }
   /** The keys of the windows in a catalog's tab that hold a new entry's typing: the tab on screen's from the host, another's from its
    *  place. */
@@ -8286,7 +8283,7 @@
     return e && e.dir === dir ? e.st.wins.map((r) => r.key).filter((k) => edStaged(e.win[k])) : []; /* plant:zk-held */
   }
   /** An act held for a window's typing: the tab in front, that window forward with what was typed in it, and why said there. */
-  async function edShowHeld(dir, key, closing) {
+  async function edShowHeld(dir, key, how) {
     if (!onDir(dir)) await openDir(dir);
     const e = edsHere();
     if (!e || !edRec(e, key)) return;
@@ -8294,8 +8291,9 @@
     EDS.bringUp(e.st, key);
     const w = e.win[key];
     S.err = w && w.id ? T("An editor of this catalog has unsaved changes. Save or cancel them first.")
-      : closing ? T("This catalog stays open while an editor holds a new entry not yet created")
+      : how === "close" ? T("This catalog stays open while an editor holds a new entry not yet created")
       : T("An editor of this catalog holds a new entry. Create or cancel it first.");
+    if (how === "primary") S.err += " " + T("The primary language cannot change until then.");
     edMoved(key);
     edDraw(key, true); edPlace();   /* a reply's window says it too, not a category's or scenario's alone */
   }
@@ -8965,6 +8963,7 @@
     const chord = edChordOf(ev);
     if (chord && !st.show && edChord(chord, ev.target)) { take(); return; } /* plant:ech-take */
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    if (ev.key === "Escape" && !ev.repeat) escShut = null;
     const k = EDS.keys(st, { key: ev.key, repeat: !!ev.repeat });
     if (k.taken) {
       take();
@@ -8986,7 +8985,7 @@
     /* A PART OF THE CARD'S WINDOW WITH AN ESCAPE OF ITS OWN KEEPS IT (board 1018, piece H): an open intent or card picker, the
        Insert variable menu, a model's job at work; the next Escape is the window's. */
     if (ev.key === "Escape" && st.active && ED_KIND[st.active.kind].ownEscape()) return;
-    if (ev.key === "Escape" && !ev.repeat && !ev.shiftKey && !st.rest && st.active && !st.active.min) { take(); edX(st.active.key); } /* plant:edh-esc */
+    if (ev.key === "Escape" && !ev.repeat && !ev.shiftKey && !st.rest && st.active && !st.active.min) { take(); const typed = edStaged(edsHere().win[st.active.key]); edX(st.active.key); if (typed) escShut = shutHere().pop(); } /* plant:edh-esc */
   }, true);
   /* A PRESS IN A WINDOW PUTS IT IN HAND before its act runs, and a press on one in the showcase brings it back. */
   function edPressIn(ev) {
@@ -10130,11 +10129,12 @@
     if (at < 0 || !to) return;
     const has = edKeyOf("variable", to);
     if (!has) {
-      if (edStaged(w)) edKeepUndo([{ kind: "variable", w }]);
+      if (edStaged(w)) edKeepUndo([{ kind: "variable", w }], true);
       e.win[key] = Object.assign(veState(to), { lang: w.lang });
       edDrawn[key] = null;
     }
     EDS.open(e.st, has || key, to);
+    edStepBack(has || key);
     S.err = null; edBind(); paint(); edFocus(has || key);
   }
 
@@ -10398,7 +10398,7 @@
     const k = edKeyOf("variable", n), w = k ? edsHere().win[k] : null, typed = w && edStaged(w) ? Object.assign({}, w, { staged: ceCopy(w.staged), base: ceCopy(w.base), wayIn: null }) : null;
     const r = await vnWrite((dir) => API.putVariable(dir, Object.assign({ from: n, name: n, def: null }, veHasHours(n) ? { hours: null } : {})),
       () => T("“{NAME}” is Etiuda's own again.", { NAME: vrSaid(n) }), null, (here) => { if (w && here) { w.staged = veSnap(n); w.base = veSnap(n); w.ri = -1; w.clashed = false; } });
-    if (r && !r.error && !r.refused && typed && S.undo) S.undo.held = [typed];
+    if (r && !r.error && !r.refused && typed && S.undo) { S.undo.held = [typed]; edShutHeld(S.undo, typed); }
     const at = w ? edKeyOfWin(edsHere(), w) : null;
     if (at) { edDraw(at, true); edPlace(); }
     return r;
@@ -10493,7 +10493,7 @@
       const w = at.w, typed = edStaged(w), r = await vnMend(w.lost, el.getAttribute("data-v")), k = edKeyOfWin(edsHere(), w);
       if (!r || r.error || r.refused || !k) { if (k) { edDraw(k, true); edPlace(); } return r; }
       edCloseWin(k, false);
-      if (typed && S.undo) S.undo.held = [w];
+      if (typed && S.undo) { S.undo.held = [w]; edShutHeld(S.undo, w); }
       paint(); edFocusHand();
       return r;
     },
@@ -11220,12 +11220,8 @@
       + '<button class="btn" data-act="cover-close">' + esc(T("Close")) + "</button>"
       + '<button class="btn solid" data-act="lapse-licence">' + esc(T("Licence")) + "</button></div>";
   }
-  /** The band's own mark, for the About's head and the status bar: one drawing, never a copy, and standing there while
-   *  the band's turns, since a copy cannot turn with it. */
-  function markHtml() {
-    const m = bandStanding || ($("#band .brand svg.mark") || {}).outerHTML;
-    return m ? m.replace('class="mark"', 'class="mark" focusable="false"') : "";
-  }
+  /** The logo standing still, for About's head, the sign-in screen and the home without a catalog: its size is the place's own. */
+  const markHtml = () => EtiudaLogo.stillMarkHtml("");
 
   /* ---- Catalog details: the catalog's own facts and the languages it declares (board 579) --------
    *
@@ -13797,6 +13793,7 @@
     }
   }
   function ceNewParts(w) {
+    ncRename(w);
     /* A situation's draft opened here (the job's own arrival, or its row in the queue) fills the window, marked; what was typed
        in the form stays staged behind it and is drawn again when the form comes back. */
     const drafted = w.gone ? null : ncDrafted();
@@ -14806,6 +14803,7 @@
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
     if (gone) { imForget(was.dir); pbForget(was.dir); nrForget(was.dir); whoForget(was.dir); }
+    if (gone && S.shut.delete(was.dir)) edKept.now();   /* closed editors' typing goes with its catalog, once that is final */
     const listed = await API.projects();
     if (listed && !listed.error) {
       S.projects = listed.projects || [];
@@ -15310,8 +15308,10 @@
   function stkNames(c) {
     if (c.scope !== "card" || c.op === "remove" || !c.to) return [];
     const one = (kind, id, moved) => ({ kind, id: String(id), moved: !!moved });
-    if (c.op === "add") return (c.to.shelf ? [one("shelf", c.to.shelf)] : []).concat((c.to.requests || []).map((r) => one("request", r)));
+    if (c.op === "add") return (c.to.shelf ? [one("shelf", c.to.shelf)] : []).concat((c.to.requests || []).map((r) => one("request", r)),
+      (c.to.next || []).map((e) => one("next", e.to)));
     if (c.path === "shelf") return [one("shelf", c.to, true)];
+    if (c.path === "next") return (c.to || []).filter((e) => !(c.from || []).some((f) => f.to === e.to)).map((e) => one("next", e.to));
     if (c.path !== "requests") return [];
     const had = c.from || [];
     return (c.to || []).filter((r) => had.indexOf(r) < 0).map((r) => one("request", r));
@@ -15962,14 +15962,17 @@
   function stkLeftSaid(left) {
     const of = (test) => new Set(left.filter(test).map((l) => l.key)).size;
     const none = of((l) => l.kind === "shelf" && !l.moved), stayed = of((l) => l.moved), bare = of((l) => l.kind === "request");
+    const last = of((l) => l.kind === "next");
     if (new Set(left.map((l) => l.key)).size === 1) {
       return [none ? T("Its category is not in the catalog, so this reply is in “No category”.") : "",
         stayed ? T("That category is not in the catalog, so this reply stays where it was.") : "",
-        bare ? T("Its scenario is not in the catalog, so this reply is saved without it.") : ""].filter(Boolean).join(" ");
+        bare ? T("Its scenario is not in the catalog, so this reply is saved without it.") : "",
+        last ? T("Its next reply is not in the catalog, so this reply is saved without it.") : ""].filter(Boolean).join(" ");
     }
     return [none ? T("Replies in “No category”: {N}.", { N: none }) : "",
       stayed ? T("Replies left in their category: {N}.", { N: stayed }) : "",
-      bare ? T("Replies saved without a scenario: {N}.", { N: bare }) : ""].filter(Boolean).join(" ");
+      bare ? T("Replies saved without a scenario: {N}.", { N: bare }) : "",
+      last ? T("Replies saved without a next reply: {N}.", { N: last }) : ""].filter(Boolean).join(" ");
   }
 
   /** `box`'s children made to be `parts` in order. A child whose markup is unchanged is left as it stands, and one that changed
@@ -16299,7 +16302,13 @@
     const have = new Set(tags().map((t) => String(t.id)));
     Object.values(st.answers).forEach((r) => { const c = r.card.change; if (c && c.scope === "tag" && c.op === "add" && r.verdict === "yes") have.add(String(c.id)); });
     const all = took.slice(), brought = new Set(), left = [];
+    /* a next reply is never brought: it is there when the draft has it, or this press or an answer before it takes it */
+    const replies = new Set(cards().map((c) => String(c.id)));
+    took.concat(Object.values(st.answers).filter((r) => r.verdict === "yes").map((r) => r.card)).forEach((y) => {
+      if (y.change && y.change.scope === "card" && y.change.op === "add") replies.add(String(y.change.id));
+    });
     took.forEach((y) => (y.names || []).forEach((n) => {
+      if (n.kind === "next") { if (!replies.has(n.id)) left.push({ key: y.key, kind: n.kind, alone: !y.members }); return; }
       if (have.has(n.id)) return;
       const rows = offered.filter((r) => String(r.change.id) === n.id && stkFiles(y).indexOf(r.file) >= 0 && waits(r));
       if (!rows.length) left.push({ key: y.key, kind: n.kind, moved: n.moved, alone: !y.members });
@@ -17337,6 +17346,8 @@
       const plain = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === "wayIn" || k === "pv" || (v && typeof v === "object" && typeof v.nodeType === "number") ? undefined : v)));
       const out = [], here = edsHere(), all = [here].concat(S.tabs.map((t) => t.place && t.place.eds)).filter((e, i, a) => e && a.indexOf(e) === i);
       all.forEach((e) => e.st.wins.forEach((r) => { const w = e.win[r.key]; if (w && edStaged(w)) out.push({ dir: e.dir, cat: e.cat, w: plain(w) }); }));
+      /* the closed editors' offers too, `shut` their place in the list */
+      S.shut.forEach((list, dir) => list.forEach((o, shut) => o.eds.forEach((x) => out.push({ dir, cat: o.cat, w: plain(x.w), shut, step: o.step }))));
       imKept().forEach((x) => out.push(plain(x)));   /* a pasted text waiting on the Import page is typing too */
       pbKept().forEach((x) => out.push(plain(x)));   /* and so are a revision's note and its reason for errors */ /* plant:pb-aside */
       return out;
@@ -17358,9 +17369,38 @@
     if (x.cat && x.cat !== edCatalog()) return false; /* plant:ed-back-catalog */
     const w = x.w, kind = edKindFor(w);
     if (!kind) return true;
+    ncRename(w);
     if (w.id && !ED_KIND[kind].saved(w)) { const n = edAsNew(w); return !n || edOpenTag(n) !== "busy"; } /* plant:ed-gone-back */
     ED_KIND[kind].rebase(w);
     return edOpenTag(w) !== "busy"; /* plant:es-back */
+  }
+  /** A new reply's fields are named by place, the bare name the primary's. `w.pri` is the primary that named them: where another
+   *  leads now, moved here or on another computer, they are renamed for it. Run before the window is drawn. */
+  function ncRename(w) {
+    const now = langs()[0] || "en", was = w.pri, s = w.kind === "card" && !w.id && w.staged;
+    if (!s) return;
+    w.pri = now;
+    if (!was || was === now) return;
+    const extra = Math.max(s.extra | 0, (s.was && s.was.extra) | 0);
+    const bases = ["newCard", "newCardBody"].concat(ncSteps({ extra }).map(ncStep));
+    const turn = (m) => bases.forEach((b) => {
+      const id = (l, p) => (l === p ? b : b + "_" + l), held = langs().map((l) => [l, m[id(l, was)]]);
+      [b].concat(langs().map((l) => b + "_" + l)).forEach((k) => { delete m[k]; });
+      held.forEach(([l, v]) => { if (v !== undefined) m[id(l, now)] = v; });
+    });
+    turn(s); if (s.was) turn(s.was.v);
+    s.newCard = s.newCard || ""; s.newCardBody = s.newCardBody || "";
+    w.caret = null;
+  }
+  /** The closed editors' offers kept on the disk, offered again on their catalog's bar, in the order they stood. Each is held whether
+   *  or not its catalog is listed, so opening that catalog offers it; no age drops one. */
+  function edShutBack(list) {
+    const groups = new Map();
+    list.forEach((x) => { const k = x.dir + "\n" + x.shut; groups.set(k, (groups.get(k) || []).concat([x])); });
+    groups.forEach((g) => {
+      const eds = g.map((x) => ({ kind: edKindFor(x.w), w: x.w })).filter((x) => x.kind);
+      if (eds.length) shutPush(edOffer(g[0].dir, g[0].cat, eds, g[0].step));
+    });
   }
   /* THE TYPING GIVEN BACK at this person's next start, after Studio ended with it unsaved or another account had Studio (shell/main.js
      editorsAsideTaken): each window opened again over its entry in its catalog's tab, a tab opened for a catalog with none, taking in what
@@ -17370,6 +17410,8 @@
     const handed = Array.isArray(list) ? list : [];
     let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.im && typeof x.im.text === "string") || (x.pb && typeof x.pb === "object")));
     if (!handed.length) { edDuePlaces = null; edKept.go([]); return; }
+    edShutBack(due.filter((y) => y.w && y.shut !== undefined));
+    due = due.filter((y) => !(y.w && y.shut !== undefined));
     edDuePlaces = () => due.map((x) => handed.indexOf(x));
     edKept.go([]);
     if (due.some((x) => x.w && x.w.kind === "variable")) await varsLoad();   /* what it is laid over is read by the engine's module */
@@ -17625,7 +17667,7 @@
     if (stkAway.has(from)) { const st = stkAway.get(from); stkAway.delete(from); st.dir = to; stkAway.set(to, st); }
     /* Its open editors and the Undo bar's offer name the folder too, on screen and in every tab's place: left on the old one they
        are no catalog's, so what was typed in them is gone without the close asking. */
-    [S].concat(S.tabs.map((t) => t.place)).forEach((h) => { if (h) [h.eds, h.undo].forEach((x) => { if (x && x.dir === from) x.dir = to; }); }); /* plant:es-move-eds */
+    [S].concat(S.tabs.map((t) => t.place)).forEach((h) => { if (h) [h.eds, h.undo].forEach((x) => { if (x && x.dir === from) x.dir = to; }); }); const shut = S.shut.get(from); if (shut) { S.shut.delete(from); shut.forEach((o) => { o.dir = to; }); S.shut.set(to, shut); } /* plant:es-move-eds */
     ["data-proj", "data-dir"].forEach((a) => document.querySelectorAll("[" + a + "]").forEach((el) => {
       if (el.getAttribute(a) === from) el.setAttribute(a, to);
     }));
@@ -17870,6 +17912,9 @@
   /* At either end the module answers a refusal and writes nothing, and the screen does nothing
      in turn. A language some text lacks leads only on Confirm, asked at its button. */
   async function moveLang(code, delta, confirm) {
+    /* A new reply's fields are named by place (ncId): a move that changes the primary waits for the editors, as a removal does. */
+    const at = langs().indexOf(code);
+    if ((at === 0 ? at + delta > 0 : at + delta === 0) && !(await edsClear(S.open.dir, "primary"))) return;
     const r = await API.moveLang(S.open.dir, code, delta, !!confirm);
     if (!r || r.error) {
       if (confirm) { S.err = errOf(r); paintCover(); } else cdFail("lang-" + code, errOf(r));
@@ -18792,12 +18837,12 @@
     /* AN UNDO REFUSED KEEPS ITS OFFER, and the windows held with it, while another press can still work: a disk busy for a moment takes
        neither. One the module says is over (undoOver, src/studio.mjs) closes the bar. A press while one is out does nothing. */
     "card-undo": async () => {
-      const u = S.undo;
+      const u = undoOffer() || S.undo;
       if (!u || u.out) return; /* plant:es-undo-once */
       if (u.im) return imUndo();   /* an import sent or closed: back on its page as it was left */
       if (u.links) return nrUndo();   /* an act on the diagram of next replies: every reply it touched, at once */
       if (u.review) { stkUndo(u.dir, u.act); return; }   /* a Review answer: the one the line names */
-      if (u.eds) { edUndo(); return; }   /* editors closed with typing in them come back as they were */
+      if (u.eds) return edUndo();   /* editors closed with typing in them come back as they were */
       if (u.n) { u.out = true; try { if ((await undoRestore(u)) && S.undo === u) { S.undo = null; paintUndo(); } } finally { delete u.out; } return; }
       const dir = S.open.dir;
       if (u.whole && !(await edsClear(dir))) return;   /* a revision's restore, or a sheet's replies, taken back over the whole catalog */
@@ -19071,7 +19116,7 @@
       /* what the editors hold goes only with a reset the shell has answered */
       if (how === "reset") { paint(); return resetDefaultsGo(); }
       if (how === "reset-studio") { resetStudioShow(); return; }
-      if (imKept().length) edKept.now(); /* a waiting import outlives this quit */
+      if (imKept().length || S.shut.size) edKept.now(); /* a waiting import and a closed editor's typing outlive this quit */
       edCloseOk = true; edKept.hold(); /* the shell drops what the editors held as it closes */ paint();
       if (API.closeQuit) API.closeQuit(); else API.close(); /* plant:es-confirm-quits */
     },
@@ -19220,6 +19265,7 @@
       const again = await API.open(dir);
       if (!again || again.error) { S.err = errOf(again); paint(); return; }
       /* a window kept for Undo holds the removed language's text, which its Save would write back */
+      shutDropLang(dir, el.getAttribute("data-v"));
       S.open = again; S.sel = null; S.undo = null; S.lang = (langs()[0] || "en"); paint();
     },
     "comment-lang": async (el) => {
@@ -20575,7 +20621,7 @@
       const list = selectsHere();
       if (arEscape()) e.preventDefault();
       else if (list && chosenOf(list).ids.size) { e.preventDefault(); ACTS["bulk-untick"](); }
-      else undoDismiss();
+      else if (!e.repeat) undoDismiss();   /* a key held down puts no offer away */
     }
   });
   /* ESCAPE IN THE BAR: words standing are cleared, the caret staying; with none, the bar is left. Taken before any other Escape
@@ -20609,7 +20655,7 @@
     const cleared = (S.screen === "projects" || onScreenTab()) && !!S.clearedMemory;
     const rebound = onScreenTab() && !!S.scTaken;
     const isUndo = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "undo") : (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === "z" || e.key === "Z"));
-    if ((!S.undo && !listed && !cleared && !rebound) || !isUndo) return;
+    if ((!S.undo && !undoOffer() && !listed && !cleared && !rebound) || !isUndo) return;
     const t = e.target;
     if (S.cover || S.tour != null || (t && t.closest && t.closest("input, textarea, select, [contenteditable]"))) return;
     e.preventDefault();
@@ -20975,6 +21021,7 @@
     $("#winClose").setAttribute("data-act", "win-close");
     wireCut();
     wireDots();
+    markStart();
     if (!API) { chooseLang(null); paint(); return; }
     let shown = null;
     launchStart(new Promise((r) => { shown = r; }));
@@ -21087,7 +21134,7 @@
     bubbleModule, ceKeyOf, chooseTeams, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, edsModal, edsUp, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, fullNamed, hasRev, joinedSaid, knownName, personLine,
     chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxCopy, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldBase, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
-    openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, projectsMark, proxyAskHang,
+    openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, proxyAskHang,
     fieldCount, fieldHtml, refreshHeld, revTitle, saidOn, saidOnIn, saidText, samePath, saveTeamTyped, sayOnly, screenOpen, searchFold, seg, sentLine,
     actedIds, cardById, cardEditMany, commitSaid, ctxStub, cutHtml, diffField, diffPhrase, dotOf, edHoldsReply, flushFacts, flushProject, flushTag, hitHtml, hueName, iconName,
     namedHtml, namedIn, pageErrHtml, pathObject, plBound, rowWalked, run, savedCard, shown, tags, text, tkTokens,
@@ -21099,7 +21146,7 @@
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
     phraseHtml, prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
     CTX_KINDS, cardNameField, catalogMoving: () => renaming, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,
-    paintStatus, repliesOf, whoShown, whoTurned, seeHtml, shaped, testNow: vrTest, touchRail, unUndo
+    paintStatus, repliesOf, whoShown, whoTurned, seeHtml, shaped, testNow: vrTest, touchRail, undoOffer, unUndo
   };
   /* The table of the catalog's pages (ui/page-table.js). */
   const {
@@ -21115,7 +21162,7 @@
   Object.assign(ACTS, AR_ACTS);
   /* The diagram of next replies (ui/next-replies.js). */
   const {
-    NR_ACTS, nextLoad, nextShow, nrFollow, nrForget, nrLeave, nrMoved, nrUndo, nrWaits, nrWritten, paintNext
+    NR_ACTS, nextLoad, nextShow, nrFollow, nrForget, nrLeave, nrMoved, nrTakes, nrUndo, nrWaits, nrWritten, paintNext
   } = Object.assign(CORE, window.STUDIO_SCREENS.nextReplies(CORE));
   Object.assign(ACTS, NR_ACTS);
   /* LET, so that a leg standing the page in may put its own in place of a name (tests/page-stand-in.mjs). */

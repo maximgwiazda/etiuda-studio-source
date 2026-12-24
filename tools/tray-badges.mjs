@@ -173,7 +173,7 @@ function drawBadgeOn(base, label) {
 
   if (width === 32) {
     if (label === "9+") {
-      const rx0 = 12, rx1 = 30, ry0 = 1, ry1 = 15;
+      const rx0 = 10, rx1 = 30, ry0 = 1, ry1 = 15;
       const r = (ry1 - ry0) / 2;
       for (let y = ry0; y <= ry1; y++) {
         for (let x = rx0; x <= rx1; x++) {

@@ -1962,8 +1962,8 @@ async function main() {
     for (const lang of ["en", "pl"]) for (const [k, e] of [["back", { kind: "withdrawn", old: "Ada Lead" }], ["lapse", { kind: "lapsed", old: "Ada Lead" }], ["none", { kind: "lapsed", old: null }]])
       seen[lang + k] = await pageOf(lang, teamRowOf(FX.teams.old, "Quay team", view(e)));
     const n = (h, t) => h.split(t).length - 1;
-    const W = "The change of team leader was withdrawn.", L = "The change of team leader lapsed: the new team leader's Studio did not take the team over in time.";
-    const WP = "Zmianę lidera zespołu wycofano.", LP = "Zmiana lidera zespołu wygasła: Studio nowego lidera zespołu nie przejęło zespołu na czas.";
+    const W = "The change of team leader was withdrawn.", L = "The change of team leader lapsed: the new team leader's Studio did not take the team over.";
+    const WP = "Zmianę lidera zespołu wycofano.", LP = "Zmiana lidera zespołu wygasła: Studio nowego lidera zespołu nie przejęło zespołu.";
     const parts = {
       back: n(seen.enback, W) === 1 && n(seen.enback, "Ada Lead stays team leader.") === 1 && seen.enback.indexOf(W) < seen.enback.indexOf("Ada Lead stays team leader.") && n(seen.enback, L) === 0,
       lapse: n(seen.enlapse, L) === 1 && n(seen.enlapse, "Ada Lead stays team leader.") === 1 && n(seen.enlapse, W) === 0,

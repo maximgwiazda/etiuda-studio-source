@@ -60,8 +60,9 @@
  *   es29 an Undo the disk refuses once keeps its offer: the bar stands with the refusal said, and the next press, though pressed twice at
  *        once, is one Undo that brings back the reply and its window with the typing
  *   es30 the same for a category, whose Undo is the one of several places
- *   es31 an Undo refused because the catalog has changed since, which no second press can mend, closes the bar with its sentence, of a
- *        reply and of a category: no window stands over an entry that is gone, the close asks for nothing, and the draft is not written
+ *   es31 an Undo refused because the catalog has changed since, which no second press can mend, ends with its sentence, of a reply and of
+ *        a category, the typing still offered: no window stands over an entry that is gone, the close asks for nothing, the draft is not
+ *        written
  *   es32 Reset defaults over editors holding changes in two catalogs asks first, counting them; Cancel sends nothing, a reset the shell
  *        refuses keeps every editor, and one it answers drops them
  *   es33 Insert variable pressed in the second of two open replies goes into that reply's text and no other's, its menu in that window
@@ -87,8 +88,8 @@
  *   es42 typing in a steps reply set aside as another account takes Studio comes back shown, still unsaved, and Save writes it
  *   es47 Studio killed a pause after typing in a reply, a new reply, a scenario, a category and a new variable, no close passing through
  *        the page: the next start has each open again with its text, still unsaved, and Save writes it
- *   es48 the typing is written once after a pause and never on every key, and is gone from the disk at Save, at Cancel and at the X; the
- *        window's close confirmed over an editor writes nothing more
+ *   es48 the typing is written once after a pause and never on every key, and is gone from the disk at Save, and after Cancel or the X
+ *        once the offer is put away; the window's close confirmed over an editor writes nothing more
  *   es49 a write the disk refuses says nothing and is tried again at the next pause
  *   es50 a reply saved elsewhere while its typing waited comes back with the typing and the line about that change
  *   es51 typing that cannot be put back stays kept and keeps no other from coming back; a record that does not read is put by, and the
@@ -96,6 +97,17 @@
  *   es52 of two new replies kept, the second stays kept while the first has the window
  *   es53 while a catalog is slow to answer at the start, what is typed is kept beside what is still to be given back
  *   es54 a record put by, and a write cut short, go after 30 days
+ *   es55 typing in a closed editor stays on the Undo bar through later saves, a later Delete's Undo standing before it; several come
+ *        back the last first, none dropped however many, and the bar's X or Esc puts one away at a time
+ *   es56 Next and then Prev, in a reply's window and a category's, bring the typing back into the window by itself
+ *   es57 a closed editor's typing is kept on the disk through a kill and through a close confirmed, and is gone once put away
+ *   es58 a deleted reply's typing is still offered after a later save, and opens as a new reply; a language removed leaves it too
+ *   es59 a move that changes the primary language waits for an editor holding typing, a new reply's and a scenario's; a closed
+ *        new reply brought back after the move has each language in its own field
+ *   es60 a new reply's window left open, the primary changed by another computer before the next start, comes back with each
+ *        language in its own field
+ *   es61 a catalog removed takes its closed editors' typing off the disk once the removal is final, not while it can be undone;
+ *        typing of a catalog listed nowhere is offered when that catalog is opened, and nothing drops it for its age
  *   esE  no page error
  *   es0  every leg ran
  *
@@ -190,6 +202,8 @@ let BOOT = [{ dir, name: "Harbour" }];
 let ASIDE = null;
 /* where set, the shell's own record of the editors' typing (src/typing-kept.cjs) over a scratch folder, and every list the page sent to it */
 let KEPT = null, KEPT_SENT = [];
+/* the catalogs a page asked to have moved to the Recycle Bin */
+const REMOVED = [];
 /* where set, the catalog whose folder answers only once `until` has settled */
 let OPEN_HELD = null;
 /* how long a reply's save takes, where a block types while one is under way */
@@ -234,8 +248,9 @@ const handlers = {
   moveCards: (d, ids, to) => { SENT.push({ verb: "moveCards", ids }); return wire(S.moveCards(d, ids, to)); },
   close: async () => { CLOSED++; return { ok: true }; },
   closeQuit: async () => { QUIT++; return { ok: true }; },
+  moveLang: (d, code, delta, confirm) => { SENT.push({ verb: "moveLang" }); return wire(S.moveLang(d, code, delta, { confirm: !!confirm })); },
   resetDefaults: async () => { SENT.push({ verb: "resetDefaults" }); return RESET_REFUSED ? { error: "refused" } : { reset: true, prefs: {}, lang: "en" }; },
-  removeLang: (d, code, sure) => { SENT.push({ verb: "removeLang" }); return wire(S.removeLang(d, code, sure)); },
+  removeLang: (d, code, sure) => { SENT.push({ verb: "removeLang" }); return wire(S.removeLang(d, code, { confirm: !!sure })); },
   publishPlan: async (d) => { SENT.push({ verb: "publishPlan" }); return d === PUB ? wire(S.publishPlan(d).then((p) => Object.assign(p, { licence: null, teams: [{ team: "t-0123456789abcdef" }] }))) : { error: "not here" }; },
   publish: (d, o) => { SENT.push({ verb: "publish" }); return wire(S.publishProject(d, { leadNotes: o.leadNotes, coverShowed: o.coverShowed })); },
   changesSince: async (d) => { const r = await wire(S.changesSince(d)); CHANGES = r.list || []; return r; },
@@ -244,6 +259,7 @@ const handlers = {
   editorsUnsaved: async (on) => { UNSAVED.push(!!on); return { ok: true }; },
   /* the statistics answer names one reply nobody used, for es10's Show them in Replies */
   stats: async () => ({ ok: true, views: { rotting: { rows: [[c2]] } } }),
+  removeProject: async (d) => { REMOVED.push(d); BOOT = BOOT.filter((p) => p.dir !== d); return { removed: true }; },
 };
 const disk = async () => (await S.openProject(dir)).draft;
 const diskCard = async (id) => (await disk()).cards.find((c) => c.id === id) || null;
@@ -382,8 +398,267 @@ const errs = [];
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-first-run", "--no-default-browser-check", "--disable-gpu"] });
 try {
-  /* ---- es32: Reset defaults over editors in two catalogs -------------------------------------------------------------------------- */
   const HOME = BOOT;
+  /* ---- es55 to es58: what was typed in a closed editor ----------------------------------------------------------------------------- */
+  const barSays = (page) => page.evaluate(() => { const b = document.querySelector("#undo span"); return b && !document.querySelector("#undo").hidden ? b.textContent : ""; });
+  const barUndo = async (page) => { const was = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 700); return was; };
+  const barShut = async (page) => { await tap(page, '#undo [data-act="undo-close"]'); await settle(page, 300); };
+  const TI = ' input.field[data-f="title"][data-l="en"]', BO = ' textarea[data-f="body"][data-l="en"]';
+  /** A reply's window opened, `words` typed in its text, and closed by `how`. */
+  const typeShut = async (page, id, words, how) => {
+    const w = await openReply(page, id);
+    await typeIn(page, w + BO, words);
+    if (how === "Escape") { await page.keyboard.press("Escape"); await settle(page, 300); } else { await tap(page, w + ' [data-act="' + (how || "ce-cancel") + '"]'); await settle(page, 300); }
+  };
+  const bodyIn = async (page, id) => { const w = await winOf(page, id); return w ? valueOf(page, w + BO) : null; };
+  const shutAll = async (page) => { let n = 0; while (n < 12 && (await barSays(page))) { await barShut(page); n++; } return n; };
+  if (reach("es55")) {
+    const q = await quay("Quay closed"), sh = (await S.openProject(q.dir)).draft.tags.find((t) => t.kind === "shelf").id;
+    const ids = [q.a, q.b];
+    for (const t of ["Third", "Fourth", "Fifth", "Sixth"]) ids.push((await S.addCard(q.dir, sh, t + " berth", "Words.")).card.id);
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en"), closed = await T(page, "Editor closed");
+    await typeShut(page, q.a, "Typed and cancelled.");
+    await renameRow(page, q.b, "Rope renamed");
+    const later = { bar: await barSays(page), back: (await barUndo(page)) && (await bodyIn(page, q.a)) };
+    await tap(page, (await winOf(page, q.a)) + ' [data-act="ed-x"]'); await settle(page, 300);
+    await typeShut(page, q.b, "Closed by the X.", "ed-x");
+    await typeShut(page, ids[2], "Closed by Escape.", "Escape");
+    /* a later act's Undo stands first, and the closed editor's offer is back when it goes */
+    await deleteRow(page, ids[5]);
+    const over = await barSays(page);
+    await barShut(page);
+    const under = await barSays(page);
+    await barUndo(page);
+    const first = await bodyIn(page, ids[2]);
+    await tap(page, (await winOf(page, ids[2])) + ' [data-act="ed-x"]'); await settle(page, 300);
+    await barShut(page);                                  /* the third's is put away */
+    await barUndo(page);
+    const second = await bodyIn(page, q.b), gone = !(await winOf(page, ids[2]));
+    await tap(page, (await winOf(page, q.b)) + ' [data-act="ed-x"]'); await settle(page, 300);
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press("Escape"); await settle(page, 300);        /* Escape puts the second's away, one at a time */
+    await barUndo(page);
+    const third = await bodyIn(page, q.a);
+    await tap(page, (await winOf(page, q.a)) + ' [data-act="ed-x"]'); await settle(page, 300);
+    const emptied = await shutAll(page);
+    for (const [i, id] of ids.slice(0, 5).entries()) await typeShut(page, id, "Round " + i);
+    await typeShut(page, q.a, "Round 5");
+    const all = await shutAll(page);
+    check("es55", later.bar === closed && later.back === "Typed and cancelled." && /^Delet/.test(over) && under === closed
+      && first === "Closed by Escape." && second === "Closed by the X." && gone && third === "Typed and cancelled." && emptied === 1 && all === 6
+      && replyIn(q.dir, q.a).body.en === "The lamp is lit at dusk.",
+      "a closed editor's typing stays offered through later saves, the last first, none dropped, put away one at a time", { later, over, under, first, second, gone, third, emptied, all });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+  if (reach("es56")) {
+    const q = await quay("Quay stepped"), sh = (await S.openProject(q.dir)).draft.tags.find((t) => t.kind === "shelf").id;
+    const two = (await S.addTag(q.dir, "shelf", { en: "Fuel", pl: "Paliwo" })).tag.id;
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    let w = await openReply(page, q.a);
+    await typeIn(page, w + BO, "Stepped away from.");
+    await tap(page, w + ' [data-act="ed-step"][data-d="1"]'); await settle(page, 600);
+    const on = !!(await winOf(page, q.b)) && !!(await barSays(page));
+    await tap(page, (await winOf(page, q.b)) + ' [data-act="ed-step"][data-d="-1"]'); await settle(page, 600);
+    w = await winOf(page, q.a);
+    const reply = { on, field: w ? await valueOf(page, w + BO) : null, dirty: !!w && (await dirty(page, w)), bar: await barSays(page) };
+    await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300); await shutAll(page);
+    w = await openTag(page, "categories", sh);
+    const name = w + ' input[data-tw="text"][data-l="en"]';
+    await typeIn(page, name, "Berths stepped");
+    await tap(page, w + ' [data-act="ed-step"][data-d="1"]'); await settle(page, 600);
+    await tap(page, w + ' [data-act="ed-step"][data-d="-1"]'); await settle(page, 600);
+    const cat = { two, field: await valueOf(page, name), bar: await barSays(page) };
+    check("es56", reply.on && reply.field === "Stepped away from." && reply.dirty && !reply.bar && cat.field === "Berths stepped" && !cat.bar,
+      "stepping back to an entry brings its typing into the window, a reply's and a category's", { reply, cat });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+  if (reach("es57")) {
+    const q = await quay("Quay closed kept");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const lib = (await import("../src/typing-kept.cjs")).default, at = path.join(SCRATCH, "shut-kept"), file = path.join(at, "editors-typing.json");
+    fs.mkdirSync(at, { recursive: true }); fs.rmSync(file, { force: true });
+    const shell = () => { KEPT = lib.typingKept({ dir: () => at, write: (f, text) => fs.writeFileSync(f, text) }); };
+    const kept = () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+    shell();
+    let page = await boot(browser, "en");
+    await typeShut(page, q.a, "Closed first.");
+    await typeShut(page, q.b, "Closed second.");
+    await settle(page, 1700);
+    await page.close();                                   /* no close passes through the page */
+    shell();
+    page = await boot(browser, "en"); await settle(page, 900);
+    const bar = await barSays(page), shutWins = !(await winOf(page, q.a)) && !(await winOf(page, q.b));
+    const asks = await closeAsks(page);
+    KEPT.closing();                                       /* the shell's own drop at a quit or a sign-out */
+    const stays = kept().indexOf("Closed first.") >= 0 && kept().indexOf("Closed second.") >= 0;
+    await barUndo(page);
+    const last = await bodyIn(page, q.b);
+    await tap(page, (await winOf(page, q.b)) + ' [data-act="ed-x"]'); await settle(page, 300);
+    await barShut(page); await barShut(page); await settle(page, 300);
+    const after = kept();
+    check("es57", bar === (await T(page, "Editor closed")) && shutWins && !asks && stays && last === "Closed second." && after === "",
+      "a closed editor's typing is kept on the disk through a kill and a confirmed close, and goes once put away", { bar, shutWins, asks, stays, last, after });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+  if (reach("es58")) {
+    const q = await quay("Quay gone typing");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    let w = await openReply(page, q.a);
+    await typeIn(page, w + BO, "Typed, then deleted.");
+    await tap(page, w + ' [data-act="card-del"]'); await settle(page, 900);
+    await renameRow(page, q.b, "Rope after");
+    const bar = await barSays(page);
+    await barUndo(page);
+    const anew = await page.evaluate(() => { const f = document.querySelector('.edw:not([hidden]) #newCardBody'); return f ? f.value : null; });
+    await tap(page, '.edw:not([hidden]) [data-act="ce-cancel"]'); await settle(page, 300); await shutAll(page);
+    w = await openReply(page, q.b);
+    await typeIn(page, w + BO, "English kept.");
+    await tap(page, w + ' [data-act="ce-tab"][data-v="pl"]'); await settle(page, 300);
+    await typeIn(page, w + ' textarea[data-f="body"][data-l="pl"]', "Po polsku.");
+    await tap(page, w + ' [data-act="ce-cancel"]'); await settle(page, 300);
+    /* the removal's own Confirm, pressed as es34 presses it */
+    await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "lang-go"); b.setAttribute("data-v", "pl"); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+    await settle(page, 900);
+    const langs = (await S.openProject(q.dir)).draft.langs.map((l) => l.code).join();
+    await barUndo(page);
+    const held = await page.evaluate(() => JSON.stringify(window.STUDIO_HOLD.aside()));
+    check("es58", bar === (await T(page, "Editor closed")) && anew === "Typed, then deleted." && langs === "en" && held.indexOf("English kept.") >= 0 && held.indexOf("Po polsku") < 0,
+      "a deleted reply's typing is offered after a later save and opens as a new one; a language removed leaves it too", { bar, anew, langs, held: held.slice(0, 600) });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+
+  if (reach("es59")) {
+    const q = await quay("Quay primary"), sc = (await S.addTag(q.dir, "request", { en: "with a lamp", pl: "z lampą" }, { en: "a lamp", pl: "lampa" })).tag.id;
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const primary = () => page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "lang-up"); b.setAttribute("data-v", "pl");
+      b.setAttribute("data-places", "1"); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+    const langs = async () => (await S.openProject(q.dir)).draft.langs.map((l) => l.code).join();
+    const W = '.edw[data-wk^="card"]:not([hidden]) ';
+    await act(page, "card-new"); await settle(page, 300);
+    await typeIn(page, "#newCard", "Gate code"); await typeIn(page, "#newCardBody", "It is on the slip.");
+    await tap(page, W + '[data-act="ce-tab"][data-v="pl"]'); await settle(page, 300);
+    await typeIn(page, "#newCard_pl", "Kod bramy"); await typeIn(page, "#newCardBody_pl", "Jest na kwicie.");
+    SENT.length = 0;
+    await primary(); await settle(page, 600);
+    const held = { sent: sent("moveLang").length, up: await shown(page, ".edw[data-wk^=\"card\"]"), langs: await langs() };
+    held.why = await page.evaluate((w) => document.body.textContent.indexOf(w) >= 0, await T(page, "The primary language cannot change until then."));
+    let scen = null, moved = "", staged = [];
+    if (held.sent === 0) {
+    await tap(page, W + '[data-act="ce-cancel"]'); await settle(page, 300);
+    await typeIn(page, (await openTag(page, "intents", sc)) + ' input[data-tw="text"][data-l="en"]', "held scenario");
+    await primary(); await settle(page, 600);
+    scen = { sent: sent("moveLang").length, langs: await langs() };
+    await tap(page, '.edw:not([hidden]) [data-act="tw-cancel"]'); await settle(page, 300);
+    await shutAll(page);
+    /* the new reply closed again, the offer standing through the move */
+    await tap(page, '#rail [data-act="section"][data-v="cards"]'); await settle(page, 300);
+    await act(page, "card-new"); await settle(page, 300);
+    await typeIn(page, "#newCard", "Gate code"); await typeIn(page, "#newCardBody", "It is on the slip.");
+    await tap(page, W + '[data-act="ce-tab"][data-v="pl"]'); await settle(page, 300);
+    await typeIn(page, "#newCard_pl", "Kod bramy"); await typeIn(page, "#newCardBody_pl", "Jest na kwicie.");
+    await tap(page, W + '[data-act="ce-cancel"]'); await settle(page, 300);
+    await primary(); await settle(page, 600);
+    await tap(page, '#dlg [data-act="lang-primary-go"]'); await settle(page, 900);
+    moved = await langs();
+    await barUndo(page);
+    staged = await page.evaluate(() => { const x = (window.STUDIO_HOLD.aside() || []).find((y) => y.w && !y.w.id && y.shut === undefined);
+      const s = x ? x.w.staged : {}; return [s.newCard, s.newCardBody, s.newCard_en, s.newCardBody_en, s.newCard_pl || "", s.newCardBody_pl || ""]; });
+    }
+    check("es59", held.sent === 0 && held.up && held.why && held.langs === "en,pl" && !!scen && scen.sent === 0 && scen.langs === "en,pl" && moved === "pl,en"
+      && J(staged) === J(["Kod bramy", "Jest na kwicie.", "Gate code", "It is on the slip.", "", ""]),
+      "a change of the primary language waits for editors holding typing, and a closed new reply comes back with each language in its field", { held, scen, moved, staged });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+
+  if (reach("es60")) {
+    const q = await quay("Quay primary moved");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const lib = (await import("../src/typing-kept.cjs")).default, at = path.join(SCRATCH, "moved-kept"), file = path.join(at, "editors-typing.json");
+    fs.mkdirSync(at, { recursive: true }); fs.rmSync(file, { force: true });
+    const shell = () => { KEPT = lib.typingKept({ dir: () => at, write: (f, text) => fs.writeFileSync(f, text) }); };
+    shell();
+    let page = await boot(browser, "en");
+    const W = '.edw[data-wk^="card"]:not([hidden]) ';
+    await act(page, "card-new"); await settle(page, 300);
+    await typeIn(page, "#newCard", "Gate code"); await typeIn(page, "#newCardBody", "It is on the slip.");
+    await tap(page, W + '[data-act="ce-tab"][data-v="pl"]'); await settle(page, 300);
+    await typeIn(page, "#newCard_pl", "Kod bramy"); await typeIn(page, "#newCardBody_pl", "Jest na kwicie.");
+    await settle(page, 1700);
+    await page.close();
+    await S.moveLang(q.dir, "pl", -1, { confirm: true });   /* another computer's doing */
+    shell();
+    page = await boot(browser, "en"); await settle(page, 900);
+    const shownField = await valueOf(page, W + "#newCard");
+    const staged = await page.evaluate(() => { const x = (window.STUDIO_HOLD.aside() || []).find((y) => y.w && !y.w.id);
+      const s = x ? x.w.staged : {}; return [s.newCard, s.newCardBody, s.newCard_en, s.newCardBody_en, s.newCard_pl || "", s.newCardBody_pl || ""]; });
+    check("es60", shownField === "Kod bramy" && J(staged) === J(["Kod bramy", "Jest na kwicie.", "Gate code", "It is on the slip.", "", ""]),
+      "a new reply left open comes back with each language in its field after another computer changed the primary one", { shownField, staged });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+
+  if (reach("es61")) {
+    const q = await quay("Quay removed");
+    BOOT = [{ dir: q.dir, name: q.name }, HOME[0]];
+    const lib = (await import("../src/typing-kept.cjs")).default, at = path.join(SCRATCH, "gone-kept"), file = path.join(at, "editors-typing.json");
+    fs.mkdirSync(at, { recursive: true }); fs.rmSync(file, { force: true });
+    const shell = () => { KEPT = lib.typingKept({ dir: () => at, write: (f, text) => fs.writeFileSync(f, text) }); };
+    const kept = () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+    const hit = async (page, a, dir) => { await page.evaluate((x, d) => { const b = document.createElement("button"); b.setAttribute("data-act", x);
+      if (d) b.setAttribute("data-dir", d); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, a, dir || ""); await settle(page, 600); };
+    shell();
+    let page = await boot(browser, "en");
+    await typeShut(page, q.a, "Closed, then removed.");
+    await settle(page, 1700);
+    await hit(page, "to-projects");
+    await hit(page, "project-remove", q.dir);
+    await tap(page, '#undo [data-act="project-undo"]'); await settle(page, 600);
+    const undone = kept().indexOf("Closed, then removed.") >= 0;
+    await hit(page, "project-remove", q.dir);
+    await barShut(page); await settle(page, 900);
+    const final = REMOVED.indexOf(q.dir) >= 0 && kept().indexOf("Closed, then removed.") < 0;
+    await page.close();
+    /* typing closed in a catalog, then given back by starts that list it and starts that do not */
+    const far = await quay("Quay elsewhere");
+    fs.rmSync(file, { force: true });
+    BOOT = [{ dir: far.dir, name: far.name }, HOME[0]];
+    shell();
+    page = await boot(browser, "en");
+    const closed = await T(page, "Editor closed");
+    await typeShut(page, far.a, "Closed far away.");
+    await settle(page, 1700);
+    const entry = JSON.parse(kept() || '{"open":[]}').open[0] || { w: {} };
+    await page.close();
+    /* as a wrong clock, or a long absence, could have dated it: no date drops it */
+    const aged = Object.assign({}, entry, { since: Date.now() - 400 * 86400000 });
+    const starts = async (kind, x) => {
+      fs.writeFileSync(file, JSON.stringify({ format: 1, due: [], open: [x] }));
+      BOOT = kind === "listed" ? [{ dir: far.dir, name: far.name }, HOME[0]] : [HOME[0]];
+      shell();
+      page = await boot(browser, "en"); await settle(page, 1700);
+    };
+    const still = () => kept().indexOf("Closed far away.") >= 0;
+    const open = async () => { await hit(page, "to-project", far.dir); await settle(page, 900); return (await barSays(page)) === closed; };
+    await starts("listed", aged);
+    const back = still() && (await barSays(page)) === closed;
+    await page.close();
+    await starts("unlisted", entry);
+    const waits = still() && !(await barSays(page));
+    const opened = await open();
+    await page.close();
+    await starts("unlisted", aged);
+    const stays = still();
+    const later = await open();
+    check("es61", !!entry.w.kind && undone && final && back && waits && opened && stays && later,
+      "typing closed in a removed catalog leaves the disk once the removal is final; typing of a catalog listed nowhere is kept whatever its age, and offered when that catalog is opened",
+      { undone, final, back, waits, opened, stays, later });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+
+  /* ---- es32: Reset defaults over editors in two catalogs -------------------------------------------------------------------------- */
   const toTab = async (page, d) => { await page.evaluate((x) => document.querySelector('.tab[data-act="to-project"][data-dir="' + CSS.escape(x) + '"]').click(), d); await settle(page, 600); };
   const toSection = async (page, v) => { await tap(page, '#rail [data-act="section"][data-v="' + v + '"]'); await settle(page, 400); };
   const asked = (page) => page.evaluate(() => (document.querySelector('#dlg [data-act="studio-close-go"]') ? (document.querySelector("#dlg p") || {}).textContent || "" : null));
@@ -624,13 +899,17 @@ try {
       await typeIn(page, v + TITLE, "Held for " + how); await sleep(PAUSE);
       const on = held("Held for " + how);
       await tap(page, v + ' [data-act="' + how + '"]'); await settle(page, 300);
-      ends[how] = on && !fs.existsSync(KEPT_FILE);
+      const offered = held("Held for " + how);
+      await act(page, "undo-close"); await settle(page, 300);
+      ends[how] = on && offered && !fs.existsSync(KEPT_FILE);
     }
-    /* a new reply cancelled within the pause was never written, and nothing is written for it afterwards */
+    /* a reply cancelled within the pause is written at once for its offer, and goes with it */
     const v = await openReply(page, q.b);
-    await typeIn(page, v + TITLE, "For a moment"); const n = KEPT_SENT.length;
+    await typeIn(page, v + TITLE, "For a moment");
     await tap(page, v + ' [data-act="ce-cancel"]'); await sleep(PAUSE);
-    const brief = KEPT_SENT.length === n && !fs.existsSync(KEPT_FILE);
+    const at = held("For a moment");
+    await act(page, "undo-close"); await settle(page, 300);
+    const brief = at && !fs.existsSync(KEPT_FILE);
     /* the close confirmed: the shell drops the file as it quits, and the page writes nothing after it */
     const u = await openReply(page, q.b);
     await typeIn(page, u + TITLE, "Lost by choice"); await sleep(PAUSE);
@@ -639,7 +918,7 @@ try {
     await tap(page, '#dlg [data-act="studio-close-go"]'); KEPT.closing(); await sleep(PAUSE);
     const confirmed = KEPT_SENT.length === m && !fs.existsSync(KEPT_FILE);
     check("es48", during === 0 && after === 1 && idle === 1 && typed && saved === "Forty keys pressed and one write after all" && !afterSave && ends["ce-cancel"] && ends["ed-x"] && brief && confirmed,
-      "typing is written once after a pause and never on every key, and is gone from the disk at Save, Cancel and the X, and by a close confirmed", { during, after, idle, typed, saved, afterSave, ends, brief, confirmed });
+      "typing is written once after a pause and never on every key, and is gone from the disk at Save, with a closed editor's offer put away, and by a close confirmed", { during, after, idle, typed, saved, afterSave, ends, brief, confirmed });
     errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null; QUIT = 0;
   }
   if (reach("es49")) {
@@ -1495,8 +1774,9 @@ try {
     const cat = (await S.addTag(q.dir, "shelf", { en: "Buoys", pl: "Boje" })).tag.id;
     BOOT = [{ dir: q.dir, name: q.name }];
     const page = await boot(browser, "en");
-    const bar = () => page.evaluate(() => { const b = document.querySelector("#undo"); return !!b && !b.hidden; });
+    const bar = () => page.evaluate(() => { const b = document.querySelector("#undo"); return b && !b.hidden ? b.querySelector("span").textContent : ""; });
     const said = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map((e) => e.textContent).join(" | "));
+    const closed = await T(page, "Editor closed");
     const draft = () => fs.readFileSync(path.join(q.dir, "draft.json"), "utf8");
     /** Another writer changes the draft while the offer stands, then Undo is pressed: what is left. */
     const moved = async (title, window) => {
@@ -1506,7 +1786,8 @@ try {
       await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
       return { offered, bar: await bar(), said: await said(), window: await window(), asks: await closeAsks(page), written: draft() !== was };
     };
-    const over = (r, words) => r.offered && !r.bar && r.said.indexOf(words) >= 0 && !r.window && !r.asks && !r.written;
+    /* the act's Undo goes, and what was typed is still offered as a closed editor's */
+    const over = (r, words) => !!r.offered && r.bar === closed && r.said.indexOf(words) >= 0 && !r.window && !r.asks && !r.written;
     let w = await openReply(page, q.a);
     await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "The lamp is lit at noon.");
     await tap(page, w + ' [data-act="card-del"]'); await settle(page, 900);
@@ -1516,7 +1797,7 @@ try {
     await tap(page, w + ' [data-act="tw-del"]'); await settle(page, 900);
     const tag = await moved("Rope moved twice", () => shown(page, w));
     check("es31", over(reply, "the catalog has changed since the reply was deleted") && over(tag, "the catalog has changed since, so this change"),
-      "an Undo refused because the catalog has changed since closes the bar with its sentence, of a reply and of a category", { reply, tag });
+      "an Undo refused because the catalog has changed since ends with its sentence, of a reply and of a category, the typing still offered", { reply, tag });
     errs.push(...page.__errs);
     await page.close();
   }
@@ -1843,7 +2124,7 @@ const PLANTS = [
   { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 66 + PLANTS.length + 1;
+const EXPECTED = 73 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

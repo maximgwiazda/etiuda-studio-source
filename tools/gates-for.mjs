@@ -187,7 +187,7 @@ export const SCANS = {
   "tests/lang-reached.mjs": ["ui/lang.js", "ui/**/*.{mjs,js,cjs,html}", "src/**/*.{mjs,js,cjs,html}", "shell/**/*.{mjs,js,cjs,html}"],
   "tests/bulk-wiring.mjs": ["shell/main.js", "shell/preload.js", "ui/app.js", "ui/lang.js", "src/studio.mjs", "electron-builder.js", "tools/import.mjs", "tools/export-csv.mjs", "ui/index.html"],
   "tests/cards-reapplied.mjs": ["ui/index.html"],
-  "tests/launch-mark.mjs": ["ui/app.js"],
+  "tests/launch-mark.mjs": ["ui/app.js", "ui/turning.js", "ui/logo.js", "ui/repertoire-home.js", "shell/main.js", "packaging/etiuda-studio.ico", "packaging/installer/installerSidebar.bmp", "packaging/installer/installerHeader.bmp"],
   "tests/chosen-said.mjs": ["ui/app.js", "shell/preload.js"],
   "tests/words-studio.mjs": ["ui/app.js", "src/studio.mjs", "src/lint-said.mjs", "ui/lang.js"],
   "tests/install-plan-selftest.mjs": ["electron-builder.js", "package.json"],

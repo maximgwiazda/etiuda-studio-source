@@ -1,23 +1,20 @@
-/* THE LAUNCH AND THE EMPTY PROJECTS SCREEN'S MARK (by decision: use the desk's mark at the firmer line,
- * and omit "New project" and "Import catalog" buttons under it where the same buttons sit above it to the right).
+/* THE LOGO IN STUDIO AND THE SCREEN WITH NO CATALOG.
  *
  *     node tests/launch-mark.mjs
  *
- * Node only, no window: the page's code runs on tests/page-stand-in.mjs, and the mark itself is the pinned engine's
- * src/modules/launch-mark.js, whose timing, landing and quiet drawing the engine's test.js holds. Claims, one section each:
+ * Node only, no window: the page's code runs on tests/page-stand-in.mjs. How a mark is painted is logo.js's, which the desk's
+ * tests/mark-layout.mjs runs; Studio holds the same bytes, pinned here. Claims, one section each:
  *   1  with no catalog of the person's own, Overview asks where the replies are, with the four ways in as its answers, the
  *      folder and a trial's end under them; Library with no catalog shows the same
- *   2  that screen stands the mark over its block on Studio's quiet switch, and a screen with projects asks for none
- *   3  each start of Studio stands the launch before it asks its host anything: over the work area, on Studio's quiet switch,
- *      held by a cover, with the screen's search taking a first key; its work is ready only once the first screen is
- *      painted; an engine that cannot be imported leaves the work shown
- *   4  the mark Studio imports is the pin's file, at the firmer line
- *   7  one clock (by decision: the empty screen's mark and the corner logo are synchronized):
- *      the band's mark turns on the pin's fifth.js clock on Studio's quiet switch, the empty screen's mark
- *      and the launch are given that clock's phase, and the About and the status bar keep the band's mark standing; the
- *      system's switch turned off again reaches the band's mark (7f)
- * The window legs that read the same things are named in the report that carries this file; none is run here.
+ *   2  that screen stands the still mark beside its question, and a screen with projects shows neither
+ *   3  each start of Studio plays the opening before it asks its host anything, on Studio's quiet switch, with the screen's
+ *      search taking a first key; its work is ready only once the first screen is painted
+ *   4  the drawing is the logo set's file and logo.js the desk's, byte for byte; Studio draws no mark from its pin; the app icon,
+ *      the installer's two still pictures and the sign-in landing's three marks are the set's
+ *   7  the band's mark is wired once at the start, on Studio's quiet switch; About and the sign-in screen take the still mark;
+ *      the system's switch turned off again reaches the band's mark (7c)
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +23,7 @@ import { uiCode } from "./ui-code.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 26;
+const EXPECTED = 23;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -46,25 +43,21 @@ function classes() {
   const set = new Set();
   return { set, add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c), toggle() {} };
 }
-/** The page with a launch module of the leg's own, recording what Studio asks of it. */
+/** The page with an opening and a logo of the leg's own, recording what Studio asks of them. */
 function withMark(opts) {
-  const P = loadPage(opts || {});
-  const asked = [];
-  const fake = {
-    launchMark: (o) => { asked.push(["launch", o]); return {}; },
-    syncLaunchMark: (host, o) => asked.push(["sync", host, o])
-  };
-  put(P.page, "launchModule", () => Promise.resolve(fake));
+  const P = loadPage(opts || {}), asked = [];
+  P.sandbox.StudioOpening = { openingMark: (o) => { asked.push(["opening", o]); return {}; } };
+  const real = P.sandbox.EtiudaLogo;
+  P.sandbox.EtiudaLogo = Object.assign({}, real, { wireHeaderMark: (o) => asked.push(["band", o]), wireStillMarks: (app) => asked.push(["still", app]) });
   P.doc.body.classList = classes();
-  return { P, asked, fake };
+  return { P, asked };
 }
 const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*">/.exec(html); return m ? html.slice(m.index) : ""; };
 
 /* ---- 1 and 2: the empty Projects screen ---- */
 {
-  const { P, asked, fake } = withMark();
+  const { P } = withMark();
   const S = P.page.S;
-  put(P.page, "launchLM", fake);
   S.screen = "projects"; S.projects = []; S.root = "C:\\Projects"; S.rootMissing = false; S.q = "";
   take(P.page, "paintProjects")();
   const html = P.node("#main").innerHTML, block = blockOf(html);
@@ -110,27 +103,17 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*"
   check(!/data-act="new"/.test(chrome) && !/data-act="bring"/.test(chrome) && !/data-act="pick-root"/.test(chrome)
         && /data-act="bring"/.test(rail) && !/data-act="pick-root"/.test(rail) && /id="q"/.test(chrome),
     "1E CONTROL: the chrome above it holds Search catalogs alone (the band's plus makes a catalog) and the rail holds Import replies and no Change catalogs folder (that stays in Settings)");
-  asked.length = 0;
   take(P.page, "paintProjects")();
-  take(P.page, "paintProjects")();
-  take(P.page, "paintProjects")();
-  take(P.page, "paintProjects")();
-
-  const syncs = asked.filter((a) => a[0] === "sync");
-  check(syncs.length === 4 && syncs.every((a) => a[1] === P.node("#main .projects>.none")),
-    "2a each paint of the empty screen stands the mark over its block: " + syncs.length + " ask(s)");
-  check(syncs.length > 0 && syncs.every((a) => a[2] && a[2].still === take(P.page, "motionOff")),
-    "2b on Studio's quiet switch, html.e-still or the system's reduced motion");
-  asked.length = 0;
+  check(blockOf(P.node("#main").innerHTML).startsWith('<div class="none fh-none"><div class="fd-mark fh-mk" aria-hidden="true"><canvas is="etiuda-mark" aria-hidden="true"></canvas></div>'),
+    "2a the still mark stands beside the question, and paints itself");
   S.projects = [{ dir: "C:\\Projects\\a", name: "a", counts: { cards: 3 }, rev: 0 }];
   take(P.page, "paintProjects")();
   const ovWithProj = blockOf(P.node("#main").innerHTML);
   S.home = "library";
   take(P.page, "paintProjects")();
   const libWithProj = blockOf(P.node("#main").innerHTML);
-  check(asked.length === 2 && asked.every((a) => a[0] === "sync" && a[1] === null)
-        && ovWithProj === "" && libWithProj === "",
-    "2C CONTROL: once a project exists neither Overview nor Library shows the block or its rows");
+  check(ovWithProj === "" && libWithProj === "" && !/etiuda-mark/.test(P.node("#main").innerHTML),
+    "2C CONTROL: once a project exists neither Overview nor Library shows the block, its rows or its mark");
 
   /* ---- 1f & 1g: the sample is no press and no words, and it lands as an ordinary catalog ---- */
   /* Was: 1f the sample press's label and sentence match the copywriter's bytes in English and Polish; 1g pressing Open the sample
@@ -153,8 +136,7 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*"
   const api = { host: async () => { order.push("host"); return { theme: "light", tabs: [] }; } };
   const { P, asked } = withMark({ api });
   const pg = P.page;
-  put(pg, "launchModule", () => { order.push("launch"); return Promise.resolve({ launchMark: (o) => { asked.push(["launch", o]); o.ready.then(() => { readyAt = order.length; }); return {}; },
-    syncLaunchMark: () => {} }); });
+  P.sandbox.StudioOpening = { openingMark: (o) => { order.push("launch"); asked.push(["opening", o]); o.ready.then(() => { readyAt = order.length; }); return {}; } };
   put(pg, "varsLoad", () => Promise.resolve(null));
   put(pg, "loadProjects", async () => { order.push("projects"); });
   put(pg, "restoreTabs", async () => false);
@@ -163,94 +145,63 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*"
   put(pg, "chooseLang", () => {});
   const boot = take(pg, "boot");
   const running = boot();
-  check(P.doc.body.classList.contains("e-launch") && order[0] === "launch",
-    "3a the launch stands, the work hidden, before Studio asks its host anything: " + JSON.stringify(order));
+  check(order[0] === "launch", "3a the opening starts before Studio asks its host anything: " + JSON.stringify(order));
   await running; await settle();
-  const o = (asked.find((a) => a[0] === "launch") || [])[1] || {};
-  check(o.app === "studio" && o.region === P.node(".work") && o.still === take(pg, "motionOff"),
-    "3b over the work area, in Studio's ink, on Studio's quiet switch");
-  const scrim = P.node("#scrim");
-  scrim.hidden = true; const open = o.covered && o.covered();
-  scrim.hidden = false; const shut = o.covered && o.covered();
-  check(open === false && shut === true, "3c a cover over Studio holds the arrival: " + open + ", " + shut);
+  const o = (asked.find((a) => a[0] === "opening") || [])[1] || {};
+  check(o.still === take(pg, "motionOff"), "3b on Studio's quiet switch");
   check(o.focus && o.focus() === P.node("#q"), "3d the screen's search takes a first key");
   check(JSON.stringify(order) === JSON.stringify(["launch", "host", "projects", "paint"]) && readyAt === 4,
     "3e its work is ready only once the first screen is painted: " + JSON.stringify(order) + ", ready after " + readyAt);
-
-  const F = loadPage({ api });
-  F.doc.body.classList = classes();
-  put(F.page, "launchModule", () => Promise.reject(new Error("no engine")));
-  take(F.page, "launchStart")(Promise.resolve());
-  const during = F.doc.body.classList.contains("e-launch");
-  await settle();
-  check(during && !F.doc.body.classList.contains("e-launch"),
-    "3F CONTROL: an engine that cannot be imported leaves the work shown");
 }
 
-/* ---- 4: the file Studio imports ---- */
+/* ---- 4: whose bytes the drawings are ---- */
 {
-  const app = uiCode(ROOT);
-  const clockAt = /import\("(\.\.\/engine\/pinned\/src\/modules\/fifth\.js)"\)/.exec(app);
-  const clock = clockAt && path.join(ROOT, "ui", clockAt[1]);
-  const csrc = clock && fs.existsSync(clock) ? fs.readFileSync(clock, "utf8") : "";
-  check(!!csrc && !/^import /m.test(csrc) && /export\s*\{[^}]*\bfifthPhase\b[^}]*\bwireFifth\b/.test(csrc),
-    "4b and the pin's fifth.js for its clock, which imports nothing either: " + (clockAt ? clockAt[1] : "no import"));
+  const sha = (b) => crypto.createHash("sha256").update(b).digest("hex"), rd = (rel) => fs.readFileSync(path.join(ROOT, rel));
+  /* The logo set's files; the drawing and logo.js stand in the desk too, which pins the same two hashes. */
+  const SET = {
+    "ui/turning.js": "5a03865d0d4ed06daf79f35cdb2d454edace7bf26c37f6398cc9bae7010df306",
+    "packaging/etiuda-studio.ico": "ebed58807201d2282174c33054e949fcbb4de7e5c51d98c210fbe6970ad851e9",
+    "packaging/installer/installerSidebar.bmp": "a09e73957f1431be941530e92d9a543b7a8cc2d3f909385b565f5520faa9afd9",
+    "packaging/installer/installerHeader.bmp": "8f5267792bd3a6ce67ec5ef92f29f97bc6c9dd49a0e4144be4ac344e1fd00ee1",
+  };
+  const LOGO = "af3584f9b9620a2d81d78b7faaa92213ecee7aa193c27ae184b57c43af5844ac";
+  const off = Object.keys(SET).filter((f) => sha(rd(f)) !== SET[f]);
+  check(off.length === 0, "4a the drawing, the app icon and the installer's two still pictures are the logo set's files: " + (off.length ? "differ: " + off.join(", ") : Object.keys(SET).length + " equal"));
+  /* The pin holds logo.js from the commit that brought it: until then there is nothing to compare with. */
+  const pinned = path.join(ROOT, "engine", "pinned", "src", "modules"), beside = ["turning.js", "logo.js"].filter((f) => fs.existsSync(path.join(pinned, f)));
+  check(sha(rd("ui/logo.js")) === LOGO && beside.every((f) => sha(fs.readFileSync(path.join(pinned, f))) === sha(rd("ui/" + f))),
+    "4b logo.js is the bytes the desk holds; a change is made in both trees together" + (beside.length ? ", and the pin's are the same" : " (the pin has none yet)"));
+  check(!/engine\/pinned\/src\/modules\/(fifth|launch-mark|logo|turning)\.js/.test(uiCode(ROOT)), "4c and Studio takes no mark from its pin");
+  const LAND = { band: "eec4a8de7ddc1d8b7b2fb74ff03faceb25f95bd14bbbf2f6a03de8c0269714a6",
+    light: "901f30010083066b53ce97e1e78fddbf7d1091db7f5068063cca5e8f31288cc8", dark: "ab0896459d83586b4d112cecaa3f7585e74b08d9bb5379ae40e0057ec807ac30" };
+  const marks = (/const SIGNIN_LANDING_MARKS = \{[\s\S]*?\n\};/.exec(rd("shell/main.js").toString("utf8")) || [""])[0];
+  const wrong = Object.keys(LAND).filter((k) => sha((new RegExp("\\n  " + k + ": '([^'\\n]*)',\\n").exec(marks) || [])[1] || "") !== LAND[k]);
+  check(wrong.length === 0, "4d the sign-in landing's marks, white on the band and Studio's colours for each ground, are the set's drawings: " + (wrong.join(", ") || "3 equal"));
 }
 
-/* ---- 7: one clock for the band, the empty screen's mark and the launch ---- */
+/* ---- 7: the band's mark and the still ones ---- */
 {
   const { P, asked } = withMark();
-  const wired = [], clock = { fifthPhase: () => 0.5, wireFifth: (o) => wired.push(o) };
-  // the clock arrives after the mark's module, so a launch that did not wait for it would land on its own
-  put(P.page, "clockModule", () => new Promise((r) => setTimeout(() => r(clock), 20)));
-  const band = P.node("#band .brand svg.mark");
-  band.outerHTML = '<svg class="mark"><path d="standing"/></svg>';
-  const S = P.page.S, motionOff = take(P.page, "motionOff");
-  S.screen = "projects"; S.projects = []; S.root = "C:\\Projects"; S.rootMissing = false; S.q = "";
-  take(P.page, "paintProjects")(); await settle(40);
-  take(P.page, "paintProjects")(); await settle(40);
-  take(P.page, "launchStart")(Promise.resolve()); await settle(40);
-  const syncs = asked.filter((a) => a[0] === "sync"), launch = (asked.find((a) => a[0] === "launch") || [])[1] || {};
-  /* One clock turns the band: Studio's corner where the opening module offers it (the opening hands over into it), else
-     the pin's; never both, which wrote the one path from two loops (the launch review, item 7). */
-  const owner = take(P.page, "bandOwner"), bandClock = take(P.page, "bandClock");
-  const oneClock = owner === "corner" ? wired.length === 0 : owner === "pin" ? wired.length === 1 && wired[0].still === motionOff : false;
-  check(oneClock && typeof bandClock === "function",
-    "7a the band's mark is turned by one clock, with Studio's quiet switch: " + JSON.stringify(owner) + ", " + wired.length + " pin wiring(s)");
-  check(syncs.length === 2 && syncs.every((a) => a[2] && a[2].phase === bandClock && a[2].still === motionOff),
-    "7b the empty Projects screen's mark is given the band's own clock, on each paint: " + syncs.length + " ask(s)");
-  check(launch.phase === bandClock && launch.still === motionOff, "7c and so is the launch");
-  band.outerHTML = '<svg class="mark"><path d="turned"/></svg>';
-  const about = take(P.page, "markHtml")();
-  check(/d="standing"/.test(about) && !/turned/.test(about),
-    "7d the About's head keeps the band's mark as it stands, while the band's own turns (MOVED: the status bar kept it too and went, board 1081)");
-
-  const N = withMark();
-  put(N.P.page, "clockModule", () => Promise.reject(new Error("no clock")));
-  N.P.node("#band .brand svg.mark").outerHTML = '<svg class="mark"><path d="live"/></svg>';
-  Object.assign(N.P.page.S, { screen: "projects", projects: [], root: "C:\\Projects", rootMissing: false, q: "" });
-  take(N.P.page, "paintProjects")(); await settle();
-  take(N.P.page, "launchStart")(Promise.resolve()); await settle();
-  const nSync = (N.asked.find((a) => a[0] === "sync") || [])[2] || {}, nLaunch = (N.asked.find((a) => a[0] === "launch") || [])[1];
-  check(!!nLaunch && !("phase" in nLaunch) && nSync.still === take(N.P.page, "motionOff") && !("phase" in nSync)
-    && /d="live"/.test(take(N.P.page, "markHtml")()),
-    "7E CONTROL: a clock that cannot load leaves the band standing and its mark as it is, and the launch and the empty screen on their own");
+  take(P.page, "markStart")();
+  const band = asked.filter((a) => a[0] === "band"), still = asked.filter((a) => a[0] === "still");
+  check(band.length === 1 && band[0][1].canvas === P.node("#band .brand .mark") && band[0][1].still === take(P.page, "motionOff"),
+    "7a the band's mark is wired once, on Studio's quiet switch");
+  check(still.length === 1 && still[0][1] === "studio" && take(P.page, "markHtml")() === '<canvas is="etiuda-mark" aria-hidden="true"></canvas>',
+    "7b and the marks that stand still, in Studio's colours, are what About, the sign-in screen and the home are given");
 }
 
-/* ---- 7f: the system's switch, turned off again, gives the band's mark a word (wireFifth hears a root class) ---- */
+/* ---- 7c: the system's switch, turned off again, gives the band's mark a word (wireHeaderMark hears a root class) ---- */
 {
   // a window opened under the switch, then the switch turned off, on, off: the root's class changes at every flip
   const Q = withMark(), heard = [], set = new Set(), words = [], mq = { matches: true, addEventListener: (t, f) => heard.push([t, f]) };
   Q.P.sandbox.matchMedia = () => mq;
   Q.P.doc.documentElement.classList = { add() {}, remove() {}, contains: (c) => set.has(c),
     toggle: (c, on) => { const was = set.has(c); if (on) set.add(c); else set.delete(c); if (was !== set.has(c)) words.push(on); } };
-  put(Q.P.page, "clockModule", () => Promise.resolve({ fifthPhase: () => 0.5, wireFifth() {} }));
-  Q.P.node("#band .brand svg.mark").outerHTML = '<svg class="mark"><path d="standing"/></svg>';
-  take(Q.P.page, "launchStart")(Promise.resolve()); await settle();
+  take(Q.P.page, "markStart")();
   const flips = heard.filter((h) => h[0] === "change");
   [false, true, false].forEach((m) => { mq.matches = m; flips.forEach((h) => h[1]()); });
   check(flips.length >= 1 && JSON.stringify(words) === "[true,false,true,false]",
-    "7f the system's quiet switch reaches the root as a changed class at the start and at every flip, so the band turns again when it is turned off: " + JSON.stringify(words));
+    "7c the system's quiet switch reaches the root as a changed class at the start and at every flip, so the band turns again when it is turned off: " + JSON.stringify(words));
 }
 
 check(thrown.length === 0, "5 nothing the page ran threw on the stand-in" + (thrown.length ? ": " + thrown.join(" | ") : ""));

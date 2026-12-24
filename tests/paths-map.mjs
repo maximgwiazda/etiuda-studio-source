@@ -360,6 +360,55 @@ await leg("nr7", "every act has its key, the search adds and goes on, and a repl
   f.quietly = eq(p.errs, []);
   await p.close();
 });
+await leg("nr10", "a first reply taken off says what followed it stays only where all of it does", async (f) => {
+  /* d follows only a and leads nowhere, so it goes with a; in the second catalog the one follower leads on and stays */
+  for (const [key, links, said] of [["goes", { a: "bd", b: "c" }, "“Reply A” is off the diagram."], ["stays", { a: "b", b: "c" }, "“Reply A” is off the diagram. What followed it stays."]]) {
+    const C = await catalog(["a", "b", "c", "d"], links), p = await open(C);
+    await p.go("paths");
+    await p.evaluate((id) => { const e = document.querySelector('#nrWorld .nrn[data-id="' + id + '"]'); e.focus(); e.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete", bubbles: true, cancelable: true })); }, C.id.a);
+    await p.rest(); await p.rest();
+    f[key] = eq((await p.said()).undo, said);
+    f[key + "Quietly"] = eq(p.errs, []);
+    await p.close();
+  }
+});
+await leg("nr11", "a closed editor's offer takes the diagram's Ctrl+Z only while it is newer than the last move", async (f) => {
+  const C = await catalog(["a", "b", "c", "d"], { a: "b", c: "d" }), p = await open(C), was = C.all();
+  /* the reply's own window: the diagram's reply in hand can have one open beside it */
+  const WIN = (k) => '.edw[data-card="' + C.id[k] + '"]:not([hidden])', BOX = (k) => WIN(k) + ' textarea[data-f="body"][data-l="en"]';
+  const closeTyped = async (k) => {
+    await p.go("cards");
+    await p.evaluate((id) => document.querySelector('#main tr.pick[data-id="' + id + '"] [data-act="card-edit"]').click(), C.id[k]); await p.rest();
+    await p.focus(BOX(k)); await p.keyboard.type(" More."); await p.rest();
+    await p.evaluate((q) => document.querySelector(q).click(), WIN(k) + ' [data-act="ce-cancel"]'); await p.rest();
+    await p.go("paths");
+  };
+  const takeOff = async (k) => {
+    await p.evaluate((id) => { const e = document.querySelector('#nrWorld .nrn[data-id="' + id + '"]'); e.focus(); e.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete", bubbles: true, cancelable: true })); }, C.id[k]);
+    await p.rest(); await p.rest();
+  };
+  await closeTyped("b");
+  await takeOff("a"); await takeOff("c");
+  f.moved = eq(C.all(), "a: b: c: d:");
+  const bar = () => p.evaluate(() => { const u = document.querySelector("#undo"); return !u || u.hidden ? "" : u.querySelector("span").textContent + (u.querySelector(".key") ? " [key]" : ""); });
+  await p.keys("Control+z"); await p.rest(); await p.rest();
+  /* the bar says the move the chord takes next; put away, the older offer shows no chord of its own */
+  f.says = eq(await bar(), "“Reply A” is off the diagram. [key]");
+  await p.evaluate(() => document.querySelector('#undo [data-act="undo-close"]').click()); await p.rest();
+  f.away = eq(await bar(), "Editor closed");
+  await p.keys("Control+z"); await p.rest(); await p.rest();
+  f.both = eq(C.all(), was);
+  f.after = eq(await bar(), "Editor closed [key]");
+  f.shut = eq(await p.evaluate((q) => !!document.querySelector(q), WIN("b")), false);
+  /* a closing after the move is the newer of the two: the chord takes it, and the move stays */
+  await takeOff("a"); await closeTyped("d");
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());   /* in a field the chord is the field's */
+  await p.keys("Control+z"); await p.rest(); await p.rest();
+  f.editor = eq(await p.evaluate((q) => (document.querySelector(q) || { value: "" }).value.indexOf("More.") >= 0, BOX("d")), true);
+  f.stays = eq(C.next("a"), "");
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
 await browser.close();
 server.close();
 

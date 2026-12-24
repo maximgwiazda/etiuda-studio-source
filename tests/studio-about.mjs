@@ -224,30 +224,18 @@ async function main(argv) {
           && text((/<small>(.*?)<\/small>/.exec(fold) || [])[1] || "") === DRAFT.find(r => r[0] === "A10")[1]
           && !/<details class="ab-acc" open/.test(aboutEn) && (by["Source"] || {}).v === "Etiuda Source-Available Licence 1.0",
       "2c the agreement is a fold, shut, titled with its name and the terms under it, and the source row names the source licence");
-    const head = /^<div class="sx-row ab-page" data-row="about"><div class="ab-in"><div class="ab-top">(?:<svg[^>]*>.*?<\/svg>)?<span class="ab-name">Etiuda <span class="name-quiet">Studio<\/span><\/span><\/div>/
+    const head = /^<div class="sx-row ab-page" data-row="about"><div class="ab-in"><div class="ab-top"><canvas is="etiuda-mark" aria-hidden="true"><\/canvas><span class="ab-name">Etiuda <span class="name-quiet">Studio<\/span><\/span><\/div>/
       .test((/<div class="sx-row ab-page"[\s\S]*$/.exec(aboutEn) || [""])[0]);
     const cr = creditOf(aboutEn);
     check(head && cr.join("\n") === "© 2026 Max Gwiazda. Etiuda is a trademark of Max Gwiazda.\n" + DRAFT.find(r => r[0] === "A15b")[1] + "\nMade by Stardust."
           && /<a href="https:\/\/stardustcore\.com" data-act="maker">Stardust<\/a>/.test(aboutEn) && !/cover-close/.test(aboutEn),
       "2d the head is the mark and the name, and the credit three lines under the page, the licensor second, Stardust the link; no Close: "
       + JSON.stringify(cr));
-    /* The page's masks, standing and turning, sit in an svg of their own (board 441); the band's mark holds none and reaches
-       url(#depth). The stand-in's band holds no markup, so the page's own is put there. Each copy (the About's head and the sign-in door, which takes the same standing copy) holds no mask and no id, and reaches the standing mask. */
+    /* The marks that stand still are canvases that paint themselves (logo.js), each at its own place's size. */
     const page = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
-    const bandMark = (/<svg class="mark"[^>]*>[\s\S]*?<\/svg>/.exec(page) || [""])[0];
-    const shape = h => [(h.match(/<mask\b/g) || []).length, (h.match(/\bid="/g) || []).length, (/mask="url\(#([^)]+)\)"/.exec(h) || [])[1] || "", (h.match(/<path\b/g) || []).length];
-    let copies = [];
-    try {
-      // the band caught mid-turn: its live path on the turn's mask, its standing markup kept as bandTurn keeps it
-      home.node("#band .brand svg.mark").outerHTML = bandMark.replace('mask="url(#depth)"', 'mask="url(#depth-turn)"');
-      P.__set("bandStanding", bandMark);
-      const mh = P.__get("markHtml");
-      const door = (/<span class="mk">([\s\S]*?)<\/span>/.exec(P.__get("doorHtml")()) || [])[1] || "";
-      copies = [mh(), door].map(shape);
-    } catch (e) { copies = [String(e)]; }
-    check(!/<mask\b/.test(bandMark) && /<svg class="mark-masks"[^>]*>[\s\S]*?<mask id="depth"/.test(page) && copies.length === 2
-          && copies.every(c => Array.isArray(c) && c[0] === 0 && c[1] === 0 && c[2] === "depth" && c[3] === 1),
-      "2e the About's head and the door copy the standing mark (MOVED: the status bar, which copied it too, went) with no mask and no id, their path reaching url(#depth): " + JSON.stringify(copies));
+    const door = (/<span class="mk">([\s\S]*?)<\/span>/.exec(P.__get("doorHtml")()) || [])[1] || "";
+    check(door === '<canvas is="etiuda-mark" aria-hidden="true"></canvas>' && /\n\.ab-top canvas\{width:40px;height:40px;/.test(page) && /\n\.si-door \.mk canvas\{display:block;width:52px;height:52px\}/.test(page),
+      "2e the sign-in screen's mark is About's, at 52 px where About's is 40: " + JSON.stringify(door));
     P.S.host.released = "2026-10-05";
     aboutDated = aboutOf(P);
     const plp = pageIn("pl", { released: "2026-10-05" }).P;

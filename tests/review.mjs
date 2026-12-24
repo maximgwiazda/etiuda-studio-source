@@ -154,7 +154,7 @@ async function bringsItsCategory() {
   let made = 0;
   /* A catalog with one reply, and another catalog's file beside it: a new category, a new scenario, two new replies in them,
      and one of the catalog's own replies moved into the new category. */
-  async function world() {
+  async function world(edit) {
     const p = await Studio.newProject(root, "Brings " + (++made), [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
     const dir = p.dir;
     const own = (await Studio.addTag(dir, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
@@ -168,6 +168,7 @@ async function bringsItsCategory() {
     doc.cards.push({ id: "c-one", shelf: "t-lamps", requests: ["t-bulb"], title: { en: "Bulb" }, bodyShape: "plain", body: { en: "Change the bulb." } });
     doc.cards.push({ id: "c-two", shelf: "t-lamps", title: { en: "Shade" }, bodyShape: "plain", body: { en: "The shade is opal." } });
     doc.cards.find((c) => c.id === mine).shelf = "t-lamps";
+    if (edit) edit(doc, mine);
     doc.hash = F.contentHash(doc);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(doc, null, 1) + "\n");
@@ -209,6 +210,48 @@ async function bringsItsCategory() {
   const r2 = await r.decide(A("card:" + r.mine + ":shelf"));
   check(r2.ok && shelfOf(r.now(), r.mine) === r.own && whole(r.now()) && !(await r.look()).pending.some((c) => c.id === r.mine),
     "20e a move into a rejected category leaves the reply where it was: " + shelfOf(r.now(), r.mine));
+
+  /* the file's own reply lists the two new replies as what comes next, and the second of them lists the first */
+  const linked = () => world((doc, mine) => {
+    doc.cards.find((c) => c.id === mine).next = [{ to: "c-one", label: "If it is dark" }, { to: "c-two" }];
+    doc.cards.find((c) => c.id === "c-two").next = [{ to: "c-one" }];
+  });
+  const nextOf = (d, id) => ((cardOf(d, id) || {}).next || []).map((e) => e.to);
+  /* no reply names a next reply the draft lacks */
+  const joined = (d) => (d.cards || []).every((x) => (x.next || []).every((e) => cardOf(d, e.to)));
+  const q = await linked();
+  const q1 = await q.decide(A("card:" + q.mine + ":next", "card+:c-two"));
+  const mid1 = { mine: nextOf(q.now(), q.mine), two: nextOf(q.now(), "c-two"), whole: joined(q.now()) };
+  const waits = (await q.look()).pending.map((x) => x.key);
+  await q.decide(A("card+:c-one"));
+  const label = ((cardOf(q.now(), q.mine) || {}).next || [])[0];
+  check(q1.ok && mid1.whole && JSON.stringify(mid1.mine) === '["c-two"]' && !mid1.two.length && waits.includes("card+:c-one")
+    && !waits.includes("card:" + q.mine + ":next")
+    && JSON.stringify(nextOf(q.now(), q.mine)) === '["c-one","c-two"]' && JSON.stringify(nextOf(q.now(), "c-two")) === '["c-one"]' && joined(q.now())
+    && !!label && label.label === "If it is dark",
+    "20m a next reply not yet accepted is left off the list, and comes into its place once it is: "
+    + JSON.stringify({ mid1, waits, after: [nextOf(q.now(), q.mine), nextOf(q.now(), "c-two")] }));
+  const x = await linked();
+  await x.decide(R("card+:c-one"));
+  const x1 = await x.decide(A("card:" + x.mine + ":next", "card+:c-two"));
+  const left = (await x.look()).pending.map((k) => k.key);
+  check(x1.ok && JSON.stringify(nextOf(x.now(), x.mine)) === '["c-two"]' && !nextOf(x.now(), "c-two").length && joined(x.now())
+    && !left.includes("card:" + x.mine + ":next") && !left.includes("card:c-two:next"),
+    "20n a refused next reply is left off the lists, and the file asks nothing more of them: " + JSON.stringify({ mine: nextOf(x.now(), x.mine), left }));
+
+  /* the reply left off arrives from a second file, which lists it after nothing: what the list lacks is still owed */
+  const y = await linked();
+  await y.decide(A("card:" + y.mine + ":next", "card+:c-two"));
+  const second = JSON.parse(fs.readFileSync(y.file, "utf8"));
+  second.cards = second.cards.filter((card) => card.id === "c-one" || card.id === y.mine);
+  second.cards.forEach((card) => { delete card.next; });
+  delete second.hash; delete second.sig; second.hash = F.contentHash(second);
+  const file2 = path.join(y.dir, "inbox", "second.ec");
+  fs.writeFileSync(file2, JSON.stringify(second, null, 1) + "\n");
+  const y2 = await Studio.decideProposal(y.dir, file2, A("card+:c-one"), "Desk five");
+  const owed = ((readLog(y.dir).decided || []).find((d) => d.key === "card:" + y.mine + ":next") || {}).lacks;
+  check(y2.ok && !!cardOf(y.now(), "c-one") && JSON.stringify(nextOf(y.now(), y.mine)) === '["c-two"]' && JSON.stringify(owed) === '["c-one"]',
+    "20o a next reply that comes from a file not listing it is still owed to the list: " + JSON.stringify({ next: nextOf(y.now(), y.mine), owed }));
 
   const c = await world();
   await c.decide(R("tag+:t-lamps", "tag+:t-bulb"));

@@ -3568,14 +3568,16 @@ const policyHolds = (csp, page) => {
   const h = m ? "'sha256-" + crypto.createHash("sha256").update(m[1], "utf8").digest("base64") + "'" : "none";
   return typeof csp === "string" && csp.indexOf("default-src 'none'; style-src " + h + ";") === 0 && !/unsafe|script-src|\*/.test(csp) && /frame-ancestors 'none'/.test(csp);
 };
-/* One response that fetches nothing: the mark's symbol and its mask once, every id once, the mark drawn twice by reference, the icon
-   data: and nothing else that would make the browser ask for anything. */
+/* One response that fetches nothing: three marks drawn whole in it, the band's and one for each ground with only one of the two
+   shown, every id once and every reference to one of them, the icon data: and nothing else that would make the browser ask for anything. */
 const fetchesNothing = (page) => {
   const ids = [...page.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]), once = (re) => (page.match(re) || []).length === 1;
   const refs = [...page.matchAll(/(?:href|xlink:href)="([^"]*)"|url\(([^)]*)\)/g)].map((m) => m[1] || m[2]);
-  return once(/<symbol id="m" /g) && once(/<mask /g) && once(/<mask id="[^"]+"/g) && new Set(ids).size === ids.length && (page.match(/<use href="#m"\/>/g) || []).length === 2
+  return (page.match(/<svg[^>]* viewBox="0 0 256 256"/g) || []).length === 3 && once(/<div class="band"><svg viewBox="0 0 256 256"/g) && once(/<svg class="m on-light"/g) && once(/<svg class="m on-dark"/g)
+    && page.includes(".m.on-dark{display:none}") && page.includes("@media (prefers-color-scheme:dark){.m.on-light{display:none}.m.on-dark{display:block}}")
+    && ids.length > 0 && new Set(ids).size === ids.length
     && refs.every((r) => r === "data:," || (r.charAt(0) === "#" && ids.indexOf(r.slice(1)) >= 0)) && once(/<link /g) && once(/<link rel="icon" href="data:,">/g)
-    && !/<(script|img|iframe|object|embed|image|audio|video|source|base)\b/i.test(page) && !/\ssrc=|\sstyle=|@import|https?:/i.test(page)
+    && !/<(script|img|iframe|object|embed|image|audio|video|source|base|use)\b/i.test(page) && !/\ssrc=|\sstyle=|@import|https?:/i.test(page)
     && page.length > 60000 && page.length < 100000;
 };
 /* ---- si78, every landing's page: the copywriter's words in both languages, the designer's variant A whole, one response ---------- */
@@ -3596,7 +3598,7 @@ await leg("si78", async () => {
   const parts = { pages: bad.length === 0 && LAND_KINDS.length === 7, unknown: landIs(unknown.body, "appfail", "en"), kinds: wrong.length === 0 };
   check(Object.values(parts).every(Boolean),
     "si78 every landing in English and Polish is the copywriter's headline, line, tab title and foot in the designer's variant A, one response that fetches"
-    + " nothing (the mark's symbol and mask once, drawn twice), its policy naming its one style element by hash; an unknown kind is could-not-finish; a"
+    + " nothing (the band's mark and one for each ground, every id once), its policy naming its one style element by hash; an unknown kind is could-not-finish; a"
     + " refusal lands cancelled, the organisation's or could-not-finish: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
     + (bad.length ? " pages " + bad.join(",") : "") + (wrong.length ? " kinds " + wrong.join(",") : ""));
 });

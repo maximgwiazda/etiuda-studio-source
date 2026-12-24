@@ -13,7 +13,7 @@
  * its place the centroid and extent of the pixels past half that strength, its shape the pixels past a quarter of it (the far
  * pass of the corner's depth included, so a second mark beside it shows and the depth does not).
  *   ls1 light, played through: from the landing until the veil is gone, every frame shows the mark at a strength a person
- *       sees (at least STRONG), its centroid within 0.75 px and its extent within 1.5 px of where it stands afterwards, its
+ *       sees (at least STRONG), its centroid within 0.75 px (1.5 in the first 60 ms, while its ink whitens) and its extent within 1.5 px of where it stands afterwards, its
  *       shape that of the mark afterwards (no second mark beside it), and its clock turning on without a step back or a leap
  *   ls2 dark, the same
  *   ls3 light, a key pressed once the mark is in the corner, the page not yet ready (keys end the opening only until then):
@@ -32,7 +32,7 @@
  *   ls22 light key, ls23 dark click, earlier in the flight: the window usable within USABLE_MS of the press. A dark key is
  *       not run: keys end the opening only before the page is ready, and the page takes its theme when it is
  *   ls24 to ls28, light, played through at display scales of 100, 125, 150, 110 and 137.5 per cent: from the landing to the
- *       end no row of the band changes and the mark's centre stays within HOLD_PX of where it stands afterwards, both read
+ *       end no row of the band changes and the mark's centre stays within HOLD_PX of the frame before and, once white, of where it stands afterwards, both read
  *       in device pixels, where a length rounded in CSS pixels shows as a step
  *   ls29 light, the same with the window's Size put on in the flight
  * Exit 0 when every check holds, 1 when any fails.
@@ -147,12 +147,13 @@ function meanLab(list) {
 /** The mark wherever the figure stands: its box is the corner's box scaled by the figure's size about the figure's centre, as
     the flight aims it. Ground: the median of a ring 3 to 7 px outside the box, taken apart above and below the band's foot (the
     window's ground of the first frame where a part has too little ring); each pixel is read against the ground of its own
-    side. Strength: the 95th percentile distance from it inside the box. Near: the commonest colour (in bins of 2) of the
-    pixels past 0.7 of the strength, the line's nearest pass, which is the mark's own colour whatever lies under it. Whole: the
-    mean colour of the line, the far pass and the depth included. Place: centroid and extent of the pixels past half way from
-    their ground to the near colour, in CSS px of the page. */
+    side. Strength: the 95th percentile distance from it inside the box. Near: the mean colour of the
+    tenth of the pixels that stand furthest from it, the mark's strongest parts: a mark of many tones has no one colour of its own. Whole: the
+    mean colour of the line, the far pass and the depth included. Place: the centroid of every pixel by how far
+    it stands from its ground towards the near colour, so that lines turning solid do not move it, and the extent of those past half
+    way, in CSS px of the page. */
 async function seeFlying(page, box, s, known) {
-  const c0 = box.c0, kr = s.size / 256 / c0.k, bx = Math.round(box.x), by = Math.round(box.y);
+  const c0 = box.c0, kr = s.size / c0.w, bx = Math.round(box.x), by = Math.round(box.y);
   const fb = { x: s.cx - (c0.cx - bx) * kr, y: s.cy - (c0.cy - by) * kr, w: box.w * kr, h: box.h * kr };
   const x0 = Math.max(0, Math.floor(fb.x - 9)), y0 = Math.max(0, Math.floor(fb.y - 9));
   const x1 = Math.min(1280, Math.ceil(fb.x + fb.w + 9)), y1 = Math.min(800, Math.ceil(fb.y + fb.h + 9));
@@ -172,23 +173,23 @@ async function seeFlying(page, box, s, known) {
   const px = [];
   for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) { const l = L(x, y), g = y < foot ? above : below; px.push([x, y, l, dE(l, g), g]); }
   const strength = px.map((p) => p[3]).sort((a, b) => a - b)[Math.floor(px.length * 0.95)];
-  const bins = new Map();
-  for (const p of px) {
-    if (p[3] < 0.7 * strength) continue;
-    const key = p[2].map((v) => Math.round(v / 2)).join(",");
-    (bins.get(key) || bins.set(key, []).get(key)).push(p[2]);
-  }
-  const near = meanLab([...bins.values()].sort((a, b) => b.length - a.length)[0] || []);
+  const near = meanLab(px.slice().sort((a, b) => b[3] - a[3]).slice(0, Math.ceil(px.length / 10)).map((p) => p[2]));
   /* The line: past a quarter of the way from its own ground to the near colour; inside it only, its rim of mixed pixels left
      out, whose share grows as the mark shrinks, which is no change of colour. */
   const W = bx1 - bx0, reach = px.map((p) => p[3] / Math.max(1e-6, dE(near, p[4]))), on = reach.map((r) => r >= 0.25);
   const inner = px.filter((p, i) => on[i] && p[0] > bx0 && p[0] < bx1 - 1 && on[i - 1] && on[i + 1] && on[i - W] && on[i + W]);
   const whole = meanLab(inner.map((p) => p[2]));
   let n = 0, sx = 0, sy = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1;
-  px.forEach(([x, y], i) => {
-    if (reach[i] < 0.5) return;
-    n++; sx += x; sy += y; minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
-  });
+  /* In the flight as far out as the ring, or a mark that jumped would be cut at the box and read as having gone half as far; landed,
+     the name comes in beside it. */
+  const far = s.clock < LAND_MS - 1 ? r1 : 0;
+  for (let y = Math.max(0, by0 - far); y < Math.min(img.h, by1 + far); y++) for (let x = Math.max(0, bx0 - far); x < Math.min(img.w, bx1 + far); x++) {
+    const g = y < foot ? above : below, w = Math.min(1, dE(L(x, y), g) / Math.max(1e-6, dE(near, g)));
+    if (w < 0.05) continue;
+    n += w; sx += w * x; sy += w * y;
+    if (w < 0.5 || x < bx0 || x >= bx1 || y < by0 || y >= by1) continue;
+    minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
+  }
   const cx = x0 + sx / n / DPR, cy = y0 + sy / n / DPR, ext = Math.sqrt((maxx - minx + 1) * (maxy - miny + 1)) / DPR;
   return { ground, strength, near, whole, cx, cy, ext, shot, at: [x0, y0] };
 }
@@ -254,9 +255,8 @@ function clockInit(freezeAt) {
     tick(ms);
     const st = window.__launchOpeningState && window.__launchOpeningState();
     const veil = document.querySelector(".e-launch-veil");
-    const op = window.StudioOpening;
     return { clock: st ? st.clockMs : -1, ended: st ? st.ended : null, veil: !!veil,
-      phase: op && op.getCornerPhase ? op.getCornerPhase() : null, cx: st ? st.cx : 0, cy: st ? st.cy : 0, size: st ? st.size : 0,
+      phase: window.EtiudaLogo.markTurn(), cx: st ? st.cx : 0, cy: st ? st.cy : 0, size: st ? st.size : 0,
       through: !veil || getComputedStyle(veil).pointerEvents === "none", going: !!veil && veil.classList.contains("e-going") };
   };
 }
@@ -288,7 +288,7 @@ async function scenario(browser, name, theme, cut, hold, size) {
      sized in device pixels keeps its size and only its drawing scale is out of date. */
   if (size) await page.setViewport({ width: w / size, height: h / size, deviceScaleFactor: DPR });
   const box = await page.evaluate(() => {
-    const r = document.querySelector("#band .brand svg.mark").getBoundingClientRect();
+    const r = document.querySelector("#band .brand .mark").getBoundingClientRect();
     const c0 = window.StudioOpening.cornerTarget({ x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height });
     return { x: r.left, y: r.top, w: r.width, h: r.height, c0, band: document.getElementById("band").getBoundingClientRect().bottom, dark: document.documentElement.getAttribute("data-theme") === "dark" };
   });
@@ -308,12 +308,12 @@ async function scenario(browser, name, theme, cut, hold, size) {
     const mark = readMark(decodePng(png), box);
     let seen = await seeFlying(page, box, s, frames.length ? [frames[0].seen.ground] : []);
     /* ONE MISREAD IS READ AGAIN. The page's clock stands still between steps, so the mark cannot move between two reads of
-       one frame: a frame whose centre leaves the figure's path by more than smooth()'s 1.5 px is read once more, and the
+       one frame: a frame whose centre leaves the figure's path by more than smooth()'s PATH_PX is read once more, and the
        second read stands. A real displacement reads the same twice and stays red; a capture caught mid-composite (on a slow
        runner, two adjacent frames exactly 13.55 or 15 px off and back, with the figure standing still) does not. */
     const pv = frames[frames.length - 1];
     const offPath = (v) => pv ? Math.hypot((v.cx - pv.seen.cx) - (s.cx - pv.cx), (v.cy - pv.seen.cy) - (s.cy - pv.cy)) : 0;
-    if (pv && offPath(seen) > 1.5) {
+    if (pv && offPath(seen) > PATH_PX) {
       const again = await seeFlying(page, box, s, [frames[0].seen.ground]);
       process.stdout.write("       read again at " + Math.round(s.clock) + " ms: " + offPath(seen).toFixed(2) + " px off, then "
         + offPath(again).toFixed(2) + "\n");
@@ -336,10 +336,13 @@ function judge(id, run, from, label) {
   if (i0 < 0) { check(false, id + " " + label, "no frame to start from"); return; }
   const landed = got[i0].mark.strength;
   let prevPhase = null;
+  /* The solid's back is see-through, so while its ink still whitens the pixels past half strength are not yet the same ones: their
+     centroid may stand off by PLACE_INKING for the first frames after the landing, by 0.75 px from INKING_MS on. The extent is held
+     throughout. */
   for (let i = i0; i < got.length; i++) {
     const f = got[i], m = f.mark, why = [];
     if (m.strength < STRONG) why.push("strength " + m.strength.toFixed(1));
-    if (Math.hypot(m.cx - last.cx, m.cy - last.cy) > 0.75) why.push("centroid off " + Math.hypot(m.cx - last.cx, m.cy - last.cy).toFixed(2));
+    if (Math.hypot(m.cx - last.cx, m.cy - last.cy) > (f.clock < INKING_MS ? PLACE_INKING : 0.75)) why.push("centroid off " + Math.hypot(m.cx - last.cx, m.cy - last.cy).toFixed(2));
     if (Math.abs(m.ew - last.ew) > 1.5 || Math.abs(m.eh - last.eh) > 1.5) why.push("extent " + m.ew + "x" + m.eh + " against " + last.ew + "x" + last.eh);
     const gap = shapeGap(m, last);
     if (gap > 0.12) why.push("shape off " + gap.toFixed(3));
@@ -358,10 +361,12 @@ function judge(id, run, from, label) {
    twice that is a fade, and the landing that read as a snap moved 9 to 14 a frame. The screen's 8-bit colour moves a measured
    step by up to about one either way from frame to frame, so the opening is paced near 3.5 and the line drawn at 5. FLOOR:
    the weakest the mark may stand against what lies under it in the light theme, where its ink crosses to white on the band. */
-const STEP_DE = 5, FLOOR = 18;
+const STEP_DE = 5, FLOOR = 18, FAINT = 24, PLACE_INKING = 1.5, INKING_MS = LAND_MS + 60, ARRIVE_MS = 3250;
+/* How far a frame may take the mark off the figure's path, in CSS px, wherever it is: the reading wanders by up to 0.65 as it turns solid. */
+const PATH_PX = 1;
 /** From the first stepped frame to the end: while it moves, the mark's own colour (near) and the whole mark (depth and all);
     once it stands in the corner, each of its pixels; and throughout, the band under the corner, step by at most STEP_DE a frame; its place and size follow the
-    figure's own path with no step (each frame's move within 1.5 px and 6 per cent of the figure's); its turn keeps its
+    figure's own path with no step (each frame's move within PATH_PX and 6 per cent of the figure's); its turn keeps its
     pace (a frame's turn within 0.0015 rad of the last, about twice the whole turn of a frame, so only a stop or a start
     passes). Returns the weakest strength seen. */
 function smooth(id, run, label) {
@@ -373,11 +378,15 @@ function smooth(id, run, label) {
     if (!i) continue;
     const p = got[i - 1], u = p.seen, why = [];
     const still = p.clock >= LAND_MS - 1;
-    const steps = { near: still ? 0 : dE(u.near, v.near), whole: still ? 0 : dE(u.whole, v.whole),
+    /* Over the band's foot the mark lies on two grounds and its strongest parts are those of one side, then of the other. */
+    const astride = [p, f].some((q) => q.cy + q.size / 2 + 2 > run.box.band && q.cy - q.size / 2 - 2 < run.box.band);
+    /* Faint, its darkest and its lightest parts stand equally far from the band, and now the ones, now the others are the furthest. */
+    const faint = Math.min(u.strength, v.strength) < FAINT;
+    const steps = { near: still || astride || faint ? 0 : dE(u.near, v.near), whole: still ? 0 : dE(u.whole, v.whole),
       ground: dE(labOf(...p.mark.ground), labOf(...f.mark.ground)), pixel: still ? cornerStep(p, f, run.box) : 0 };
     for (const k of Object.keys(steps)) { worst[k] = Math.max(worst[k], steps[k]); if (steps[k] > STEP_DE) why.push(k + " " + steps[k].toFixed(1)); }
     const mv = Math.hypot((v.cx - u.cx) - (f.cx - p.cx), (v.cy - u.cy) - (f.cy - p.cy));
-    if (mv > 1.5) why.push("moved " + mv.toFixed(2) + " px off the figure's path");
+    if (mv > PATH_PX) why.push("moved " + mv.toFixed(2) + " px off the figure's path");
     const sz = Math.abs(Math.log(v.ext / u.ext) - Math.log(f.size / p.size));
     if (sz > 0.06) why.push("size " + u.ext.toFixed(1) + " to " + v.ext.toFixed(1));
     if (i >= 2 && p.clock >= FLIGHT_MS + STEP && f.phase != null && p.phase != null && got[i - 2].phase != null) {
@@ -459,9 +468,16 @@ async function holds(id, display, size) {
     });
     if (decodePng(run.frames[0].png).w !== Math.round(CLIP.width * scale)) { check(false, id + " the page ran at " + scale); return; }
     const last = rows[rows.length - 1], worst = { band: 0, row: -1, px: 0, ms: 0 };
-    for (const m of rows) {
+    /* Every frame is held to the one before, the hand-over's too, where a rounded length or a snap shows as a step; and from the
+       arrival on to the last, not before: while the ink whitens the see-through back whitens after the front, which moves the centre. */
+    /* A Size put on here is only emulated: the browser then paints the header's canvas on whole CSS pixels (see launch() above), not on
+       the device's, where the opening aims; the hand-over is held to that difference. */
+    const by = (v, l) => (Math.round(v) + l / 2) * scale - (Math.round(v * scale) + Math.round((v + l) * scale)) / 2;
+    const seam = size ? [by(b.x, b.w), by(b.y, b.h)] : [0, 0], over = rows.findIndex((m) => m.ms >= ARRIVE_MS);
+    for (const [i, m] of rows.entries()) {
       m.col.forEach((c, y) => { const d = Math.max(...c.map((v, k) => Math.abs(v - last.col[y][k]))); if (d > worst.band) { worst.band = d; worst.row = y; } });
-      const off = Math.hypot(m.cx - last.cx, m.cy - last.cy);
+      const at = rows[Math.max(0, i - 1)], [dx, dy] = i === over ? seam : [0, 0];
+      const off = Math.max(Math.hypot(m.cx - at.cx - dx, m.cy - at.cy - dy), m.ms >= ARRIVE_MS ? Math.hypot(m.cx - last.cx, m.cy - last.cy) : 0);
       if (off > worst.px) { worst.px = off; worst.ms = m.ms; }
     }
     check(rows.length >= 20 && worst.band <= HOLD_LEVELS && worst.px <= HOLD_PX, id + " light, a display at " + +(100 * display).toFixed(1)

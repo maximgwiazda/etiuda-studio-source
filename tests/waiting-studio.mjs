@@ -11,6 +11,7 @@ import { quietSync } from "./reg-stand-on.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -442,6 +443,16 @@ async function run() {
     check(fs.existsSync(icoPath) && fs.existsSync(pngPath),
       `ws7b pre-rendered badge ${label} exists as .ico and .png in packaging/tray/`);
   }
+  /* The badges' own encoder writes one IDAT and no row filter, so the pixels are read as they lie. */
+  const edges = badgeLabels.map((label) => {
+    const png = fs.readFileSync(path.join(ROOT, "packaging", "tray", `tray-${label}.png`)), w = png.readUInt32BE(16), h = png.readUInt32BE(20), at = png.indexOf("IDAT");
+    const raw = zlib.inflateSync(png.subarray(at + 4, at + 4 + png.readUInt32BE(at - 4)));
+    const ink = (x, y) => { const i = y * (1 + w * 4) + 1 + x * 4; return raw[i + 3] < 255 ? "" : raw[i] > 240 && raw[i + 1] > 240 ? "digit" : raw[i] > 150 && raw[i + 1] < 90 ? "badge" : ""; };
+    let digits = 0, loose = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink(x, y) === "digit") { digits++; if (![[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => ink(x + dx, y + dy))) loose++; }
+    return [label, digits > 0, loose];
+  });
+  check(edges.every((e) => e[1] && e[2] === 0), "ws7c every digit stands wholly on its badge, no pixel of it at the badge's edge: " + JSON.stringify(edges.filter((e) => !e[1] || e[2])));
 
   /* Polish words check */
   const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");

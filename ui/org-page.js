@@ -109,7 +109,12 @@
     if (!teamsKnown()) return a;
     return a.concat(m.teams.filter((t) => !t.lead && !t.w).map((t) => ({ t, label: t.name, why: T("no leader") })),
       m.teams.filter((t) => (t.x || (t.o && t.o.lapsed)) && t.lead && !t.w).map((t) => (t.x ? { t, label: t.name, why: T("lapsed") }
-        : { t, label: t.name, why: T("{N} waiting", { N: N(t.o.n) }), say: T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: dayMs(t.o.at), LEADER: nameOf(m, t.lead) }) })));
+        : { t, label: t.name, why: T("{N} waiting", { N: N(t.o.n) }), say: stillWaits(m, t) })));
+  }
+  /** Why a team's changes still wait past 14 days: its leader's Studio, or a free seat where nothing else is waited for. */
+  function stillWaits(m, t) {
+    const { seats, studio: o } = window.orgPeople.waitsOn(t.o, t.team, m.P);
+    return o && (o.lapsed || !seats) ? T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: dayMs(o.at), LEADER: nameOf(m, t.lead) }) : T("Not admitted: no seat is free");
   }
 
   /* ---- THE BOARD ----------------------------------------------------------------------------------------------------------------------
@@ -1070,20 +1075,40 @@
     return '<p class="vb-out" data-og-out>' + esc(r.v.charAt(0) === "@" ? T("{ADDRESS} becomes a co-administrator on signing in with a work account or Gmail before {DATE}. Anyone with another account can be chosen from the list once they have a seat. No mail is sent, so tell them yourself.", { ADDRESS: r.name, DATE: ADM.dayOf(ADM.todayDay(), ADM.ADDRESS_DAYS) })
       : T("{NAME} can then act on anyone here except the owner, and add or remove co-administrators.", { NAME: r.name })) + "</p>";
   }
+  /** Once `keep` lead nothing here: whether a change of team leader `t` waits for ends with them, and the teams left with no team leader, by name. One
+   *  that waits for somebody else has its next leader chosen, and is none of these. */
+  const changeEnds = (t, keep) => !!t.w && keep.indexOf(t.w.to) >= 0;
+  const leftUnled = (m, keep) => m.teams.filter((t) => (t.lead ? keep.indexOf(t.lead) >= 0 : true) && (t.w ? changeEnds(t, keep) : !!t.lead)).map((t) => t.label);
+  const changesHtml = (m, keep) => {
+    const all = m.teams.filter((t) => changeEnds(t, keep)), kept = all.filter((t) => t.lead && keep.indexOf(t.lead) < 0), bare = all.filter((t) => kept.indexOf(t) < 0), names = (l) => nameList(l.map((t) => t.label));
+    const say = (x) => '<p class="vb-out" data-og-changes>' + esc(x) + "</p>";
+    return (!kept.length ? "" : say(kept.length === 1 ? T("The change of team leader for {TEAM} is withdrawn, and {LEADER} stays its team leader.", { TEAM: kept[0].label, LEADER: nameIs(kept[0].lead) })
+      : T("The changes of team leader for {TEAMS} are withdrawn, and these teams keep their team leaders.", { TEAMS: names(kept) })))
+      + (!bare.length ? "" : say(bare.length === 1 ? T("The change of team leader for {TEAM} is withdrawn.", { TEAM: bare[0].label }) : T("The changes of team leader for {TEAMS} are withdrawn.", { TEAMS: names(bare) })));
+  };
+  const gapsHtml = (gaps) => (gaps.length ? '<p class="vb-out" data-og-gaps><b>' + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: nameList(gaps) })) + "</b></p>" : "");
+  /** What ends for one person who leads, and what stops in the `n` teams left with no team leader. */
+  const leadEnds = (m, keep, n) => {
+    const one = keep.length === 1 && (n || m.teams.some((t) => t.lead === keep[0])) ? T("{PERSON}'s access as team leader ends at once.", { PERSON: nameIs(keep[0]) }) : "";
+    const stops = !n ? "" : n === 1 ? T("Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.")
+      : T("Until new team leaders are chosen, nobody can join these teams. Members keep the catalogs they have. Without a new team leader, sharing within a team may stop in time.");
+    return one || stops ? '<p class="vb-out">' + esc([one, stops].filter(Boolean).join(" ")) + "</p>" : "";
+  };
   function bodyHtml(a) {
     const m = model(), many = a.keep && a.keep.length > 1, p = '<p class="vb-out">', d = '<p class="vb-out vb-dim">';
     if (a.kind === "signout") return p + esc(managed() ? T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company's Microsoft sign-in still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.")
       : T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>"
       + (managed() && m.org.signinKept !== true ? d + esc(T("You may first be asked to sign in in the browser.")) + "</p>" : "")
       + (a.over ? '<p class="vb-out" data-og-most>' + esc(T("At most 50 people can be signed out here at a time, because Studio does not keep your work account's sign-in.")) + "</p>" : "");
-    if (a.kind === "release") return p + esc(many ? T("The seats are free at once, and Etiuda signs these people out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.")
+    /* A seat released takes the role with it, and signing in again does not give it back. */
+    if (a.kind === "release") { const gaps = leftUnled(m, a.keep); return p + esc(many ? T("The seats are free at once, and Etiuda signs these people out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.")
       : T("The seat is free at once, and Etiuda signs this person out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.")) + "</p>"
-      + d + esc(many ? T("Signing in takes a seat again, while one is free. To keep someone out, use Remove from licence.") : T("Signing in takes a seat again, while one is free. To keep this person out, use Remove from licence.")) + "</p>";
+      + changesHtml(m, a.keep) + gapsHtml(gaps) + leadEnds(m, a.keep, gaps.length)
+      + d + esc(many ? T("Signing in takes a seat again, while one is free. To keep someone out, use Remove from licence.") : T("Signing in takes a seat again, while one is free. To keep this person out, use Remove from licence.")) + "</p>"; }
     if (a.kind === "remove") {
-      const gaps = m.teams.filter((t) => t.lead && a.keep.indexOf(t.lead) >= 0).map((t) => t.label);
       return p + esc(many ? T("These people lose access to Etiuda, and their seats on the licence become available to others at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The teams' catalogs do not change, and the licence's owner or an administrator can add them again.")
         : T("This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The team's catalogs do not change, and the licence's owner or an administrator can add them again.")) + "</p>"
-        + (gaps.length ? '<p class="vb-out" data-og-gaps><b>' + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: nameList(gaps) })) + "</b></p>" : "");
+        + changesHtml(m, a.keep) + gapsHtml(leftUnled(m, a.keep));
     }
     if (a.kind === "team-off") {
       const t = m.byTeam.get(a.team), last = a.keep.filter((q) => { const x = pOf(q); return x && new Set(x.leads.concat(x.teams)).size === 1; }).length;
@@ -1095,9 +1120,8 @@
     }
     if (a.kind === "make") return p + esc(T("{PERSON} can then be given teams to lead.", { PERSON: nameIs(a.persons[0]) })) + "</p>";
     if (a.kind === "stop") {
-      const x = pOf(a.persons[0]), led = x ? x.leads.map((id) => (m.byTeam.get(id) || {}).label).filter(Boolean) : [];
-      return (led.length ? p + "<b>" + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: led.join(", ") })) + "</b></p>"
-        + p + esc(T("{PERSON}'s access as team leader ends at once. Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.", { PERSON: nameIs(a.persons[0]) })) + "</p>"
+      const gaps = leftUnled(m, a.persons);
+      return (m.teams.some((t) => t.lead === a.persons[0] || changeEnds(t, a.persons)) ? changesHtml(m, a.persons) + gapsHtml(gaps) + leadEnds(m, a.persons, gaps.length)
         : p + esc(T("{PERSON} leads no team, so no team is affected.", { PERSON: nameIs(a.persons[0]) })) + "</p>")
         + d + esc(T("They stay on the licence and on the teams they are a member of.")) + "</p>";
     }

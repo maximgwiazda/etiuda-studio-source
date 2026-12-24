@@ -44,6 +44,9 @@
  *       seats sends exactly the people chosen; Sign out everywhere refused in its second part keeps that part chosen and reads both lists
  *       again; Remove from licence on a team leader reads both lists again on the service's word; Export to Excel writes exactly the
  *       workbook the page built, and the shell refuses what is no workbook or too large
+ *   ad102 Release seat on a team leader names the teams left with no team leader, for one person and for several
+ *   ad104 the same acts on the one a team waits for say that the change of team leader is withdrawn and who leads the team
+ *   ad103 people waiting for a free seat are not said to wait for the team leader's Studio
  *   ad74 Change team leader on the page sends make only for someone the page's data says leads no team, and its bubble then says so
  *   ad75 under another account the page shows none of the names it read for the one before while it reads again
  *   ad76 Make co-administrator, Transfer ownership to them and Remove as co-administrator, each from a person's row, send that person alone
@@ -947,6 +950,51 @@ Object.assign(LEGS, {
       never: !out.lapsed, sent: out.sent.join() === ["withdraw", T2, pid(4)].join("|"), clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad89 changes to a team's people waiting past 14 days are still waiting since the day they were asked for, under Needs a decision, on the team and on the person, and can be withdrawn", { f, out });
   },
+  /* A CHANGE OF TEAM LEADER WAITING FOR THE PERSON ACTED ON ends with that act, and is said to: with who stays the team's leader, or, where none is, beside the line naming the teams
+     left with none. A team that waits for somebody else has its next leader chosen and is named by neither, and its leader is not said to lead no team. */
+  async ad104(browser) {
+    const T3 = team(0x72), T4 = team(0x73), T5 = team(0x74), T6 = team(0x75), T7 = team(0x76), out = await orgPage(browser, 8, async (page, M, errors) => {
+      const words = async () => { await W(150); const said = await page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? b.innerText.replace(/\s+/g, " ") : ""; });
+        await press(page, '#ogActBub [data-act="og-act-close"]'); await W(100); return said; };
+      const read = async (id, item) => { await rowMenu(page, id, item); return words(); };
+      const r = {}; for (const [k, item] of [["release", "Release seat"], ["remove", "Remove from licence"], ["stop", "Remove as team leader"]]) r[k] = [await read(pid(6), item), await read(pid(8), item), await read(pid(5), item)];
+      await press(page, '#ogList [data-op="clear"]').catch(() => {}); await tickRows(page, [pid(5), pid(6)]);
+      await press(page, '#ogList [data-op="bar-act"][data-act-name="release"]'); r.many = await words();
+      await toTeam(page, pid(3), T5);
+      const erased = await page.evaluate(() => ((document.querySelector("#ogList .op-fact") || {}).innerText || "").replace(/\s+/g, " "));
+      return Object.assign(r, { erased, errors });
+    }, (M) => { M.people.find((x) => x.person === pid(3)).teams = [T5]; const was = M.teams, t = (id, name, lead, to) => ({ team: id, name, lead, since: 1, size: 0, waiting: { order: "ab".repeat(16), to, name: null, at: 1797811200000 } });
+      M.teams = () => was().concat([t(T3, "East", null, pid(6)), t(T6, "Quay", pid(5), pid(6)), t(T4, "West", M.owner, pid(8)), t(T7, "York", M.owner, pid(8)),
+        { team: T5, name: "Mid", lead: M.owner, since: 1, size: 1, lapsed: { to: null, name: null, at: 1797811200000 } }]);
+      const ask = M.ask; M.ask = async (route, bytes) => { const r = await ask(route, bytes); if (route !== "org/teams") return r; const o = JSON.parse(r.bytes.toString("utf8")); o.leaders.push(pid(5), pid(6), pid(8)); return { status: r.status, bytes: Buffer.from(JSON.stringify(o)) }; }; });
+    const gap = "East will have no team leader until one is chosen.", all = [out.release, out.remove, out.stop], none = /leads no team/, NL2 = "Until new team leaders are chosen, nobody can join these teams. Members keep the catalogs they have. Without a new team leader, sharing within a team may stop in time.";
+    const f = { none: all.every(([a]) => a.includes(gap) && a.includes("The change of team leader for East is withdrawn.") && a.includes("The change of team leader for Quay is withdrawn, and Person 005 stays its team leader.")),
+      kept: all.every(([, b]) => b.includes("The changes of team leader for West, York are withdrawn, and these teams keep their team leaders.") && !/until one is chosen|access as team leader/.test(b)),
+      chosen: all.every(([, , c]) => c && !/Quay|until one is chosen|withdrawn/.test(c)) && [out.release, out.stop].every(([, , c]) => c.includes("Person 005's access as team leader ends at once.") && !c.includes("nobody can join")),
+      stop: !none.test(out.stop.join()) && out.stop[1].includes("They stay on the licence"),
+      many: out.many.includes("The changes of team leader for East, Quay are withdrawn.") && out.many.includes("East, Quay will have no team leader until one is chosen.") && out.many.includes(NL2),
+      erased: /Owner Ash Team leader/.test(out.erased) && !/lapsed/.test(out.erased), clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad104 releasing, removing or stopping the one a team waits for says that the change of team leader is withdrawn, who stays its leader or that it has none, and names no team whose next leader is somebody else;"
+      + " a change that ended with its new leader erased is not told with no name", { f, many: out.many, erased: out.erased, out });
+  },
+  /* People the service could give no free seat are not said to wait for the team leader's Studio: the team's head, their row and Needs a decision say no
+     seat is free, with their number where there are several or where other changes do wait for that Studio, which are then counted and dated alone. */
+  async ad103(browser) {
+    const T2 = team(0x71), old = Date.parse("2026-11-20T12:00:00Z"), at = Date.parse("2026-12-15T12:00:00Z"), lapsed = old + 14 * 864e5;
+    const seen = (list) => orgPage(browser, 8, async (page, M, errors) => {
+      const need = await page.evaluate(() => Array.from(document.querySelectorAll("a")).filter((a) => a.querySelector(".ring") && a.querySelector(".why")).map((a) => a.title.replace(/\s+/g, " ")).join());
+      await toTeam(page, pid(2), T2);
+      return page.evaluate((id) => { const words = (e) => (e ? e.innerText.replace(/\s+/g, " ").trim() : ""), row = document.querySelector('#ogList [data-op-row][data-id="' + id + '"]');
+        return { head: words(document.querySelector("#ogList [data-op-wait]")), row: row ? row.getAttribute("aria-label") : "", tip: row ? Array.from(row.querySelectorAll("[title]"), (e) => e.title).join("|") : "" }; }, pid(4)).then((r) => Object.assign(r, { need, clean: errors.length === 0 }));
+    }, (M) => { for (const [i, o] of list) M.people.find((x) => x.person === pid(i)).orders = [Object.assign({ team: T2, kind: "joining" }, o)];
+      const was = M.teams; M.teams = () => was().map((t) => (t.team === T2 ? Object.assign(t, { orders: { n: list.length, at: old, lapsed } }) : t)); });
+    const none = { at: old, lapsed, why: "no-seat" };
+    const one = await seen([[4, none]]), all = await seen([[4, none], [6, none]]), some = await seen([[4, none], [6, none], [8, { at }]]);
+    const no = "Not admitted: no seat is free", f = { one: one.head === no + " Withdraw them", all: all.head === no + " (2) Withdraw them",
+      some: /^1 change to its people waits for Person 002's Studio\. Asked [^.]*15[^.]*\. Not admitted: no seat is free \(2\) ?Withdraw them$/.test(some.head),
+      row: one.row.includes(no) && !/Studio/.test(one.row) && one.tip.includes(no) && !/Studio/.test(one.tip), need: [one, all, some].every((r) => r.need === no), clean: one.clean && all.clean && some.clean };
+    check(Object.values(f).every(Boolean), "ad103 people the service had no free seat for are said to wait for a seat and not for the team leader's Studio, on the team, on their row and under Needs a decision, by number beside changes that do wait for it", { f, one, all, some });
+  },
   /* A team pressed under Needs a decision from another place is drawn as from Organisation: its heading, the place marked in the panel and the board. */
   async ad90(browser) {
     const T2 = team(0x71), at = Date.parse("2026-11-20T12:00:00Z");
@@ -1219,6 +1267,25 @@ Object.assign(LEGS, {
     const f = { sent: JSON.stringify(out.sent) === JSON.stringify([{ team: team(0x71), to: pid(4), make: true }, { team: team(0x70), to: pid(2), make: false }]),
       said: /This makes Person 004 a team leader\./.test(out.newMakes || "") && out.oldMakes === null, clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad74 Change team leader on the page sends make for someone who leads no team, saying so in the bubble, and not for a team leader", { f, out });
+  },
+  /* Release seat on a team leader says, as Remove from licence does, which teams are left with no team leader, for one person and for several; for
+     someone who leads none it says nothing of it. */
+  async ad102(browser) {
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      const words = () => page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? b.innerText.replace(/\s+/g, " ") : ""; });
+      const shut = async () => { await press(page, '#ogActBub [data-act="og-act-close"]'); await W(100); };
+      const one = async (id, item) => { await rowMenu(page, id, item); await W(150); const said = await words(); await shut(); return said; };
+      const led = await one(pid(2), "Release seat"), none = await one(pid(4), "Release seat"), gone = await one(pid(2), "Remove from licence");
+      const several = async (ids) => { await press(page, '#ogList [data-op="clear"]'); await tickRows(page, ids);
+        await press(page, '#ogList [data-op="bar-act"][data-act-name="release"]'); await W(150); const said = await words(); await shut(); return said; };
+      const many = await several([pid(2), pid(4)]);
+      return { led, none, gone, many, sent: M.named || [], errors };
+    });
+    const gap = "South will have no team leader until one is chosen.", ends = "Person 002's access as team leader ends at once.",
+      stops = "Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.";
+    const f = { led: out.led.includes(gap + " " + ends + " " + stops) && out.led.includes("The seat is free at once"), none: !!out.none && !/team leader/.test(out.none), gone: out.gone.includes(gap),
+      many: out.many.includes("The seats are free at once") && out.many.includes(gap + " " + stops) && !out.many.includes(ends), nothing: out.sent.length === 0, clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad102 Release seat names the teams a team leader leaves with no team leader, as Remove from licence does, for one person and for several, and says nothing of it for someone who leads none", { f, many: out.many, out });
   },
   /* The team's own people are named in full in every bubble that names one: to be made a team leader, to stop being one, to
      join a team and to leave one. */

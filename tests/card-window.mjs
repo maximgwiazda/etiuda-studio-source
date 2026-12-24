@@ -70,7 +70,7 @@
  *          its kind that holds nothing unsaved, never the new card's: still three windows, the new card's typing in place, nothing
  *          to an Undo")
  *   ckw31b Next from a window holding changes leaves them on the Undo bar; ckw31c a closing nobody asked for minimises it; ckw31d
- *          stepped back to that card, Undo puts the typing back into its window, a change made in the file meanwhile taken in or said
+ *          stepped back to that card, its typing is in its window again, a change made in the file meanwhile taken in or said
  *   ckw31  Prev and Next step their own window, or bring forward the window already showing the card stepped to, the other
  *          card window left as it was; a short Esc closes the window in hand and leaves the other
  *   ckw32  a reply typed in the first window of two shaped cards, the second drawn after it, is saved to the first card at its Save
@@ -183,6 +183,8 @@ async function main(argv) {
   };
   const api = new Proxy(known, { get: (o, k) => (k in o ? o[k] : typeof k === "string" ? async () => ({ error: "not in this leg" }) : undefined) });
   const h = loadPage({ uiLang: "en", api, source }), P = h.page, sb = h.sandbox;
+  /* the closed editors' offer the Undo bar would say for the catalog on screen */
+  const offer = () => ((P.S.open && P.S.shut.get(P.S.open.dir)) || []).slice(-1)[0] || null;
   const node = (sel) => h.node(sel);
   const get = (n) => { try { return P.__get(n); } catch (e) { return undefined; } };
   const opened = async (p) => {
@@ -365,9 +367,9 @@ async function main(argv) {
     "ckw12 another tab hides the window, the tab coming back shows it with the new card's staged typing: " + J(onB));
 
   /* ---- ckw7: Esc keeps the typing for Undo; Cancel keeps nothing --------------------------------------------------- */
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
   key("Escape"); await sleep(0);
-  const offered7 = { gone: !win(), undo: !!(P.S.undo && P.S.undo.eds), said: P.S.undo && P.S.undo.said };
+  const offered7 = { gone: !win(), undo: !!offer(), said: (offer() || {}).said };
   await press("card-undo");
   const back7 = win();
   check(offered7.gone && offered7.undo && offered7.said === "Editor closed" && !!back7 && back7.id === null && back7.staged.newCard === "Slipway"
@@ -387,14 +389,14 @@ async function main(argv) {
     "ckw8 Create writes the card from the window and the window becomes that card's own, in hand: "
     + J({ made: made && { id: made.id, shelf: made.shelf }, win: win() && W().id }));
   await press("ce-cancel");
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
   await press("card-new");
   typeIn("#newCard", {}, "Crane");
   await press("ce-cancel");
-  const undo7 = (P.S.undo && P.S.undo.eds) || [];
+  const undo7 = (offer() || {}).eds || [];
   check(!win() && undo7.length === 1 && (undo7[0].w.staged || {}).newCard === "Crane" && draftCards(A) === n6 + 1,
     "ckw7b Cancel on a new card with a typed title closes it, writes nothing and offers Undo: " + J({ win: !!win(), undo: undo7.length }));
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
 
   /* ---- ckw18: Enter in the new card's title presses Create -------------------------------------------------------- */
   await press("card-new");
@@ -517,12 +519,12 @@ async function main(argv) {
 
   /* ---- ckw22: a pick while a new card holds typing ---------------------------------------------------------------------- */
   /* Was: "ckw22 while a new card holds typing a row pick is refused: the new card's window stays forward with its typing and says why". */
-  P.S.undo = null; P.S.err = null;
+  P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("card-new");
   typeIn("#newCard", {}, "Crane hire");
   await press("pick", { "data-id": A.c1 });
   const w22 = (k) => (E().win || {})[k] || {};
-  const r22 = { id: w22("card").id, typed: (w22("card").staged || {}).newCard, other: w22("card-2").id, sel: P.S.sel, undo: !!(P.S.undo && P.S.undo.eds),
+  const r22 = { id: w22("card").id, typed: (w22("card").staged || {}).newCard, other: w22("card-2").id, sel: P.S.sel, undo: !!offer(),
     said: P.S.err, mode: lay().mode, shows: E().st.wins.every((r) => !r.min), picked: /Berths/.test(node("#edw-card-2").innerHTML) };
   check(r22.id === null && r22.typed === "Crane hire" && r22.other === A.c1 && r22.sel === A.c1 && !r22.undo && r22.said === null
         && r22.mode === "stack" && r22.shows && r22.picked && E().st.active && E().st.active.key === "card-2",
@@ -641,10 +643,10 @@ async function main(argv) {
   for (let i = 0; i < 3 && E().st.wins.some((r) => r.min); i++) { if (E().st.show) key("1"); else await press("eds-fab"); }
   clickIn("card-3"); clickIn("card-2"); clickIn("card");               /* the new card the least recently used, card-2 the next */
   const slip = (readJson(A.file).cards.find((c) => (c.title || {}).en === "Slipway") || {}).id;
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
   await press("pick", { "data-id": slip });
   const shown30 = () => E().st.wins.filter((r) => !r.min).map((r) => r.key).sort();
-  const r30 = { wins: E().st.wins.map((r) => r.key + ":" + r.id).sort(), shown: shown30(), count: count(), undo: !!(P.S.undo && P.S.undo.eds) };
+  const r30 = { wins: E().st.wins.map((r) => r.key + ":" + r.id).sort(), shown: shown30(), count: count(), undo: !!offer() };
   await press("eds-fab");                                               /* the one minimised comes back */
   const back30 = { shown: shown30(), active: E().st.active && E().st.active.key, typed: ((E().win["card-3"] || {}).staged || {}).newCard, count: count() };
   check(!!slip && J(r30.wins) === J(["card-2:" + A.c1, "card-3:new", "card-4:" + slip, "card:" + A.c2]) && J(r30.shown) === J(["card", "card-2", "card-4"])
@@ -654,7 +656,7 @@ async function main(argv) {
   await press("ed-x", { "data-k": "card-3" });     /* the new card's X: its typing to the Undo bar */
   await press("eds-fab");                          /* card-2 back, then its Done */
   await press("ed-x", { "data-k": "card-2" });
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
 
   /* ---- ckw31: Prev and Next step their own window; Esc closes the one in hand ---------------------------------------------- */
   const vis31 = get("visibleCards")().map((c) => c.id), i31 = vis31.indexOf(A.c1);
@@ -673,43 +675,41 @@ async function main(argv) {
   await press("ed-x", { "data-k": "card-4" });
 
   /* ---- ckw31b: stepping on from a window holding changes leaves them on the Undo bar; ckw31c: a closing nobody asked for minimises it -- */
-  P.S.undo = null; P.S.err = null;
+  P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("pick", { "data-id": A.c1 });
   const disk31b = titleOf(A.c1);
   keyIn("card", "Berths, stepped from"); await get("flush")(); await sleep(0);
   await press("ed-step", { "data-k": "card", "data-d": 1 });
-  const r31b = { id: (E().win.card || {}).id, undo: !!(P.S.undo && P.S.undo.eds), disk: titleOf(A.c1) };
+  const r31b = { id: (E().win.card || {}).id, undo: !!offer(), disk: titleOf(A.c1) };
   check(r31b.id === A.c2 && r31b.undo && r31b.disk === disk31b && disk31b !== "Berths, stepped from",
     "ckw31b Next from a window holding changes takes the next card and leaves the changes on the Undo bar, nothing written: " + J(r31b));
-  /* ---- ckw31d: stepped back to the card left with changes, Undo puts the typing back into the window that reopened it from the file;
+  /* ---- ckw31d: stepped back to the card left with changes, its window has the typing again, laid over the file;
      where the file changed meanwhile, the window takes what it left alone and the desk's line says where both changed ---------------- */
   await press("ed-step", { "data-k": "card", "data-d": -1 });
   const at31d = (E().win.card || {}).id;
-  await press("card-undo");
   const w31d = E().win.card || {}, title31d = (w) => ((((w || {}).hold || {}).card || {}).title || {}).en;
-  const r31d = { at: at31d, id: w31d.id, typed: title31d(w31d), wins: E().st.wins.length, disk: titleOf(A.c1) };
+  const r31d = { at: at31d, id: w31d.id, typed: title31d(w31d), wins: E().st.wins.length, offered: !!offer(), disk: titleOf(A.c1) };
   await press("ed-step", { "data-k": "card", "data-d": 1 });
   const saved31d = P.S.open.draft.cards.find((c) => c.id === A.c1), was31d = JSON.parse(JSON.stringify(saved31d));
   saved31d.title = Object.assign({}, saved31d.title, { en: "Berths, changed there" });
   saved31d.note = Object.assign({}, saved31d.note, { en: "A note made there" });
   await press("ed-step", { "data-k": "card", "data-d": -1 });
-  await press("card-undo");
   const w31e = E().win.card || {};
   const r31e = { id: w31e.id, typed: title31d(w31e), note: (((w31e.hold || {}).card || {}).note || {}).en, clash: get("ceClash")(w31e).length, said: /edw-note/.test(card()) };
   Object.keys(saved31d).forEach((k) => delete saved31d[k]); Object.assign(saved31d, was31d);
-  /* the reopened window typed in as well: it keeps its own, and the held typing stays on the Undo bar */
-  await press("ed-step", { "data-k": "card", "data-d": 1 });
-  await press("ed-step", { "data-k": "card", "data-d": -1 });
+  /* cancelled, chosen again and typed in: it keeps its own, and the cancelled typing stays on the Undo bar */
+  await press("ce-cancel");
+  await press("pick", { "data-id": A.c1 });
   keyIn("card", "Berths, typed again"); await get("flush")(); await sleep(0);
   await press("card-undo");
-  const r31f = { typed: title31d(E().win.card), offer: P.S.undo && P.S.undo.eds ? P.S.undo.eds.map((x) => title31d(x.w)) : null, said: P.S.err };
+  const r31f = { typed: title31d(E().win.card), offer: offer() ? offer().eds.map((x) => title31d(x.w)) : null, said: P.S.err };
   await press("ed-step", { "data-k": "card", "data-d": 1 });
-  check(r31d.at === A.c1 && r31d.id === A.c1 && r31d.typed === "Berths, stepped from" && r31d.wins === 1 && r31d.disk === disk31b
+  check(r31d.at === A.c1 && r31d.id === A.c1 && r31d.typed === "Berths, stepped from" && r31d.wins === 1 && !r31d.offered && r31d.disk === disk31b
         && r31e.id === A.c1 && r31e.typed === "Berths, stepped from" && r31e.note === "A note made there" && r31e.clash === 1 && r31e.said
         && r31f.typed === "Berths, typed again" && J(r31f.offer) === J(["Berths, stepped from"]) && !!r31f.said && titleOf(A.c1) === disk31b,
-    "ckw31d stepped back to the card left with changes, Undo puts the typing back into its window, nothing written; where the file changed"
+    "ckw31d stepped back to the card left with changes, its typing is in its window again, nothing written; where the file changed"
     + " meanwhile the window takes what it left alone and says where both changed; where the window holds typing of its own, both are kept: " + J({ r31d, r31e, r31f }));
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
   keyIn("card", "Berths, let go"); await get("flush")(); await sleep(0);
   /* moved: was Show the replies (await-show), which went with the Checks page; Statistics' Show them in Replies lets the card in
      hand go, over an answer naming one reply nobody used */
@@ -721,7 +721,7 @@ async function main(argv) {
   check(r31c.min && r31c.id === A.c2 && r31c.held,
     "ckw31c a closing nobody asked for (Statistics' Show them in Replies letting the card in hand go) minimises the window holding changes: " + J(r31c));
   P.S.stats = null; P.S.ticks = new Set();
-  await press("ed-x", { "data-k": "card" }); P.S.undo = null; P.S.err = null; P.paint();
+  await press("ed-x", { "data-k": "card" }); P.S.undo = null; P.S.shut.clear(); P.S.err = null; P.paint();
 
   /* ---- ckw32: a reply typed in the first of two shaped cards' windows ------------------------------------------------------- */
   await S.saveCard(B.dir, B.c1, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First of B one." } }, { label: {}, text: { en: "Then B one." } }] } });
@@ -748,7 +748,7 @@ async function main(argv) {
   P.landOn(await opened(A)); P.S.section = "cards"; P.paint();
 
   /* ---- ckw33: a fourth window with typing in two new ones -------------------------------------------------------------------- */
-  P.S.undo = null; P.S.err = null;
+  P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("pick", { "data-id": A.c1 });
   P.S.section = "intents"; await press("tag-new");
   typeIn("#tw-text-en", { "data-tw": "text", "data-l": "en" }, "asking about the slipway");
@@ -760,14 +760,14 @@ async function main(argv) {
   const r33 = { wins: at33(), active: E().st.active && E().st.active.key, sel: P.S.sel };
   P.paint(); await sleep(0);
   const after33 = { wins: at33(), intent: ((E().win.intent || {}).staged || {}).text, category: ((E().win.category || {}).staged || {}).text,
-    undo: !!(P.S.undo && P.S.undo.eds) };
+    undo: !!offer() };
   check(J(r33.wins) === J(["card:" + A.c1 + ":min", "category-2:" + A.shelf2, "category:new", "intent:new"]) && r33.active === "category-2"
         && J(after33.wins) === J(r33.wins) && (after33.intent || {}).en === "asking about the slipway" && (after33.category || {}).en === "Slipways"
         && !after33.undo,
     "ckw33 a saved category opened beside a card and two new entries puts the card's window on the button, nothing closed or"
     + " reopened, the typing kept, the window opened in hand: " + J({ r33, after33 }));
   for (let i = 0; i < 6 && E().st.wins.some((r) => r.min); i++) { if (E().st.show) key("1"); else await press("eds-fab"); }
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.tagWin = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.tagWin = null;
 
   /* ---- ckw34: Mark as a commitment from the margin, in the second window ---------------------------------------------------- */
   await press("pick", { "data-id": A.c2 }); await press("pick", { "data-id": A.c1 });

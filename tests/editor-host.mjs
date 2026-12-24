@@ -132,6 +132,8 @@ async function main(argv) {
   /* Whatever else the page asks of the shell answers as a shell with nothing to say would. */
   const api = new Proxy(known, { get: (o, k) => (k in o ? o[k] : typeof k === "string" ? async () => ({ error: "not in this leg" }) : undefined) });
   const h = loadPage({ uiLang: "en", api, source }), P = h.page, sb = h.sandbox;
+  /* the closed editors' offer the Undo bar would say for the catalog on screen */
+  const offer = () => ((P.S.open && P.S.shut.get(P.S.open.dir)) || []).slice(-1)[0] || null;
   const node = (sel) => h.node(sel);
   sb.innerWidth = 1920;   /* two of the editor panel's 760 stand side by side */
   const get = (n) => { try { return P.__get(n); } catch (e) { return undefined; } };
@@ -270,19 +272,19 @@ async function main(argv) {
   await press("eds-fab"); key("1");        /* the intent back */
   /* Was: "a saved intent takes the intent window: the staged one goes to the Undo bar" (replaced === 1). */
   await press("tw-open", { "data-id": A.r1 });   /* a saved intent opens its own window beside the staged one, which keeps its typing */
-  const replaced = P.S.undo && P.S.undo.eds ? P.S.undo.eds.length : 0;
+  const replaced = offer() ? offer().eds.length : 0;
   const besides = { keys: eds().st.wins.map((r) => r.key + ":" + r.id).sort(), typed: ((eds().win.intent || {}).staged || {}).topic };
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
   const topicWas = (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en || null;
   typeIn("#tw-topic-en-w2", "en", "topic", "Berth change");
   key("Escape"); await until(() => !eds().win["intent-2"]);
   const savedOne = { gone: !eds().win["intent-2"], topic: (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en || null,
-    kept: !!(P.S.undo && P.S.undo.eds && P.S.undo.eds.some((x) => x.w && x.w.id === A.r1)) };
-  P.S.undo = null;
+    kept: !!(offer() && offer().eds.some((x) => x.w && x.w.id === A.r1)) };
+  P.S.undo = null; P.S.shut.clear();
   await press("tag-new");                  /* a new intent, typed, then Esc */
   typeIn("#tw-text-en", "en", "text", "asking about the crane");
   key("Escape"); await sleep(0);
-  const offered = { gone: !eds().win.intent, undo: !!(P.S.undo && P.S.undo.eds), said: P.S.undo && P.S.undo.said };
+  const offered = { gone: !eds().win.intent, undo: !!offer(), said: (offer() || {}).said };
   await press("card-undo");
   const back = eds().win.intent;
   check(replaced === 0 && J(besides.keys) === J(["category:" + A.shelf, "intent-2:" + A.r1, "intent:new"]) && (besides.typed || {}).en === "Fuel stop"
@@ -293,9 +295,9 @@ async function main(argv) {
     + J({ replaced, besides, savedOne, offered }));
 
   /* ---- edh10: Esc held ------------------------------------------------------------------------------------- */
-  P.S.undo = null;
+  P.S.undo = null; P.S.shut.clear();
   key("Escape", { repeat: true });
-  const after10 = { wins: eds().st.wins.length, undo: P.S.undo && P.S.undo.eds ? P.S.undo.eds.map((x) => x.kind) : null, hidden: node("#eds").hidden };
+  const after10 = { wins: eds().st.wins.length, undo: offer() ? offer().eds.map((x) => x.kind) : null, hidden: node("#eds").hidden };
   await press("card-undo");
   check(after10.wins === 0 && after10.hidden && J(after10.undo) === J(["intent"]) && eds().st.wins.length === 1 && eds().win.intent.staged.text.en === "asking about the crane",
     "edh10 Esc held closes every editor at once (the clean category with nothing kept), the new intent's typing kept for the one Undo, which"
@@ -374,7 +376,7 @@ async function main(argv) {
   /* ---- edh17: the Changed mark ----------------------------------------------------------------------------- */
   const asked = [];
   known.changedSince = async (d) => { asked.push(d); return { error: null, first: false, cards: [], intents: [], categories: [{ id: A.shelf, k: "c" }], counts: { n: 0, c: 1, r: 0 } }; };
-  key("Escape", { repeat: true }); P.S.undo = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear();
   await press("tw-open", { "data-id": A.shelf }); await sleep(10); P.paint(); await sleep(10);
   const onChanged = (lay().items.filter((i) => i.kind === "category")[0] || {}).changed;
   await press("ed-step", { "data-k": "category", "data-d": 1 }); await sleep(10); P.paint(); await sleep(10);
@@ -393,12 +395,12 @@ async function main(argv) {
   const kinds30 = [["category", "categories", A.shelf, A.shelf2, "#tw-name-en"], ["intent", "intents", A.r1, A.r2, "#tw-text-en"]];
   const step30 = {};
   for (const [kind, sec, from, to, field] of kinds30) {
-    key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null; P.S.section = sec;
+    key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null; P.S.section = sec;
     const disk = J(readJson(A.file).tags);
     await press("tw-open", { "data-id": from }); await sleep(10);
     typeIn(field, "en", "text", "Stepped from " + kind);
     await press("ed-step", { "data-k": kind, "data-d": 1 }); await sleep(10);
-    const on = eds().win[kind].id === to, offered = !!(P.S.undo && P.S.undo.eds && P.S.undo.eds.length === 1);
+    const on = eds().win[kind].id === to, offered = !!(offer() && offer().eds.length === 1);
     if (offered) { get("edUndo")(); await sleep(10); }
     const back = Object.keys(eds().win).map((k) => eds().win[k]).find((w) => w.id === from);
     step30[kind] = { on, offered, typed: back ? back.staged.text.en : null, disk: J(readJson(A.file).tags) === disk };
@@ -406,7 +408,7 @@ async function main(argv) {
   check(kinds30.every(([k]) => step30[k].on && step30[k].offered && step30[k].typed === "Stepped from " + k && step30[k].disk),
     "edh30 a step from a category's or a scenario's window holding changes leaves them on the Undo bar, which brings them back, nothing written: "
     + J(step30));
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   const far = (await S.addTag(A.dir, "shelf", { en: "Mooring lines", pl: "Liny cumownicze" })).tag.id;
   P.landOn(await opened(A)); P.S.section = "cards"; P.S.q = "mooring";
   await press("tw-open", { "data-id": A.shelf }); P.paint(); await sleep(10);
@@ -443,7 +445,7 @@ async function main(argv) {
     "edh19b F6 still walks from the window to the table, every editor minimised, and there Tab is the page's again: " + J({ afterF6, atRest }));
 
   /* ---- edh20: the tab keys step aside while a window is up ---------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("tag-new");
   typeIn("#tw-text-en", "en", "text", "asking about the slipway");
   const ctrlW = key("w", { ctrlKey: true }); await sleep(30);
@@ -478,7 +480,7 @@ async function main(argv) {
     "edh21b the middle button on the tab, every editor minimised, keeps it the same way: " + J(byMiddle));
 
   /* ---- edh22: Create whose tab went away while the name was made ------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   const idsBefore = new Set(readJson(A.file).tags.map((t) => t.id));
   await press("tag-new");
   typeIn("#tw-topic-en", "en", "topic", "Slipway");
@@ -496,7 +498,7 @@ async function main(argv) {
     + J({ made: made && { topic: made.topic, action: made.action }, left22 }));
 
   /* ---- edh23: a minimised window brought back after its entry changed ------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("tw-open", { "data-id": A.r2 });
   const before23 = /id="tw-text-en"[^>]*value="asking about the tide"/.test(html("intent"));
   await press("ed-min", { "data-k": "intent" });
@@ -519,7 +521,7 @@ async function main(argv) {
 
   /* ---- edh24: a Jump on an intent or a category opens its window ------------------------------------------------ */
   /* Was, in tests/lint-jump.mjs (a window leg): the Jump put the caret in the rail section's own name field, input[data-tag]. */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   let focusedId = null;
   ["tw-text-pl", "tw-name-pl", "tw-text-en", "tw-name-en"].forEach((id) => { node("#" + id).focus = () => { focusedId = id; }; });
   const jumpAt = (sec, id, fld, l) => ({ "data-sec": sec, "data-id": id, "data-fld": fld, "data-l": l });
@@ -554,13 +556,13 @@ async function main(argv) {
   const chipHtml = get("intentHtml")({ id: "c-chip", requests: [A.r1] });
   const row = (chipHtml.split('<div class="edp-row ed-tick" data-id="' + A.r1 + '">')[1] || "").split('class="edp-row ed-tick"')[0];
   const chipOn = row.indexOf('data-act="intent-remove" data-id="' + A.r1 + '"') >= 0 && row.indexOf('data-act="tw-open" data-id="' + A.r1 + '"') >= 0;
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("tw-open", { "data-id": A.r1 });
   check(chipOn && !!eds() && (eds().win.intent || {}).id === A.r1,
     "edh25 an intent ticked on a card carries a button that opens its window, beside its own tick: " + J({ chipOn }));
 
   /* ---- edh26: the foot says what the entry's own saves are doing ------------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("tw-open", { "data-id": A.r2 });
   await press("tw-open", { "data-id": A.shelf2 });
   pressIn("intent");
@@ -595,7 +597,7 @@ async function main(argv) {
     + " once the retry took, in place, Saving while a save of the entry waits, and another entry's foot is not moved by it: " + J([f4, f5, f0, f1, f2, f3, clauseOnDisk]));
 
   /* ---- edh27: saved and not yet published turns the button nothing ------------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   let named = { intents: [{ id: A.r1, k: "n" }], categories: [{ id: A.shelf, k: "c" }] };
   let askedAt = 0;
   known.changedSince = async () => { askedAt++; return { error: null, first: false, cards: [], intents: named.intents, categories: named.categories, counts: { n: 0, c: 0, r: 0 } }; };
@@ -629,7 +631,7 @@ async function main(argv) {
     "edh27b a publish moves the catalog's rev and the read is asked again, so the head's mark goes: " + J({ before27, after27 }));
 
   /* ---- edh28: two windows of one kind -------------------------------------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   await press("tw-open", { "data-id": A.r1 });
   await press("tw-open", { "data-id": A.r2 });
   const keys28 = eds().st.wins.map((r) => r.key + ":" + r.id), h1 = html("intent"), h2 = html("intent-2"), mode28 = lay().mode;
@@ -643,7 +645,7 @@ async function main(argv) {
     "edh28 a second intent opens its own window beside the first, its ids its own, and each window's Save writes its own intent: " + J(r28));
 
   /* ---- edh29: the editor's chords, from an intent's window ----------------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.shut.clear(); P.S.err = null;
   const reqs = get("tags")().filter((t) => t.kind === "request").map((t) => t.id);
   await press("tw-open", { "data-id": reqs[1] });
   const box29 = { getAttribute: (k) => ({ "data-wk": "intent", "data-kind": "intent" })[k] || null };

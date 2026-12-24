@@ -104,7 +104,8 @@ async function main(argv) {
   r.skipped.forEach(s => say("skipped " + s.key + ": " + s.why));
   (r.cameWithout || []).forEach(w => say(w.key + ": " + [
     w.category ? "its category is not in this catalog, so the reply is in No category" : "",
-    w.scenario ? "saved without its scenario, which is not in this catalog" : ""].filter(Boolean).join("; ")));
+    w.scenario ? "saved without its scenario, which is not in this catalog" : "",
+    w.next ? "saved without a next reply, which is not in this catalog" : ""].filter(Boolean).join("; ")));
   if (r.wrote.length) say("wrote " + r.wrote.map(w => path.basename(w)).join(", "));
   else say("nothing was written" + (args["dry-run"] === true ? " (--dry-run)" : ""));
   if (r.entry) say("recorded in " + REVIEW_LOG + " as " + r.entry.from);

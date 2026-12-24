@@ -45,6 +45,12 @@ const NAMED = []
      record and on each key it was set under, those columns alone, watched by themselves. */
   .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["teams.removed", "team_leads.removed"],
     why: "a team leader the directory gives no role any more is removed at that refusal, the one place the service hears of it, so their team's relay goes on refusing them" })))
+  /* And a team that waited for that person goes back in the same batch, as an order that ran out of time does (core.mjs ordersLost). */
+  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["move_orders", "move_desks", "move_persons", "move_kept", "move_ended", "admitted_by", "doors"],
+    why: "a team waiting for a person the directory says leads no more is put back at that refusal, or it would wait for somebody who cannot take it" })))
+  /* And one refused for want of a free seat, with the leader's role back, keeps that role and ends the day the team waiting for them had left (core.mjs roleBack). */
+  .concat(["signin", "signin/renew"].map(route => ({ route, status: 409, reason: "full", tables: ["persons", "removals"],
+    why: "a person a team waits for leads again by the directory's word, seat or none, so the team goes on waiting for them" })))
   /* The administrator's card refused for want of Etiuda.Admin ends every card of its person, on any key (core.mjs licence/admin and
      directoryOf), so a role taken away in the directory ends that person's reads of the seats and teams at that check, not a window later. */
   .concat([{ route: "licence/admin", status: 403, reason: "no-role", tables: ["directory_cards"],
@@ -294,7 +300,6 @@ function installHook() {
     const changed = (a, b, key) => { const was = new Map(a.map((r) => [key(r), JSON.stringify(r)])), now = new Map(b.map((r) => [key(r), JSON.stringify(r)]));
       return [...new Set([...was.keys(), ...now.keys()])].filter((k) => was.get(k) !== now.get(k)).map((k) => JSON.parse(now.get(k) || was.get(k))); };
     const off = [];
-    for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person)) if (!gone.has(r.licence + "|" + r.person)) off.push("removals " + r.licence);
     /* A removal's staying choice only ever goes: a row written or changed there is named whoever it is for. */
     const stayed = new Set(post.stays.map((r) => JSON.stringify(r)));
     for (const r of changed(pre.stays, post.stays, (x) => x.licence + "|" + x.person))
@@ -302,6 +307,9 @@ function installHook() {
     let desk = null; try { desk = JSON.parse(String(body)).desk; } catch { desk = null; }
     const mine = (post.desks || []).filter((d) => typeof desk === "string" && d.desk_key === desk).sort((a, b) => b.signed_at - a.signed_at)[0];
     const waiter = mine ? mine.person : null;
+    /* The day of an order that waits for the waiter themselves ("awaited:", core.mjs roleGone and roleBack) goes where that call says they lead, and is written only where it says they do not. */
+    const dayOf = (r) => !!waiter && r.person === "awaited:" + waiter && post.removals.some((x) => x.licence === r.licence && x.person === r.person) !== post.roles.some((x) => x.person === waiter && (x.roles & 2) === 2);
+    for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person)) if (!gone.has(r.licence + "|" + r.person) && !dayOf(r)) off.push("removals " + r.licence);
     for (const r of changed(pre.stores, post.stores, (x) => x.rt)) if (!gone.has(r.licence + "|" + r.person)) off.push("stores " + String(r.rt).slice(0, 6));
     /* A person's one seat is released from a licence by unproving it there or by moving it to another licence. */
     const now = new Map((post.proved || []).map((r) => [r.person + "|" + r.licence, r]));

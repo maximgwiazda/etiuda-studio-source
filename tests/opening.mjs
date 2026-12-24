@@ -1,7 +1,6 @@
 /* THE OPENING (board 957, the designer handover, decisions 30 and 31):
- * First-round variant A, Studio's turn phiIcon 90 degrees (c-open), ink #8b5cf6 over the window's own ground (theme token),
- * landing in Studio's corner mark (.brand svg, 25 x 25 at 14, 6.5) with no jump, then the window arriving;
- * nothing of the UI before the landing; one clock with the corner logo.
+ * the mark in fine lines in Studio's colours over the window's own ground (theme token), landing in the band's mark (25 x 25 at
+ * 14, 6.5) with no jump, then the window arriving; nothing of the UI before the landing; one clock with the band's mark.
  *
  *     node tests/opening.mjs
  *
@@ -12,8 +11,7 @@
  *   3  a key, a click and the wheel each end it at once
  *   4  reduced motion plays no opening: nothing drawn, the window shown once the page is ready
  *   5  the Projects screen afterwards byte for byte as before
- *   9  Studio's corner mark is Studio's mark, rotating, resting at c-open (board 964), standing as the app icon's figure
- *      with its depth and turning in the same frame (board 441)
+ *   9  the band's mark is one canvas, painted by logo.js, which the page loads before the opening; the opening's mark ends as it stands
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -25,8 +23,13 @@ import { uiCode } from "./ui-code.mjs";
 const require = createRequire(import.meta.url);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/* The drawing records what is asked of it, and the flight's own canvases are stand-ins: no page here has pixels. */
+const drawn = [];
+require.cache[require.resolve("../ui/turning.js")] = { id: "turning", loaded: true, exports: { LINES_FROM: 80, paintMark: (g, o) => drawn.push(o) } };
+const blankCtx = (canvas) => new Proxy({ canvas }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+globalThis.document = { documentElement: { getAttribute: () => "light" }, createElement: () => { const c = { width: 0, height: 0 }; const g = blankCtx(c); c.getContext = () => g; return c; } };
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 36;
+const EXPECTED = 34;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -49,19 +52,8 @@ process.on("unhandledRejection", (e) => { thrown.push(String(e && e.stack || e).
   }
 
   const W = 1280, H = 880;
-  /* The band's mark as index.html writes it: the figure at its own size (ink 212) placed by the group transform and the
-     viewBox in the 25 px box at 14, 6.5; the flight is drawn at the fit's 150 of 212, so its k is that scale over 150/212. */
-  const markSvg = (/<svg class="mark"[^>]*>[\s\S]*?<\/svg>/.exec(fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8")) || [""])[0];
-  const vb = ((/^<svg[^>]*viewBox="([^"]+)"/.exec(markSvg) || [])[1] || "0 0 256 256").trim().split(/[\s,]+/).map(Number);
-  const grp = (/<g transform="([^"]+)">\s*<path /.exec(markSvg) || [])[1] || "";
-  const gTx = +((/translate\(\s*([-\d.]+)/.exec(grp) || [])[1] || 0), gSc = +((/scale\(\s*([-\d.]+)/.exec(grp) || [])[1] || 1);
-  const cornerTarget = {
-    cx: 14 + (128 * gSc + gTx - vb[0]) * 25 / vb[2],
-    cy: 6.5 + (128 * gSc + gTx - vb[1]) * 25 / vb[3],
-    k: (25 / vb[2]) * gSc / (150 / 212)
-  };
-
-  const getAt = openingMod && openingMod.figureAt ? openingMod.figureAt : () => ({ cx: 0, cy: 0, k: 0, phi: 0 });
+  const cornerTarget = { cx: 26.5, cy: 19, w: 25 };
+  const getAt = openingMod && openingMod.figureAt ? openingMod.figureAt : () => ({ cx: 0, cy: 0, w: 0, phi: 0 });
 
   // At landing t = 2.90s: centre within 1 px of corner mark, size within 2%
   const atLand = getAt(2.90, W, H);
@@ -69,8 +61,8 @@ process.on("unhandledRejection", (e) => { thrown.push(String(e && e.stack || e).
   check(dCenter <= 1.0,
     "2c landing on the corner mark has centre within 1 px: " + dCenter.toFixed(3) + " px (cx=" + atLand.cx + ", cy=" + atLand.cy + ", target=" + cornerTarget.cx.toFixed(3) + "," + cornerTarget.cy.toFixed(3) + ")");
 
-  const sizeCorner = 150 * cornerTarget.k;
-  const sizeLand = 150 * atLand.k;
+  const sizeCorner = cornerTarget.w;
+  const sizeLand = atLand.w;
   const sizeDiff = Math.abs(sizeLand - sizeCorner) / sizeCorner;
   check(sizeDiff <= 0.02,
     "2d landing on the corner mark has size within 2 per cent: " + (sizeDiff * 100).toFixed(2) + "% (land=" + sizeLand.toFixed(2) + " px, corner=" + sizeCorner.toFixed(2) + " px)");
@@ -80,7 +72,7 @@ process.on("unhandledRejection", (e) => { thrown.push(String(e && e.stack || e).
   const cornerPhase = (openingMod && openingMod.cornerPhase ? openingMod.cornerPhase(3.25) : -999);
   const phaseDiff = Math.abs(atArrive.phi - cornerPhase);
   check(phaseDiff < 1e-4,
-    "2f corner mark carries on at phase phiIcon + W0 * (t - 2.35) with no jump at hand-over: diff=" + phaseDiff.toFixed(6));
+    "2f corner mark carries on at the clock's turn from 2.35 s with no jump at hand-over: diff=" + phaseDiff.toFixed(6));
 }
 
 /* ---- 3: a key, a click and the wheel each end it at once ---- */
@@ -164,7 +156,7 @@ process.on("unhandledRejection", (e) => { thrown.push(String(e && e.stack || e).
   const icon = (name) => P.page.__get('I("' + name + '")');
   const way = (act, glyph, said, line) => '<button type="button" class="fh-way" data-act="' + act + '">' + icon(glyph)
     + "<span><b>" + said + "</b><small>" + line + "</small></span>" + icon("chevron-right") + "</button>";
-  const EXPECTED_EMPTY = '<div class="pad projects ov"><div class="none fh-none"><div class="fd-mark fh-mk" aria-hidden="true"></div>'
+  const EXPECTED_EMPTY = '<div class="pad projects ov"><div class="none fh-none"><div class="fd-mark fh-mk" aria-hidden="true"><canvas is="etiuda-mark" aria-hidden="true"></canvas></div>'
     + '<div class="fh-ask"><h1>Where are your team&#39;s replies now?</h1><div class="fh-ways">'
     + way("bring", "import", "In a document, a spreadsheet or another program", "Choose the file, or copy the replies and paste them here.")
     + way("open-catalog", "open-project", "In an Etiuda catalog file", "It opens as it is, ready to edit and publish.")
@@ -280,7 +272,7 @@ function launchLab(o) {
         return null;
       },
       focus() { doc.activeElement = this; },
-      getContext: () => ({ clearRect() {}, fillRect() {}, stroke() {}, beginPath() {}, moveTo() {}, lineTo() {}, scale() {}, setTransform() {} })
+      getContext() { return this.ctx || (this.ctx = blankCtx(this)); }
     };
     const set = new Set();
     e.classList = {
@@ -380,20 +372,36 @@ function launchLab(o) {
   // Leg 7a
   let got7a = null;
   try {
-    const starve = every => {
-      const L = launchLab(), h = L.launch(); L.frame(0); L.timersTo(50); L.ready();
-      let most = 0;
-      for (let t = 10; t <= 3000 && !h.ended; t += 10) {
-        const was = L.k() ? L.k().ms : 0;
-        if (t % every < 10) L.frame(t); else L.timersTo(t);
-        if (was < 2900 && L.k()) most = Math.max(most, L.k().ms - was);
-      }
-      return most;
+    /* TIME DECIDES THE FRAME: a slow computer leaves frames out and never plays the flight slower. Only the first four frames, where
+       each comes over 100 ms late, are the first drawing's wait, and each counts for one: 283 ms are left out of a gap of 300. */
+    const runs = (every, wait) => {
+      const L = launchLab(), h = L.launch(); L.ready();
+      let off = 0;
+      for (let t = 0; t <= 6000 && !h.ended; t += every) { L.frame(t); if (L.k() && t > 4 * every && L.k().ms < 2900) off = Math.max(off, Math.abs(L.k().ms + wait - t)); }
+      return [h.reason, off < 1e-6, L.now() <= 3250 + wait + every];
     };
-    got7a = [starve(300) <= 2000 / 60 + 1e-9, starve(1000 / 60) <= 2000 / 60 + 1e-9];
+    got7a = [runs(1000 / 60, 0), runs(64, 0), runs(300, 3400 / 3)];
   } catch (e) { got7a = "threw: " + (e && e.message || e); }
-  const ok7a = Array.isArray(got7a) && got7a[0] === true && got7a[1] === true;
-  check(ok7a, "7a with a frame only every 300 ms each frame moves the flight on by at most two display frames: " + JSON.stringify(got7a));
+  check(Array.isArray(got7a) && got7a.every(r => r.join() === "time,true,true"), "7a the opening takes its real time at 60 frames a second, at a frame every 64 ms and at one every 300 ms once its first drawing is there, and ends by its clock, never by the failsafe: " + JSON.stringify(got7a));
+
+  // Leg 7h
+  let got7h = null;
+  try {
+    /* THE FIRST DRAWING CAN HOLD THE SCREEN for most of a second, a few frames in: the clock waits for it, so the fade is seen from its start. */
+    const start = stamps => { const L = launchLab(), h = L.launch(); L.ready(); stamps.forEach(t => L.frame(t)); return Math.round(L.k().ms); };
+    got7h = [start([0, 4, 804, 808, 988, 1138]), start([0, 8, 16, 24, 32]), start([0, 60, 120, 180]), start([0, 50, 100, 150, 550])];
+  } catch (e) { got7h = "threw: " + (e && e.message || e); }
+  check(JSON.stringify(got7h) === "[58,32,180,550]", "7h the opening's clock waits for the first drawing: gaps of 800, 180 and 150 ms among the first frames count for a frame each, while a frame every 8 or 60 ms counts whole, and so does a stall once the mark is coming up: " + JSON.stringify(got7h));
+
+  // Leg 7i
+  let got7i = null;
+  try {
+    /* THE FAILSAFE COUNTS ON THE OPENING'S CLOCK; a first frame that never comes is given up on 4.75 s from the launch. */
+    const from = (first, ready) => { const L = launchLab(), h = L.launch(); if (ready) L.ready(); if (first == null) { L.timersTo(9900); return [h.reason, h.ms]; }
+      for (let t = first; t <= 9900 && !h.ended; t += 1000 / 60) L.frame(t); L.timersTo(9900); return [h.reason, h.ms > first + 3200 && h.ms < first + (ready ? 3300 : 4760)]; };
+    got7i = [from(2500, true), from(4000, true), from(2500, false), from(null, true)];
+  } catch (e) { got7i = "threw: " + (e && e.message || e); }
+  check(JSON.stringify(got7i) === '[["time",true],["time",true],["failsafe",true],["failsafe",4750]]', "7i a first frame 2.5 or 4 s late still plays the whole opening, a page never ready is shown 1.5 s after the arrival by the same clock, and with no frame at all the window comes 4.75 s from the launch: " + JSON.stringify(got7i));
 
   // Leg 7b
   let got7b = null;
@@ -403,11 +411,13 @@ function launchLab(o) {
     L.frame(400, 30); L.ready();
     const first = k.ms;
     L.frame(800);
-    const after = k.ms;
-    got7b = [first, after <= 2000 / 60 + 1e-9];
+    const drawn = Math.round(k.ms);
+    [880, 960, 1460].forEach(t => L.frame(t));
+    const after = Math.round(k.ms);
+    got7b = [first, drawn, after];
   } catch (e) { got7b = "threw: " + (e && e.message || e); }
-  const ok7b = Array.isArray(got7b) && got7b[0] === 0 && got7b[1] === true;
-  check(ok7b, "7b a first frame stamped before the launch with a stall behind it carries the flight no further than two display frames: " + JSON.stringify(got7b));
+  const ok7b = JSON.stringify(got7b) === "[0,17,677]";
+  check(ok7b, "7b the clock starts with the first frame, one stamped before the launch at the launch, waits for its drawing, and the frame after a later stall stands where the time does: " + JSON.stringify(got7b));
 
   // Leg 7c
   let got7c = null;
@@ -420,19 +430,13 @@ function launchLab(o) {
     L.play(2000);
     L.frame(2400);
     L.play(2900);
-    const stateAt2900 = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState() : null;
-    const distAt2900 = stateAt2900 ? Math.hypot(stateAt2900.cx - target.cx, stateAt2900.cy - target.cy) : 0;
-    const notLandedYet = distAt2900 > 1.0;
-    while (!h.ended && L.k() && L.k().ms < 2900 && L.now() < 5000) {
-      L.frame(L.now() + 1000 / 60);
-    }
-    const landWallTime = L.now();
-    const stateAtLand = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState() : null;
-    const distAtLand = stateAtLand ? Math.hypot(stateAtLand.cx - target.cx, stateAtLand.cy - target.cy) : 999;
-    got7c = [notLandedYet, landWallTime > 2900, distAtLand <= 1.0];
+    const at = () => { const s = L.sb.window.__launchOpeningState(); return Math.hypot(s.cx - target.cx, s.cy - target.cy); };
+    const before = at();
+    L.frame(2901);
+    got7c = [Math.abs(L.k().ms - 2901) < 1e-6, before > 0, at() <= 1];
   } catch (e) { got7c = "threw: " + (e && e.message || e); }
   const ok7c = Array.isArray(got7c) && got7c[0] === true && got7c[1] === true && got7c[2] === true;
-  check(ok7c, "7c the landing after stalls comes later than the wall clock and still lands where the corner mark is: " + JSON.stringify(got7c));
+  check(ok7c, "7c after two stalls the landing keeps its time and stands where the corner mark is: " + JSON.stringify(got7c));
 
   // Leg 7d
   let got7d = null;
@@ -443,7 +447,7 @@ function launchLab(o) {
     while (!h.ended && L.now() < 10000) {
       L.frame(L.now() + 1000 / 60);
     }
-    const phi = L.lastHandover != null ? L.lastHandover : (L.sb.window.__lastSetCornerPhase != null ? L.sb.window.__lastSetCornerPhase : (openingMod.getCornerPhase ? openingMod.getCornerPhase() : -999));
+    const phi = L.lastHandover != null ? L.lastHandover : (L.sb.window.__lastSetCornerPhase != null ? L.sb.window.__lastSetCornerPhase : -999);
     const flightPhase = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState().phase : 0;
     got7d = [h.reason === "time", Math.abs(phi - flightPhase) < 1e-4];
   } catch (e) { got7d = "threw: " + (e && e.message || e); }
@@ -455,10 +459,10 @@ function launchLab(o) {
   try {
     const L = launchLab();
     const h = L.launch();
-    for (let t = 0; t <= 4700; t += 300) L.frame(t);
+    for (let t = 0; t <= 4700; t += 90) L.frame(t);
     const flightPhaseBefore = L.sb.window.__launchOpeningState ? L.sb.window.__launchOpeningState().phase : -999;
     L.timersTo(4750);
-    const phi = L.lastHandover != null ? L.lastHandover : (L.sb.window.__lastSetCornerPhase != null ? L.sb.window.__lastSetCornerPhase : (openingMod.getCornerPhase ? openingMod.getCornerPhase() : -999));
+    const phi = L.lastHandover != null ? L.lastHandover : (L.sb.window.__lastSetCornerPhase != null ? L.sb.window.__lastSetCornerPhase : -999);
     got7e = [h.reason === "failsafe", Math.abs(phi - flightPhaseBefore) < 1e-4, L.frames() === 0];
   } catch (e) { got7e = "threw: " + (e && e.message || e); }
   const ok7e = Array.isArray(got7e) && got7e[0] === true && got7e[1] === true && got7e[2] === true;
@@ -660,81 +664,11 @@ function launchLab(o) {
   const ok8c = Array.isArray(got8c) && got8c[0] === true && got8c[1] === true && got8c[2] === true;
   check(ok8c, "a key pressed before paint lands in #q: " + JSON.stringify(got8c));
 
-  // 7: one rAF loop writes the corner's path, counted
-  let got8d = null;
-  try {
-    const appJsSrc = uiCode(ROOT);
-    const band = /function bandTurn\(f\)\s*\{([\s\S]*?)\n  \}/.exec(appJsSrc);
-    const bandTurnBody = band ? band[1] : "";
-    const oneOwner = /if\s*\(\s*op\s*&&\s*op\.wireStudioCorner\s*\)[\s\S]*?wireStudioCorner[\s\S]*?else\s+if\s*\(\s*f\.wireFifth\s*\)/.test(bandTurnBody);
-
-    let rAFs = [];
-    let rAFCount = 0;
-    const prevRAF = globalThis.requestAnimationFrame;
-    const prevCAF = globalThis.cancelAnimationFrame;
-    const prevMO = globalThis.MutationObserver;
-    let motionWatch = null;
-    globalThis.requestAnimationFrame = (cb) => { rAFCount += 1; rAFs.push(cb); return rAFCount; };
-    globalThis.cancelAnimationFrame = () => { rAFs = []; };
-    globalThis.MutationObserver = function MotionWatch(fn) { motionWatch = fn; };
-    globalThis.MutationObserver.prototype.observe = function () {};
-    globalThis.MutationObserver.prototype.disconnect = function () {};
-
-    let isHidden = false;
-    let isStill = false;
-    const visListeners = [];
-    const docMock = {
-      get hidden() { return isHidden; },
-      addEventListener: (k, fn) => { if (k === "visibilitychange") visListeners.push(fn); },
-      removeEventListener: () => {},
-      documentElement: {
-        classList: {
-          contains: (c) => isStill && (c === "e-still" || c === "e-system-still")
-        }
-      }
-    };
-    let writes = 0;
-    const node = {
-      ownerDocument: docMock,
-      attrs: { d: "M10 10" },
-      getAttribute(k) { return this.attrs[k] || null; },
-      setAttribute(k, v) { this.attrs[k] = v; if (k === "d") writes += 1; }
-    };
-
-    try {
-      openingMod.wireStudioCorner(node, { still: () => isStill });
-      const started = rAFs.length;
-      const pending = rAFs[0];
-      rAFs = [];
-      writes = 0;
-      if (pending) pending(16);
-      const wroteOnce = writes === 1 && rAFs.length === 1;
-
-      isHidden = true;
-      visListeners.forEach(fn => fn());
-      const stoppedWhenHidden = rAFs.length === 0;
-
-      isHidden = false;
-      visListeners.forEach(fn => fn());
-      const resumesWhenShown = rAFs.length === 1;
-
-      isStill = true;
-      if (motionWatch) motionWatch();
-      const stoppedWhenStill = rAFs.length === 0;
-
-      isStill = false;
-      if (motionWatch) motionWatch();
-      const resumesWhenMoving = rAFs.length === 1;
-
-      got8d = [oneOwner, started === 1, wroteOnce, stoppedWhenHidden, resumesWhenShown, stoppedWhenStill, resumesWhenMoving];
-    } finally {
-      globalThis.requestAnimationFrame = prevRAF;
-      globalThis.cancelAnimationFrame = prevCAF;
-      globalThis.MutationObserver = prevMO;
-    }
-  } catch (e) { got8d = "threw: " + (e && e.message || e); }
-  const ok8d = Array.isArray(got8d) && got8d.every(v => v === true);
-  check(ok8d, "one rAF loop writes the corner's path, counted: " + JSON.stringify(got8d));
+  // 7: the band's mark has one painter: the page wires it once, at the start, and the opening only hands it a turn
+  const appSrc = uiCode(ROOT);
+  check((appSrc.match(/\.wireHeaderMark\(/g) || []).length === 1 && (appSrc.match(/^    markStart\(\);$/gm) || []).length === 1
+    && !/wireHeaderMark|querySelector\("path"\)/.test(fs.readFileSync(path.join(ROOT, "ui", "opening.js"), "utf8")),
+    "8d the band's mark is wired in one place, once at the start, and the opening paints it nowhere");
 
   // 8: at dpr 1.25 and 1.5 the canvas is sized once across the opening
   let got8e = null;
@@ -774,222 +708,49 @@ function launchLab(o) {
   check(ok8e, "at dpr 1.25 and 1.5 the canvas is sized once across the opening: " + JSON.stringify(got8e));
 }
 
-/* ---- 9: Studio's corner mark is Studio's mark, rotating, resting at c-open (board 964) ---- */
+/* ---- 9: the band's mark, and the opening's mark ending as it stands ---- */
 {
   const pageHtml = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
-  const cornerMarkMatch = /<span class="brand"[^>]*>[\s\S]*?<svg class="mark"[\s\S]*?<path[^>]* d="([^"]+)"/.exec(pageHtml);
-  const cornerD = cornerMarkMatch ? cornerMarkMatch[1] : "";
+  const markCss = (/\n\.mark\{([^}]*)\}/.exec(pageHtml) || [])[1] || "", at = (f) => pageHtml.indexOf('<script src="' + f + '"></script>');
+  check(pageHtml.includes('<span class="brand"><canvas class="mark" aria-hidden="true"></canvas>') && /width:25px;height:25px/.test(markCss)
+    && !/id="depth|mark-masks|e-landing-mark/.test(pageHtml),
+    "9a the band's mark is one canvas of 25 px, and no mark or mask is drawn in the page's markup");
+  check(at("turning.js") > 0 && at("turning.js") < at("logo.js") && at("logo.js") < at("opening.js") && at("opening.js") < at("app.js"),
+    "9b the page loads the drawing, then logo.js, then the opening, before the app that wires them");
 
-  // 9c: reduced motion leaves corner mark still at the c-open rest frame
-  let got9c = null;
+  let got = null;
   try {
-    let rAFs = [];
-    const prevRAF = globalThis.requestAnimationFrame;
-    const prevCAF = globalThis.cancelAnimationFrame;
-    const prevMO = globalThis.MutationObserver;
-    let moCallback = null;
-    globalThis.requestAnimationFrame = (cb) => { rAFs.push(cb); return 1; };
-    globalThis.cancelAnimationFrame = () => { rAFs = []; };
-    globalThis.MutationObserver = function (fn) { moCallback = fn; this.observe = () => {}; this.disconnect = () => {}; };
+    const L = launchLab(), mark = L.el("canvas", { left: 14, top: 6.5, width: 25, height: 25 });
+    L.sb.devicePixelRatio = 1.5;
+    L.doc.querySelector = (s) => (s === "#band .brand .mark" ? mark : null);
+    L.sb.getComputedStyle = () => ({ color: "rgb(255, 255, 255)" });
+    globalThis.getComputedStyle = L.sb.getComputedStyle;
+    drawn.length = 0;
+    const h = L.launch(); L.ready();
+    L.play(1500);
+    const big = drawn[drawn.length - 1];
+    L.play(2880);
+    const cvs = L.doc.body.children[0].children[0], cleared = [];
+    cvs.ctx.clearRect = (...r) => cleared.push([h.ended, ...r]);
+    L.play(3400);
+    const end = drawn[drawn.length - 1];
+    delete globalThis.getComputedStyle;
+    got = [[big.kind, big.px, big.colours.join()], [end.kind, end.px, end.colours.join()], h.reason, JSON.stringify(cleared[cleared.length - 1])];
+  } catch (e) { got = "threw: " + (e && e.stack || e); }
+  /* 14 to 39 at 1.5 is 21 to 58.5, painted on 21 to 59 */
+  check(JSON.stringify(got) === JSON.stringify([["lines", 450, "#6a2be0,#8148f0,#a56bff"], ["solid", 38, "#ffffff,#ffffff"], "time", "[true,0,0,1920,1320]"]),
+    "9c the opening's mark is fine lines in Studio's colours at 300 px, and ends as the solid in the band's ink at the very pixels the band's canvas has, its own drawing gone in the frame the band's shows: " + JSON.stringify(got));
 
-    let isStill = false;
-    const docMock = {
-      hidden: false,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      documentElement: { classList: { contains: (c) => isStill && (c === "e-still" || c === "e-system-still") } }
-    };
-    const node = {
-      ownerDocument: docMock,
-      attrs: { d: cornerD, fill: "currentColor", stroke: "none" },
-      getAttribute(k) { return this.attrs[k] || null; },
-      setAttribute(k, v) { this.attrs[k] = v; }
-    };
-
-    openingMod.wireStudioCorner(node, { still: () => isStill });
-    if (rAFs[0]) rAFs[0](50); // advance turn
-    const advancedD = node.getAttribute("d");
-
-    // turn on reduced motion
-    isStill = true;
-    if (moCallback) moCallback();
-    const stillCancelled = rAFs.length === 0;
-    const stillD = node.getAttribute("d");
-    const stillFill = node.getAttribute("fill");
-    const stillStroke = node.getAttribute("stroke");
-    const restoredToOpen = stillD === cornerD && stillFill === "currentColor" && stillStroke === "none";
-    const phaseReset = Math.abs((openingMod.getCornerPhase ? openingMod.getCornerPhase() : -1) - Math.PI / 2) < 1e-6;
-
-    got9c = [advancedD !== cornerD, stillCancelled, restoredToOpen, phaseReset];
-
-    globalThis.requestAnimationFrame = prevRAF;
-    globalThis.cancelAnimationFrame = prevCAF;
-    globalThis.MutationObserver = prevMO;
-  } catch (e) { got9c = "threw: " + (e && e.message || e); }
-  const ok9c = Array.isArray(got9c) && got9c.every(v => v === true);
-  check(ok9c, "9c reduced motion stops corner rotation and returns to the c-open rest frame: " + JSON.stringify(got9c));
-
-  // 9d: Studio boot wires the corner mark so it rotates (not static)
-  let got9d = null;
+  let asked = [];
   try {
-    const appJs = uiCode(ROOT);
-    const launchStartFn = /function launchStart\(ready\)\s*\{([\s\S]*?)\n  \}/.exec(appJs);
-    const body = launchStartFn ? launchStartFn[1] : "";
-    const callsLaunchLoad = /launchLoad\(\)/.test(body.replace(/\/\/.*$/gm, ""));
     const P = loadPage();
-    let wiredPath = null;
-    let wiredOpts = null;
-    P.sandbox.StudioOpening = {
-      wireStudioCorner: (path, opts) => { wiredPath = path; wiredOpts = opts; },
-      openingMark: () => ({ giveWay() {}, ended: true })
-    };
-    P.node("#band .brand svg.mark").outerHTML = '<svg class="mark"><path d="M164.36"/></svg>';
-    const take = (pg, n) => { try { return pg.__get(n); } catch (e) { return () => undefined; } };
-    const put = (pg, n, v) => { try { pg.__set(n, v); } catch (e) {} };
-    put(P.page, "clockModule", () => Promise.resolve({ fifthPhase: () => 0.5, wireFifth() {} }));
-    take(P.page, "launchStart")(Promise.resolve());
+    P.sandbox.EtiudaLogo = Object.assign({}, P.sandbox.EtiudaLogo, { wireHeaderMark: () => asked.push("band"), wireStillMarks: () => asked.push("still") });
+    P.sandbox.StudioOpening = { openingMark: () => { asked.push("opening"); return {}; } };
+    P.page.__get("boot")().catch(() => {});
     await settle(50);
-    const wiredAtBoot = !!wiredPath;
-    got9d = [callsLaunchLoad, wiredAtBoot];
-  } catch (e) { got9d = "threw: " + (e && e.message || e); }
-  const ok9d = Array.isArray(got9d) && got9d.every(v => v === true);
-  check(ok9d, "9d launchStart calls launchLoad at boot so the corner mark rotates: " + JSON.stringify(got9d));
-}
-
-/* ---- 9e to 9j: the band's mark stands as the app icon's figure with its depth, and turns in its frame with its depth
-   (board 441). The masks, standing and turning, sit in an svg of their own that is always rendered. ---- */
-{
-  const pageHtml = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
-  const markSvg = (/<svg class="mark"[^>]*>[\s\S]*?<\/svg>/.exec(pageHtml) || [""])[0];
-  const depthIds = (pageHtml.match(/\bid="depth"/g) || []).length, turnIds = (pageHtml.match(/\bid="depth-turn"/g) || []).length;
-  const masks = markSvg.match(/<mask\b[^>]*>/g) || [], paths = markSvg.match(/<path\b[^>]*>/g) || [];
-  const holder = (/\n<body>\n(<svg class="mark-masks"[^>]*>[\s\S]*?<\/svg>)\n/.exec(pageHtml) || [])[1] || "";
-  const held = holder.match(/<mask\b[^>]*>/g) || [];
-  const holderCss = (/\n\.mark-masks\{([^}]*)\}/.exec(pageHtml) || [])[1] || "";
-  const allMasks = (pageHtml.match(/<mask\b/g) || []).length;
-  const markCss = (/\n\.mark\{([^}]*)\}/.exec(pageHtml) || [])[1] || "";
-  const vb = ((/^<svg[^>]*viewBox="([^"]+)"/.exec(markSvg) || [])[1] || "").trim().split(/[\s,]+/).map(Number);
-  const share = 256 / vb[2], centred = Math.abs(vb[0] + (vb[2] - 256) / 2) < 1e-3 && vb[1] === vb[0] && vb[3] === vb[2];
-  check(masks.length === 0 && paths.length === 1 && /\bfill="currentColor"/.test(paths[0]) && /\bmask="url\(#depth\)"/.test(paths[0])
-    && depthIds === 1 && turnIds === 1 && allMasks === 2 && held.length === 2 && /\bid="depth"/.test(held[0]) && /\bid="depth-turn"/.test(held[1])
-    && /\bwidth="0"/.test(holder) && /\bheight="0"/.test(holder) && /position:absolute/.test(holderCss) && !/display\s*:\s*none/.test(holderCss)
-    && !/\.mark-masks[^{]*\{[^}]*display\s*:\s*none/.test(pageHtml)
-    && /width:25px/.test(markCss) && /height:25px/.test(markCss) && Math.abs(share - 0.88) < 1e-4 && centred,
-    "9e the band's mark holds no mask and " + paths.length + " path(s), filled currentColor through url(#depth); the page's " + allMasks
-    + " mask(s), depth " + depthIds + " and depth-turn " + turnIds + ", sit in one zero-size svg first in the body, placed absolute and never"
-    + " display:none; a 25 px box framed at " + (share * 100).toFixed(2) + " per cent, " + (centred ? "centred" : "off centre"));
-
-  const grp = (/<g transform="([^"]+)">\s*<path /.exec(markSvg) || [])[1] || "";
-  const gTx = +((/translate\(\s*([-\d.]+)/.exec(grp) || [])[1]), gSc = +((/scale\(\s*([-\d.]+)/.exec(grp) || [])[1]);
-  let openingMod = null;
-  try { openingMod = require("../ui/opening.js"); } catch (e) { /* reported by the checks below */ }
-  const F = (openingMod && openingMod.CORNER_FRAME) || {};
-  check(F.x0 === vb[0] && F.w === vb[2] && F.tx === gTx && F.sc === gSc,
-    "9f opening.js's corner frame is the band's markup: " + JSON.stringify(F) + " against viewBox " + vb.join(" ") + ", " + grp);
-
-  const standD = (/<path [^>]*?d="([^"]+)"/.exec(markSvg) || [])[1] || "";
-  const prevRAF = globalThis.requestAnimationFrame, prevCAF = globalThis.cancelAnimationFrame, prevMO = globalThis.MutationObserver;
-  let got9g = null, turnD = "", turnLines = "";
-  try {
-    let rAFs = [], moCallback = null, isStill = false;
-    globalThis.requestAnimationFrame = (cb) => { rAFs.push(cb); return 1; };
-    globalThis.cancelAnimationFrame = () => { rAFs = []; };
-    globalThis.MutationObserver = function (fn) { moCallback = fn; this.observe = () => {}; this.disconnect = () => {}; };
-    const turnMask = { writes: 0, html: "", set innerHTML(v) { this.html = String(v); this.writes++; }, get innerHTML() { return this.html; } };
-    const docMock = { hidden: false, addEventListener: () => {}, removeEventListener: () => {},
-      getElementById: (id) => id === "depth-turn" ? turnMask : null,
-      documentElement: { classList: { contains: () => false } } };
-    const node = { ownerDocument: docMock, attrs: { d: standD, fill: "currentColor", stroke: "none", mask: "url(#depth)" },
-      getAttribute(k) { return this.attrs[k] || null; }, setAttribute(k, v) { this.attrs[k] = v; } };
-    openingMod.wireStudioCorner(node, { still: () => isStill });
-    if (rAFs[0]) rAFs[0](50);
-    const turning = [node.attrs.mask, node.attrs["stroke-width"], node.attrs.fill, node.attrs.d !== standD, turnMask.writes > 0];
-    openingMod.syncCornerPhase(Math.PI / 2);
-    turnD = node.attrs.d;
-    turnLines = turnMask.html;
-    isStill = true;
-    if (moCallback) moCallback();
-    got9g = [turning, [node.attrs.mask, node.attrs.d === standD, node.attrs.fill, node.attrs.stroke]];
-  } catch (e) { got9g = "threw: " + (e && e.message || e); }
-  globalThis.requestAnimationFrame = prevRAF; globalThis.cancelAnimationFrame = prevCAF; globalThis.MutationObserver = prevMO;
-  check(JSON.stringify(got9g) === JSON.stringify([["url(#depth-turn)", "20", "none", true, true], ["url(#depth)", true, "currentColor", "none"]]),
-    "9g turning strokes the figure's own width through the turn's own mask, depth-turn, and writes that mask; standing puts the outline and"
-    + " the standing mask back: " + JSON.stringify(got9g));
-
-  /* THE TURN'S LIGHT at c-open: the turn mask's lines, far to near, each grey 0.4 + 0.6 x smoothstep(u), u = (z + 1) / 2, with z
-     worked out here from the figure's definition at the line's middle (the nearest point of the pass, z = cos(3t + phi), or of
-     its mirror, z the opposite; where two arms cross within half a unit either may be the line's), at the figure's own size and
-     the standing mask's width. */
-  const lines = [...turnLines.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)" stroke="#([0-9a-f]{2})\5\5" stroke-width="([\d.]+)"\/>/g)]
-    .map(m => [+m[1], +m[2], +m[3], +m[4], parseInt(m[5], 16), +m[6]]);
-  const ease = z => { const u = z * 0.5 + 0.5; return 0.4 + 0.6 * u * u * (3 - 2 * u); };
-  let worstGrey = 0, worstDist = 0;
-  for (const l of lines) {
-    const mx = (l[0] + l[2]) / 2, my = (l[1] + l[3]) / 2, cands = [];
-    let best = Infinity;
-    for (let i = 0; i <= 6000; i++) {
-      const t = 3 * Math.PI / 4 + Math.PI * i / 6000, x = 128 + 96 * Math.sin(3 * t + Math.PI / 2), y = 128 + 96 * Math.sin(2 * t), z = Math.cos(3 * t + Math.PI / 2);
-      for (const c of [[x, y, z], [256 - x, y, -z]]) { const d = Math.hypot(c[0] - mx, c[1] - my); cands.push([d, c[2]]); if (d < best) best = d; }
-    }
-    worstDist = Math.max(worstDist, best);
-    worstGrey = Math.max(worstGrey, Math.min(...cands.filter(c => c[0] <= best + 0.5).map(c => Math.abs(255 * ease(c[1]) - l[4]))));
-  }
-  const greys = lines.map(l => l[4]);
-  check(lines.length > 100 && lines.length === (turnLines.match(/<line\b/g) || []).length && lines.every((l, i) => i === 0 || l[4] >= lines[i - 1][4])
-    && lines.every(l => l[5] === 21.67) && worstDist < 0.6 && worstGrey <= 8 && Math.min(...greys) <= 103 && Math.max(...greys) >= 254,
-    "9i at c-open the turn's mask holds " + lines.length + " line(s) far to near at the standing mask's width, greys " + Math.min(...greys) + " to "
-    + Math.max(...greys) + ", each within " + worstGrey.toFixed(2) + " of 0.4 + 0.6 x smoothstep of its depth, its middle " + worstDist.toFixed(2)
-    + " from the figure at its own size");
-
-  /* THE STANDING MARK IS THE AGREED CUT, BYTE FOR BYTE: the standing mask, in its defs, then the band's figure, is the cut taken
-     whole, its sha256 written here when it landed. */
-  const standMask = (/(<mask id="depth"[\s\S]*?<\/mask>)/.exec(holder) || [])[1] || "";
-  const figure = (/^<svg[^>]*>([\s\S]*)<\/svg>$/.exec(markSvg) || [])[1] || "";
-  const standSha = require("node:crypto").createHash("sha256").update("<defs>" + standMask + "</defs>" + figure, "utf8").digest("hex");
-  check(standSha === "abae675a710e80f6a85fe3c06d602849dd12addb650488ae9a38baf182f04648",
-    "9j the standing mark is the agreed cut byte for byte, its mask in the masks' svg and its figure in the band: sha256 " + standSha.slice(0, 16));
-
-  /* The turn at c-open lies on the standing path: every point of the path's outline sits the figure's own half width, 10,
-     from the turn's centreline at 90 degrees. The control: the same line at the fit's size, as the flat mark turned, misses. */
-  const outline = (d) => {
-    const tok = d.match(/[MLCZ]|-?[\d.]+/g) || [], out = [];
-    let i = 0, cmd = "", cur = [0, 0];
-    const n = () => +tok[i++];
-    while (i < tok.length) {
-      if (/[MLCZ]/.test(tok[i])) { cmd = tok[i++]; if (cmd === "Z") continue; }
-      if (cmd === "M" || cmd === "L") { cur = [n(), n()]; out.push(cur); }
-      else if (cmd === "C") {
-        const c = [n(), n(), n(), n(), n(), n()];
-        for (let k = 1; k <= 16; k++) { const u = k / 16, g = 1 - u;
-          out.push([g * g * g * cur[0] + 3 * g * g * u * c[0] + 3 * g * u * u * c[2] + u * u * u * c[4],
-            g * g * g * cur[1] + 3 * g * g * u * c[1] + 3 * g * u * u * c[3] + u * u * u * c[5]]); }
-        cur = [c[4], c[5]];
-      } else return [];
-    }
-    return out;
-  };
-  const worst = (lineD, pts) => {
-    const line = outline(lineD);
-    let w = 0;
-    for (const p of pts) {
-      let best = Infinity;
-      for (let i = 1; i < line.length; i++) {
-        const a = line[i - 1], b = line[i];
-        if (Math.abs(p[0] - a[0]) > 30 || Math.abs(p[1] - a[1]) > 30) continue;
-        const dx = b[0] - a[0], dy = b[1] - a[1];
-        const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-        best = Math.min(best, Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy));
-      }
-      w = Math.max(w, Math.abs(best - 10));
-    }
-    return w;
-  };
-  const standPts = outline(standD);
-  const on = turnD && standPts.length > 500 ? worst(turnD, standPts) : Infinity;
-  const off = openingMod ? worst(openingMod.fifthLinePath(Math.PI / 2), standPts) : 0;
-  check(on <= 0.1 && off > 1,
-    "9h the turn at c-open lies on the standing figure: its " + standPts.length + " outline points sit within " + on.toFixed(3)
-    + " of the half width; control, the line at the fit's size, off by " + (isFinite(off) ? off.toFixed(2) : "more than 30"));
+  } catch (e) { asked = "threw: " + (e && e.message || e); }
+  check(JSON.stringify(asked) === '["still","band","opening"]' || JSON.stringify(asked) === '["still","band"]',
+    "9d the start of Studio wires the marks before the opening, with a host or with none: " + JSON.stringify(asked));
 }
 
 check(asserted + 1 === EXPECTED, "every leg ran: " + (asserted + 1) + " of " + EXPECTED + " assertion(s)");

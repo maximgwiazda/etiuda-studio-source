@@ -2,8 +2,8 @@
 /* A PERSON ERASED BY HAND (section 13): for a person who can no longer sign in to ask (their account gone) and writes to us instead,
  * the very statements person/erase runs (erase.mjs), the person named by their sign-in code, printed first and run on D1 by
  * wrangler only with --execute (never with --plan). Their desks are named to their licences' leads for core.mjs ERASURE_DAYS.
- * The text has no BEGIN and COMMIT (D1 refuses them in SQL), so a statement that fails may leave those before it applied: RUN THE SAME
- * COMMAND AGAIN. The person's row goes last and every statement is idempotent, so a second run finishes the erasure (leg d17).
+ * wrangler is handed the text in a file, which D1 applies whole or not at all; where a run fails, RUN THE SAME COMMAND AGAIN. Should any part of
+ * it have been applied, the person's row goes last, so a second run finishes the erasure (leg d17).
  * EVERY ASK IS ERASED (the test architect's read of the held integration, erasure part, finding 1): the person is named where their row's
  * erased_at is earlier than this run, so a payer erased before (their row kept for the subscription, erased_at its run's stamp) and back
  * since is erased again by a later run, while this run's own text, printed and run again after it finished, names nobody (legs d28, d25).
@@ -26,7 +26,7 @@ import { SEAT_CODE_RE, ERASURE_MS, KEY_FREED_MS } from "../core.mjs";
 import { renderSql } from "../attach.mjs";
 import { eraseStatements } from "../erase.mjs";
 import { adminAddressBytes } from "../requests.mjs";
-import { buildWranglerCommand, consumeTargetArg, executeSql, printTargetAndCommand, resolveTarget } from "./target.mjs";
+import { buildWranglerCommand, consumeTargetArg, executeSql, printTargetAndCommand, resolveTarget, sqlFile } from "./target.mjs";
 
 function parseArgs(args) {
   const o = { execute: false, remote: false, local: false, production: false, staging: false, plan: false };
@@ -79,10 +79,12 @@ async function main() {
   const o = parseArgs(process.argv.slice(2));
   const target = resolveTarget(o);
   const sql = makeEraseSql(o.code, Date.now());
-  const cmd = buildWranglerCommand(sql, o, target);
+  /* Handed over in a file, which D1 applies whole or not at all, never on the command line, which it overruns (executeSql). */
+  const runs = !!o.execute && !o.plan, file = runs ? sqlFile() : "erase.sql", cmd = buildWranglerCommand(sql, o, target, { file });
   console.log(sql);
   printTargetAndCommand(target, cmd);
-  if (o.execute && !o.plan) executeSql(sql, o, target);
+  if (runs) executeSql(sql, o, target, file);
+  else console.log("file: erase.sql is the SQL above, saved as UTF-8");
   if (addressAsked(o)) {
     const { openRoot } = await import("./attach-seats.mjs");
     const got = await removeByAddress({ service: o.service, address: o.address, rootKey: await openRoot(o) });

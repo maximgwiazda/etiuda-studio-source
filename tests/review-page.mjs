@@ -80,7 +80,7 @@ const PLANTS = [
   { mark: "stk-foot", leg: "rp6", rel: "ui/index.html", line: ".pad.stk{container:stk / inline-size;padding-bottom:0}" },
   { mark: "stk-one-card", leg: "rp7", rel: "ui/index.html", line: ".rvw-row{background:var(--panel)}.rvw-row.hand{display:block;margin:14px -18px;padding:16px 18px 14px;border:1px solid var(--mark);border-radius:12px;box-shadow:0 14px 34px -18px rgba(15,23,42,.35)}" },
   { mark: "stk-field", leg: "rp8", rel: "ui/app.js", line: "" },
-  { mark: "stk-no-line", leg: "rp9", rel: "ui/app.js", line: "    if (!S.undo || S.undo.dir !== here || (here === \"\" && !S.undo.im)) {" },
+  { mark: "stk-no-line", leg: "rp9", rel: "ui/app.js", line: "    if (S.undo && S.undo.dir === here && (here !== \"\" || S.undo.im)) return S.undo;" },
   { mark: "stk-held", leg: "rp12", rel: "ui/app.js", line: "    && (y.kind === \"team\" || y.kind === \"import\") && !y.members);" },
   { mark: "stk-guard", leg: "rp14", rel: "ui/app.js", line: "" },
   { mark: "stk-refused", leg: "rp16", rel: "ui/app.js", line: "        + \"\"," },
@@ -1201,6 +1201,8 @@ async function main() {
     });
     await leg("rp35", async () => {
       const data = bringing(), theirs = data.files["S:\\inbox\\desk-four.ec"];
+      /* and one of its new replies names a next reply that is neither in the draft nor offered */
+      theirs.changes.find((c) => c.key === "card+:c-y").to.next = [{ to: "c-none" }];
       theirs.changes.push({ key: "card:c-z:shelf", op: "change", scope: "card", kind: "card", id: "c-z", path: "shelf", title: "Courier",
         was: JSON.stringify("t-old"), becomes: "Lamps", decided: false, conflict: false, also: null, to: "t-lamps" });
       theirs.pending = data.list.proposals[0].pending = theirs.changes.length;
@@ -1220,7 +1222,7 @@ async function main() {
       const stayed = await rowOf(page, moved), lede = (await look(page)).lede;
       await press(page, moved, '[data-act="stk-unanswer"]');
       const open = await rowOf(page, moved);
-      check(one && one.shown && one.text === "Its category is not in the catalog, so this reply is in \u201cNo category\u201d."
+      check(one && one.shown && one.text === "Its category is not in the catalog, so this reply is in \u201cNo category\u201d. Its next reply is not in the catalog, so this reply is saved without it."
         && Math.abs(one.top - at.bottom) < 40 && both && /Its scenario is not in the catalog, so this reply is saved without it\./.test(both.text)
         && stayed.done && stayed.undo && /Stayed where it was/.test(stayed.text) && !/In the draft/.test(stayed.text)
         && /In the draft: 2, rejected: 2, left as they are: 1\./.test(lede) && !open.done,

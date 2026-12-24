@@ -23,6 +23,7 @@
  * address or vouched mark, which go in the same batch whether the row stays or not.
  */
 import { statement, REMOVED_LEAD } from "./attach.mjs";
+import { ordersErased } from "./core.mjs"; /* core.mjs reads this file too: neither uses the other before both are loaded */
 
 /* WHERE INVITATIONS PASS TO ANOTHER LEADER and two of them stand for one address, one stays: the open one before one declined, then the new leader's
    own. Two deletions for before the move, each over SQL: `moves(i)`, whether row i passes; `to(i)`, whose it becomes. */
@@ -63,6 +64,9 @@ function eraseStatements(o) {
     statement(q => "INSERT INTO erasures (licence, desk_key, until) SELECT m.licence, m.desk_key, 0 FROM desk_keys m WHERE m.person = " + P(q)
       + " AND NOT " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-shared-hold */
       + " ON CONFLICT (licence, desk_key) DO NOTHING"),
+    /* A team that waits for them, or its members, is as before the order, which ends as one that ran out of time (core.mjs restoreMoved): first, so
+       that what it puts back under them meets every statement below. */
+    ...ordersErased(P, o.now), /* plant:lost-erased */
     /* Where the seats follow Entra a lead's team is not the owner's to inherit: its invitations go with the lead, and its members stay on the
        team admitted by nobody (lead "left:" and the team, which no person is keyed as), so an order can still move them (core.mjs
        moveMembers); nothing of the lead stays on those rows, and they go with the team kept for it (teams_left, purgeRetention). */
@@ -106,30 +110,25 @@ function eraseStatements(o) {
     statement(q => "UPDATE catalog_offers SET ended_at = " + q(o.now) + ", ended_by = 'key' WHERE ended_at = 0 AND " + OFFERED(q)),
     statement(q => "DELETE FROM catalog_offers WHERE " + OFFERED(q)), /* plant:erase-offers */
     statement(q => "UPDATE catalog_offers SET offered_by = NULL WHERE offered_by = " + P(q)), /* plant:erase-offered-by */
-    /* A move order keeps no erased person. One to them into no team goes with its desks, and a whole team's such order, whose doors went with
-       it, keeps that team by its relay team (teams_left) so it can be moved again; one to them into a team keeps its desks and forgets
+    /* A move order keeps no erased person. One to them into no team was put back above; one to them into a team keeps its desks and forgets
        who leads it ("left:" and the team, as its members are kept), so the owner's next order of that team hands those desks on from where
        they are (core.mjs moveMembers). One from them forgets who led the team; one whose catalog their desk was to hand up, first or next,
        forgets that desk and keeps its place closed (''), so no third desk is named; that desk is the one the order handed them, not one
        they only signed in at. */
     /* What an order nobody took kept to put back (move_kept) keeps no erased person: an admission or invitation they made is written as the
        statements above write the live ones (the team "left:" where the seats follow Entra, else the owner's), and everything else of theirs
-       goes, their doors, their address's invitations and the kept rows of an order to them that goes below included. */
+       goes, their doors and their address's invitations included. */
     statement(q => "UPDATE move_kept SET lead = 'left:' || team WHERE kind = 'admit' AND lead = " + P(q) + " AND team IS NOT NULL AND EXISTS (SELECT 1 FROM move_orders o "
       + "JOIN licences l ON l.id = o.licence WHERE o.id = move_kept.id AND l.seat_source = 'entra')"), /* plant:erase-kept-left */
     statement(q => "UPDATE move_kept SET lead = (SELECT l.owner FROM move_orders o JOIN licences l ON l.id = o.licence WHERE o.id = move_kept.id) WHERE kind IN ('admit', 'invite') "
       + "AND lead = " + P(q) + " AND EXISTS (SELECT 1 FROM move_orders o JOIN licences l ON l.id = o.licence WHERE o.id = move_kept.id AND l.seat_source <> 'entra' "
       + "AND l.owner IS NOT NULL AND l.owner <> " + P(q) + ")"), /* plant:erase-kept-owner */
     statement(q => "DELETE FROM move_kept WHERE person = " + P(q) + " OR lead = " + P(q) + " OR (kind = 'door' AND lead IN (" + leads(q) + ")) OR (kind = 'invite' "
-      + "AND json_extract(data, '$.address') = " + (!o.addressKey ? "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")" : q(o.addressKey)) + ") "
-      + "OR id IN (SELECT id FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL)"), /* plant:erase-kept */
+      + "AND json_extract(data, '$.address') = " + (!o.addressKey ? "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")" : q(o.addressKey)) + ")"), /* plant:erase-kept */
     statement(q => "UPDATE move_orders SET hand_desk = '' WHERE hand_desk IN (SELECT desk_key FROM move_desks WHERE id = move_orders.id AND person = " + P(q) + ")"), /* plant:erase-hand-desk */
     statement(q => "UPDATE move_orders SET hand_next = '' WHERE hand_next IN (SELECT desk_key FROM move_desks WHERE id = move_orders.id AND person = " + P(q) + ")"), /* plant:erase-hand-next */
-    statement(q => "INSERT OR IGNORE INTO teams_left (licence, team, rt, url, at) SELECT licence, team, rt, url, " + q(o.now)
-      + " FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL AND whole = 1"), /* plant:erase-moves-left */
-    statement(q => "DELETE FROM move_desks WHERE person = " + P(q) + " OR id IN (SELECT id FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL)"), /* plant:erase-moves */
-    statement(q => "DELETE FROM move_persons WHERE person = " + P(q) + " OR id IN (SELECT id FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL)"), /* plant:erase-move-persons */
-    statement(q => "DELETE FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL"), /* plant:erase-moves-to */
+    statement(q => "DELETE FROM move_desks WHERE person = " + P(q)), /* plant:erase-moves */
+    statement(q => "DELETE FROM move_persons WHERE person = " + P(q)), /* plant:erase-move-persons */
     statement(q => "UPDATE move_orders SET to_person = 'left:' || to_team WHERE to_person = " + P(q)), /* plant:erase-moves-kept */
     statement(q => "UPDATE move_orders SET from_person = NULL WHERE from_person = " + P(q)), /* plant:erase-moves-from */
     statement(q => "UPDATE move_orders SET from_lead = NULL, to_lead = NULL WHERE from_lead IN (" + leads(q) + ") OR to_lead IN (" + leads(q) + ")"), /* plant:erase-take-keys */
@@ -187,7 +186,7 @@ function eraseStatements(o) {
        would put back. */
     statement(q => "DELETE FROM people_orders WHERE person = " + P(q)),
     statement(q => "UPDATE people_orders SET by = CASE by WHEN " + P(q) + " THEN 'erased' ELSE by END, was = replace(was, " + P(q) + ", 'erased') WHERE by = " + P(q) + " OR instr(was, " + P(q) + ") > 0"),
-    statement(q => "DELETE FROM removals WHERE person = " + P(q)),
+    statement(q => "DELETE FROM removals WHERE person IN (" + P(q) + ", 'awaited:' || " + P(q) + ")"), /* plant:erase-awaited */
     statement(q => "DELETE FROM person_desks WHERE person = " + P(q)),
     statement(q => "UPDATE licences SET owner = NULL WHERE owner = " + P(q)), /* plant:erase-owner */
     /* A binding kept for a subscription the person pays keeps its code, which renewals are matched by, and not the organisation's name

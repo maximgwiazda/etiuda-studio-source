@@ -9,7 +9,7 @@
   const {
     $, ACTS, API, CTX_KINDS, I, S, T, announce, cardEditMany, catalogMoving, cardNameField, cards, ctxBad, ctxRow, cutSoon, deskSay, deskSet, dotOf, errOf, errText, EDS, edsHere, esc, firstText, flush,
     hitHtml, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, naming, nextIds, nextStarts, nextTeam, onDir, onScreen, paint, paintRail, paintStatus,
-    paintUndo, plBound, ptHeadFit, repliesOf, savedCard, seeHtml, shaped, shown, tell, testNow, text, titleShown, tookTheirs, touchRail, unUndo, worded
+    paintUndo, plBound, ptHeadFit, repliesOf, savedCard, seeHtml, shaped, shown, tell, testNow, text, titleShown, tookTheirs, touchRail, undoOffer, unUndo, worded
   } = core;
   const C = window.STUDIO_T.C, NB = String.fromCharCode(160);
   /* a reply's width, the gaps between columns, replies and trees, where the ground starts, the title's middle, and how far it can be seen from */
@@ -636,13 +636,21 @@
     ch.forEach((c) => putList(c.id, c.next));
     if (p.loose) P.loose = p.loose;
     if (p.hint) P.hint = p.hint;
-    const e = { ch, before };
+    const e = { ch, before, at: ++S.acts, say };
     if (ch.length || p.pin) { P.back.push(e); offer(say); }
     P.slot = null; P.line = null; P.lift = null;
     afterDraw();
     if (p.hand) { const n = find(p.hand, p.tree); if (n) take1(n.key, { force: true, see: !p.pin }); }
     if (ch.length) post({ dir: P.dir, e, changes: ch.map((c) => ({ id: c.id, was: c.was, next: c.next, gone: c.gone })), before });
     return true;
+  }
+  /* A closed editor's offer older than the diagram's last move: the chord takes the move, not the editor. */
+  const takes = (u) => { const last = P.back[P.back.length - 1]; return !!u && !!u.eds && !!last && u.at < last.at; };
+  const nrTakes = (u) => here() && takes(u);
+  /** The line says what the chord does next: over such an offer stands the move it would take. */
+  function underBar() {
+    if (takes(undoOffer())) S.undo = worded({ dir: S.open.dir, bulk: true, links: true }, P.back[P.back.length - 1].say);
+    paintUndo();
   }
   /** The last act taken back whole: its lists, the places and the view. Where one of its replies has changed since, the write is
    *  refused and nothing is. */
@@ -657,6 +665,7 @@
       if (!onDir(dir)) return;
       if (!r || r.error) { P.back.push(e); S.err = errOf(r); } else if (S.stats) S.stats.notPaths = r.notPaths;
       afterDraw();
+      underBar();
       return;
     }
     const before = stateNow();
@@ -667,6 +676,7 @@
     if (n) take1(n.key, { force: true, see: false });
     [P.x, P.y, P.z] = e.before.view;
     move(true);
+    underBar();
     if (e.ch.length) post({ dir, e, undo: true, changes: e.ch.map((c) => ({ id: c.id, was: c.next, next: c.was, gone: c.gone })), before });
   }
   const notUndone = () => T("This could not be undone, because one of these replies has changed since.");
@@ -787,7 +797,9 @@
       const rest = own.filter((k) => to(k).length);
       if (!own.length) { P.loose = P.loose.filter((x) => x !== n.id); P.hand = ""; draw(); return; }
       const e = P.m.nodes.find((x) => x.tree === n.tree && x.id === own[0]);
-      act(new Map([[n.id, []]]), () => (rest.length ? T("“{REPLY}” is off the diagram. What followed it stays.", { REPLY: R }) : T("“{REPLY}” is off the diagram.", { REPLY: R })),
+      /* a follower stays on the diagram where it leads on itself or another reply leads to it */
+      const stays = own.every((k) => k === n.id || to(k).length || into(k).some((x) => x !== n.id));
+      act(new Map([[n.id, []]]), () => (stays ? T("“{REPLY}” is off the diagram. What followed it stays.", { REPLY: R }) : T("“{REPLY}” is off the diagram.", { REPLY: R })),
         { hand: e && e.id, hint: rest[0] ? { id: rest[0], at: P.order.indexOf(n.id) } : null });
       return;
     }
@@ -820,8 +832,9 @@
     S.err = null; P.line = null;
     if (!r || r.error) { S.err = errOf(r); draw(); return; }
     if (S.stats) S.stats.notPaths = r.notPaths;
-    P.back.push({ pair: { from, to: id } });
-    offer(() => T("“{REPLY}” is no longer suggested after “{AFTER}”.", { REPLY: named(id), AFTER: named(from) }));
+    const say = () => T("“{REPLY}” is no longer suggested after “{AFTER}”.", { REPLY: named(id), AFTER: named(from) });
+    P.back.push({ pair: { from, to: id }, at: ++S.acts, say });
+    offer(say);
     draw();
   }
   const accept = (n) => { read(); const id = n.to || n.id, p = plan(id, { kind: "after", from: n.from }); if (p) doPlan(p, n.tree); };
@@ -1300,7 +1313,11 @@
     return next || (down ? m.trees.map((t) => t.top).find((x) => x.id !== NEW && x.y > n.y) : null) || null;
   }
   const chord = (e, id) => typeof StudioKeys !== "undefined" && !!StudioKeys.matchKey && StudioKeys.matchKey(e, id);
-  const isUndo = (e) => chord(e, "undo") && P.back.length > 0 && !(S.undo && !S.undo.links);
+  /* Another act's offer takes the chord first; a closed editor's only where it was closed after the diagram's last move. */
+  const isUndo = (e) => {
+    const u = undoOffer(), last = P.back[P.back.length - 1];
+    return chord(e, "undo") && !!last && (!u || !!u.links || takes(u));
+  };
   /** The search's own keys. */
   function findKey(e, stop) {
     const s = P.slot, n = Math.min((s.hits || []).length, HITS);
@@ -1360,5 +1377,5 @@
   /** A reply saved from an editor or a list while the ground shows: drawn again, unless its name is being typed there or the hand holds one. */
   function nrFollow(still) { if (here() && !drag && !document.querySelector("#nrWorld [data-naming]")) draw({ still: !!still }); }
 
-  return { NR_ACTS, nextLoad, nextShow, nrFollow, nrForget, nrLeave, nrMoved, nrUndo, nrWaits, nrWritten, paintNext };
+  return { NR_ACTS, nextLoad, nextShow, nrFollow, nrForget, nrLeave, nrMoved, nrTakes, nrUndo, nrWaits, nrWritten, paintNext };
 };

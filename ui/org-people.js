@@ -35,6 +35,15 @@
  * The model below has no page in it, so a check can ask it what an act would be handed. */
 (function () {
   const OVER = 6, WIDE = 720;
+  /** What waits on a team's people, told apart: `seats` joining orders the service answered with no free seat, which no Studio's opening ends, and
+   *  `studio` the rest as the service gives a team's orders ({ n, at, lapsed }), null where there is none. `people` each hold their `orders`. */
+  function waitsOn(o, team, people) {
+    const all = []; people.forEach((p) => p.orders.forEach((x) => { if (x && x.team === team) all.push(x); }));
+    const rest = all.filter((x) => x.kind !== "joining" || x.why !== "no-seat"), seats = all.length - rest.length;
+    if (!seats) return { seats, studio: o };
+    const late = rest.filter((x) => x.lapsed);
+    return { seats, studio: rest.length ? Object.assign({ n: rest.length, at: Math.min(...rest.map((x) => x.at)) }, late.length ? { lapsed: Math.min(...late.map((x) => x.lapsed)) } : {}) : null };
+  }
   /* A row's height with its line, the one measure Settings' Density gives every list (--row-h, ui/index.html), read at each draw. */
   const rowHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row-h")) || 43;
   const WORKBOOK = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -401,9 +410,10 @@
     function waitFact(t, v) {
       const o = t.orders, lead = t.lead ? M.by.get(t.lead) : null;
       if (!o || !(o.n > 0) || !lead) return "";
-      const mine = v.base.some((r) => M.canWithdraw(r, t.team));
-      const words = o.lapsed && !t.waiting ? T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: sinceDay(o.at), LEADER: lead.name }) : o.n === 1 ? T("1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.", { LEADER: lead.name, DATE: sinceDay(o.at) })
+      const mine = v.base.some((r) => M.canWithdraw(r, t.team)), { seats, studio } = waitsOn(o, t.team, M.rows);
+      const said = (o) => o.lapsed && !t.waiting ? T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: sinceDay(o.at), LEADER: lead.name }) : o.n === 1 ? T("1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.", { LEADER: lead.name, DATE: sinceDay(o.at) })
         : T("{N} changes to its people wait for {LEADER}'s Studio. Asked {DATE}.", { N: nf(o.n), LEADER: lead.name, DATE: sinceDay(o.at) });
+      const words = [studio ? said(studio) : "", !seats ? "" : T("Not admitted: no seat is free") + (studio || seats > 1 ? "\u00a0(" + nf(seats) + ")" : "")].filter(Boolean).join(" ");
       return "<p class=\"op-wait\" data-op-wait><span>" + esc(words) + "</span>" + (mine ? "<button type=\"button\" class=\"op-link strong\" data-op=\"team-withdraw-all\">" + esc(T("Withdraw them")) + "</button>" : "") + "</p>";
     }
     function teamFact(t) {
@@ -417,7 +427,7 @@
           + esc(T(lead ? "Asked {WHEN}. {LEADER} leads the team until their Studio takes it over." : "Asked {WHEN}. The team has no team leader until their Studio takes it over.", { WHEN: sinceDay(t.waiting.at), LEADER: lead ? lead.name : "" })) + "</small></span>"
           + (can ? btn("withdraw", T("Withdraw")) : "") + "</div>";
       }
-      const lapsed = !t.lapsed ? "" : T("The change to {PERSON} lapsed {WHEN}: their Studio did not take the team over.", { PERSON: t.lapsed.name || (M.by.get(t.lapsed.to) || {}).name || "", WHEN: sinceDay(t.lapsed.at) });
+      const lapsed = !t.lapsed || !t.lapsed.to ? "" /* erased since, and named nowhere */ : T("The change to {PERSON} lapsed {WHEN}: their Studio did not take the team over.", { PERSON: t.lapsed.name || (M.by.get(t.lapsed.to) || {}).name || "", WHEN: sinceDay(t.lapsed.at) });
       if (!lead) return "<div class=\"op-fact amber\"><span class=\"op-ring\" aria-hidden=\"true\"></span><span class=\"op-tt\"><b>" + esc(T("No team leader")) + "</b>" + (lapsed ? "<small>" + esc(lapsed) + "</small>" : "") + "</span>"
         + (can ? btn("leader", T("Choose a team leader"), "go") : "") + "</div>" + (why ? "<p class=\"op-note\">" + esc(why) + "</p>" : "");
       return "<div class=\"op-fact" + (lapsed ? " amber" : "") + "\"><span class=\"si-av s\" aria-hidden=\"true\">" + faceOf(lead.id, lead.name) + "</span><span class=\"op-tt\"><b>" + esc(lead.name) + "</b><small>"
@@ -438,7 +448,7 @@
     /* ---- one row, and the card of the opened one */
     function rowSig(r, i) {
       const o = M.openId === r.id;
-      return [M.ticks.has(r.id) ? 1 : 0, o ? 1 : 0, M.asked && M.asked.has(r.id) ? 1 : 0, M.q.trim(), M.ver, S.opts.busy ? 1 : 0, S.opts.faceVer || 0].join("|"); /* M.ver: the data or the language read anew */
+      return [M.ticks.has(r.id) ? 1 : 0, o ? 1 : 0, M.asked && M.asked.has(r.id) ? 1 : 0, M.q.trim(), M.ver, S.opts.busy ? 1 : 0, S.opts.faceVer || 0, M.scope].join("|"); /* M.ver: the data or the language read anew; M.scope: a row is worded for the list it stands in */
     }
     /* A list in a cell: each item whole, and those that do not fit counted in a dim "+N" (fitCells), at least `min` of them shown, one unless
        a role stands before them or there are several teams; where no team's name fits, the count of teams stands in their place, as `none`
@@ -489,6 +499,7 @@
     function waitWords(o, t) {
       const x = M.teams.get(t) || {}, lead = x.lead ? M.by.get(x.lead) : null, on = o.kind === "joining";
       if (!lead) return on ? T("joining \u00b7 waiting for a team leader") : T("leaving \u00b7 waiting for a team leader");
+      if (on && o.why === "no-seat") return T("Not admitted: no seat is free");
       return on ? T("joining \u00b7 waiting for {LEADER}'s Studio", { LEADER: lead.name }) : T("leaving \u00b7 waiting for {LEADER}'s Studio", { LEADER: lead.name });
     }
     function rowHtml(r) {
@@ -528,7 +539,7 @@
       /* A team they are leaving is no longer among theirs, so it follows them. */
       const tl = r.teams.concat(r.orders.filter((o) => o.kind === "leaving" && r.teams.indexOf(o.team) < 0).map((o) => o.team)).map((t) => {
         const tm = M.teams.get(t) || {}, leads = tm.lead === r.id, lead = tm.lead && M.by.get(tm.lead), o = M.orderAt(r, t);
-        const waits = !o ? "" : lead && o.kind === "joining" && o.why === "no-seat" ? T("Not admitted: no seat is free") : waitWords(o, t);
+        const waits = o ? waitWords(o, t) : "";
         return "<div class=\"op-tline\"><button type=\"button\" class=\"op-link strong\" data-op=\"show-team\" data-team=\"" + esc(t) + "\">" + esc(M.label(t)) + "</button><small" + (o ? " class=\"op-waits" + (o.lapsed ? " late" : "") + "\"" : "") + ">"
           + esc(waits || (leads ? T("team leader") : lead ? T("under {LEADER}", { LEADER: lead.name }) : T("no team leader"))) + "</small>"
           + (o ? (o.fixed || !M.canWithdraw(r, t) ? "" : "<span class=\"op-tacts on\">" + link("withdraw", t, T("Withdraw")) + "</span>")
@@ -871,7 +882,7 @@
   }
 
   const api = build();
-  api.build = build; api.workbook = workbook; api.fold = fold; api.Model = Model;
+  api.build = build; api.workbook = workbook; api.fold = fold; api.Model = Model; api.waitsOn = waitsOn;
   if (typeof window !== "undefined") window.orgPeople = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

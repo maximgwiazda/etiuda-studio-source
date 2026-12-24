@@ -13,7 +13,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
   const {
     $, ACTS, API, I, S, T, dated, edDay, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, listedProjects, nameField,
-    namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
+    namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, revTitle, saidOn, samePath, searchFold, stateHtml,
     onlyOf, saidText, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
   } = core;
 
@@ -469,7 +469,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     if (overviewAsks()) {
       $("#main").innerHTML = '<div class="pad projects ov">' + updateStripHtml() + core.ctAskedHtml() + emptyBlockHtml() + fileToastHtml() + "</div>";
       ovFill++;
-      projectsMark();
       return;
     }
 
@@ -543,7 +542,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     if (back) { const el = m.querySelector(back); if (el) el.focus({ preventScroll: true }); }
     ovFit();
     ovWatch();
-    projectsMark();
     if (!keepFocus) ovFillFacts();
     ovFillReview();
   }
@@ -842,7 +840,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     libFit();
     libWatch();
     fillLibraryFacts();
-    projectsMark();
   }
   /** The line after an exported catalog file (N14): the edition written and its rev, drawn on Overview and Library, where the menu is used. */
   function fileToastHtml() {
