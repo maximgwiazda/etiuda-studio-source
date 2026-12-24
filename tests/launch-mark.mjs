@@ -164,7 +164,7 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none(?: [\w-]+)*"
     "packaging/installer/installerSidebar.bmp": "a09e73957f1431be941530e92d9a543b7a8cc2d3f909385b565f5520faa9afd9",
     "packaging/installer/installerHeader.bmp": "8f5267792bd3a6ce67ec5ef92f29f97bc6c9dd49a0e4144be4ac344e1fd00ee1",
   };
-  const LOGO = "af3584f9b9620a2d81d78b7faaa92213ecee7aa193c27ae184b57c43af5844ac";
+  const LOGO = "504cce25dec6a6852e4aae4395fac7eff7079b8881d67df77d35b18a2c0775d7";
   const off = Object.keys(SET).filter((f) => sha(rd(f)) !== SET[f]);
   check(off.length === 0, "4a the drawing, the app icon and the installer's two still pictures are the logo set's files: " + (off.length ? "differ: " + off.join(", ") : Object.keys(SET).length + " equal"));
   /* The pin holds logo.js from the commit that brought it: until then there is nothing to compare with. */

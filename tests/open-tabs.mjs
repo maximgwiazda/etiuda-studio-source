@@ -241,15 +241,17 @@ async function main(argv) {
     + JSON.stringify({ shownA: !!shownA, shownB: shownB && shownB.map((x) => (x === a1 ? "a1" : x === b1 ? "b1" : "?")), shownBack: !!shownBack }));
   P.S.only = null; P.S.q = "parcels"; /* A as the legs below find it */
   await press("to-projects");
-  /* An Undo answered while its tab is away keeps every window the delete closed with typing in it, whatever that tab's editors kept. */
+  /* An Undo answered while its tab is away takes its bar with it, and every window the delete closed with typing in it stays that
+     catalog's, among its closed editors, no longer marked as deleted. */
   const awayTab = P.S.tabs.find((t) => t.dir === A.dir), keptPlace = awayTab && awayTab.place;
   const heldW = { kind: "card", id: a1, deleting: true }, heldU = { dir: A.dir, restores: [a1], held: [heldW] };
+  const shutOf = () => (P.S.shut.get(A.dir) || []).flatMap((o) => o.eds.map((x) => x.w)).filter((w) => w === heldW).length;
   if (awayTab) awayTab.place = Object.assign({}, keptPlace, { undo: heldU, eds: null });
-  try { P.__get("undoAway")(A.dir, heldU, { error: null, ok: true }); } catch (e) { P.__threw = e; }
-  const awayOffer = awayTab && awayTab.place.undo;
-  check(!!awayOffer && Array.isArray(awayOffer.eds) && awayOffer.eds.length === 1 && awayOffer.eds[0].w === heldW && !heldW.deleting,
-    "ot1j an Undo answered while its tab is away keeps the window held with it on that tab's Undo bar, though the tab kept no editors: "
-    + JSON.stringify(awayOffer ? { eds: awayOffer.eds ? awayOffer.eds.length : null } : null));
+  try { P.__get("edShutHeld")(heldU, heldW); P.__get("undoAway")(A.dir, heldU, { error: null, ok: true }); } catch (e) { P.__threw = e; }
+  check(!!awayTab && awayTab.place.undo === null && shutOf() === 1 && !heldW.deleting,
+    "ot1j an Undo answered while its tab is away takes its bar along, and the window held with it stays among that catalog's closed editors: "
+    + JSON.stringify({ bar: !!(awayTab && awayTab.place.undo), kept: shutOf(), deleting: !!heldW.deleting, threw: P.__threw ? String(P.__threw.message) : null }));
+  P.__get("shutForget")(A.dir, heldW);
   if (awayTab) awayTab.place = keptPlace;
 
   /* ---- 2. AN IMPORT BELONGS TO ITS TAB ------------------------------------------------------- */

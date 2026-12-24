@@ -96,6 +96,17 @@ function bodyOf(code, name) {
   return code.slice(m.index, end < 0 ? code.length : end + 4);
 }
 
+/* Every function of that name: the page's files are read as one, and two of them may use a name. */
+function bodiesOf(code, name) {
+  const out = [];
+  for (let at = 0; ;) {
+    const b = bodyOf(code.slice(at), name);
+    if (!b) return out;
+    out.push(b);
+    at = code.indexOf(b, at) + b.length - 1;
+  }
+}
+
 /* EVERY LITERAL "on" OR " on", with the function it is written in and its line. */
 function onWrites(code) {
   const out = [], re = /(["'])\s?on\1/g;
@@ -232,7 +243,7 @@ function main() {
     + " says the state as well" + (loose.length ? "; not these: "
       + loose.map(w => w.fn + ":" + w.line).join(", ") : ""));
   {
-    const bad = Object.keys(DOORS).filter(n => !DOORS[n].test(bodyOf(code, n)));
+    const bad = Object.keys(DOORS).filter(n => !bodiesOf(code, n).some((b) => DOORS[n].test(b)));
     check(bad.length === 0, "1c each of the " + Object.keys(DOORS).length + " doors writes its own"
       + " state beside the class" + (bad.length ? "; not: " + bad.join(", ") : ""));
   }

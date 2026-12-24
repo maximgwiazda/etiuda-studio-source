@@ -180,9 +180,9 @@ async function seeFlying(page, box, s, known) {
   const inner = px.filter((p, i) => on[i] && p[0] > bx0 && p[0] < bx1 - 1 && on[i - 1] && on[i + 1] && on[i - W] && on[i + W]);
   const whole = meanLab(inner.map((p) => p[2]));
   let n = 0, sx = 0, sy = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1;
-  /* In the flight as far out as the ring, or a mark that jumped would be cut at the box and read as having gone half as far; landed,
-     the name comes in beside it. */
-  const far = s.clock < LAND_MS - 1 ? r1 : 0;
+  /* As far out as the ring, or a mark that jumped would be cut at the box and read as having gone half as far, until it stands
+     wholly over the band: from there a press or the arrival can bring the name in beside it. */
+  const far = s.cy + s.size / 2 > box.band ? r1 : 0;
   for (let y = Math.max(0, by0 - far); y < Math.min(img.h, by1 + far); y++) for (let x = Math.max(0, bx0 - far); x < Math.min(img.w, bx1 + far); x++) {
     const g = y < foot ? above : below, w = Math.min(1, dE(L(x, y), g) / Math.max(1e-6, dE(near, g)));
     if (w < 0.05) continue;
