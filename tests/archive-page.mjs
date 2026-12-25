@@ -285,6 +285,13 @@ try {
     await page.find(""); await page.tap(rev(ids.bravo) + " .tw-b"); await page.tap('#main .reg tr.pick [data-act="ar-see"]');
     seen.whole = await page.text("#arBub"); f.whole = /3 of 3/.test(seen.whole) && /now with a price\./.test(seen.whole) && /Polish ?Odpowiedz bravo, w calosci\./.test(seen.whole);
     await page.tap('#arBub [data-act="ar-step"]'); seen.before = await page.text("#arBub"); f.before = /2 of 3/.test(seen.before) && /The bravo answer, in full\./.test(seen.before);
+    /* the bubble stays inside the list, off the left panel, first where it opens and then as the window goes narrower and back */
+    const inList = () => page.evaluate(() => { const b = document.querySelector("#arBub").getBoundingClientRect(), v = document.querySelector("#main .rc-pane").getBoundingClientRect();
+      return { by: [Math.round(b.left - v.left), Math.round(v.right - b.right)], wide: Math.round(b.width), list: Math.round(v.width), in: b.left >= v.left - 1 && b.right <= v.right + 1 }; });
+    seen.in = {}; const at = async (w, k) => { await page.setViewport({ width: w, height: 900 }); await sleep(400); seen.in[k] = await inList(); };
+    seen.in.first = await inList(); await at(760, "narrower"); await at(900, "narrow"); await at(1440, "wide");
+    await page.key("Escape"); await page.setViewport({ width: 760, height: 900 }); await sleep(400); await page.tap('#main .reg tr.pick [data-act="ar-see"]'); await sleep(200); seen.in.opened = await inList(); await page.setViewport({ width: 1440, height: 900 }); await sleep(400);
+    f.inList = Object.values(seen.in).every((x) => x.in) && seen.in.wide.wide === seen.in.first.wide;
     await page.key("Escape"); f.shut = !(await page.text("#arBub")) && await page.evaluate(() => !!document.activeElement && document.activeElement.matches("#main .reg tr.pick"));
   });
   await leg("ap10", "a restored text stands in the reply's open editor, the same from the Archive's Replies and from the editor's own History, and so does its Undo", async (page, f, seen) => {

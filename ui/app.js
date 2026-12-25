@@ -2435,6 +2435,8 @@
     const k = keyLabel("findings", "F8") || "F8";
     return esc(said).replace("F8", "<kbd>" + esc(k) + "</kbd>");
   };
+  /** Where a finding stands in the walk and the key to the next one; a lone finding has no next, so nothing is said. */
+  const mgPlace = (at, all) => (all > 1 ? '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: at, ALL: all })) + "</span>" : "");
   /** The quiet line of an answer, kept per card: S.mgDone is the last one, and the line it displaced stays with its own card. */
   const mgDir = () => (S.open ? S.open.dir : "");
   const mgDoneKey = (id) => mgDir() + "|" + id;
@@ -2472,8 +2474,7 @@
         + esc(T("If the reply commits the firm, mark it, and desks show it with a stamp.")) + '</p><div class="mg-acts">'
         + '<button class="btn sm" data-act="mg-mark">' + I("commitment") + esc(T("Mark as a commitment")) + "</button>"
         + '<button class="btn sm" data-act="mg-not">' + esc(T("Not a commitment")) + "</button>"
-        + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: at < 0 ? walk.length + 1 : at + 1, ALL: walk.length + (at < 0 ? 1 : 0) }))
-        + "</span></div></div>");
+        + mgPlace(at < 0 ? walk.length + 1 : at + 1, walk.length + (at < 0 ? 1 : 0)) + "</div></div>");
     }
     const d = mgDoneOf(c.id);
     return d && boxKey(d.lang, d.at) === boxKey(l, i)
@@ -3091,7 +3092,7 @@
     /* A former spelling is not offered to be left: no note publishes over it (src/placeholders.mjs noteless). */
     if (!f.retired) acts += '<button class="btn sm" data-act="ml-leave">' + esc(T("Leave as it is")) + "</button>"; /* plant:ml-retired-leave */
     return '<div class="bub mg-bub" data-side="below"' + (f.kind === "lang" ? ' data-for="tab"' : "") + ' id="mgBub"><span class="bub-tip"></span><p><b>' + head + "</b> " + line + '</p><div class="mg-acts">' + acts
-      + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: cur.at + 1, ALL: all })) + "</span></div></div>";
+      + mgPlace(cur.at + 1, all) + "</div></div>";
   }
   /** The box's description for a screen reader: the first finding in it, said as the desk says it. */
   function mlDesc(c, l, i) {

@@ -660,18 +660,20 @@
     const b = $("#arBub");
     if (!b || hung === b) return;
     hung = b;
+    let wide = BUB_WIDTH; /* no wider than the list it lies in */
     const from = () => {
       const row = p.bub && rowEl(p.bub.id), pane = row && row.closest(".rc-pane"), t = row && row.querySelector(".t-title");
       if (!t) return null;
       const a = row.getBoundingClientRect(), v = pane.getBoundingClientRect();
       b.style.visibility = a.bottom < v.top + 35 || a.top > v.bottom ? "hidden" : "";
-      /* the hanger centres on what it is given: held inside the list, so the bubble never lies over the left panel */
+      wide = Math.min(BUB_WIDTH, v.width);
+      /* the hanger centres on what it is given, before it has set the width: held inside the list, so the bubble never lies over the left panel */
       return { isConnected: true, closest: (q) => row.closest(q), getBoundingClientRect: () => {
-        const n = t.getBoundingClientRect(), half = b.offsetWidth / 2, x = Math.max(v.left + half, Math.min(v.right - half, n.left + n.width / 2));
+        const n = t.getBoundingClientRect(), half = wide / 2, x = Math.max(v.left + half, Math.min(v.right - half, n.left + n.width / 2));
         return { left: x - 1, right: x + 1, width: 2, top: n.top, bottom: n.bottom, height: n.height };
       } };
     };
-    bubbleModule().then((m) => { if (b.isConnected) m.hangBubble(b, from, { width: BUB_WIDTH }); }, () => {});
+    bubbleModule().then((m) => { if (b.isConnected) m.hangBubble(b, from, { get width() { return wide; } }); }, () => {});
   }
   /** The bubble of a row shown, or put away where it is that row's already. */
   function see(id) {

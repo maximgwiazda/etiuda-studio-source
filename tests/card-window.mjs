@@ -132,7 +132,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9; /* and ckw31d, ckw80 to 85d, ckw55c, ckw55d */
+const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 10; /* and ckw31d, ckw39c, ckw80 to 85d, ckw55c, ckw55d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -936,6 +936,9 @@ async function main(argv) {
     + '<button class="btn sm solid" data-act="ml-fix">Change it to {NAME}</button><button class="btn sm" data-act="ml-leave">Leave as it is</button>'
     + '<span class="mg-next">1 of 2 · <kbd>F8</kbd>: next</span></div></div>';
   const field39 = sp(lcall("mgField", lc(), "en") || "");
+  const lone39 = sp(lcall("mlBubbleOf", { f: lcall("mlFinds", lc(), true)[0], at: 0, all: 1 }, 0) || "");
+  check(/data-act="ml-leave">Leave as it is<\/button><\/div><\/div>$/.test(lone39) && lone39.indexOf("F8") < 0,
+    "ckw39c a finding that stands alone names no place and no key to a next one: " + lone39.slice(-160));
   check(slot39 === want39,
     "ckw39a the finding is the violet bubble under the box: the name in code, the near name as the main button, Leave as it is, and the F8 count of two: " + slot39);
   check(field39.indexOf('<div class="mg-mirror" aria-hidden="true">Hello <span class="mg-w" data-mg-cur><u>{NMAE}</u></span>, berths are given at the quay today. <span class="mg-w"><u>{OLD}</u></span> stays.\n</div>') > 0
