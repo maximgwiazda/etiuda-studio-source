@@ -187,20 +187,29 @@ function attachStatements(o) {
     statement(q => "UPDATE licences SET stats_people = 0 WHERE id = " + L(q) + " AND EXISTS (SELECT 1 FROM licences WHERE id IN " + LEFT(q) + " AND stats_people = 0) AND " + FIRST(q) + " AND " + G(q)), /* plant:carry-stats */
   );
   /* 6: THE TEAMS AND WHAT STANDS WITH THEM, from each trial of the owner's and each licence of theirs that was refunded: the lasting record of
-     each team, its doors, its orders and how they ended, so no team is left on a licence that has gone. Of a trial also its open requests and
-     invitations, its leaders who were carried, and the places of their computers. A row the paid licence already holds stands. */
-  /* And every other team of the owner's own, but one they were removed from or have just left behind: it goes with their keys. The text stays short: the
-     operator's script hands it all to a command line, which Windows ends at 32,767 characters. */
+     each team, its doors, its orders and how they ended, the orders on its people and the catalogs offered to it, which are read on their team's licence
+     alone, so no team is left on a licence that has gone. Of a trial also its open requests and invitations, its leaders who were carried, and the
+     places of their computers. A row the paid licence already holds stands. */
+  /* And every other team of the owner's own, but one they were removed from or have just left behind: it goes with their keys. */
   const THEIRS = q => " OR (person = " + OWNER(q) + " AND ended_at = 0 AND removed <= 0"
     + MOVES(q) /* plant:order-stays-teams */
     + ")"; /* plant:attach-teams-follow */
-  for (const t of ["teams", "doors", "teams_left", "teams_ended", "team_ends", "move_orders", "move_ended"])
+  for (const t of ["teams", "doors", "teams_left", "teams_ended", "team_ends", "move_orders", "move_ended", "people_orders", "catalog_offers"])
     out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE (licence IN " + LEFT(q) + (t === "teams" ? THEIRS(q) : "") + ") AND " + G(q))); /* plant:carry-teams */
   for (const t of ["asks", "invites"])
     out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND " + G(q))); /* plant:carry-asks */
   for (const t of ["lead_names", "desk_keys"])
     out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) /* plant:carry-places */
       + " AND proved_at > 0) AND " + G(q)));
+  /* Whose people may still knock on whose teams (team_ties), copied: a relay not yet told of a key freed on the trial is told by the trial's own row, where
+     its leader found no seat here (core.mjs grantFreedOf). Of two for one person and leader the longer stands: 0, live, then -1, not stamped, then the later
+     end. The trial's own end here, so a later order brings back none that has ended on the paid licence since. */
+  out.push(
+    statement(q => "INSERT INTO team_ties (licence, person, lead, ended) SELECT " + L(q) + ", person, lead, ended FROM team_ties WHERE licence IN " + TRIALS(q) + " AND " + G(q)
+      + " ON CONFLICT (licence, person, lead) DO UPDATE SET ended = CASE WHEN ended = 0 OR excluded.ended = 0 THEN 0 WHEN MIN(ended, excluded.ended) < 0 THEN -1 ELSE MAX(ended, excluded.ended) END" /* plant:carry-ties-longer */
+      ), /* plant:carry-ties */
+    statement(q => "UPDATE team_ties SET ended = " + q(o.now) + " WHERE licence IN " + TRIALS(q) + " AND ended <= 0 AND " + G(q)), /* plant:carry-ties-over */
+  );
   return { statements: out.concat(released(), revenue(), orderLicence()), expr };
 }
 

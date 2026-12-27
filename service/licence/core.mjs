@@ -3859,8 +3859,24 @@ function makeService(o) {
     return answer(200, { ok: true });
   }
 
+  /* WHAT A PERSON TAKEN OFF LICENCE ?2 LEFT ON A TRIAL IT HAD NO SEAT FOR THEM AFTER (departures 'no-seat', read before they go): their computers' places and
+     Studio keys there, seated since or not, named freed on ?2, where the trial's teams are now; every team there is told of a computer with no place on ?2. One
+     with a place of theirs there is named by that place's own freeing, at its own instant; one somebody else holds a place on, on either licence, by none. */
+  const freedLeft = (db, P, L, now) => {
+    const LEFT_ON = "licence IN (SELECT d.licence FROM departures d WHERE d.person = ?1 AND d.to_licence = ?2 AND d.why = 'no-seat')";
+    return [db.prepare("INSERT INTO freed_desks (licence, desk_key, at, until) SELECT ?2, desk_key, " + FREED_AT("?3") + ", " + deskFreedUntil(FREED_AT("?3")) + " FROM desk_keys WHERE person = ?1 AND " + LEFT_ON + " AND " + NOBODY_ELSE_ON_KEY
+      + " AND NOT EXISTS (SELECT 1 FROM desk_keys h WHERE h.licence = ?2 AND h.desk_key = desk_keys.desk_key AND (h.person = ?1 OR h.seen_at > 0))" /* plant:remove-left-shared */ /* plant:remove-left-held */
+      + " UNION ALL SELECT ?2, lead, " + KEY_FREED_AT("?3") + ", " + KEY_FREED_AT("?3") + " + " + KEY_FREED_MS + " FROM bindings WHERE person = ?1 AND " + LEFT_ON /* plant:remove-left-studio */
+      + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(P, L, now),
+    /* Then their seat and places there end: a later order would carry them back (attach.mjs step 5), and two people with no seat who share a computer would
+       each keep the other's from being named. */
+    db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND " + LEFT_ON).bind(P, L), /* plant:left-seat-ends */
+    db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND " + LEFT_ON).bind(P, L)]; /* plant:left-places-end */
+  };
+
   /* A PERSON REMOVED, the batch person/remove writes for P on L after the seat freed (`stmts`, seatFreeStatements); `key` their address keyed. */
   const removeStatements = (c, admin, L, P, stmts, key) => stmts.concat([
+    ...freedLeft(c.db, P, L, c.now), /* plant:remove-left */
     c.db.prepare("DELETE FROM admits WHERE licence = ?1 AND org = ?2").bind(L, PERSON + P), /* plant:remove-admits */
     c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2").bind(L, P), /* plant:remove-admitted-by */
     statementOf(c.db, stayGone(P, L)), /* with no seat row here too */
@@ -6099,6 +6115,7 @@ function makeService(o) {
         const frees = byOrg ? [] : [
           c.db.prepare("INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, desk_key, " + FREED_AT("?3") /* plant:withdraw-freed-at */ + ", " + deskFreedUntil(FREED_AT("?3")) + " FROM desk_keys WHERE person = ?1 AND licence = ?2 AND " + NOBODY_ELSE_ON_KEY + " " /* plant:withdraw-shared */
             + "ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(person, mine.licence, c.now), /* plant:withdraw-freed */
+          ...freedLeft(c.db, person, mine.licence, c.now), /* plant:withdraw-left */
           c.db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(person, mine.licence), /* plant:withdraw-seat */
           c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2").bind(person, mine.licence), /* plant:withdraw-desks */
           statementOf(c.db, stayGone(person, mine.licence)),

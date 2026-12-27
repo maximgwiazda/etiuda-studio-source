@@ -135,6 +135,14 @@ function eraseStatements(o) {
     /* An order kept as ended (move_ended) names no erased leader: a former one is no longer one, so its team reads as having none. */
     statement(q => "UPDATE move_ended SET from_person = NULL, leads = 0 WHERE from_person = " + P(q)), /* plant:erase-ended-from */
     statement(q => "UPDATE move_ended SET to_person = NULL WHERE to_person = " + P(q)), /* plant:erase-ended-to */
+    /* What they left on a trial that the licence bought after it had no seat for them on, named freed on that licence too, where the trial's teams are now
+       (core.mjs freedLeft); before the departures that say so go. A key they also hold there is named again below, at its own instant. */
+    statement(q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT d.to_licence, m.desk_key, MAX(" + q(o.now) + ", m.seen_at + 1), " + q(o.until)
+      + " FROM departures d JOIN desk_keys m ON m.licence = d.licence AND m.person = d.person WHERE d.person = " + P(q) + " AND d.why = 'no-seat' AND " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-left */
+      + " AND " + nobodyElse(q, "d.to_licence", "m.desk_key") /* plant:erase-left-shared */
+      + " UNION ALL SELECT d.to_licence, b.lead, MAX(" + q(o.now) + ", b.proved_at + 1), " + q(o.keyUntil) + " FROM departures d JOIN bindings b ON b.licence = d.licence AND b.person = d.person WHERE d.person = " + P(q)
+      + " AND d.why = 'no-seat'" /* plant:erase-left-studio */
+      + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED),
     statement(q => "DELETE FROM departures WHERE person = " + P(q)), /* plant:erase-departures */
     statement(q => "DELETE FROM proofs WHERE lead IN (" + leads(q) + ")"),
     /* Where the managed half and the relay seats met this (the integration of 2026-11-14): the person's Studio keys on an Entra licence,

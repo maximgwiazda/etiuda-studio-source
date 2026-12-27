@@ -137,7 +137,7 @@ async function main() {
         && /<div class="mg-field"><div class="mg-mirror" aria-hidden="true">Thank you for waiting\. <span class="mg-w">We<\/span> <span class="mg-w">will<\/span>/.test(html)
         && /<textarea class="ta" data-rp="1" data-l="en" aria-label="Alternative\u00a02 EN" aria-description="Checks: “We will send you a replacement today” reads like a commitment\.">/.test(html)
         && /<div class="mg-slot" data-mg="r1-en"><div class="bub mg-bub"[^>]*><span class="bub-tip"><\/span><p>Reads like /.test(html)
-        && /data-act="mg-mark"/.test(html) && /data-act="mg-not"/.test(html) && /<kbd>F8<\/kbd>: next/.test(html)
+        && /data-act="mg-mark"/.test(html) && /data-act="mg-not"/.test(html) && !/F8/.test(html) /* the only finding: no next one is named */
         && count(html, /class="bub mg-bub"/g) === 1 && count(html, /class="mg-slot" data-mg="r/g) === 4 && count(html, /class="mg-w"/g) === 7
         && !/id="cardLikely"/.test(html),
     "rx1 the second alternative's English box draws the wave under “" + (sug && sug.phrase) + "” and names it under the box, the"

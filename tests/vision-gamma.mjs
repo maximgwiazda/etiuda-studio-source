@@ -199,7 +199,7 @@ async function main(argv) {
   QP.paint();
   const qb = QP.mgSlot(QP.S.open.draft.cards.find(c => c.id === card.f), "pl");
   check(text(qb).startsWith("Brzmi jak " + QP.ruleSaid(QP.S.open.likely[card.f].kind) + ". Jeśli odpowiedź zobowiązuje firmę")
-        && /1\sz\s1 · <kbd>F8<\/kbd>: następna/.test(qb),
+        && !/F8/.test(qb), /* the only finding: no next one is named */
     "g2g in Polish the bubble is the copywriter's: " + text(qb).slice(0, 90));
 
   /* Three keys in one frame write the mirror once, with the last text. The lead-dots listener is the other input. */
