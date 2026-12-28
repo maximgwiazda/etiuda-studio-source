@@ -10896,13 +10896,20 @@
    *  replace's place carries `spot`; a reply new in this draft keeps every change of it under `n`. Rows of one reply sit together. */
   function prRows() {
     const out = { n: [], c: [], r: [], o: [] }, keyed = { n: [], c: [], r: [], o: [] };
-    const list = S.chg && S.open && samePath(S.chg.dir, S.open.dir) ? (S.chg.list || []).filter((e) => !chgNote(e)) : [];
+    const here = S.chg && S.open && samePath(S.chg.dir, S.open.dir) ? S.chg : null;
+    const listed = here ? (here.list || []).filter((e) => !chgNote(e)) : [];
+    /* After a restore the rows are the comparison's own, with no Undo, and the restore keeps its one (`back`). */
+    const net = here && here.net ? Object.assign({ n: 0, net: true }, here.net) : null; /* plant:pr-net */
+    const list = net ? [net] : listed, roll = net && listed.find((e) => e.did && e.did.kind === "rollback");
+    /* A thing that stands as the last revision holds it has no row. */
+    const d0 = here && !net ? here.differs : null;
+    const differs = (what, id) => !d0 || d0[what].indexOf(id) >= 0;
     const born = new Set();
     list.forEach((e) => (e.cards || []).forEach((c) => { if (c && !c.was && c.now) born.add(c.id); }));
     let shelfOf = null;
     /* THE ORDER OF REPLIES has a row under each category where it changed; a reply that changed category has its own. */
     const ordered = (e) => {
-      if (!e.order || (e.cards || []).some((c) => c && c.was && c.now && c.was.shelf !== c.now.shelf)) return;
+      if (!e.order || (d0 && !d0.order) || (e.cards || []).some((c) => c && c.was && c.now && c.was.shelf !== c.now.shelf)) return;
       shelfOf = shelfOf || new Map(cards().map((c) => [c.id, c.shelf]));
       const by = (ids) => ids.reduce((m, id) => {
         const k = shelfOf.get(id), of = m.get(k);
@@ -10922,9 +10929,12 @@
     list.forEach((e) => {
       const d = e.did;
       if (d && d.kind === "replace" && Array.isArray(d.spots) && d.spots.length) {
-        const first = d.spots[0], k = first.id ? (born.has(first.id) ? "n" : "c") : "o", key = "replace:" + e.n;
+        const moved = (s) => (s.id ? differs("cards", s.id) : !d0 || d0.facts);
+        const first = d.spots.find(moved), k = first && first.id ? (born.has(first.id) ? "n" : "c") : "o", key = "replace:" + e.n;
+        if (!first) return;
         out[k].push({ e, t: "", what: "", run: chgSaid(chgLine(e).line), key });
         d.spots.forEach((s, i) => {
+          if (!moved(s)) return;
           const c = s.id ? cardById(s.id) : null;
           out[k].push({ e, t: s.id ? (c ? titleShown(c) : s.id) : T("Quick facts"), what: s.lang ? langName(s.lang) : "",
             run: s.undone ? chgRun(s.pre, "", "", s.was + s.post, s.preCut, s.postCut) : chgRun(s.pre, s.was, d.to, s.post, s.preCut, s.postCut), spot: i, off: !!s.undone, key });
@@ -10932,7 +10942,7 @@
         return;
       }
       (e.cards || []).forEach((c) => {
-        if (!c) return;
+        if (!c || !differs("cards", c.id)) return; /* plant:pr-as-sent */
         const t = chgTitle(c), into = (k, what, run) => out[k].push({ e, t, what, run, key: "card:" + c.id });
         if (!c.was || !c.now || (!!c.now.retired && !c.was.retired)) {
           const card = c.now && !c.now.retired ? c.now : c.was || c.now, added = !c.was;
@@ -10957,16 +10967,17 @@
       const o = e.other;
       if (o) (o.keys || []).forEach((key) => {
         const was = o.was || {}, now = o.now || {};
+        if (key !== "notes" && !differs("keys", key)) return;
         if (key === "tags") {
           const x = new Map((was.tags || []).map((t) => [t && t.id, t])), y = new Map((now.tags || []).map((t) => [t && t.id, t]));
-          Array.from(new Set([...x.keys(), ...y.keys()])).filter((id) => stable(x.get(id)) !== stable(y.get(id))).forEach((id) => {
+          Array.from(new Set([...x.keys(), ...y.keys()])).filter((id) => differs("tags", id) && stable(x.get(id)) !== stable(y.get(id))).forEach((id) => {
             const of = (x.get(id) || y.get(id) || {}).kind === "request" ? T("Scenarios") : T("Category");
             chgTagRows(x.get(id), y.get(id)).forEach((r) => out.o.push({ e, t: of, what: r.what, run: r.run, key: "tag:" + id }));
           });
           /* The order of a kind, read over the ids both sides hold. */
           ["request", "shelf"].forEach((kind) => {
             const ids = (from, to) => [...from.values()].filter((t) => t && t.kind === kind && to.has(t.id)).map((t) => t.id).join("\n");
-            if (ids(x, y) === ids(y, x)) return;
+            if (!differs("orders", kind) || ids(x, y) === ids(y, x)) return;
             out.o.push({ e, t: kind === "request" ? T("Scenarios") : T("Category"), what: "",
               run: chgSaid(kind === "request" ? T("Scenario order changed") : chgLine(e).line), key: "order:" + kind + ":" + e.n });
           });
@@ -10994,7 +11005,7 @@
         }
         row(T("Catalog"), "", said(was[key]), said(now[key]));
       });
-      if (e.facts) { const p = chgWords(e.facts.was, e.facts.now); out.o.push({ e, t: T("Quick facts"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "facts" }); }
+      if (e.facts && (!d0 || d0.facts)) { const p = chgWords(e.facts.was, e.facts.now); out.o.push({ e, t: T("Quick facts"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "facts" }); }
       ordered(e);
     });
     /* Newest first, and every row of one reply (or one replace) beside the first of them: one pass, as a change may hold thousands. */
@@ -11003,6 +11014,7 @@
       out[k].forEach((x) => { const g = by.get(x.key); if (g) g.push(x); else by.set(x.key, [x]); });
       by.forEach((g) => { for (const x of g) keyed[k].push(x); });
     });
+    if (roll) keyed.back = { e: roll, line: chgLine(roll).line };
     return keyed;
   }
   /** How many of each: the plan's replies for `n`, `c` and `r`, the changes listed for `o`. */
@@ -11010,7 +11022,7 @@
     const st = (p && p.strip) || { first: true, groups: [] }, tally = { u: 0, c: 0, n: 0, r: 0 };
     st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
     if (st.first) { tally.n = tally.u + tally.c + tally.n; tally.c = 0; tally.r = 0; }
-    tally.o = new Set(prRows().o.map((x) => x.e)).size;
+    tally.o = new Set(prRows().o.map((x) => (x.e.net ? x.key : x.e))).size;
     return tally;
   }
   /** What one change's Undo takes back, said by the count that is honest for it: the replies of a change, the categories or scenarios
@@ -15280,6 +15292,15 @@
     const sh = id ? shelves().find((t) => t.id === id) : null;
     return sh ? label(sh) : "";
   }
+  /** The name of a part of a reply, one thing in the singular; a title and a note are said with their language. */
+  function stkHead(path) {
+    const [f, l] = String(path).split(".");
+    if (f === "shelf") return T("Category");
+    if (f === "next") return T("Next replies");
+    return f === "title" || f === "note" ? fieldWord(f, l && langs().length > 1 ? l : null) : rvField(f);
+  }
+  /** The part of a reply a row changes, "" for its text. */
+  const stkPartName = (c) => (c && c.scope === "card" && c.op === "change" && c.path && !/^body(\.|$)/.test(c.path) ? stkHead(c.path) : "");
   function stkRowBody(c) {
     const s = rvSides(c);
     if (s.said) { const words = rvMarkedText(c); return "<p><b>" + esc(s.said) + "</b></p>" + (words ? "<p>" + namedHtml(words) + "</p>" : ""); }
@@ -15351,7 +15372,10 @@
   }
   /** What stands beside a row's words: the same reply in its other languages, "unchanged" said of one no row of the file changes. */
   function stkBeside(c, rows) {
-    if (c.op === "add") return (c.also || []).filter((a) => a.field === "body" && a.lang && a.text).map((a) => ({ head: langName(a.lang), text: a.text }));
+    if (c.op === "add") {
+      const headed = (a) => ({ head: a.field === "body" ? langName(a.lang) : stkHead(a.field + (a.lang ? "." + a.lang : "")), text: a.text });
+      return ["body", "title", "requests", "k", "next", "note"].flatMap((f) => (c.also || []).filter((a) => a.field === f && a.text && (f !== "body" || a.lang)).map(headed)); /* plant:stk-new-parts */
+    }
     if (c.op !== "change" || !/^body\./.test(c.path || "")) return [];
     const card = cardById(c.id);
     return langs().filter((o) => card && o !== c.path.slice(5) && stkWords(card, o) && !rows.some((y) => y.id === c.id && y.path === "body." + o))
@@ -15397,7 +15421,7 @@
       const why = (first.change.checks || []).map((k) => ({ head: "", html: '<p class="im-w">' + esc(imWhy(k)) + "</p>" }));
       const also = cs.filter((y) => y !== first && y.change.op === "change").map((y) => {
         const c = y.change, m = /^(title|body|note)\.(.+)$/.exec(c.path || ""), lang = m ? m[2] : "";
-        return { head: m && m[1] === "body" ? T("{LANG}, changed too", { LANG: langName(lang) }) : rvField(c.path), html: stkRowBody(c) };
+        return { head: m && m[1] === "body" ? T("{LANG}, changed too", { LANG: langName(lang) }) : stkHead(c.path), html: stkRowBody(c) };
       });
       const still = first.beside.filter((b) => !cs.some((y) => y !== first && b.head === T("{LANG}, unchanged", { LANG: langName(String(y.change.path || "").slice(5)) })));
       Object.assign(first, { reply: true, key: "reply:" + under + ":" + id, beside: why.concat(also, still), names: cs.flatMap((y) => y.names),
@@ -15406,7 +15430,7 @@
       /* Words changed in more than one language are shown a piece of each, so the quick press hides none of what it takes. */
       const said = new Map();
       cs.forEach((y) => { const m = /^(title|body|note)\.(.+)$/.exec(y.change.path || ""); if (m && y.change.op === "change" && (!said.has(m[2]) || m[1] === "body")) said.set(m[2], y); });
-      if (said.size > 1) first.pieces = langs().filter((l) => said.has(l)).map((l) => ({ lang: l, html: stkShort(said.get(l)) }));
+      if (said.size > 1) first.pieces = langs().filter((l) => said.has(l)).map((l) => ({ lang: l, html: stkShort(said.get(l), true) }));
       Object.assign(first, { members: cs.map((y) => ({ key: y.key, file, row: y.row, sig: y.sig, fp: y.fp, who: first.who })),
         sig: JSON.stringify(cs.map((y) => y.sig)), goes: cs.flatMap((y) => y.goes || []), came: (cs.find((y) => y.came === "late") || cs.find((y) => y.came) || {}).came });
       cs.forEach((y) => { if (y !== first) out.splice(out.indexOf(y), 1); });
@@ -15518,15 +15542,19 @@
     /* CHANGED SINCE IT WAS SEEN, judged only for the files read since the last gathering: a row whose words differ from
        that file's previous read comes first with the chip, and an answer already given to it is dropped, which its line
        then says; read again unchanged, it is an ordinary card. */
+    const stood = new Set((st.items || []).map((y) => y.file));
     out.forEach((x) => {
       if (!x.sig || !st.fresh.has(x.file)) return;
       const was = st.seen[x.key];
       if (st.answers[x.key]) return;
+      if (was == null && !st.entering && !st.own && stood.has(x.file)) st.unread[x.key] = null;
       /* What an answer changed in the draft is no news: only the file's own side moving is. */
       if (was != null && was !== x.sig && !(st.own && stkSide(was) === stkSide(x.sig))) {
-        st.changed[x.key] = { who: x.who, at: x.at, own: !!(S.stkOwn && S.stkOwn.has(x.file)) }; /* plant:wy-own */
+        st.changed[x.key] = { who: x.who, own: !!(S.stkOwn && S.stkOwn.has(x.file)) }; /* plant:wy-own */
         delete st.later[x.key];
-        if (stkOver) st.jump = true; else { st.hand = null; st.at = 0; }
+        /* coming to the page, the hand goes to what changed; on the page it stays on its card */
+        if (st.entering) { st.hand = null; st.at = 0; }
+        else if (!st.changed[x.key].own) st.unread[x.key] = null;
       } else delete st.changed[x.key];
       st.seen[x.key] = x.sig;
     });
@@ -15564,13 +15592,13 @@
   async function stkLoad() {
     const dir = S.open.dir;
     rvLeave(); /* plant:wy-load */
-    const was = stkOf(dir);
+    const was = stkOf(dir), inPlace = !!was && was === S.stack && /id="stk"/.test($("#main").innerHTML);
     if (S.stack && S.stack.dir !== dir) stkAway.set(S.stack.dir, S.stack);
     stkAway.delete(dir);
     /* The sitting outlives a read, and another catalog's Review between two of its own: its answers, what can be undone and Later are
        carried as they are, by reference. */
     const sit = { items: [], at: 0, hand: null, filter: "", seen: {}, changed: {}, answers: {}, refused: {}, back: {}, acts: [], later: {}, laterN: 0, passing: new Set(),
-      seq: 0, own: false, from: {}, order: [], open: new Set() };
+      seq: 0, own: false, from: {}, order: [], open: new Set(), unread: {} };
     if (was) Object.keys(sit).forEach((k) => { sit[k] = was[k]; });
     stkOver = false;
     stkNoteOff();
@@ -15593,7 +15621,10 @@
     stkSettled(S.stack, read);
     Object.values(S.stack.refused).forEach((r) => { delete r.card; });   /* entering again shows only what still waits */
     S.stack.reading = false;
+    if (!inPlace) S.stack.unread = {};
+    S.stack.entering = !inPlace;
     stkRegather();
+    S.stack.entering = false;
     paint();
     return true;
   }
@@ -15691,9 +15722,9 @@
   function stkCardOf(x) {
     const cmt = stkCmt(x), own = x.kind === "check" || x.kind === "flag";
     const changed = x.changed;
-    /* Who sent it again, and when, on every such card; the person's own edit is never said as a desk's (the copywriter's words). */
-    const sentVars = changed ? { DESK: changed.who === T("a person whose name is not known") ? T("A person whose name is not known ##desk") : changed.who || "", TIME: stkClock(changed.at) } : null;
-    const sent = changed && !changed.own ? T("{DESK} sent this again at {TIME}.", sentVars) : ""; /* plant:stk-sent */
+    /* Who sent it again, on every such card, and no hour: a file may carry a date alone; the person's own edit is never said as a desk's (the copywriter's words). */
+    const sentVars = changed ? { DESK: changed.who === T("a person whose name is not known") ? T("A person whose name is not known ##desk") : changed.who || "" } : null;
+    const sent = changed && !changed.own ? T("{DESK} sent this again.", sentVars) : ""; /* plant:stk-sent */
     const refused = S.stack.refused[x.key];
     /* A commitment's reply stands beside why it is here; a flag's notes stand beside the reply, each under its name. */
     const words = cmt ? x.body.replace(/<p class="stk-was">[\s\S]*$/, "") : x.kind === "flag" ? x.body.replace(/<p class="stk-flag-note">[\s\S]*?<\/p>/g, "")
@@ -15705,7 +15736,7 @@
       title: x.title, titleHtml: namedHtml(x.title), where: x.where,
       chips: stkChips(x) + (x.later ? '<span class="chip stk-q">' + esc(T("Later ##tag")) + "</span>" : ""),
       src: x.later || (x.members && !x.reply) || x.nameless || x.fromTeam ? stkSrc(x) : "",
-      words: words
+      words: (stkPartName(x.change) ? "<h4>" + esc(stkPartName(x.change)) + "</h4>" : "") + words
         + (stkClashSaid(x) ? '<p class="stk-was">' + esc(stkClashSaid(x)) + "</p>" : "") /* plant:stk-clash-said */
         + (sent ? '<p class="stk-was">' + esc(sent) + "</p>" : "")
         + stkWhoseHtml(x)
@@ -15716,13 +15747,13 @@
     };
   }
   const stkCardHtml = (x) => replyCardHtml(stkCardOf(x));
-  function stkClock(iso) {
-    const d = iso ? new Date(iso) : new Date();
-    const p = (n) => (n < 10 ? "0" + n : String(n));
-    return isNaN(d.getTime()) ? "" : p(d.getHours()) + ":" + p(d.getMinutes());
+  /** A collapsed row's words, the changed part's name before them; a piece of one language stands beside its own code. */
+  function stkShort(x, piece) {
+    const part = x.pieces || x.said ? "" : stkPartName(x.change); /* plant:stk-part */
+    return (part ? '<i class="stk-part">' + esc(piece ? part.replace(/ \([^()]*\)$/, "") : part) + "</i>" : "") + stkShortWords(x);
   }
-  /** A collapsed row's words: a change as the words that move with a few before them, a promise marked, a flag's note. */
-  function stkShort(x) {
+  /** The words themselves: a change as the words that move with a few before them, a promise marked, a flag's note. */
+  function stkShortWords(x) {
     if (x.kind === "flag") {
       const n = (x.notes || [])[0];
       return n ? "<q>" + esc(n.note) + "</q>" + (n.name ? "<i>" + esc(n.name) + "</i>" : "") : x.body.replace(/<(?!\/?u>)[^>]*>/g, " ");
@@ -15936,7 +15967,7 @@
         h: el.getBoundingClientRect().height, hand: el.classList.contains("hand") })) })) };
   }
   /** `parts` laid as `lay` had them: the same groups and rows, each at its height, one the page would fold away drawn by `part`
-   *  or, gone altogether, left as it was. The hand's card changes only where the hand moves, and a row it goes on to comes in. */
+   *  or, gone altogether, left as it was. The hand's card changes only where the hand moves or a file changes it, and a row it goes on to comes in. */
   function stkHold(parts, lay, hand, part) {
     const rows = new Map(), shown = new Set();
     parts.forEach((g) => g.kids.forEach((p) => { if (p.k.charAt(0) !== "#") rows.set(p.k, p); }));
@@ -15945,7 +15976,7 @@
       const now = parts.find((p) => p.k === g.k);
       const kids = g.kids.map((o) => {
         const fresh = o.k.charAt(0) === "#" ? now && now.kids.find((p) => p.k === o.k) : rows.get(o.k) || part(o.k);
-        if (fresh && o.hand !== (o.k === hand)) return fresh;
+        if (fresh && (o.hand !== (o.k === hand) || (o.hand && S.stack.unread[o.k] === null))) return fresh; /* plant:stk-hand-anew */
         return Object.assign({}, !fresh || o.hand ? o.part : fresh, { hold: o.h });
       });
       const i = now && hand && !shown.has(hand) ? now.kids.findIndex((p) => p.k === hand) : -1;
@@ -15990,10 +16021,8 @@
     stkOver = false;
     const st = S.stack;
     if (!st) return;
-    if (!key) {
-      if (st.jump) { st.hand = null; st.at = 0; } else if (st.jumpTo) st.hand = st.jumpTo;
-    }
-    st.jump = false; st.jumpTo = null; st.unhand = false;
+    if (!key && st.jumpTo) st.hand = st.jumpTo;
+    st.jumpTo = null; st.unhand = false;
     stkRefresh();
   }
   document.addEventListener("pointermove", (e) => stkPointer(!!(e.target && e.target.closest && e.target.closest("#stkList"))));
@@ -16131,6 +16160,8 @@
       const parts = [...v.groups.values()].map((gr) => stkGroupPart(gr, v)).concat(stkBareParts());
       const folded = (k) => { const x = v.all.find((y) => y.key === k); return x && stkRowPart(x, v); };
       stkPatch(list, lay ? stkHold(parts, lay, st.hand, folded) : parts);
+      /* a changed card's time starts when it is first drawn, or counted by its group's heading */
+      v.groups.forEach((gr) => gr.rows.forEach((x) => { if (st.unread[x.key] === null) st.unread[x.key] = stkNow(); }));
       stkHeights(list);
       if (was === undefined) stkLevel(lay);
       const hand = list.querySelector(".rvw-row.hand");
@@ -16323,10 +16354,21 @@
   /* AN ANSWER IS WRITTEN AT ONCE: A and R on the card in hand, Later to the page's foot, Shift A the rest of the group never taking a
      row held for checking first; a finding's yes opens its reply and leaves it waiting. The row says the answer on the press and its
      write takes its turn, so the hand stands on the next card. */
+  /* The clock a changed card's drawing and the press on it are told apart by. */
+  let stkNow = () => performance.now();
+  /** A card a file changed or brought while Review stood open answers no press until it has stood drawn for a second: an earlier
+   *  one may have been made against what stood there before. */
+  function stkUnseen(took) {
+    const st = S.stack, now = stkNow();
+    const anew = took.filter((y) => st.unread[y.key] === null || now - st.unread[y.key] < 1000); /* plant:stk-unseen */
+    if (anew.length) stkRefresh();
+    return anew.length > 0;
+  }
   function stkAnswer(a, where) {
     /* `where`, a row answered where it stands, the hand staying on its own */
     const st = S.stack, x = !st || stkAsking ? null : where ? st.items.find((y) => y.key === where && !Object.prototype.hasOwnProperty.call(st.answers, y.key)) : stkPile()[st.at];
     if (!x) return;
+    if (a !== "later" && a !== "edit" && stkUnseen(a === "rest" ? stkMany(stkGroup(x)) : [x])) return;
     if (a === "later") {
       stkOver = false;
       st.later[x.key] = ++st.laterN;
@@ -16607,20 +16649,27 @@
         todo.forEach((x) => { x.refused = { why, said: null, open: o }; });
         continue;
       }
-      /* A write a row, so each is taken back on its own, newest first: a category is added before its replies and removed
-         after them, so neither write nor Undo finds a category missing or in use. */
-      const rank = (x) => { const c = byKey.get(x.row); return c.op === "add" ? (/^tag\+:/.test(x.row) ? 0 : 1) : c.op === "remove" ? (/^tag-:/.test(x.row) ? 4 : 3) : 2; };
-      for (const x of todo.slice().sort((p, q) => rank(p) - rank(q))) {
-        /* The row's fingerprint as it was shown, so a row rewritten since, even where its card shows nothing of it, waits (src/review.mjs). */
-        const c = byKey.get(x.row), seen = {};
-        const fp = x.card && typeof x.card.fp === "string" && x.card.fp ? x.card.fp : c && typeof c.fingerprint === "string" ? c.fingerprint : "";
+      /* The file's rows in one write, answered row by row, so each is taken back on its own. A row's fingerprint is sent as it was shown,
+         so one rewritten since, even where its card shows nothing of it, waits (src/review.mjs). */
+      const decisions = {}, seen = {}, from = stkFrom(st, file, o), sent = new Map();
+      todo.forEach((x) => {
+        const c = byKey.get(x.row), fp = x.card && typeof x.card.fp === "string" && x.card.fp ? x.card.fp : c && typeof c.fingerprint === "string" ? c.fingerprint : "";
+        decisions[x.row] = x.verdict === "yes" ? "accept" : "reject";
         if (fp) seen[x.row] = fp;
-        const sent = { file, row: x.row, from: stkFrom(st, file, o), verdict: x.verdict === "yes" ? "accept" : "reject", seen, card: x.card };
-        const r = await call(() => API.proposalDecide(dir, file, { [x.row]: sent.verdict }, sent.from, null, seen)); /* plant:wy-apply */
-        if (!r || r.error || !r.ok) { refuse(x, r); continue; } /* plant:stk-keep */
-        if ([].concat(r.accepted || [], r.rejected || []).indexOf(x.row) >= 0) wrote(x, r, sent);
-        else { refuse(x, r, "changed"); if (r.answer) act.ids.push({ id: r.answer, rec: x.group || x, part: sent }); }
-      }
+        sent.set(x.row, { file, row: x.row, from, verdict: decisions[x.row], seen: fp ? { [x.row]: fp } : {}, card: x.card });
+      });
+      const r = await call(() => API.proposalDecide(dir, file, decisions, from, null, seen)); /* plant:wy-apply */
+      if (!r || r.error || !r.ok) { todo.forEach((x) => refuse(x, r)); continue; } /* plant:stk-keep */
+      listed(r);
+      const answers = r.answers || {}, took = new Set([].concat(r.accepted || [], r.rejected || [])), held = new Map((r.held || []).map((h) => [h.key, h]));
+      /* Kept in the order written, which Undo goes back through newest first. */
+      const at = new Map(Object.keys(answers).map((k, i) => [k, i]));
+      todo.slice().sort((p, q) => (at.has(p.row) ? at.get(p.row) : at.size) - (at.has(q.row) ? at.get(q.row) : at.size)).forEach((x) => {
+        const one = { answer: answers[x.row] };
+        if (took.has(x.row)) wrote(x, one, sent.get(x.row));
+        else if (held.has(x.row)) refuse(x, held.get(x.row), "in use"); /* plant:stk-in-use */
+        else { refuse(x, r, "changed"); if (one.answer) act.ids.push({ id: one.answer, rec: x.group || x, part: sent.get(x.row) }); }
+      });
     }
     /* A later part refused: what was written of that card is taken back, and what cannot be is named. */
     for (const g of groups) {
@@ -16669,7 +16718,7 @@
       const r = await call(() => API.flagKeep(dir, { card: x.cardId, f: x.f || [] })); /* plant:stk-flag-shown */
       if (!r || r.error || !r.ok) { refuse(x, r); continue; }
       if ((r.unseen | 0) > 0) {
-        st.changed[x.key] = { who: r.by || "", at: new Date().toISOString(), own: false };
+        st.changed[x.key] = { who: r.by || "", own: false };
         delete st.answers[x.key];
         if ((r.settled | 0) > 0) wrote(x, r);
       } else if ((r.settled | 0) > 0) wrote(x, r);
@@ -19877,7 +19926,7 @@
       const g = el.getAttribute("data-g"), k = el.getAttribute("data-key");
       if (g) {
         const took = stkAsking ? [] : stkMany(g);
-        if (took.length > 1) { const given = stkTake(st, took, "yes"); stkRefresh(); given.say(); }
+        if (took.length > 1 && !stkUnseen(took)) { const given = stkTake(st, took, "yes"); stkRefresh(); given.say(); }
         return;
       }
       if (k && stkOver && k !== st.hand) { stkAnswer(el.getAttribute("data-a"), k); return; }

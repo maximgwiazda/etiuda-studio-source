@@ -65,6 +65,7 @@ import { DESK_FILE_HEADER, RETIRED_MARKS, unmarked } from "./format-fields.mjs";
 import { undated } from "./dated.mjs";
 import { baseHeld } from "./authored-place.cjs";
 import { answeredElsewhere, actAt } from "./authored-answers.mjs";
+import { tagInUse, unlinkTags, dropLinksTo } from "./tag-links.mjs";
 import { passedFileIn } from "./passed-store.mjs";
 /* THE ONE THING THIS FILE TAKES FROM THE TEXT IMPORTER: the name its report goes out
    under. A sidecar this file read without checking the kind would be any JSON file
@@ -307,7 +308,7 @@ function payNext(catalog, proposal, owing, added) {
     const id = String(parseKey(d.key).id);
     const card = (catalog.cards || []).find(c => c && String(c.id) === id);
     const theirs = ((proposal.cards || []).find(c => c && String(c.id) === id) || {}).next || [], order = theirs.map(toOf);
-    if (!card) return;
+    if (!card || !d.lacks) return;
     d.lacks.filter(r => added.has(r) && order.indexOf(r) >= 0).forEach((r) => {
       const list = (card.next || []).slice(), has = list.map(toOf);
       if (has.indexOf(r) >= 0) return;
@@ -961,20 +962,22 @@ function insertNear(list, item, proposal) {
  * The working copy with the accepted changes in it. The head handed in is not touched.
  * @returns { catalog, applied: [key], skipped: [{key, why}] }
  */
-function applyChanges(head, proposal, changes, accepted) {
+/* `asDelete`, where Review accepts: a removal does what Studio's own delete does, so no reply is left naming what has gone, and a
+   category a reply is in, or a scenario a variable's rule asks for, stays and says why. `around(c, out, run)`, where given, runs
+   each change, so that the caller can tell what each one alone did. */
+function applyChanges(head, proposal, changes, accepted, asDelete, around) {
   const out = clone(head);
   out.tags = Array.isArray(out.tags) ? out.tags : [];
   out.cards = Array.isArray(out.cards) ? out.cards : [];
   const applied = [], skipped = [];
   const take = changes.filter(c => accepted.has(c.key));
 
-  /* Removals last, so that a change to a field of a card and the removal of that same card
-     cannot depend on which order the keys sorted in. A proposal cannot contain both, but a
-     decisions file assembled by hand from two reviews can. */
-  const order = { add: 0, change: 1, move: 1, remove: 2 };
-  take.sort((a, b) => (order[a.op] - order[b.op]) || a.key.localeCompare(b.key));
+  /* A category or scenario is added before the replies that name it and removed after them, and removals come last, so that a
+     change to a field of a card and the removal of that same card cannot depend on which order the keys sorted in. */
+  const order = (c) => (c.op === "add" ? (c.scope === "tag" ? 0 : 1) : c.op === "remove" ? (c.scope === "tag" ? 4 : 3) : 2);
+  take.sort((a, b) => (order(a) - order(b)) || a.key.localeCompare(b.key));
 
-  take.forEach(c => {
+  const one = (c) => {
     const list = c.scope === "card" ? out.cards : out.tags;
     if (c.scope === "header" && c.op === "move") {
       /* The ids named take their new order in the places they hold; every other tag stays where it is. */
@@ -994,10 +997,18 @@ function applyChanges(head, proposal, changes, accepted) {
     }
     const i = list.findIndex(x => String(x && x.id) === String(c.id));
     if (i < 0) { skipped.push({ key: c.key, why: "no longer in the working copy" }); return; }
-    if (c.op === "remove") { list.splice(i, 1); applied.push(c.key); return; }
+    if (c.op === "remove") {
+      const held = asDelete && c.scope === "tag" ? tagInUse(out, list[i]) : null;
+      if (held) { skipped.push({ key: c.key, why: "in use", said: held.said }); return; }
+      const [went] = list.splice(i, 1);
+      if (asDelete && c.scope === "card") dropLinksTo(out, new Set([went.id])); /* plant:rv-removal-links */
+      else if (asDelete && went.kind === "request") unlinkTags(out, [went.id]);
+      applied.push(c.key); return;
+    }
     setPath(list[i], c.path, c.to);
     applied.push(c.key);
-  });
+  };
+  take.forEach(c => (around ? around(c, out, () => one(c)) : one(c)));
 
   return { catalog: out, applied, skipped };
 }
@@ -1189,6 +1200,7 @@ function unknownHeadKeys(doc, named) {
  *                     project as readProject answers it, the file as readCatalogDocument does, the review
  *                     log, the engine's canonical form kept per object, and passedInItems. For a look only.
  * @param o.beside     false where the listing has found no report beside the file
+ * @param o.around     applyChanges's `around`, told also the ids of the replies a new one comes into the lists of
  * @param o.seen       each row's fingerprint as the screen showed it, by key: a decision on a row that has moved since waits
  *
  * NOTHING IS WRITTEN BY A REVIEW THAT DECIDES NOTHING. Reading the queue is the commonest
@@ -1301,9 +1313,9 @@ async function reviewProposal(o) {
   moved.forEach(k => verdicts.delete(k));
   const { brought, without } = bringTags(draft, fresh, verdicts);
   const unlisted = bringNext(draft, fresh, verdicts);
-  const accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
+  let accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
   const rejected = fresh.filter(c => verdicts.get(c.key) === "reject");
-  const pending = fresh.filter(c => !verdicts.has(c.key));
+  let pending = fresh.filter(c => !verdicts.has(c.key));
 
   /* A DESK'S PROPOSAL IS ATTRIBUTED TO THE DESK, by the name the lead gave it or its own. */
   const from = String(opts.from || "").trim()
@@ -1316,7 +1328,7 @@ async function reviewProposal(o) {
         REJECTED: counted(rejected.length, "{N} change", "{N} changes") }),
       { changes, known, pending, notes: origin.notes });
 
-  const acceptedKeys = new Set(accepted.map(c => c.key));
+  let acceptedKeys = new Set(accepted.map(c => c.key));
   /* What the accepts put into the draft: a row that cannot bring its category or scenario lands without it. */
   let toApply = changes, none = null;
   const notMade = [], cameWithout = [];
@@ -1333,15 +1345,33 @@ async function reviewProposal(o) {
       return as || c;
     });
   }
-  const landed = accepted.length ? applyChanges(draft, proposal, toApply, new Set(Array.from(acceptedKeys).filter(k => notMade.indexOf(k) < 0)))
-    : { catalog: draft, applied: [], skipped: [] };
-  notMade.forEach(key => landed.skipped.push({ key, why: "its new category is not in this catalog" }));
-  if (none && none.add && landed.catalog.cards.some(c => c && c.shelf === none.id)) {
-    landed.catalog.tags = (landed.catalog.tags || []).concat([none.add]);
-    brought.push(none.id);
-  }
   const added = new Set(accepted.filter(c => c.scope === "card" && c.op === "add").map(c => String(c.id)));
   const owing = added.size ? (readLog(dir).decided || []).filter(d => (d.desk || "") === (under || "") && (d.lacks || []).some(r => added.has(r))) : [];
+  /* What one change brings with it, done beside it so that `around` sees it as its own. Each step here does nothing a second time. */
+  const settle = (c, out) => {
+    if (c.scope !== "card" || c.op === "remove") return;
+    if (none && none.add && out.cards.some(x => x && String(x.id) === String(c.id) && x.shelf === none.id)
+      && !out.tags.some(t => t.id === none.id)) out.tags = out.tags.concat([none.add]);
+    if (c.op === "add") payNext(out, proposal, owing, new Set([String(c.id)]));
+    if (imported) declareSpoken(out, proposal, [c.key]);
+  };
+  const owes = (c) => (c.scope === "card" && c.op === "add" ? owing.filter(d => (d.lacks || []).includes(String(c.id))).map(d => String(parseKey(d.key).id)) : []);
+  const around = opts.around ? (c, out, run) => opts.around(c, out, () => { run(); settle(c, out); }, owes(c)) : null;
+  const landed = accepted.length ? applyChanges(draft, proposal, toApply, new Set(Array.from(acceptedKeys).filter(k => notMade.indexOf(k) < 0)), true, around)
+    : { catalog: draft, applied: [], skipped: [] };
+  /* A removal the catalog still holds on to is not decided: its row waits, with the sentence why. */
+  const held = landed.skipped.filter(s => s.why === "in use").map(s => ({ key: s.key, said: s.said }));
+  if (held.length) {
+    const stays = new Set(held.map(h => h.key));
+    accepted = accepted.filter(c => !stays.has(c.key));
+    pending = fresh.filter(c => !verdicts.has(c.key) || stays.has(c.key));
+    acceptedKeys = new Set(accepted.map(c => c.key));
+  }
+  notMade.forEach(key => landed.skipped.push({ key, why: "its new category is not in this catalog" }));
+  if (none && none.add && landed.catalog.cards.some(c => c && c.shelf === none.id)) {
+    if (!(landed.catalog.tags || []).some(t => t.id === none.id)) landed.catalog.tags = (landed.catalog.tags || []).concat([none.add]);
+    brought.push(none.id);
+  }
   payNext(landed.catalog, proposal, owing, added);
   if (imported && landed.applied.length) declareSpoken(landed.catalog, proposal, landed.applied);
   /* Only an accept can put a marker line in: a look does not read the engine's marker rules. */
@@ -1361,7 +1391,7 @@ async function reviewProposal(o) {
   const result = { ok: true, importedFrom: imported, ...(paste ? { paste: true } : {}), ...(unshown ? { unshown } : {}), ...(dropped ? { dropped } : {}),
                    notes: origin.notes, changes, known,
                    accepted, rejected, pending, brought, cameWithout,
-                   applied: landed.applied, skipped: landed.skipped, draftAt: p.draftAt,
+                   applied: landed.applied, skipped: landed.skipped, ...(held.length ? { held } : {}), draftAt: p.draftAt,
                    wrote: [], project: p.project, proposal,
                    foreign: !!origin.foreign, foreignId: origin.foreignId || null,
                    desk: origin.desk || null, passedIn,

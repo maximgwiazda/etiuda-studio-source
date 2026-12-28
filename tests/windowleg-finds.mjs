@@ -14,8 +14,8 @@
  *   wlf2 every T() of ui/app.js whose argument is no literal is one polish.mjs 4a names (its INDIRECT list, read out of that
  *        file), and every literal is a pair of the table (5a): the band's first tab says Team, Library or Overview by a T() at
  *        each word, so the scan reads the words, and the same tab says Biblioteka in Polish
- *   wlf3 the line a Review card gives for a request sent again is a whole sentence handed to T(), in Polish too, with who and
- *        when, and is never said of the person's own edit
+ *   wlf3 the line a Review card gives for a request sent again is a whole sentence handed to T(), in Polish too, with who and no
+ *        hour, and is never said of the person's own edit
  *   wlf4 Settings' Keyboard shortcuts rows and the registry's labels say Ctrl+Up and Delete in Polish as the table gives them
  *        ("Ctrl+strzalka w gore", "Usun"), and every other chord as its own text, in English as it was
  *   wlf5 every refusal frame the node half builds is a pair of the table or a declared NO_TWIN (polish.mjs 7a), which asks
@@ -141,8 +141,8 @@ if (want("wlf3")) {
   const when = "2026-11-20T10:05:00";
   const en = card("en", { who: "Pier desk", at: when }), pl = card("pl", { who: "Pier desk", at: when });
   const own = card("en", { who: "Pier desk", at: when, own: true });
-  check(/Pier desk sent this again at 10:05\./.test(en) && /Przesłano ponownie o 10:05: Pier desk\./.test(pl) && !/sent this again/.test(own),
-    "wlf3 a Review card's sent-again line is said in English and in Polish with who and when, and never of the person's own edit", { en, pl, own });
+  check(/Pier desk sent this again\./.test(en) && /Przesłano ponownie: Pier desk\./.test(pl) && !/sent this again/.test(own),
+    "wlf3 a Review card's sent-again line is said in English and in Polish with who and no hour, and never of the person's own edit", { en, pl, own });
 }
 
 /* ---- wlf4: two chords in Polish -------------------------------------------------------------------------------------------- */

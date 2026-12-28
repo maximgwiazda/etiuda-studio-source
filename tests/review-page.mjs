@@ -24,7 +24,8 @@
  *   rp14  a key held down moves on and answers once
  *   rp15  each answer calls its own verb in the order pressed, and every press answers while the first write is held
  *   rp16  a refused save brings its row back, saying why in words, said once to the live line
- *   rp17  a row whose words changed comes first, with who sent it again and when
+ *   rp49  a change to another part than the text names the part, before the words on a row and over them on the opened card
+ *   rp17  a row whose words changed comes first, with who sent it again
  *   rp18  a sender's name opens the file's own table, and its Back returns to the page
  *   rp19  nothing waits, and everything decided with Publish, in the designer's words
  *   rp20  Mend leads to the reply's editor, and closing it leads back to the page
@@ -81,13 +82,15 @@ const PLANTS = [
   { mark: "stk-one-card", leg: "rp7", rel: "ui/index.html", line: ".rvw-row{background:var(--panel)}.rvw-row.hand{display:block;margin:14px -18px;padding:16px 18px 14px;border:1px solid var(--mark);border-radius:12px;box-shadow:0 14px 34px -18px rgba(15,23,42,.35)}" },
   { mark: "stk-field", leg: "rp8", rel: "ui/app.js", line: "" },
   { mark: "stk-no-line", leg: "rp9", rel: "ui/app.js", line: "    if (S.undo && S.undo.dir === here && (here !== \"\" || S.undo.im)) return S.undo;" },
+  { mark: "stk-in-use", leg: "rp48", rel: "ui/app.js", line: "" },
+  { mark: "stk-part", leg: "rp49", rel: "ui/app.js", line: "    const part = \"\";" },
   { mark: "stk-held", leg: "rp12", rel: "ui/app.js", line: "    && (y.kind === \"team\" || y.kind === \"import\") && !y.members);" },
   { mark: "stk-guard", leg: "rp14", rel: "ui/app.js", line: "" },
   { mark: "stk-refused", leg: "rp16", rel: "ui/app.js", line: "        + \"\"," },
   { mark: "stk-sent", leg: "rp17", rel: "ui/app.js", line: "    const sent = \"\";" },
   { mark: "stk-back-after-mend", leg: "rp20", rel: "ui/app.js", line: "" },
 ];
-const LEGS = ["rp1", "rp2", "rp3", "rp4", "rp5", "rp6", "rp7", "rp8", "rp9", "rp10", "rp11", "rp12", "rp13", "rp14", "rp15", "rp16", "rp17", "rp18", "rp19", "rp20", "rp21", "rp22", "rp23", "rp24", "rp25", "rp26", "rp27", "rp28", "rp29", "rp30", "rp31", "rp32", "rp33", "rp34", "rp35", "rp36", "rp37", "rp38", "rp39", "rp40", "rp41", "rp42", "rp43", "rp44", "rp45", "rp46", "rp47"];
+const LEGS = ["rp1", "rp2", "rp3", "rp4", "rp5", "rp6", "rp7", "rp8", "rp9", "rp10", "rp11", "rp12", "rp13", "rp14", "rp15", "rp16", "rp17", "rp18", "rp19", "rp20", "rp21", "rp22", "rp23", "rp24", "rp25", "rp26", "rp27", "rp28", "rp29", "rp30", "rp31", "rp32", "rp33", "rp34", "rp35", "rp36", "rp37", "rp38", "rp39", "rp40", "rp41", "rp42", "rp43", "rp44", "rp45", "rp46", "rp47", "rp48", "rp49"];
 /* one a leg, one a plant, the checkout unchanged and rp0 */
 const EXPECTED = LEGS.length + PLANTS.length + 1 + 1;
 
@@ -252,16 +255,21 @@ async function boot(browser, data, opened, catalogs, width, lang) {
         Object.keys(d).forEach((k) => { const c = f.changes.find((x) => x.key === k), to = c && c.op === "add" && c.scope === "card" && c.to;
           if (d[k] === "accept" && to) [to.shelf].concat(to.requests || []).forEach((t) => {
             if (f.changes.some((x) => x.key === "tag+:" + t && !x.decided)) all["tag+:" + t] = "accept"; }); });
-        const acc = [], rej = [];
+        const acc = [], rej = [], kept = window.__held && window.__held.key in all ? window.__held : null;
         Object.keys(all).forEach((k) => { const c = f.changes.find((x) => x.key === k);
+          if (kept && k === kept.key || window.__leaveRow === k) return;
           if (window.__seenStrict && c && seen && seen[k] !== c.fingerprint) return;
           if (c && !c.decided) { c.decided = true; (all[k] === "accept" ? acc : rej).push(k); } });
         const p = window.__door.list.proposals.find((x) => x.file === file);
         const count = () => { const pending = f.changes.filter((c) => !c.decided).map((c) => c.key); f.pending = pending.length; if (p) p.pending = pending.length; return pending; };
         const pending = count();
         const took = acc.concat(rej);
+        /* an answer a row asked, each taking back that row and what it alone brought */
+        const answers = {}, brought = took.filter((k) => !(k in d));
+        took.filter((k) => k in d).forEach((k, i) => { const mine = [k].concat(i ? [] : brought);
+          answers[k] = window.__answer(() => { f.changes.forEach((c) => { if (mine.indexOf(c.key) >= 0) c.decided = false; }); count(); }); });
         return { error: null, ok: true, accepted: acc, rejected: rej, pending, decidedTo: pending.length ? null : "S:\\archive\\x.ec",
-          answer: took.length ? window.__answer(() => { f.changes.forEach((c) => { if (took.indexOf(c.key) >= 0) c.decided = false; }); count(); }) : null };
+          answers, ...(Object.keys(answers).length === 1 ? { answer: Object.values(answers)[0] } : {}), ...(kept ? { held: [kept] } : {}) };
       },
       deskAdmit: async (dir, typed) => {
         window.__calls.push(["deskAdmit", copy(typed)]);
@@ -761,14 +769,14 @@ async function main() {
       const before = await page.evaluate(() => ((document.querySelector("#stkList .rvw-many") || {}).textContent || "").split(String.fromCharCode(160)).join(" "));
       await chord(page, "Shift", "A");
       await idle(page);
-      const c = await callsOf(page), l = await look(page);
+      const c = await callsOf(page), l = await look(page), one = c.length;
       const keys = Object.assign({}, ...c.map((x) => x[2]));
       /* and the button of the next group */
       await click(page, "#stkList .rvw-many");
       const c2 = await callsOf(page);
-      check(before.indexOf("Accept 16, leave 1 to check") >= 0 && Object.keys(keys).length === 16 && !keys.r0 && c2.length > c.length
+      check(before.indexOf("Accept 16, leave 1 to check") >= 0 && Object.keys(keys).length === 16 && !keys.r0 && one === 1 && c2.length > one
         && !c2.some((x) => x[2] && x[2].r0) && l.hand && l.rows.some((r) => r.title === HELD && !r.done),
-        "rp12 Shift A and Accept all take the group's rows, never one held for checking first", { before, took: Object.keys(keys).length, held: !!keys.r0, calls: c2.length, hand: l.hand && l.hand.title, rows: l.rows.slice(0, 3) });
+        "rp12 Shift A and Accept all take the group's rows in one write, never one held for checking first", { before, took: Object.keys(keys).length, held: !!keys.r0, calls: c2.length, hand: l.hand && l.hand.title, rows: l.rows.slice(0, 3) });
     });
     await leg("rp13", async () => {
       page = await fresh();
@@ -847,9 +855,9 @@ async function main() {
         return l;
       };
       const en = await run("en"), pl = await run("pl");
-      check(en.hand && en.hand.title === "Row 1" && en.hand.changed && en.cards[0].title === "Row 1" && /Desk four sent this again at \d{2}:\d{2}\./.test(en.hand.words)
-        && pl.hand.changed && /Przesłano ponownie o \d{2}:\d{2}: Desk four\./.test(pl.hand.words),
-        "rp17 a row whose words changed since it was seen comes first, with who sent it again and when", { en: en.hand, pl: pl.hand });
+      check(en.hand && en.hand.title === "Row 1" && en.hand.changed && en.cards[0].title === "Row 1" && /Desk four sent this again\./.test(en.hand.words)
+        && pl.hand.changed && /Przesłano ponownie: Desk four\./.test(pl.hand.words),
+        "rp17 a row whose words changed since it was seen comes first, with who sent it again", { en: en.hand, pl: pl.hand });
     });
     await leg("rp18", async () => {
       page = await fresh();
@@ -1282,7 +1290,7 @@ async function main() {
       const back = await undone(page), c = await look(page);
       check(/^2 decisions wait/.test(a.lede) && a.heads.join() === "Desk four suggests 2 changes" && a.cards.length === 2
         && /Good news/.test(shown.words) && /Polish, changed too/.test(beside) && /Dobra/.test(beside) && marked[0] !== "" && marked[0] === marked[1]
-        && JSON.stringify(calls.map((x) => x[2])) === '[{"card:c-two:body.en":"accept"},{"card:c-two:body.pl":"accept"}]'
+        && JSON.stringify(calls.map((x) => x[2])) === '[{"card:c-two:body.en":"accept","card:c-two:body.pl":"accept"}]'
         && /^1 decision waits/.test(b.lede) && b.rows.filter((r) => r.done).length === 1
         && back.length === 2 && /^2 decisions wait/.test(c.lede) && c.cards.length === 2,
         "rp37 a reply a teammate changed in both languages is one card with the other beside it, one press writes both and one Undo takes both back", { a, beside, marked, calls, lede: b.lede, back, after: c.lede });
@@ -1332,10 +1340,12 @@ async function main() {
       };
       await press1("moved", () => { window.__door.files["S:\\inbox\\desk-four.ec"].changes[1].becomes = "Inna."; });
       await press1("refused", () => { window.__failRow = "card:c-two:body.pl"; });
-      await press1("half", () => { window.__failRow = "card:c-two:body.pl"; window.__failUndoAt = 1; });
-      const m = got.moved, r = got.refused, h = got.half;
+      await press1("part", () => { window.__leaveRow = "card:c-two:body.pl"; });
+      await press1("half", () => { window.__leaveRow = "card:c-two:body.pl"; window.__failUndoAt = 1; });
+      const m = got.moved, r = got.refused, q = got.part, h = got.half;
       check(!m.wrote.length && /Not saved\./.test(m.said) && !m.decided[0]
-        && r.wrote.join() === "en,pl" && r.undos === 1 && !r.decided[0] && /Not saved\./.test(r.said)
+        && r.wrote.join() === "en" && !r.undos && !r.decided[0] && /Not saved\./.test(r.said)
+        && q.wrote.join() === "en" && q.undos === 1 && !q.decided[0] && /Not saved\./.test(q.said)
         && h.decided[0] && !h.decided[1] && /Only part was saved, and that part could not be undone: [^.]*English/.test(h.said),
         "rp40 a card of both languages is saved whole or not at all, and where the first cannot be taken back the card says which part is saved", got);
     });
@@ -1348,7 +1358,7 @@ async function main() {
       got.kept = { wrote: await wrote(page), decided: await decided(page), lede: (await look(page)).lede };
       await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
       got.again = { decided: await decided(page), lede: (await look(page)).lede };
-      check(got.kept.wrote.join() === "en,pl,pl" && got.kept.decided.join() === "true,true" && /^1 decision waits/.test(got.kept.lede)
+      check(got.kept.wrote.join() === "en,pl" && got.kept.decided.join() === "true,true" && /^1 decision waits/.test(got.kept.lede)
         && got.again.decided.join() === "false,false" && /^2 decisions wait/.test(got.again.lede),
         "rp41 an Undo of that card takes back both or neither, and can be pressed again", got);
     });
@@ -1413,10 +1423,10 @@ async function main() {
       const f = data.files["S:\\inbox\\desk-four.ec"];
       f.importedFrom = "harbour.csv"; delete f.desk; data.list.proposals[0].imported = true; delete data.list.proposals[0].desk;
       page = await fresh(data);
-      await page.evaluate(() => { window.__failRow = "card:c-two:body.pl"; window.__failUndoAt = 1; });
+      await page.evaluate(() => { window.__leaveRow = "card:c-two:body.pl"; window.__failUndoAt = 1; });
       await answer(page, "a");
       const half = ((await look(page)).hand || {}).words || "";
-      await page.evaluate(() => { window.__failRow = ""; });
+      await page.evaluate(() => { window.__leaveRow = ""; });
       await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
       const after = await page.evaluate(() => document.querySelector("#stkList").textContent);
       const decided = await page.evaluate(() => window.__door.files["S:\\inbox\\desk-four.ec"].changes.map((c) => !!c.decided));
@@ -1466,6 +1476,26 @@ async function main() {
       await speak("pl"); undone.push(await line());
       check(saved.join("|") === "Saved to the draft: Closing|Zapisano w szkicu: Closing" && undone.join("|") === "Undone: Closing|Cofni\u0119to: Closing",
         "rp47 Review's line at the foot speaks the language chosen after it was written", { saved, undone });
+    });
+    await leg("rp48", async () => {
+      page = await fresh();
+      await page.evaluate(() => { window.__held = { key: "r0", said: { frame: "The category \u201c{TAG}\u201d holds {CARDS}. Move or delete them first.",
+        vars: { TAG: "General", CARDS: { n: 1, one: "{N} reply", many: "{N} replies" }, N: 1 } } }; });
+      await answer(page, "a");
+      const hand = (await look(page)).hand || {}, said = await page.evaluate(() => ((document.querySelector("#stkList .ba-refused") || {}).textContent || "").split(String.fromCharCode(160)).join(" "));
+      check(hand.title === HELD && said === "Not saved. The category \u201cGeneral\u201d holds 1 reply. Move or delete them first. The decision can be made again.",
+        "rp48 a removal the catalog still holds to comes back into the hand, saying why", { hand: hand.title, said });
+    });
+    await leg("rp49", async () => {
+      page = await fresh(onlyTheirs([
+        row(1, { key: "card:c-one:title.en", id: "c-one", title: "Closing", op: "change", path: "title.en", was: "Closing", becomes: "Goodbye" }),
+        row(2, { key: "card:c-two:shelf", id: "c-two", title: "Order status", op: "change", path: "shelf", was: "Delivery", becomes: "Returns" }),
+        row(3, { key: "card:c-three:body.en", id: "c-three", title: "Delivery", op: "change" })]));
+      const got = await page.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-row")).map((r) => ({
+        hand: r.classList.contains("hand"), over: Array.from(r.querySelectorAll(".ba-words h4")).map((h) => h.textContent),
+        before: r.querySelector(".rvw-w") ? ((w, p) => (p && w.textContent.indexOf(p.textContent) === 0 ? p.textContent : ""))(r.querySelector(".rvw-w"), r.querySelector(".rvw-w .stk-part")) : null })));
+      check(got.length === 3 && got[0].hand && got[0].over.join() === "Title (English)" && got[1].before === "Category" && got[2].before === "",
+        "rp49 a change to another part than the text names the part, before the words on a row and over them on the opened card", got);
     });
     if (SHOTS) await shots(browser, { seven, many, none, opened, catalogs, cardIds });
   } finally {

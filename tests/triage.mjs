@@ -113,7 +113,7 @@ import { setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "triage");
-const EXPECTED = 98;
+const EXPECTED = 100;
 const source = process.env.TRIAGE_APP ? fs.readFileSync(path.resolve(process.env.TRIAGE_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -1074,6 +1074,26 @@ async function main(argv) {
     "an19 an Undo whose proposal is gone says so and leaves the walk, so Ctrl Z goes on: "
     + JSON.stringify({ said: said39, walk: walk39, then: R39.S.stack.acts.length }));
 
+  /* A NEW REPLY'S OTHER PARTS stand beside its words, each under its name. */
+  const p40 = await S.newProject(root, "Parts shop", L);
+  const s40 = (await S.addTag(p40.dir, "shelf", { en: "Returns", pl: "Zwroty" })).tag.id;
+  const q40 = (await S.addTag(p40.dir, "request", { en: "about a late parcel", pl: "o paczce" }, { en: "Late parcel", pl: "Paczka" })).tag.id;
+  const a40 = (await S.addCard(p40.dir, s40, "Alpha", "Alpha text.")).card.id;
+  const doc40 = read(p40.dir, DRAFT_FILE);
+  doc40.cards.push({ id: "c-refunds", title: { en: "Refunds", pl: "Zwrot" }, body: { en: "We refund in a week.", pl: "Zwracamy w tydzie\u0144." },
+    shelf: s40, requests: [q40], k: "money back", next: [{ to: a40 }], note: { en: "Check the order.", pl: "Sprawd\u017a zam\u00f3wienie." } });
+  delete doc40.hash; delete doc40.sig; doc40.hash = F.contentHash(doc40);
+  fs.mkdirSync(path.join(p40.dir, S.INBOX), { recursive: true });
+  fs.writeFileSync(path.join(p40.dir, S.INBOX, "colleague.ec"), JSON.stringify(doc40, null, 1), "utf8");
+  const R40 = await reviewing(p40.dir);
+  const item40 = R40.S.stack.items.find((x) => x.row && x.row.indexOf("c-refunds") >= 0);
+  const html40 = item40 ? get(R40, "stkCardHtml")(item40) : "";
+  const side40 = [...String(html40).matchAll(/<h4>(.*?)<\/h4>(.*?)(?=<h4>|<div class="ba-keys")/g)].map((m) => plain(m[1]) + ": " + textOf(m[2]));
+  check(side40.join("|") === ["Polish: Zwracamy w tydzie\u0144.", "Title (Polish): Zwrot", "Scenarios: Late parcel", "Keywords: money back",
+    "Next replies: Alpha", "Note (English): Check the order.", "Note (Polish): Sprawd\u017a zam\u00f3wienie."].join("|"),
+    "an20 a new reply shows its title in the other language, its scenarios, keywords, next replies and note, under their names: "
+    + JSON.stringify(side40));
+
   /* ---- THE PLANTS -------------------------------------------------------------------------------- */
 
   if (process.env.TRIAGE_LEG) return finish(argv, true);
@@ -1081,6 +1101,7 @@ async function main(argv) {
     root: ROOT, self: fileURLToPath(import.meta.url), label: "triage", onlyVar: "TRIAGE_LEG",
     plants: [
       { mark: "answer-since", leg: "an10", rel: "src/studio.mjs", line: "" },
+      { mark: "stk-new-parts", leg: "an20", rel: "ui/app.js", line: "" },
       { mark: "stk-flush", leg: "an6", rel: "ui/app.js", line: "" },
       { mark: "wy-line", leg: "wy2c", rel: "ui/app.js", line: "" },
       { mark: "wy-seg", leg: "wy2b", rel: "ui/app.js", line: "      + '<td style=\"text-align:right\"><span data-act=\"rv-decide\" data-v=\"accept\">' + (c.decided" },
@@ -1098,7 +1119,7 @@ async function main(argv) {
       { mark: "wy-rvload", leg: "wy8h", rel: "ui/app.js", line: "" },
       { mark: "wy-load", leg: "wy8i", rel: "ui/app.js", line: "" },
       { mark: "wy-back", leg: "wy8j", rel: "ui/app.js", line: "      if (false) return;" },
-      { mark: "wy-own", leg: "wy9", rel: "ui/app.js", line: "        st.changed[x.key] = { who: x.who, at: x.at, own: false };" },
+      { mark: "wy-own", leg: "wy9", rel: "ui/app.js", line: "        st.changed[x.key] = { who: x.who, own: false };" },
       { mark: "stk-held", leg: "wy10a", rel: "ui/app.js", line: "    && (y.kind === \"team\" || y.kind === \"import\") && !y.members);" },
       { mark: "wy-clean-words", leg: "wy10b", rel: "ui/app.js", line: "        + esc(T(\"Accept all {N}\", { N: many.length })) + \"</button>\" : \"\");" },
       { mark: "wy-once", leg: "wy11a", rel: "ui/app.js", line: "" },

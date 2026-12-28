@@ -17,7 +17,7 @@
  *   fw9  a file that is not there is a bare 404, asked whole, in part or by HEAD
  *   fw10 a bucket that fails is a bare 503, and a deployment with no folder named answers 404
  *   fw11 nothing is written to the console and nothing is redirected
- *   fw12 wrangler.toml: two environments on their own routes and folders, nothing logged, and the bucket left unnamed in a form
+ *   fw12 wrangler.toml: two environments on their own routes and folders, nothing logged, staging's bucket in the EU, and live's left unnamed in a form
  *        wrangler refuses
  *
  * A plant in a scratch copy proves the wall (ETIUDA_PLANTS=off skips it). Node only. It does not launch the program.
@@ -238,12 +238,13 @@ leg("fw12", async () => {
     want(t.routes === '[{ pattern = "etiuda.dev/' + prefix + '*", zone_name = "etiuda.dev" }]', env + "'s route");
     want(t.vars === '{ FILES_PREFIX = "' + prefix + '" }', env + "'s folder");
     const name = (/^"(.*)"$/.exec(b.bucket_name || "") || [])[1] || "";
-    want(b.binding === '"FILES"' && name !== "" && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name), env + "'s bucket is named, or has no blank that stops a deploy: " + name);
+    const named = env === "staging" ? name === "etiuda-files-staging" && b.jurisdiction === '"eu"' : name !== "" && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name);
+    want(b.binding === '"FILES"' && named, env + "'s bucket: " + name);
   }
   const names = [top.name, (tables["env.staging"] || {}).name, (tables["env.live"] || {}).name];
   want(new Set(names).size === 3 && names.every(Boolean), "the three deployments share a name");
   check(bad.length === 0, "fw12 wrangler.toml: staging and live each on its own route and folder under a name of its own, no request log, no id or secret,"
-    + " and the bucket left as a blank wrangler refuses" + (bad.length ? ": " + bad.join("; ") : ""));
+    + " staging's bucket kept in the EU, and live's left as a blank wrangler refuses" + (bad.length ? ": " + bad.join("; ") : ""));
 });
 
 for (const [id, fn] of LEGS) {

@@ -10,6 +10,8 @@
  *        project and a reading with nothing new raise nothing; a file no desk sent is counted with no bubble
  *   rp5  the bubble's Review opens that file beside the list; Later takes the bubble down and leaves the file counted
  *   rp7  in Polish
+ *   rp14 a file that changes under Review: a press within a second of the changed card's first drawing accepts nothing and a
+ *        later one answers, the hand stays on its card when another row changes, and Accept all goes by the same rule
  *   rp11 no row of a file reads the same on both sides: a part of the catalog itself is shown by language and part, and a
  *        difference words cannot show is said or shown whole
  *
@@ -33,14 +35,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
+import * as Engine from "../src/engine.mjs";
 import { publishFull } from "../src/publish.mjs";
+import { setFolder } from "./plain-publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "review-in-place");
-const EXPECTED = 39;
+const EXPECTED = 43;
 const source = process.env.INPLACE_APP ? fs.readFileSync(path.resolve(process.env.INPLACE_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -452,6 +456,91 @@ async function main(argv) {
   check(queue.length === 1 && queue[0].pending === 0 && queue[0].decided === false && /thin\.json[\s\S]*Nothing to accept[\s\S]*old\.json[\s\S]*Decided/.test(listing)
     && /<td colspan="3">Nothing to accept\.<\/td>/.test(opened),
     "rp13a a file that offers nothing says so in the list and where its rows would stand: " + JSON.stringify({ rows: queue.map((r) => [r.pending, r.decided, r.dropped]), listing: textOf(listing).slice(0, 200) }));
+
+  /* ---- 14. A FILE THAT CHANGES UNDER REVIEW --------------------------------------------------------------- */
+  const m = await S.newProject(root, "Moving shop", L);
+  const mShelf = (await S.addTag(m.dir, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
+  const names3 = ["Alpha", "Bravo", "Charlie", "Delta"], mIds = [];
+  for (const t of names3) mIds.push((await S.addCard(m.dir, mShelf, t, t + " text.")).card.id);
+  await setFolder(m.dir, path.join(SCRATCH, "moving-share"));
+  await S.publishProject(m.dir, { now: "2026-12-09T10:20:00.000Z" });
+  const bodyOf = () => { const d = JSON.parse(fs.readFileSync(path.join(m.dir, "draft.json"), "utf8")); return mIds.map((id) => d.cards.find((c) => c.id === id).body.en); };
+  const mF = await Engine.format(), mSent = JSON.parse(fs.readFileSync(path.join(m.dir, "draft.json"), "utf8"));
+  mSent.rev = 1;
+  /* The desk's file again, proposing these words for the replies. */
+  const word = names3.map((t) => t + " proposed.");
+  const send = () => {
+    mIds.forEach((id, i) => { mSent.cards.find((c) => c.id === id).body.en = word[i]; });
+    delete mSent.hash; delete mSent.sig; mSent.hash = mF.contentHash(mSent);
+    fs.mkdirSync(path.join(m.dir, "inbox"), { recursive: true });
+    fs.writeFileSync(path.join(m.dir, "inbox", "desk.ec"), JSON.stringify(mSent));
+  };
+  send();
+  const { P: V, home: view } = pageOver(root, "en");
+  /* the stand-in's rows answer for their own class, as the list is held by it under the pointer */
+  const newEl = view.doc.createElement.bind(view.doc);
+  view.doc.createElement = (tag) => { const e = newEl(tag); e.classList = { add() {}, remove() {}, toggle() {}, contains: (c) => String(e.className).split(" ").includes(c) }; return e; };
+  /* the page's clock is the test's: a press is told from the drawing before it by time */
+  let clock = 1000;
+  try { V.__set("stkNow", () => clock); } catch (e) { /* a page with no such clock */ }
+  await V.ACTS["to-projects"]();
+  await V.ACTS.open(el({ "data-act": "open", "data-dir": m.dir }));
+  await sleep(30);
+  await V.ACTS["disc-review"](el({ "data-act": "disc-review" }));
+  await sleep(120);
+  const list = view.node("#stkList");
+  const handRow = () => list.children.flatMap((g) => g.children).find((r) => / hand\b/.test(r.className));
+  const handSaid = () => { const r = handRow(); return r ? textOf(r.innerHTML) : ""; };
+  /* rows stand in the order of their random ids, so a card is known by its title */
+  const inHand = () => names3.findIndex((t) => handSaid().startsWith(t));
+  const over = (on) => view.doc.heard.filter((l) => l.type === "pointermove").forEach((l) => l.fn({ target: { closest: () => (on ? list : null) } }));
+  const settle = async () => { await V.__get("stkWritten")(); await sleep(60); };
+  const changed = async (i, to) => { word[i] = names3[i] + " " + to + "."; send(); await V.__get("stkResync")(m.dir); await sleep(60); };
+  const keys = async (key, shift) => {
+    const e = { key, shiftKey: !!shift, ctrlKey: false, altKey: false, metaKey: false, isComposing: false, repeat: false,
+      target: { closest: () => null }, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} };
+    const heard = view.doc.heard.filter((l) => l.type === "keydown");
+    heard.filter((l) => l.capture).concat(heard.filter((l) => !l.capture)).forEach((l) => { try { l.fn(e); } catch (x) { /* another page's key */ } });
+    await settle();
+  };
+  over(true);
+  const inH = inHand(), drawn = handRow();
+  const oldButton = { "data-act": "stk-a", "data-a": "yes", "data-key": drawn ? drawn.getAttribute("data-key") : "" };
+  await changed(inH, "newer");
+  const redrawn = handSaid();
+  clock += 200;
+  await V.ACTS["stk-a"](el(oldButton));
+  await settle();
+  const byButton = bodyOf()[inH];
+  await changed(inH, "newest");
+  clock += 200;
+  await keys("a");
+  const byKey = bodyOf()[inH];
+  clock += 2000;
+  await keys("a");
+  check(inH >= 0 && /newer/.test(redrawn) && /Changed since you saw it/.test(redrawn) && byButton === names3[inH] + " text."
+    && byKey === names3[inH] + " text." && bodyOf()[inH] === names3[inH] + " newest.",
+    "rp14a a file that changes the reply in hand redraws it, and the press made against the old words accepts nothing, by the button"
+    + " and by A: " + JSON.stringify({ redrawn: redrawn.slice(0, 120), byButton, byKey, then: bodyOf()[inH] }));
+  over(true);
+  const next = inHand();
+  await changed(next, "newer");
+  clock += 2000;
+  await keys("a");
+  check(next >= 0 && next !== inH && bodyOf()[next] === names3[next] + " newer.",
+    "rp14d two seconds after the changed card is drawn, one press of A answers it: " + JSON.stringify([next, bodyOf()]));
+  over(false);
+  const j = inHand(), k = [0, 1, 2, 3].find((i) => i !== inH && i !== next && i !== j);
+  await changed(k, "newer");
+  check(j >= 0 && j !== next && inHand() === j, "rp14b the hand stays on its card when another row changes: " + JSON.stringify([next, j, k, inHand()]));
+  clock += 200;
+  await keys("a", true);
+  const once = bodyOf();
+  clock += 2000;
+  await keys("a", true);
+  const twice = bodyOf();
+  check(j >= 0 && k >= 0 && once[j] === names3[j] + " text." && once[k] === names3[k] + " text." && twice[j] === word[j] && twice[k] === word[k],
+    "rp14c Accept all takes nothing that a file changed under the press, and takes it at the next: " + JSON.stringify([once, twice]));
 
   return finish(argv);
 }

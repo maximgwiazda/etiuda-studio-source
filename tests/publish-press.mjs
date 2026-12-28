@@ -21,7 +21,7 @@ import { setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 76;
+const EXPECTED = 80;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -873,6 +873,55 @@ async function main(argv) {
           && !lgRows.some((r) => /\b(en|pl|uk)\b|\[|\{/.test(r[2])),
       "pr3lc the removal's other rows are words: a heading of their own, the language at the left or first in the label, languages by name: "
       + JSON.stringify(lgRows));
+
+    /* ---- 7. THE ROWS ARE WHAT WOULD REACH THE TEAM ------------------------------------------------------------------- */
+    const twoReplies = async (name) => {
+      const dir = (await S.newProject(root, name, [{ code: "en", name: "English" }])).dir;
+      const shelf = (await S.addTag(dir, "shelf", { en: "General" })).tag.id;
+      const refund = (await S.addCard(dir, shelf, "Refund", "Refunds take ten days.")).card.id;
+      const seats = (await S.addCard(dir, shelf, "Seats", "Seats are free.")).card.id;
+      await setFolder(dir, path.join(SCRATCH, name + "-share"));
+      await S.publishProject(dir, { now: "2026-09-01T09:00:00.000Z" });
+      return { dir, shelf, refund, seats };
+    };
+    const changesOn = async (dir, source) => {
+      const api = { publishPlan: (d) => wire(S.publishPlan(d)), open: (d) => wire(S.openProject(d)), changesSince: (d) => wire(S.changesSince(d)), teams: () => Promise.resolve({ error: null, teams: [] }) };
+      const html = (await windowOn({ api, opened: await api.open(dir), source })).sec("changes");
+      return { html: said(html), titles: Array.from(html.matchAll(/<div class="pb-ct"><b>(.*?)<\/b>/g), (m) => said(m[1])),
+        undos: Array.from(html.matchAll(/data-act="pr-undo" data-n="(-?\d+)"/g), (m) => +m[1]) };
+    };
+    const rs = await twoReplies("Restored");
+    const first = fs.readdirSync(path.join(rs.dir, "archive")).filter((n) => !n.startsWith(".")).sort()[0];
+    await S.saveCard(rs.dir, rs.refund, { body: { en: "Refunds take a week." } });
+    await S.publishProject(rs.dir, { now: "2026-09-02T09:00:00.000Z" });
+    await S.addCard(rs.dir, rs.shelf, "Lounge", "The lounge is open.");
+    await S.saveCard(rs.dir, rs.seats, { body: { en: "Seats cost ten euros." } });
+    await S.restoreEdition(rs.dir, first);
+    const roll = (await S.changesSince(rs.dir)).list.find((e) => e.did && e.did.kind === "rollback");
+    const pb = await twoReplies("Put back");
+    await S.saveCard(pb.dir, pb.refund, { title: { en: "Refunds" } });
+    await S.saveCard(pb.dir, pb.seats, { body: { en: "Seats are free today." } });
+    await S.saveCard(pb.dir, pb.refund, { title: { en: "Refund" } });
+    const pbHalf = (source) => changesOn(pb.dir, source);
+    const LEGS = {
+      pr4a: async (source) => { const got = await changesOn(rs.dir, source);
+        return { ok: got.titles.length === 2 && got.titles[1] === "Refund" && got.undos.join() === String(roll.n) && !/Lounge|ten euros/.test(got.html), got }; },
+      pr4b: async (source) => { const got = await pbHalf(source); return { ok: got.titles.join() === "Seats", got }; },
+    };
+    const a = await LEGS.pr4a();
+    check(a.ok, "pr4a after a restore the rows are what differs from the last revision, under the restore's own line with the one Undo: " + JSON.stringify(a.got));
+    const b = await LEGS.pr4b();
+    await S.saveCard(pb.dir, pb.seats, { body: { en: "Seats are free." } });
+    const none = await changesOn(pb.dir);
+    check(b.ok && !none.titles.length && !none.undos.length && /Nothing has changed since rev 1/.test(none.html),
+      "pr4b a reply put back as the last revision holds it has no row, and with none left the window says nothing has changed: " + JSON.stringify([b.got, none]));
+    await S.saveCard(pb.dir, pb.seats, { body: { en: "Seats are free today." } });
+    for (const [mark, leg] of [["pr-net", "pr4a"], ["pr-as-sent", "pr4b"]]) {
+      if (PLANTS_OFF) { skip("php " + mark + " planted out turns " + leg + " red (ETIUDA_PLANTS=off)"); continue; }
+      const text = fs.readFileSync(path.join(ROOT, "ui/app.js"), "utf8");
+      const source = { "ui/app.js": text.split("\n").map((l) => (l.indexOf("plant:" + mark + " ") >= 0 ? (mark === "pr-net" ? "    const net = null;" : "") : l)).join("\n") };
+      check(!(await LEGS[leg](source)).ok, "php " + mark + " planted out turns " + leg + " red");
+    }
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));
   }

@@ -72,6 +72,7 @@ import { CHANGES_FILE, datesFor, datesIntoDraft, undatedDoc } from "./dated.mjs"
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { answeredForCatalog, commitPublishedFlags } from "./flags.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
+import { primaryOf } from "./tag-links.mjs";
 import { stampProject, readPatiently } from "./stamp-project.mjs";
 import { createRequire } from "node:module";
 /* Required, not imported, as src/studio.mjs takes it: a CommonJS file the shell does not load at start, reached only by
@@ -486,7 +487,6 @@ function copyOf(folder, id, not, teamKeys) {
    langs[0] is an object and a key of no title: pick() would then fall back to the card's
    own first language, which is English by accident on everything the importer writes.
    src/studio.mjs held this and src/audit.mjs needed it; one statement, one answer. */
-function primaryOf(draft) { return ((((draft || {}).langs || [])[0] || {}).code) || "en"; }
 
 /** A project on disk: project.json beside draft.json, and an archive folder that may be empty. */
 /* READ, AND A FILE THAT IS NOT THERE IS SAID SO, rather than asked about first: on a share every

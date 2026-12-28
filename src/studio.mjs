@@ -28,7 +28,8 @@ import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } fr
 import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany, renameVariableIn } from "./bulk.mjs";
 import { exportCsv, RETIRED_ONLY } from "./export-csv.mjs";
 import { personName } from "./full-name.mjs";
-import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted, writeLog, whoDecides, sha256 } from "./review.mjs";
+import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted, writeLog, whoDecides, sha256, namedBy, parseKey } from "./review.mjs";
+import { variablesOf, tagWords, cardsUsing, variablesUsing, tagInUse, unlinkTags, dropLinksTo } from "./tag-links.mjs";
 import * as Drafts from "./model-drafts.mjs";
 /* THE MARKS ARE src/import-text.mjs's AND SO IS THE ARITHMETIC ON THEM. This module cuts a
    body at them and puts one back; neither operation is written twice. */
@@ -294,7 +295,6 @@ function langUses(draft, code) {
   };
 }
 
-const variablesOf = (draft) => (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []);
 
 /* The declared languages with no greeting. The team's own GREET rules replace the rest, and count only by the rule that writes
    when no other holds; else each of the three parts of the day is written, in the catalog's table or by the engine. */
@@ -997,7 +997,8 @@ function findings(draft, classed, awaits, dismissed, left, changedNumbers, publi
   const kindOf = (l) => (whereTo(l, draft) ? null : unplacedKind(l));
   const shown = (l) => !kindOf(l);
   const damaged = r.errors.concat(r.warnings).some(l => kindOf(l) === "damage"); /* plant:dmg-verdict */
-  const errors = keep(r.errors.filter(shown).map(l => one(l, "error"))), warnings = keep(r.warnings.filter(shown).map(l => one(l, "warning")));
+  /* To the publish an error left is an error still: src/publish.mjs refuses without a note over it. */
+  const errors = (publishing ? (rows) => rows : keep)(r.errors.filter(shown).map(l => one(l, "error"))), warnings = keep(r.warnings.filter(shown).map(l => one(l, "warning")));
   return {
     errors: errors.length, warnings: warnings.length + numberWarns.length, awaiting: waiting.length,
     suggestions: suggested.length,
@@ -2282,7 +2283,7 @@ function wordsIn(v, lang) {
 /* THE REST OF THE WORDS A WHOLE CARD OR TAG CARRIES, for a row with no path: the side shows the
  * body (or clause, or label) in the reading language and the first column its title, and an add
  * or a removal accepts every language of every field. Settings and references to ids are not
- * words and are left out; a card's category is named by its label. Each is {field, lang, text}.
+ * words and are left out; a card's category, scenarios and next replies are said by name. Each is {field, lang, text}.
  */
 /* `src` is the converter's note of where a card came from, carried and never a word; `address` is a card's form
    of address, a setting the engine names; and any key on a card the pinned engine does not name is carried whole and
@@ -2303,6 +2304,11 @@ function alsoOf(c, lang, head, proposal, named) {
     if (f === "shelf" && c.scope === "card") {
       const tag = rowTitle(head, proposal, { scope: "tag", id: x }, lang);
       if (tag) out.push({ field: f, lang: null, text: tag });
+      return;
+    }
+    if (c.scope === "card" && (f === "requests" || f === "next")) {
+      const words = fieldWords({ scope: c.scope, path: f }, x, lang, head, proposal);
+      if (words) out.push({ field: f, lang: null, text: words });
       return;
     }
     if (typeof x === "string") { if (x.trim()) out.push({ field: f, lang: null, text: x }); return; }
@@ -2574,6 +2580,7 @@ async function revertProposalMarks(dir, file, reverts) {
 /** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file; `o.seen`, each
  *  ticked row's fingerprint as the screen showed it, leaves waiting a row that has moved since. */
 async function decideProposal(dir, file, decisions, from, note, o) {
+  /* ONE READ AND ONE WRITE HOWEVER MANY ROWS, and an answer record for each row (answersEach), so each keeps its own Undo. */
   const teamKeys = (o && o.teamKeys) || null;
   /* `o.seen`, the rows' fingerprints as shown: none sent decides as before; anything but a plain object is refused, never read as none. */
   const sent = o ? o.seen : undefined;
@@ -2597,15 +2604,20 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   })();
   /* Read, decided and written again from the draft as it is where another writer saved between (src/stale-redo.cjs redoOnStale);
      `head` is the read of the attempt that wrote, the draft the accepted change is journalled over. */
-  let head = null;
+  let head = null, rows = null;
+  const F = await Engine.format();
+  let logWas = null;
+  try { logWas = readLog(home); } catch { /* the review says what is wrong with it */ }
   const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules, head: (head = readProject(home)),
     from: typeof from === "string" ? from : null, deskName, by: o && o.by, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, seen, write: true }));
+    note: typeof note === "string" ? note : null, seen, write: true, around: (rows = rowSteps(sameOf(F))).around }));
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
   /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
      before dropping it. The draft before is the one the review read and applied over. */
   const did = { kind: "accept" }, when = r.entry && r.entry.at;
-  const F = await Engine.format(), listed = !r.catalog || journal(home, did, head.draft.hash ? Object.assign({}, head.draft, { hash: hashNow(head.draft, F) }) : head.draft, r.catalog, F, null, when); /* plant:cl-accept-journal */
+  const units = r.entry ? pressRows(r, d, rows.steps) : [];
+  let listed = true;
+  if (r.catalog) listed = journalSteps(home, did, head.draft.hash ? Object.assign({}, head.draft, { hash: hashNow(head.draft, F) }) : head.draft, r.catalog, units, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
   const at = path.resolve(file);
@@ -2616,9 +2628,15 @@ async function decideProposal(dir, file, decisions, from, note, o) {
     /* The decision is written by now: a file that will not move is put away at the next look, not answered as refused. */
     try { decidedTo = putAway(home, at); } catch { UNPUT.set(at, sha256(at)); }
   }
-  return { ok: true, applied: r.applied, skipped: r.skipped,
+  const out = { ok: true, applied: r.applied, skipped: r.skipped,
            accepted: r.accepted.map(c => c.key), rejected: r.rejected.map(c => c.key),
-           pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed, brought: r.brought };
+           pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed, brought: r.brought, ...(r.held ? { held: r.held } : {}) };
+  if (units.length) {
+    out.answers = answersEach(home, head, r, units, logWas, out, at);
+    const ids = Object.values(out.answers);
+    if (ids.length === 1) out.answer = ids[0];
+  }
+  return out;
 }
 
 /* ---- an answer in Review, written at once and taken back on its own ---------------------------------------------------------
@@ -2652,6 +2670,123 @@ const decidedMap = (log) => new Map((log.decided || []).map((d) => [(d.desk || "
 const objectMap = (o) => new Map(Object.entries(o || {}));
 const watchMap = (list) => new Map((Array.isArray(list) ? list : []).map((w) => [JSON.stringify([w && w.key, w && w.from]), w]));
 
+/* The categories and scenarios an answer brought, for a later Undo. One accepted on its own row is the lead's own: no later reply's
+   Undo takes it. */
+function noteBrought(project, out) {
+  const brought = (out && out.brought) || [];
+  const alone = (out && Array.isArray(out.accepted) ? out.accepted : []).map(String)
+    .filter((k) => k.indexOf("tag+:") === 0).map((k) => k.slice(5)).filter((t) => brought.indexOf(t) < 0);
+  if (brought.length || alone.length)
+    BROUGHT.set(project, new Set([...broughtBy(project), ...brought].filter((t) => alone.indexOf(t) < 0)));
+}
+
+/* What each change of one review alone did to the draft, by row key, in the order applied (applyChanges's `around`). */
+function rowSteps(same) {
+  const steps = new Map();
+  const around = (c, out, run, owes) => {
+    const id = String(c.id), ids = new Set(owes), keys = new Set();
+    if (c.scope === "card") {
+      ids.add(id);
+      if (c.op === "remove") (out.cards || []).forEach((x) => { if (x && Array.isArray(x.next) && x.next.some((n) => n && n.to === c.id)) ids.add(String(x.id)); });
+      else keys.add("tags").add("langs");
+    } else if (c.scope === "tag") {
+      keys.add("tags");
+      if (c.op === "remove") (out.cards || []).forEach((x) => { if (x && (x.requests || []).includes(c.id)) ids.add(String(x.id)); });
+    } else keys.add(c.op === "move" ? "tags" : String(c.path).split(".")[0]);
+    const read = () => {
+      const doc = { cards: [] }, at = new Map();
+      (out.cards || []).forEach((x, i) => { if (x && ids.has(String(x.id))) { doc.cards.push(copyOf(x)); at.set(x.id, i); } });
+      keys.forEach((k) => { if (out[k] !== undefined) doc[k] = copyOf(out[k]); });
+      return { doc, at };
+    };
+    const was = read();
+    run();
+    const now = read();
+    const change = changeOf(was.doc, now.doc, same);
+    if (!change) return;
+    change.cards.forEach((x) => { x.at = (x.now === null ? was.at : now.at).get(x.id); });
+    steps.set(c.key, change);
+  };
+  return { steps, around };
+}
+/* Two changes of one row as one, `a` applied before `b`, either of which only adds to the categories and scenarios. */
+function joinChanges(a, b) {
+  if (!a || !b) return a || b;
+  let other = a.other || b.other;
+  if (a.other && b.other) {
+    const was = Object.assign({}, b.other.was, a.other.was), now = Object.assign({}, a.other.now, b.other.now);
+    if (a.other.now.tags && b.other.now.tags) {
+      const had = new Set((b.other.was.tags || []).map((t) => t.id));
+      now.tags = a.other.now.tags.concat(b.other.now.tags.filter((t) => !had.has(t.id)));
+    }
+    other = { keys: Array.from(new Set(a.other.keys.concat(b.other.keys))).sort(), was, now };
+  }
+  return { cards: a.cards.concat(b.cards), facts: a.facts || b.facts, other, order: a.order || b.order };
+}
+/* One unit for each row asked and decided, in the order applied: its keys, with what it brought, and what it changed. */
+function pressRows(r, asked, steps) {
+  const decided = new Set(r.accepted.concat(r.rejected).map((c) => c.key));
+  const own = (k) => (asked[k] === "accept" || asked[k] === "reject") && decided.has(k);
+  const order = Array.from(steps.keys()).filter(own);
+  decided.forEach((k) => { if (own(k) && !steps.has(k)) order.push(k); });
+  const byKey = new Map(r.changes.map((c) => [c.key, c]));
+  const units = order.map((key) => ({ key, keys: [key], change: null }));
+  Array.from(steps.keys()).concat(Array.from(decided)).filter((k, i, a) => !own(k) && decided.has(k) && a.indexOf(k) === i).forEach((key) => {
+    const c = byKey.get(key), u = units.find((x) => { const y = byKey.get(x.key); return y && c && namedBy(y).includes(String(c.id)); }) || units[0];
+    if (u) u.keys.push(key);
+  });
+  /* Joined in the order applied, so the list of categories grows as it did. */
+  const owner = new Map();
+  units.forEach((u) => u.keys.forEach((k) => owner.set(k, u)));
+  steps.forEach((step, key) => { const u = owner.get(key); if (u) u.change = joinChanges(u.change, step); });
+  return units;
+}
+/* Each unit's line on the changes list, written at once; each unit is told its line's number. False where the list could not be written. */
+function journalSteps(home, did, before, after, units, when) {
+  const listed = units.filter((u) => u.change);
+  if (!listed.length) return true;
+  return changesEdit(home, (j) => {
+    let gap = !!(j.draft && before.hash && j.draft !== before.hash);
+    listed.forEach((u) => {
+      j.n = (j.n | 0) + 1;
+      u.n = j.n;
+      j.list.push(lineOf(j.n, when || new Date().toISOString(), u.change, after.hash, did, gap));
+      gap = false;
+    });
+    j.draft = after.hash;
+  });
+}
+/* A record for each unit, kept as answerKeep keeps one, from what that unit alone changed; answered by row key. */
+function answersEach(home, head, r, units, logWas, out, file) {
+  const within = (f) => path.relative(home, path.resolve(f));
+  let logNow = null;
+  try { logNow = readLog(home); } catch { /* unread: the records carry no decisions */ }
+  const owner = new Map();
+  units.forEach((u) => u.keys.forEach((k) => owner.set(k, u)));
+  const byId = (x) => { const k = parseKey(x.key); return k.scope + " " + k.id; };
+  const ofId = new Map(units.map((u) => [byId(u), u]));
+  const moved = new Map();
+  (logWas && logNow ? movedByKey(decidedMap(logWas), decidedMap(logNow)) : []).forEach((m) => {
+    const d = m.now || m.was;
+    /* A reply that paid what another reply's list lacked (review.mjs payNext) keeps that change with it. */
+    const paid = m.was && m.was.lacks ? m.was.lacks.filter((x) => !((m.now || {}).lacks || []).includes(x)) : [];
+    const u = owner.get(d.key) || paid.map((x) => ofId.get("card " + x)).find(Boolean) || ofId.get(byId(d)) || units[0];
+    moved.set(u, (moved.get(u) || []).concat([m]));
+  });
+  noteBrought(head.project.id, out);
+  const sha = r.entry.sourceSha256 || "", answers = {};
+  units.forEach((u, i) => {
+    const rec = { project: head.project.id, change: u.change, added: u.n == null ? [] : [u.n], joined: [], reviews: [r.entry], takes: u.keys,
+      decided: moved.get(u) || [], promises: [], left: [], watches: [], kept: [], drafts: [],
+      /* The last answered archived the file; one taken back before it finds it in decided/ by its bytes. */
+      move: i === units.length - 1 && out.decidedTo ? { from: within(file), to: within(out.decidedTo) } : null,
+      sha, source: sha ? within(file) : "" };
+    const id = "a" + (++answersMade);
+    ANSWERS.set(id, rec);
+    answers[u.key] = id;
+  });
+  return answers;
+}
 /* Notes what one answer changed and names it; null where it changed nothing. */
 function answerKeep(home, was, out, file) {
   const now = was && answerSnap(home);
@@ -2679,12 +2814,7 @@ function answerKeep(home, was, out, file) {
   rec.source = rec.sha ? within(file) : "";
   if (!rec.change && !rec.reviews.length && !rec.decided.length && !rec.promises.length && !rec.left.length && !rec.watches.length
     && !rec.kept.length && !rec.drafts.length && !rec.move) return null;
-  const brought = (out && out.brought) || [];
-  /* One accepted on its own row is the lead's own: no later reply's Undo takes it. */
-  const alone = (out && Array.isArray(out.accepted) ? out.accepted : []).map(String)
-    .filter((k) => k.indexOf("tag+:") === 0).map((k) => k.slice(5)).filter((t) => brought.indexOf(t) < 0);
-  if (brought.length || alone.length)
-    BROUGHT.set(rec.project, new Set([...broughtBy(rec.project), ...brought].filter((t) => alone.indexOf(t) < 0)));
+  noteBrought(rec.project, out);
   const id = "a" + (++answersMade);
   ANSWERS.set(id, rec);
   return id;
@@ -2808,6 +2938,13 @@ function fileBack(home, rec) {
     throw refuse("Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", { P: archived || to });
   throw undoOver(refuse("{P} is no longer there, so this change cannot be undone", { P: archived || to }));
 }
+/* The entry that says `keys` of `entry` were taken back. */
+function withdrawal(entry, keys, account) {
+  const { flagKept, ...held } = entry;
+  return Object.assign(held, { at: new Date().toISOString(), by: whoDecides(account), note: null, notes: [],
+    accepted: [], rejected: [], pending: [], applied: [], skipped: [], proved: {},
+    withdrawn: keys, of: entry.at }, flagKept ? { flagTakenBack: flagKept } : {});
+}
 /* The log with an answer's own entries and decisions taken out. An entry an edition has already counted stays, as the published
    mark is a count of entries, and an entry after it says it was taken back. A decision made again since is left as it is. */
 function logWithout(home, rec, account) {
@@ -2818,13 +2955,26 @@ function logWithout(home, rec, account) {
   const marks = Array.isArray(log.published) ? log.published : [];
   const through = marks.length ? Number(marks[marks.length - 1].through) || 0 : 0;
   rec.reviews.forEach((entry) => {
-    const said = JSON.stringify(entry), i = log.reviews.findIndex((r) => JSON.stringify(r) === said);
+    const said = JSON.stringify(entry);
+    /* One entry holds a whole press: a row's Undo takes its own keys out of it, and the entry goes with the last of them. */
+    const i = rec.takes ? log.reviews.findIndex((r) => !r.of && r.at === entry.at && r.source === entry.source && r.sourceSha256 === entry.sourceSha256
+      && (r.accepted || []).concat(r.rejected || []).some((k) => rec.takes.includes(k))) : log.reviews.findIndex((r) => JSON.stringify(r) === said);
+    const takes = rec.takes && i >= 0 ? (log.reviews[i].accepted || []).concat(log.reviews[i].rejected || []).filter((k) => rec.takes.includes(k)) : null;
+    if (takes && takes.length < (log.reviews[i].accepted || []).concat(log.reviews[i].rejected || []).length) { /* plant:rv-press-one-row */
+      const held = log.reviews[i], gone = new Set(takes), left = (list) => (list || []).filter((k) => !gone.has(k));
+      if (i >= through) {
+        const less = (bag) => Object.fromEntries(Object.entries(bag || {}).filter(([k]) => !gone.has(k)));
+        log.reviews[i] = Object.assign({}, held, { accepted: left(held.accepted), rejected: left(held.rejected), applied: left(held.applied),
+          skipped: (held.skipped || []).filter((x) => !gone.has(x.key)), pending: (held.pending || []).concat(takes), proved: less(held.proved) },
+          held.stood ? { stood: less(held.stood) } : {});
+        return;
+      }
+      log.reviews.push(withdrawal(held, takes, account));
+      return;
+    }
     if (i >= through) { log.reviews.splice(i, 1); return; }
     if (i < 0) return;
-    const { flagKept, ...held } = entry;
-    log.reviews.push(Object.assign(held, { at: new Date().toISOString(), by: whoDecides(account), note: null, notes: [],
-      accepted: [], rejected: [], pending: [], applied: [], skipped: [], proved: {},
-      withdrawn: (entry.accepted || []).concat(entry.rejected || []), of: entry.at }, flagKept ? { flagTakenBack: flagKept } : {}));
+    log.reviews.push(withdrawal(entry, takes || (entry.accepted || []).concat(entry.rejected || []), account));
   });
   const decided = decidedMap(log), dated = actAt(home, log);
   rec.decided.forEach(({ key, was, now }) => {
@@ -2924,7 +3074,7 @@ async function undoAnswer(dir, id, o) {
   if (withdrawn && moved) { fs.rmSync(moved, { force: true }); moved = ""; Passed.reopened(home, path.basename(rec.source)); } /* plant:pa-withdrawn */
   return Object.assign({ undone: true, file: moved || null }, withdrawn ? { withdrawn: true } : {}, listed ? {} : { unlisted: true });
 }
-const answeredDecide = answering(decideProposal), answeredFlagKeep = answering(flagKeep), answeredCommit = answering(commitCards),
+const answeredFlagKeep = answering(flagKeep), answeredCommit = answering(commitCards),
   answeredNotPromises = answering(dismissMany), answeredNumber = answering(dismissChangedNumber), answeredLeave = answering(leaveFinding),
   answeredDraftAccept = answering(modelDraftAccept), answeredDraftDiscard = answering(modelDraftDiscard);
 
@@ -3256,15 +3406,6 @@ async function exportAuditPack(dir, edition, to, keyFile, o) {
 const TEXT_OF = { shelf: "label", request: "clause" };
 
 
-/** Every card that names this tag, by the format's own two rules. */
-function cardsUsing(draft, tag) {
-  const primary = primaryOf(draft);
-  return (draft.cards || [])
-    .filter(c => tag.kind === "shelf" ? c.shelf === tag.id
-                                      : (c.requests || []).indexOf(tag.id) >= 0)
-    .map(c => ({ id: c.id, title: String((c.title || {})[primary] || c.id) }));
-}
-
 /** An id nothing else in this catalog claims. The format allows 64 characters, so the suffix is
  *  cut into the slug rather than appended past the limit. */
 function freeId(draft, base) {
@@ -3523,43 +3664,6 @@ async function deleteTag(dir, id) {
     if (tag.kind === "request") unlinkTags(draft, [tag.id]);
     return { tag: { id: tag.id, kind: tag.kind }, deleted: true };
   });
-}
-
-/** The names of the variables whose rules ask for this scenario (the `intent` fact), none for a category. */
-function variablesUsing(draft, tag) {
-  if (tag.kind !== "request") return [];
-  const asks = (c) => c && c.fact === "intent" && (Array.isArray(c.value) ? c.value : [c.value]).some(v => String(v) === tag.id);
-  return variablesOf(draft).filter(d => d && Array.isArray(d.rules) && d.rules.some(r => r && Array.isArray(r.when) && r.when.some(asks)))
-    .map(d => String(d.name));
-}
-
-/** The refusal of a category some reply is in, or of a scenario some variable's rule asks for; null where nothing holds it. A reply
- *  linked to a scenario does not: the deletion takes the link off (unlinkTags). */
-function tagInUse(draft, tag) {
-  const used = tag.kind === "shelf" ? cardsUsing(draft, tag) : [], vars = variablesUsing(draft, tag);
-  if (!used.length && !vars.length) return null;
-  const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
-  if (tag.kind !== "shelf") return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name }, cards: used, variables: vars },
-    refusalOf("The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.", { TAG: name, VARIABLES: vars.join(", ") }));
-  /* N is the bare number, which the Polish sentence takes after a colon. */
-  return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
-    cards: used },
-    refusalOf("The category “{TAG}” holds {CARDS}. Move or delete them first.",
-      { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies"), N: used.length }));
-}
-
-/** The scenarios named taken off every reply linked to them; answers how many replies changed. A reply left with none loses the key, as
- *  one that never had any. */
-function unlinkTags(draft, ids) {
-  const gone = new Set(ids);
-  let n = 0;
-  (draft.cards || []).forEach((c) => {
-    if (!c || !Array.isArray(c.requests) || !c.requests.some((id) => gone.has(id))) return;
-    const left = c.requests.filter((id) => !gone.has(id));
-    if (left.length) c.requests = left; else delete c.requests;
-    n++;
-  });
-  return n;
 }
 
 /** A scenario linked to replies and taken off others ({add, drop}, their ids), as one change the undo bar takes back. What a list of the
@@ -3852,6 +3956,10 @@ function changeOf(before, after, same, at) {
   const order = orderMoved(before.cards, after.cards);
   return cards.length || facts || other || order ? { cards, facts, other, order } : null;
 }
+function lineOf(n, at, { cards, facts, other, order }, hash, did, gap) {
+  return Object.assign({ n, at, cards, hash }, facts ? { facts } : {}, other ? { other } : {},
+    order ? { order } : {}, did ? { did } : {}, gap ? { gap } : {});
+}
 function journal(home, did, before, after, F, at, when) {
   const same = sameOf(F);
   let change = changeOf(before, after, same, at);
@@ -3865,7 +3973,7 @@ function journal(home, did, before, after, F, at, when) {
     change.other = { keys: o.keys.concat("notes").sort(), was, now };
   }
   if (!change) return true;
-  const { cards, facts, other, order } = change;
+  const { cards, facts, other } = change;
   return changesEdit(home, (j) => {
     const gap = !!(j.draft && before.hash && j.draft !== before.hash);
     const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
@@ -3875,8 +3983,7 @@ function journal(home, did, before, after, F, at, when) {
       last.cards[0].now = cards[0].now; last.at = stamp; last.hash = after.hash;
     } else {
       j.n = (j.n | 0) + 1;
-      const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {},
-        order ? { order } : {}, did ? { did } : {}, gap ? { gap } : {});
+      const entry = lineOf(j.n, stamp, change, after.hash, did, gap);
       /* A later edit makes the field diff refuse, saying the card has changed since. The draft as it
          was before the rollback is what Changes puts back, including after that edit. */
       if (did && did.kind === "rollback") entry.snap = copyOf(before);
@@ -3919,8 +4026,8 @@ async function changesSince(dir) {
     if (!(e.did && e.did.kind === "rollback" && e.snap)) return e;
     return Object.assign({ later: j.list.filter((x) => x.n > e.n).length, unlisted: unlistedIn(j, hash, e.n) }, e);
   });
+  let base = null;
   if (eds.length) {
-    let base = null;
     try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; }
     /* These have no number of their own that lasts, so each carries the print of what it says, and its Undo names it by that. */
     const printed = (e) => Object.assign(e, { print: crypto.createHash("sha256").update(F.canonical({ cards: e.cards.map((c) => ({ id: c.id, was: c.was, now: c.now })), other: e.other || null })).digest("hex").slice(0, 24) });
@@ -3943,7 +4050,32 @@ async function changesSince(dir) {
       other: otherMoved(keys.reduce((m, k) => { if (k in base) m[k] = base[k]; return m; }, {}),
         keys.reduce((m, k) => { if (k in draft) m[k] = draft[k]; return m; }, {}), same) }));
   }
-  return { rev, next: revAhead(home, found.project, {}).rev, published: record.published || null, list: list.slice().reverse(), n: j.n | 0, note: changesNote(home) || (unlistedIn(j, hash) ? { kind: "unlisted" } : null) };
+  /* What the Publish window's rows are read against (ui/app.js prRows): only a difference from the last revision reaches the team.
+     A restore's entry ends every earlier one, so after it the rows come from the comparison itself (`net`). */
+  const differs = base ? differsFrom(base, draft, same) : null;
+  const net = base && list.some(e => e.did && e.did.kind === "rollback") ? netChange(base, draft, differs, same) : null;
+  return { rev, next: revAhead(home, found.project, {}).rev, published: record.published || null, list: list.slice().reverse(), n: j.n | 0, note: changesNote(home) || (unlistedIn(j, hash) ? { kind: "unlisted" } : null),
+    ...(differs ? { differs } : {}), ...(net ? { net } : {}) };
+}
+/** What differs between the last revision `base` and the draft, by the Publishing strip's rule for replies: ids of replies and of
+ *  categories and scenarios, the kinds whose order moved, the other keys, and whether the quick facts and the replies' order moved. */
+function differsFrom(base, draft, same) {
+  const byId = (xs) => new Map((xs || []).filter(x => x && x.id != null).map(x => [x.id, x]));
+  const was = byId(base.cards), now = byId(draft.cards), tagsWas = byId(base.tags), tagsNow = byId(draft.tags);
+  const either = (a, b) => Array.from(new Set([...a.keys(), ...b.keys()]));
+  const order = (a, b, kind) => [...a.values()].filter(t => t.kind === kind && b.has(t.id)).map(t => t.id).join("\n");
+  const other = otherMoved(base, draft, same);
+  return {
+    cards: either(was, now).filter(id => { const w = was.get(id), c = now.get(id); return (liveCard(w) || liveCard(c)) && !(w && c && sameReply(same, w, c)); }),
+    tags: either(tagsWas, tagsNow).filter(id => !same(tagsWas.get(id), tagsNow.get(id))),
+    orders: ["request", "shelf"].filter(kind => order(tagsWas, tagsNow, kind) !== order(tagsNow, tagsWas, kind)),
+    keys: other ? other.keys : [], facts: !same(base.facts, draft.facts), order: !!orderMoved(base.cards, draft.cards),
+  };
+}
+/** The comparison as one change, in the shape of a listed one. */
+function netChange(base, draft, differs, same) {
+  const c = changeOf(base, draft, same) || { cards: [], facts: null, other: null, order: null };
+  return { cards: c.cards.filter(x => differs.cards.indexOf(x.id) >= 0), facts: c.facts, other: c.other, order: c.order };
 }
 /** WHAT THE CHANGES SCREEN SAYS ABOUT THE LIST ITSELF, once, quietly: null while all is well, or where changes are missing from a list that
  *  reads (changesSince's own `unlisted`); `set-aside` where a damaged list was copied
@@ -4114,24 +4246,6 @@ const GONE = new Map();
 /* An Undo no second press can mend, the catalog changed since or nothing remembered: `said.why` tells the page to take its offer away.
    Any other fault, a busy disk above all, leaves what is remembered here as it was, so the offer stands. */
 const undoOver = (e) => { e.said.why = "undo-over"; return e; }; /* plant:es-undo-over-said */
-
-/* A DELETED CARD LEAVES NO LINK TO IT BEHIND (board 834, step 11, S3a). A card's `next` names the cards that
- * may follow it, so once a card is gone every entry whose `to` is that card names nothing, and the pinned lint
- * calls it an error. The entries are dropped from the cards that held them, and a `next` left empty is taken
- * off the card, as the importer never writes an empty one. The answer is each card as it was before, whole, so
- * Undo can put it back with its keys in their order; a card no one linked to is not touched at all. Only
- * `next` is read: a `next` that is not a list is the lint's to say and is left as it is. */
-function dropLinksTo(draft, goneIds) {
-  const before = [];
-  (draft.cards || []).forEach((card) => {
-    if (!card || !Array.isArray(card.next)) return;
-    const kept = card.next.filter(n => !(n && goneIds.has(n.to)));
-    if (kept.length === card.next.length) return;
-    before.push(JSON.parse(JSON.stringify(card)));
-    if (kept.length) card.next = kept; else delete card.next;
-  });
-  return before;
-}
 
 async function deleteCard(dir, id) {
   const home = path.resolve(dir);
@@ -6590,12 +6704,6 @@ function langHead(pattern, code) {
   return p + " " + c;
 }
 
-/* AN INTENT IS NAMED BY ITS TOPIC AND THEN ITS CLAUSE (board 1018, piece C), as the desk names it; a category by its label. */
-function tagWords(tag, lang, primary) {
-  const pick = (bag) => String((bag || {})[lang] || (bag || {})[primary] || "");
-  return tag && tag.kind === "request" ? (pick(tag.topic) || pick(tag.clause)) : pick(tag && tag.label); /* plant:c1018-tag-words */
-}
-
 /** The workbook for the period the Statistics view is showing. The figures are statsFor's,
  *  unread and unrecounted. A number is written as a number. Language totals are the team's,
  *  once, on the last row of the cards sheet. A card's language cells are the counts the desks
@@ -6930,8 +7038,8 @@ async function publishPlan(dir, opts) {
   /* WHAT THE DRAFT IS AWAITING, BY THE SAME CLASSIFIER THE PUBLISHER WILL ASK (board 510), and
      through the one door the open and the save go through since board 548. */
   const awaits = await awaitingFor(p.draft);
-  /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
-  const lint = findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null, p.project.changedNumbers, true);
+  /* A warning left as it is stays left here, as in Review; the cover still asks for the note over every error. */
+  const lint = findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, p.project.findingsLeft, p.project.changedNumbers, true);
   if (lint.damaged) return { dir: home, damaged: true }; /* plant:dmg-plan */
   /* An error the publish refuses that is Studio's own fault: its state, with what a person may copy to report it. */
   if (lint.studioFault.length) return { dir: home, studioFault: { id: String(p.draft.id || ""), rev: p.draft.rev, lines: lint.studioFault } }; /* plant:fault-plan */
@@ -8585,7 +8693,7 @@ export { listProjects, authoredCatalogs, openProject, lostRead, newProject, cata
          keptTabs, openTabs, signingKey, defaultKeyFile,
          publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importRead, importSend, importUnsend, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
-         listProposals, reviewCounts, openProposal, answeredDecide as decideProposal, revertProposalMarks, undoAnswer,
+         listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks, undoAnswer,
          flagsWaiting, answeredFlagKeep as flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,

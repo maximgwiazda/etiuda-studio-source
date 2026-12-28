@@ -14,7 +14,8 @@
  *   lf8  on a catalog with real findings (the engine's own rows), Review's finding cards say them whole in the desk's language: no
  *        card id in the words, and no second line that restates the sentence
  *   lf9  the publish window's Checks count what Review holds, errors and what is worth a look; was the same word: "{N} findings" ("Uwagi: {N}") as many as Review holds, or "No
- *        findings" ("Brak uwag"), and "None stops publishing." ("Żadna nie wstrzymuje publikacji.") only where no finding is an error
+ *        findings" ("Brak uwag"), and "None stops publishing." ("Żadna nie wstrzymuje publikacji.") only where no finding is an error;
+ *        a warning left as it is in Review is not listed there, an error is
  *   lf11 every finding is a sentence with a capital and a full stop, the reply named by its title and the language by its name: on the
  *        card, and in the publish window's list of errors ("Same title, English: ...", "Same title, angielski: ...")
  *   lf10 the Library's count is the findings Review holds: the row facts do not add a language still awaiting
@@ -124,15 +125,23 @@ async function main() {
     const F = await Studio.newProject(root, "Clean notes", [{ code: "en", name: "English" }]);
     const ft = (await Studio.addTag(F.dir, "shelf", { en: "Opening" })).tag.id;
     await Studio.addCard(F.dir, ft, "Hours", "We open at nine.");
+    /* a warning and an error, both left as they are in Review */
+    const G = await Studio.newProject(root, "Left notes", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
+    const gt = (await Studio.addTag(G.dir, "shelf", { en: "Opening", pl: "Otwarcie" })).tag.id;
+    const gc = (await Studio.addCard(G.dir, gt, "Hours", "We open at 9.")).card.id;
+    await Studio.saveCard(G.dir, gc, { body: { pl: "Otwieramy o 10." } });
+    await Studio.addCard(G.dir, gt, "Blank", "");
+    for (const r of (await Studio.openProject(G.dir)).lint.rows.filter((r) => (r.severity === "error" || r.severity === "warning") && r.card))
+      await Studio.leaveFinding(G.dir, r.card, r.why);
     const plans = {};
-    for (const x of [F, D, E]) {
+    for (const x of [F, D, E, G]) {
       opens[x.dir] = opens[x.dir] || await wire(Studio.openProject(x.dir));
       opens[x.dir].project.teams = [{ team: "t-0123456789abcdef" }];
       plans[x.dir] = await wire(Studio.publishPlan(x.dir));
     }
     const lintOf = (x) => opens[x.dir].lint;
     const heldBy = (x) => { const l = lintOf(x); return (l.errors | 0) + (l.warnings | 0) + (l.suggestions | 0); };
-    catalogs.push(mk(4, "Dockside rules", D.dir, heldBy(D), { langs: ["en", "pl"] }), mk(5, "Ferry notes", E.dir, heldBy(E)), mk(6, "Clean notes", F.dir, 0));
+    catalogs.push(mk(4, "Dockside rules", D.dir, heldBy(D), { langs: ["en", "pl"] }), mk(5, "Ferry notes", E.dir, heldBy(E)), mk(6, "Clean notes", F.dir, 0), mk(7, "Left notes", G.dir, 0, { langs: ["en", "pl"] }));
     const o = { catalogs, opens, plans };
 
     /* lf1, lf2, lf3 in both languages */
@@ -241,6 +250,9 @@ async function main() {
     for (const lang of ["en", "pl"]) {
       const a = await paneOf(lang === "en" ? "" : "pl", F), d = await paneOf(lang === "en" ? "" : "pl", D), e = await paneOf(lang === "en" ? "" : "pl", E);
       const nD = heldBy(D), nE = heldBy(E), w = W[lang];
+      const g = await paneOf(lang === "en" ? "" : "pl", G);
+      check(lintOf(G).errors === 0 && lintOf(G).warnings === 0 && g.errors.length === 1 && g.n === 1 && !g.says.includes(w.look),
+        "lf9 " + lang + " a warning left as it is in Review is not in the publish window, and an error left there still is", { g, held: lintOf(G) });
       check(a.n === 0 && a.says.includes(w.none) && d.n === nD && w.stops.test(d.says) && nD > 1 && e.n === nE && e.says.includes(w.look) && !w.stops.test(e.says) && nE === 1,
         "lf9 " + lang + " the publish window's Checks count what Review holds: none, " + nD + " with errors, which stop publishing, 1 worth a look, which does not",
         { a, d, e, nD, nE });

@@ -188,16 +188,24 @@
    *  the end of that line; one that touched several (`many`) has them beside the name. */
   function changeHtml(w, g, busy, many) {
     const off = busy ? " disabled" : "", done = new Set(), r0 = g[0], lone = (r) => r.spot == null && (r.alone || !many.has(r.e));
-    const heads = g.filter((r) => r.spot == null && !lone(r) && !done.has(r.e) && done.add(r.e)), several = heads.length + g.filter(lone).length > 1, timed = heads.length > 1;
+    const heads = g.filter((r) => !r.e.net && r.spot == null && !lone(r) && !done.has(r.e) && done.add(r.e)), several = heads.length + g.filter(lone).length > 1, timed = heads.length > 1;
     const at = (r) => (r.e.elsewhere ? "" : hhmm(r.e.at)), clock = (r) => '<span class="pb-t mono">' + esc(at(r)) + "</span>";
     const named = (r) => !!chgBrings(r.e); /* its words say what they bring back, so no time stands in for them */
     const back = (r, word) => btn("pr-undo", word, ' data-n="' + r.e.n + '"' + (r.e.print ? ' data-of="' + esc(r.e.print) + '"' : "") + (r.alone ? ' data-part="order"' : "") + (several ? ' aria-label="' + esc((named(r) ? word : T("Undo")) + ": " + [r0.t, at(r)].filter(Boolean).join(", ")) + '"' : "") + off, "undo");
     const lines = g.map((r) => {
-      const side = r.spot == null ? (lone(r) ? clock(r) + back(r, r.alone ? T("Undo") : prUndoWords(r.e)) : "") : r.off ? '<span class="pb-t">' + esc(T("undone")) + "</span>" : btn("pr-spot", T("Undo here"), ' data-n="' + r.e.n + '" data-i="' + r.spot + '"' + off);
+      const side = r.e.net ? "" : r.spot == null ? (lone(r) ? clock(r) + back(r, r.alone ? T("Undo") : prUndoWords(r.e)) : "") : r.off ? '<span class="pb-t">' + esc(T("undone")) + "</span>" : btn("pr-spot", T("Undo here"), ' data-n="' + r.e.n + '" data-i="' + r.spot + '"' + off);
       return '<div class="pb-w' + (r.off ? " off" : "") + '">' + (r.what ? '<span class="pb-k">' + esc(r.what) + "</span>" : "") + '<div class="pb-x">' + runOut(r.run) + "</div>" + side + "</div>";
     }).join("");
     return '<li class="pb-c" data-ctx="change" data-n="' + r0.e.n + '"><div class="pb-ct"><b>' + esc(r0.t || (g[1] && g[1].t) || T("Other changes")) + '</b>'
       + (heads.length ? (timed ? "" : clock(heads[0])) + '<span class="pb-u">' + heads.map((r) => back(r, timed && at(r) && !named(r) ? at(r) : prUndoWords(r.e))).join("") + "</span>" : "") + "</div>" + lines + (w.roll && g.some((r) => r.e.n === w.roll.n) ? undoRestoreHtml(w.roll) : "") + "</li>";
+  }
+  /** The restore's own line above the rows of the comparison, with the one Undo that brings back what it replaced. */
+  function restoredHtml(w, back, busy) {
+    if (!back) return "";
+    const e = back.e;
+    return '<ul class="pb-cs"><li class="pb-c" data-ctx="change" data-n="' + e.n + '"><div class="pb-ct"><b>' + esc(back.line) + '</b><span class="pb-t mono">' + esc(hhmm(e.at)) + "</span>"
+      + '<span class="pb-u">' + btn("pr-undo", prUndoWords(e), ' data-n="' + e.n + '"' + (busy ? " disabled" : ""), "undo") + "</span></div>"
+      + (w.roll && e.n === w.roll.n ? undoRestoreHtml(w.roll) : "") + "</li></ul>";
   }
   function groupHtml(w, k, head, rows, busy, many) {
     const gs = [];
@@ -210,7 +218,7 @@
   function changesHtml(w, run) {
     const p = w.plan, n = edHeldIn(w.dir).length, R = prRows(), any = R.n.length || R.c.length || R.r.length || R.o.length;
     const left = n ? say(W.out(n), btn("pr-eds", n === 1 ? T("Show the editor") : T("Show the editors"))) : ""; /* plant:pb-left-out */
-    const note = left + chgNoteHtml(S.chg && samePath(S.chg.dir, w.dir) ? S.chg : null);
+    const note = left + chgNoteHtml(S.chg && samePath(S.chg.dir, w.dir) ? S.chg : null) + restoredHtml(w, R.back, run.busy);
     const met = new Set(), many = new Set(); /* the changes that touched more than one line */
     R.n.concat(R.c, R.r, R.o).forEach((r) => { if (!r.alone) (met.has(r.e) ? many : met).add(r.e); });
     const groups = () => [["n", T("New ##publish")], ["c", T("Changed")], ["r", T("Retired ##publish")], ["o", T("Other changes")]].map(([k, h]) => groupHtml(w, k, h, R[k], run.busy, many)).join("");

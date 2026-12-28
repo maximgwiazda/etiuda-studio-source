@@ -3611,7 +3611,7 @@
     "{NAME} suggests a change": "{NAME} proponuje zmianę",
     "{NAME} says one reply is wrong": "{NAME} zgłasza błędną odpowiedź",
     "Changed since you saw it": "Zmienione od ostatniego wyświetlenia",
-    "{DESK} sent this again at {TIME}.": "Przesłano ponownie o {TIME}: {DESK}.",
+    "{DESK} sent this again.": "Przesłano ponownie: {DESK}.",
     "it changed after it was opened": "wiersz zmienił się po otwarciu",
     "{ANSWER}: {TITLE}. Waiting: {N}.": "{ANSWER}: {TITLE}. Czeka: {N}.",
     "Moved to the end": "Przeniesiono na koniec",

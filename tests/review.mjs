@@ -400,6 +400,14 @@ async function main(argv) {
     if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
     process.exit(failed ? 1 : 0);
   }
+  if (only === "23a" || only === "23b") {
+    clearScratch(SCRATCH);
+    fs.mkdirSync(SCRATCH, { recursive: true });
+    await removalsAsDeleted();
+    process.stdout.write("\nreview  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
+    process.exit(failed ? 1 : 0);
+  }
   if (only === "21") {
     clearScratch(SCRATCH);
     fs.mkdirSync(SCRATCH, { recursive: true });
@@ -785,6 +793,7 @@ async function main(argv) {
   await bringsItsCategory();
   await datedActs();
   await removesOnlyWhatItHeld();
+  await removalsAsDeleted();
   copyPlants({
     root: ROOT, self: fileURLToPath(import.meta.url), label: "review", onlyVar: "REVIEW_LEG",
     plants: [
@@ -793,6 +802,8 @@ async function main(argv) {
       { mark: "rv-accept-compare", leg: "18a", rel: "src/review.mjs", line: "    writeWhole(p.draftAt, json(next));" },
       { mark: "rv-seen-moved", leg: "18b", rel: "src/review.mjs", line: "  const moved = new Set();" },
       { mark: "decide-seen-shape", leg: "18e", rel: "src/studio.mjs", line: "  void sent;" },
+      { mark: "rv-press-one-row", leg: "23b", rel: "src/studio.mjs", line: "    if (false) {" },
+      { mark: "rv-removal-links", leg: "23a", rel: "src/review.mjs", line: "      if (asDelete && c.scope === \"card\") void 0;" },
     ],
     check, skip,
   });
@@ -803,6 +814,67 @@ async function main(argv) {
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
   else process.stdout.write("review  kept " + SCRATCH + "\n");
   process.exit(failed ? 1 : 0);
+}
+
+/* ---- 23. ACCEPTING MANY ROWS, AND A REMOVAL ----
+   A removal accepted is applied as Studio's own delete: the links to what goes are taken off, and a category a reply is in stays. */
+async function removalsAsDeleted() {
+  const Studio = await import("../src/studio.mjs");
+  const root = path.join(SCRATCH, "removals"), share = path.join(root, "share");
+  fs.mkdirSync(share, { recursive: true });
+  const dir = (await Studio.newProject(root, "Removals", [{ code: "en", name: "English" }])).dir;
+  const general = (await Studio.addTag(dir, "shelf", { en: "General" })).tag.id;
+  const returns = (await Studio.addTag(dir, "shelf", { en: "Returns" })).tag.id;
+  const lamp = (await Studio.addTag(dir, "request", { en: "about a lamp repair" }, { en: "Lamp repair" })).tag.id;
+  const keep = (await Studio.addCard(dir, general, "Alpha", "The alpha answer.")).card.id;
+  const gone = (await Studio.addCard(dir, general, "Bravo", "The bravo answer.")).card.id;
+  const theirs = readJson((await publishAt(Studio, dir, share, { notes: "one" })).ec);
+  theirs.cards = theirs.cards.filter((c) => c.id !== gone);
+  theirs.tags = theirs.tags.filter((t) => t.id !== returns && t.id !== lamp);
+  theirs.modified = true; delete theirs.hash; delete theirs.sig; theirs.hash = (await Engine.format()).contentHash(theirs);
+  const file = path.join(dir, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(theirs, null, 1) + "\n");
+  /* since the file was made: a reply in the category, linked to the scenario, and one that may follow Bravo */
+  const late = (await Studio.addCard(dir, returns, "Delta", "The delta answer.")).card.id;
+  await Studio.linkTag(dir, lamp, { add: [late] });
+  await Studio.saveCard(dir, keep, { next: [gone] });
+  const rows = ["card-:" + gone, "tag-:" + lamp, "tag-:" + returns];
+  const said = await Studio.decideProposal(dir, file, Object.fromEntries(rows.map((k) => [k, "accept"])), "Desk four");
+  const draft = readJson(path.join(dir, DRAFT_FILE));
+  const published = await publishAt(Studio, dir, share, { notes: "two" });
+  const held = (said.held || []).find((h) => h.key === "tag-:" + returns);
+  check(said.ok && !cardOf(draft, gone) && !(draft.tags || []).some((t) => t.id === lamp) && !cardOf(draft, late).requests
+    && !cardOf(draft, keep).next && (draft.tags || []).some((t) => t.id === returns) && said.pending.includes("tag-:" + returns)
+    && !!held && /holds \{CARDS\}/.test(held.said.frame) && !published.refused,
+    "23a an accepted removal takes the links off, and a category still in use stays with its refusal: "
+    + JSON.stringify({ accepted: said.accepted, held: said.held, published: published.refused || "ok" }));
+
+  /* many rows in one press: one entry in the log, and each row's Undo takes back that row alone */
+  const many = (await Studio.newProject(root, "Many", [{ code: "en", name: "English" }])).dir;
+  const shelf = (await Studio.addTag(many, "shelf", { en: "General" })).tag.id;
+  const ids = [];
+  for (const t of ["Alpha", "Bravo", "Charlie"]) ids.push((await Studio.addCard(many, shelf, t, "The " + t + " answer.")).card.id);
+  const asked = readJson(path.join(many, DRAFT_FILE));
+  asked.cards.forEach((c) => { c.body.en += " Reworded."; });
+  delete asked.hash; asked.modified = true; asked.hash = (await Engine.format()).contentHash(asked);
+  const at = path.join(many, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  fs.writeFileSync(at, JSON.stringify(asked, null, 1) + "\n");
+  const keys = ids.map((id) => "card:" + id + ":body.en");
+  const before = readJson(path.join(many, DRAFT_FILE)).cards.map((c) => c.body.en);
+  const all = await Studio.decideProposal(many, at, Object.fromEntries(keys.map((k) => [k, "accept"])), "Desk four");
+  const entries = readLog(many).reviews.length, texts = () => readJson(path.join(many, DRAFT_FILE)).cards.map((c) => c.body.en);
+  const answers = all.answers || {};
+  if (answers[keys[1]]) await Studio.undoAnswer(many, answers[keys[1]]);
+  const one = texts(), log = readLog(many);
+  const stays = [log.reviews[0] && log.reviews[0].accepted, log.decided.map((d) => d.key).sort()];
+  for (const k of [keys[2], keys[0]]) if (answers[k]) await Studio.undoAnswer(many, answers[k]);
+  check(Object.keys(answers).length === 3 && entries === 1 && one[1] === before[1] && one[0] !== before[0] && one[2] !== before[2]
+    && JSON.stringify(stays) === JSON.stringify([[keys[0], keys[2]].sort(), [keys[0], keys[2]].sort()])
+    && JSON.stringify(texts()) === JSON.stringify(before) && !readLog(many).reviews.length && !readLog(many).decided.length,
+    "23b rows accepted in one press are one entry of the log, and each row's Undo takes back that row alone: "
+    + JSON.stringify({ answers: Object.keys(answers).length, entries, one, stays, after: readLog(many).reviews.length }));
 }
 
 /* ---- 18. AN ACCEPT AND ANOTHER STUDIO'S SAVE OF THE SAME DRAFT ----

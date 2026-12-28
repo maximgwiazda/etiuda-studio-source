@@ -75,7 +75,7 @@ const LOCAL = {};
 for (const k of Object.keys(BYTES)) LOCAL[k] = put(path.join(SCRATCH, "built", NAMES[k]), BYTES[k]);
 const BUCKET = "files-stand-in";
 const FILES_TOML = put(path.join(SCRATCH, "files.toml"),
-  fs.readFileSync(path.join(ROOT, "service", "files", "wrangler.toml"), "utf8").split("BLANK_NAME_THE_BUCKET").join(BUCKET));
+  fs.readFileSync(path.join(ROOT, "service", "files", "wrangler.toml"), "utf8").replace(/^bucket_name = ".*"$/gm, 'bucket_name = "' + BUCKET + '"'));
 const LIVE_TOML = put(path.join(SCRATCH, "licence-live.toml"), 'name = "etiuda-licence"\nmain = "worker.mjs"\n[vars]\nAPI_PREFIX = "/licence/v1/"\n');
 const STAGING_TOML = path.join(ROOT, "service", "licence", "wrangler.toml");
 const PAGE = "https://etiuda.dev/new/2.0.1/";
@@ -160,7 +160,8 @@ const server = http.createServer(async (req, res) => {
     const ok = req.headers.authorization === "Bearer " + TOKEN && url === "/client/v4/user/tokens/verify" && !W.tokenDead;
     return send(ok ? 200 : 401, JSON.stringify(ok ? { success: true, result: { id: TOKEN_ID, status: "active" } } : { success: false }));
   }
-  if (host === ACCOUNT + ".r2.cloudflarestorage.com") {
+  /* The Test Service's bucket is kept in the EU and answers at that address alone; live's has no jurisdiction named yet. */
+  if (host === ACCOUNT + (/^\/[^/]+\/files-staging\//.test(url) ? ".eu" : "") + ".r2.cloudflarestorage.com") {
     const key = url.slice(("/" + BUCKET + "/").length);
     if (req.method !== "PUT" || !url.startsWith("/" + BUCKET + "/") || !signed(req, body)) return send(403, "<Error><Code>SignatureDoesNotMatch</Code></Error>");
     if (W.putStatus) return send(W.putStatus, "<Error><Code>AccessDenied</Code></Error>");

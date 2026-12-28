@@ -742,8 +742,8 @@ async function afterRestore(root) {
   opened.project.teams = [{ team: "t-0123456789abcdef" }];
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
-  const held = (P.S.chg && P.S.chg.list || []).some((e) => e.did && e.did.kind === "rollback");
-  const win = publishWindow(P), undo = groupsOf(win.sec("changes")).some((g) => g.rows.some((r) => /data-act="pr-undo"/.test(r)));
+  const roll = (P.S.chg && P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback"), held = !!roll;
+  const win = publishWindow(P), undo = held && win.sec("changes").indexOf('data-act="pr-undo" data-n="' + roll.n + '"') >= 0;
   check(held && undo,
     "pw7 a draft restored to the last edition still lists the restore, with its Undo",
     { held, says: win.says.changes.text, undo });

@@ -201,7 +201,7 @@ async function main(argv) {
         line: '        const hay = (name + " " + (t ? ceLangs().map((l) => text(t.clause, l)).join(" ") : "")).toLowerCase();' },
       { mark: "c1018-hay-topic", leg: "tpf4", rel: "ui/app.js", line: "      const l = tagText(t), tp = {};" },
       { mark: "c1018-tag-name", leg: "tpf5a", rel: "ui/app.js", line: '          title: "",' }, /* the topic out of its row */
-      { mark: "c1018-tag-words", leg: "tpf7", rel: "src/studio.mjs",
+      { mark: "c1018-tag-words", leg: "tpf7", rel: "src/tag-links.mjs",
         line: "  return tag && tag.kind === \"request\" ? pick(tag.clause) : pick(tag && tag.label);" },
     ],
   });

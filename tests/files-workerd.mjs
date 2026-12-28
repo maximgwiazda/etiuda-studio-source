@@ -66,7 +66,7 @@ async function main() {
   let child = null, log = "";
   try {
     const committed = fs.readFileSync(path.join(SERVICE, "wrangler.toml"), "utf8");
-    const toml = committed.split("BLANK_NAME_THE_BUCKET").join(BUCKET)
+    const toml = committed.replace(/^bucket_name = ".*"$/gm, 'bucket_name = "' + BUCKET + '"')
       .replace(/^main = "worker\.mjs"$/m, () => "main = " + JSON.stringify(path.join(SERVICE, "worker.mjs").replace(/\\/g, "/")));
     const conf = ["--config", path.join(dir, "wrangler.toml"), "--persist-to", path.join(dir, "state")];
     fs.writeFileSync(path.join(dir, "wrangler.toml"), toml);
