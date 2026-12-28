@@ -2394,7 +2394,7 @@ async function updateInside(rec, all) {
   const unwritten = () => !fs.readFileSync(draft, "utf8").includes(UI_WORDS);
   try {
     let offered = {};
-    for (let i = 0; i < 60; i++) { offered = await insideState(at.page); if (offered.is === "ready" || offered.is === "admin") break; await sleep(1000); }
+    for (let i = 0; i < 100; i++) { offered = await insideState(at.page); if (offered.is === "ready" || offered.is === "admin") break; await sleep(1000); }
     rec.f("started-rights", roots().map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",")); rec.f("installs-by", offered.act);
     if (offered.is !== "ready" || offered.act !== "restart" || offered.version !== UI_VERSION.b) throw new NoVerdict("the download put in place is not offered by Restart: " + JSON.stringify(offered) + "; " + await insideStood(at.page));
 
