@@ -158,21 +158,14 @@ function attachStatements(o) {
   /* 5: THE TRIAL'S PEOPLE CARRIED OVER: everyone seated on a trial of the owner's (a seat not freed) is admitted on the paid licence by name, on
      the team they were on, and the first seated are carried there while it has seats; the rest stay admitted, seated by their next sign-in
      once a seat is free, and are kept as left for want of a seat (departures, 'no-seat'), so they and the owner are told. One who left the
-     trial before, their seat freed or gone elsewhere, is not on it and not carried. The removals and the co-administrators, pending addresses
-     included, of the owner's latest licence before it, each list's own (LATEST), hold on the paid licence too; the owner is never their own co-administrator.
-     The whole team only, chosen for team leaders' statistics on a trial or a refunded licence of theirs, holds there too. After a refund and
-     a new order people come back to their teams by an invitation or by signing in. */
+     trial before, their seat freed or gone elsewhere, is not on it and not carried. The trial's removals and its co-administrators, pending
+     addresses included, hold on the paid licence too; the owner is never their own co-administrator. The whole team only, chosen for team
+     leaders' statistics on a trial or a refunded licence of theirs, holds there too. */
   const TRIALS = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + ")";
   const LEFT = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND (trial_ends IS NOT NULL OR refunded = 1) AND id <> " + L(q) + ")";
   const SEATED = (q, s) => s + ".licence IN " + TRIALS(q) + " AND " + s + ".person IS NOT " + OWNER(q) + " AND " + s + ".proved_at > 0"; /* plant:carry-seated */
   const ROOM = q => "((SELECT seats FROM licences WHERE id = " + L(q) + ") - (SELECT COUNT(*) FROM seats o WHERE o.licence = " + L(q) + " AND o.proved_at > 0))";
-  /* THE OWNER'S LATEST LICENCE BEFORE THIS ONE, refunded or a trial, for one list, by when they last ran that list: a refunded one to its refund, a trial to its
-     last removal (REMOVED_AT) or its last co-administrator's change (COADMIN_AT), since opening Studio after a refund starts or hands back a trial nobody ran.
-     Never a paid licence that still runs. */
-  const LATEST = (q, ranAt) => "(SELECT f.id FROM licences f WHERE f.id IN " + LEFT(q) + " ORDER BY CASE WHEN f.refunded = 1 THEN f.refunded_at ELSE " + ranAt + " END DESC LIMIT 1)"; /* plant:latest-one */
-  const ACT_AT = acts => "COALESCE((SELECT MAX(a.at) FROM admin_acts a WHERE a.licence = f.id AND a.act IN (" + acts + ")), 0)";
-  const REMOVED_AT = "MAX(COALESCE((SELECT MAX(x.at) FROM licence_exclusions x WHERE x.licence = f.id), 0), " + ACT_AT("'person/remove'") + ")", COADMIN_AT = ACT_AT("'coadmin/add', 'coadmin/remove'");
-  /* Its removals, co-administrators and the choice are carried by the licence's first order alone: a later one adding seats leaves the
+  /* The trial's removals, co-administrators and choice are carried by the licence's first order alone: a later one adding seats leaves the
      paid licence's own revokes, lifted removals and choice as they stand. */
   const FIRST = q => "NOT EXISTS (SELECT 1 FROM orders WHERE licence = " + L(q) + " AND tag <> " + q(o.tag) + ")"; /* plant:carry-first-order */
   out.push(
@@ -187,54 +180,27 @@ function attachStatements(o) {
     statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE " + SEATED(q, "seats") + " AND NOT EXISTS (SELECT 1 FROM departures d WHERE d.licence = seats.licence "
       + "AND d.person = seats.person AND d.why = 'no-seat' AND d.to_licence = " + L(q) + " AND d.at = " + q(o.now) + ") AND " + G(q)), /* plant:carry-seats */
     statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) + ") AND " + G(q)),
-    /* No removal of somebody let in again on the trial since: one this order has just admitted by name, or a co-administrator added after it. */
-    statement(q => "INSERT INTO licence_exclusions (licence, person, address, by, at) SELECT " + L(q) + ", person, address, by, at FROM licence_exclusions WHERE licence = "
-      + LATEST(q, REMOVED_AT) + " AND NOT EXISTS (SELECT 1 FROM admits m WHERE m.licence = " + L(q) + " AND m.org = " + q(o.personPrefix) + " || licence_exclusions.person)" /* plant:carry-let-in */
-      + " AND NOT EXISTS (SELECT 1 FROM co_admins b WHERE b.licence = " + LATEST(q, COADMIN_AT) + " AND b.person = licence_exclusions.person" /* plant:carry-coadmin-again */
-      + " AND b.added_at > licence_exclusions.at" /* plant:carry-coadmin-since */
-      + ")"
-      + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
-    /* Nor is somebody kept out by them a co-administrator: a removal on the trial ends what the refunded licence made them. */
+    statement(q => "INSERT INTO licence_exclusions (licence, person, address, by, at) SELECT " + L(q) + ", person, address, by, at FROM licence_exclusions WHERE licence IN "
+      + TRIALS(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
     statement(q => "INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) SELECT " + L(q) + ", person, address, added_by, added_at, became_at "
-      + "FROM co_admins WHERE licence = " + LATEST(q, COADMIN_AT) + " AND person IS NOT " + OWNER(q)
-      + " AND NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = " + L(q) + " AND x.person = co_admins.person)" /* plant:carry-coadmins-removed */
-      + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
-    /* With the addresses awaited, who was dismissed since they were added: one of theirs makes them no co-administrator here either. */
-    statement(q => "INSERT INTO coadmin_revokes (licence, person, at) SELECT " + L(q) + ", person, at FROM coadmin_revokes WHERE licence = " + LATEST(q, COADMIN_AT)
-      + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-revokes */
+      + "FROM co_admins WHERE licence IN " + TRIALS(q) + " AND person IS NOT " + OWNER(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
     statement(q => "UPDATE licences SET stats_people = 0 WHERE id = " + L(q) + " AND EXISTS (SELECT 1 FROM licences WHERE id IN " + LEFT(q) + " AND stats_people = 0) AND " + FIRST(q) + " AND " + G(q)), /* plant:carry-stats */
   );
   /* 6: THE TEAMS AND WHAT STANDS WITH THEM, from each trial of the owner's and each licence of theirs that was refunded: the lasting record of
-     each team, its doors, its orders and how they ended, the orders on its people and the catalogs offered to it, which are read on their team's licence
-     alone, so no team is left on a licence that has gone. Of a trial also its open requests and invitations, the role of its leaders, and the places of the
-     computers of those who were carried. A row the paid licence already holds stands. */
-  /* And every other team of the owner's own, but one they were removed from or have just left behind: it goes with their keys. */
+     each team, its doors, its orders and how they ended, so no team is left on a licence that has gone. Of a trial also its open requests and
+     invitations, its leaders who were carried, and the places of their computers. A row the paid licence already holds stands. */
+  /* And every other team of the owner's own, but one they were removed from or have just left behind: it goes with their keys. The text stays short: the
+     operator's script hands it all to a command line, which Windows ends at 32,767 characters. */
   const THEIRS = q => " OR (person = " + OWNER(q) + " AND ended_at = 0 AND removed <= 0"
     + MOVES(q) /* plant:order-stays-teams */
     + ")"; /* plant:attach-teams-follow */
-  for (const t of ["teams", "doors", "teams_left", "teams_ended", "team_ends", "move_orders", "move_ended", "people_orders", "catalog_offers"])
+  for (const t of ["teams", "doors", "teams_left", "teams_ended", "team_ends", "move_orders", "move_ended"])
     out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE (licence IN " + LEFT(q) + (t === "teams" ? THEIRS(q) : "") + ") AND " + G(q))); /* plant:carry-teams */
   for (const t of ["asks", "invites"])
     out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND " + G(q))); /* plant:carry-asks */
-  /* A leader with no seat here keeps the role with their team, as one signed out does; the places of theirs stay on the trial, where their freeing reads them
-     (core.mjs freedLeft). */
-  const WAITING = q => " OR person IN (SELECT person FROM departures WHERE to_licence = " + L(q) + " AND why = 'no-seat')"; /* plant:carry-role */
   for (const t of ["lead_names", "desk_keys"])
-    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND (person IN (SELECT person FROM seats WHERE licence = " + L(q) /* plant:carry-places */
-      + " AND proved_at > 0)" + (t === "lead_names" ? WAITING(q) : "") + ") AND " + G(q)));
-  /* The computers of people erased on the trial, copied to the same end: a leader's check names those of the licence their seat is on, while it runs, so on a
-     trial that is over nobody is told. One held here for somebody else on the same computer (until = 0) stays held. */
-  out.push(statement(q => "INSERT INTO erasures (licence, desk_key, until) SELECT " + L(q) + ", desk_key, until FROM erasures WHERE licence IN " + TRIALS(q) + " AND " + G(q)
-    + " ON CONFLICT (licence, desk_key) DO UPDATE SET until = MAX(erasures.until, excluded.until) WHERE erasures.until > 0")); /* plant:carry-erasures */
-  /* Whose people may still knock on whose teams (team_ties), copied: a relay not yet told of a key freed on the trial is told by the trial's own row, where
-     its leader found no seat here (core.mjs grantFreedOf). Of two for one person and leader the longer stands: 0, live, then -1, not stamped, then the later
-     end. The trial's own end here, so a later order brings back none that has ended on the paid licence since. */
-  out.push(
-    statement(q => "INSERT INTO team_ties (licence, person, lead, ended) SELECT " + L(q) + ", person, lead, ended FROM team_ties WHERE licence IN " + TRIALS(q) + " AND " + G(q)
-      + " ON CONFLICT (licence, person, lead) DO UPDATE SET ended = CASE WHEN ended = 0 OR excluded.ended = 0 THEN 0 WHEN MIN(ended, excluded.ended) < 0 THEN -1 ELSE MAX(ended, excluded.ended) END" /* plant:carry-ties-longer */
-      ), /* plant:carry-ties */
-    statement(q => "UPDATE team_ties SET ended = " + q(o.now) + " WHERE licence IN " + TRIALS(q) + " AND ended <= 0 AND " + G(q)), /* plant:carry-ties-over */
-  );
+    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) /* plant:carry-places */
+      + " AND proved_at > 0) AND " + G(q)));
   return { statements: out.concat(released(), revenue(), orderLicence()), expr };
 }
 

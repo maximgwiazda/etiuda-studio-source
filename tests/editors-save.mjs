@@ -117,6 +117,13 @@
  *   es68 what was offered while the record could not be read is written by the quit once it can be
  *   es69 an account switch passes over a sealed record that cannot be opened: what was typed since is kept beside it, both come back
  *   es70 after a sealed read, encryption gone: nothing plain goes into the record, and a quit keeps what was typed since beside it
+ *   es71 the installer's close asks nothing over unsaved editors, the last keystrokes are on disk before the window goes, and the next
+ *        start gives them back once, a closed editor's offer too
+ *   es72 a situation typed for a draft is kept per catalog across Windows ending and the installer's close, and given back into its box
+ *        with no window and no question
+ *   es73 an emptied situation is not kept, a forward delete is, and an ordinary close drops one typed, asking nothing
+ *   es74 once its draft has arrived the situation is kept no longer
+ *   es75 what is typed over a draft not yet accepted is kept across the installer's close and Windows ending, and goes with the draft
  *   esE  no page error
  *   es0  every leg ran
  *
@@ -217,6 +224,10 @@ const REMOVED = [];
 let OPEN_HELD = null;
 /* how long a reply's save takes, where a block types while one is under way */
 let SLOW = 0;
+/* the AI service set, where a block needs a situation box */
+let AI = null;
+/* the drafts waiting beside a catalog */
+let DRAFTS = [];
 /* the proposals waiting, where a block gives the corner its Review button */
 let PROPOSALS = [];
 const handlers = {
@@ -236,7 +247,10 @@ const handlers = {
   findPlaces: (d, o) => wire(S.findPlaces(d, o)), replacePlaces: (d, o, keys) => wire(S.replacePlaces(d, o, keys)),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
   teams: async () => ({ ok: true, teams: [] }),
-  proposals: async () => (PROPOSALS.length ? { proposals: PROPOSALS } : []), aiDrafts: async () => [], aiSettings: async () => ({}),
+  proposals: async () => (PROPOSALS.length ? { proposals: PROPOSALS } : []), aiDrafts: async () => ({ drafts: DRAFTS }), aiSettings: async () => AI || {},
+  aiDraftDiscard: async (_d, id) => { DRAFTS = DRAFTS.filter((x) => x.id !== id); return { drafts: DRAFTS }; },
+  aiJobLine: async () => ({ line: { host: "ai.invalid", stamp: 1, parts: 1 } }),
+  aiJobSend: async () => ({ draft: { id: "d1", job: "situation", fields: { title: { en: "Drafted" }, body: { en: "A drafted reply." } } } }),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
   addTag: (...a) => wire(S.addTag(...a)), addCard: (...a) => wire(S.addCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   saveCard: (d, id, patch) => { SENT.push({ verb: "saveCard", id, keys: Object.keys(patch || {}).sort() });
@@ -2190,6 +2204,160 @@ try {
     errs.push(...page.__errs);
     await page.close();
   }
+  /* ---- es71 to es74: the installer's close, and the situation typed for a draft ----------------------------------------------------- */
+  /** The installer's close as shell/main.js updateCloses makes it of the page: asked, written, let go; then the window's own close, which
+   *  the page must not hold. */
+  const installerCloses = async (page) => {
+    const list = await page.evaluate(() => window.STUDIO_HOLD.leave());
+    const written = Array.isArray(list) && KEPT.put(list, true);
+    const gone = written && await page.evaluate(() => window.STUDIO_HOLD.go());
+    const held = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e);
+      return e.defaultPrevented || !!document.querySelector('#dlg [data-act="studio-close-go"]'); });
+    await settle(page, 300);
+    return { written, gone, held };
+  };
+  const SIT = "#newCardSituation";
+  const goTo = async (page, dir) => { await page.evaluate((d) => { const b = document.createElement("button"); b.setAttribute("data-act", "to-project");
+    b.setAttribute("data-dir", d); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, dir); await settle(page, 900); };
+  const newReply = async (page) => { await act(page, "card-new"); await page.waitForSelector(SIT, { visible: true, timeout: 8000 }); await settle(page, 300); };
+  const closeNew = async (page) => { await tap(page, '.edw:not([hidden]) [data-act="ce-cancel"]'); await settle(page, 400); };
+  const standing = (page) => page.evaluate(() => ({ windows: document.querySelectorAll(".edw:not([hidden])").length, asked: !!document.querySelector("#dlg [data-act]") }));
+
+  if (reach("es71")) {
+    const q = await quay("Quay installer");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    await typeShut(page, q.b, "Closed before the installer.");
+    await typeIn(page, (await openReply(page, q.a)) + BODY, "Typed as the installer asked.");
+    const done = await installerCloses(page);             /* no pause since the last key */
+    const closed = keptText();
+    await page.close();
+    await keptAnew();
+    page = await boot(browser, "en"); await settle(page, 1700);
+    const aside = await page.evaluate(() => JSON.stringify(window.STUDIO_HOLD.aside()));
+    const w = await openReply(page, q.a), field = await valueOf(page, w + BODY), marked = await dirty(page, w), bar = await barSays(page);
+    const rec = JSON.parse(keptText() || "{}");
+    const entries = (x) => JSON.parse(aside).filter((e) => JSON.stringify(e).indexOf(x) >= 0).length;
+    const once = (rec.due || []).length === 0 && entries("Typed as the installer asked.") === 1 && entries("Closed before the installer.") === 1;
+    check("es71", done.written === true && done.gone === true && !done.held && closed.indexOf("Typed as the installer asked.") >= 0
+      && field === "Typed as the installer asked." && marked && bar === (await T(page, "Editor closed")) && once,
+      "the installer's close asks nothing over unsaved editors, the last keystrokes are on disk before the window goes, and the next start gives them back once, a closed editor's offer too",
+      { done, field, marked, bar, once, due: (rec.due || []).length });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+
+  if (reach("es72")) {
+    const one = await quay("Quay gale"), two = await quay("Quay lamps");
+    BOOT = [{ dir: one.dir, name: one.name }, { dir: two.dir, name: two.name }];
+    AI = { provider: "openai", offered: true, model: "m", address: "https://ai.invalid" };
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    await newReply(page); await typeIn(page, SIT, "Gale at the north berth.");
+    await goTo(page, two.dir);
+    await newReply(page); await typeIn(page, SIT, "Lamps out on pier two.");
+    await settle(page, 1700);
+    await page.close();                                   /* as Windows ends it: no close passes through the page */
+    const back = async () => {
+      await keptAnew();
+      page = await boot(browser, "en"); await settle(page, 1700);
+      const quiet = await standing(page);
+      await newReply(page); const a = await valueOf(page, SIT); await closeNew(page);
+      await goTo(page, two.dir);
+      await newReply(page); const b = await valueOf(page, SIT); await closeNew(page);
+      await goTo(page, one.dir);
+      return { quiet, a, b };
+    };
+    const shut = await back();
+    const done = await installerCloses(page);
+    await page.close();
+    const after = await back();
+    const good = (x) => x.quiet.windows === 0 && !x.quiet.asked && x.a === "Gale at the north berth." && x.b === "Lamps out on pier two.";
+    check("es72", good(shut) && done.gone === true && !done.held && good(after),
+      "a situation typed for a draft is kept per catalog across Windows ending and the installer's close, and given back into its box with no window and no question",
+      { shut, done, after });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null; AI = null;
+  }
+
+  if (reach("es73", "es74")) {
+    const q = await quay("Quay ordinary");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    AI = { provider: "openai", offered: true, model: "m", address: "https://ai.invalid" };
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    const held = (x) => keptText().indexOf(x) >= 0;
+    await newReply(page); await typeIn(page, SIT, "Rope on the slip."); await settle(page, 1700);
+    const typed = held("Rope on the slip.");
+    await page.evaluate((s) => { const f = document.querySelector(s); f.focus(); f.select(); }, SIT);
+    await page.keyboard.press("Delete"); await settle(page, 1700);
+    const emptied = keptText().indexOf('"ai"') < 0;
+    await typeIn(page, SIT, "Tide over the slip."); await settle(page, 1700);
+    const again = held("Tide over the slip.");
+    /* a forward delete leaves the caret where it was */
+    await page.keyboard.press("Home"); await settle(page, 1700);
+    await page.keyboard.press("Delete"); await settle(page, 1700);
+    const cut = held('"ide over the slip."');
+    const asks = await closeAsks(page); await settle(page, 600);
+    const dropped = !held("ide over the slip.");
+    check("es73", typed && emptied && again && cut && !asks && dropped,
+      "an emptied situation is not kept, and an ordinary close drops one typed, asking nothing", { typed, emptied, again, cut, asks, dropped });
+    errs.push(...page.__errs); await page.close();
+    await keptAnew(true);
+    page = await boot(browser, "en");
+    await newReply(page); await typeIn(page, SIT, "Fog at the mole."); await settle(page, 1700);
+    const before = held("Fog at the mole.");
+    await tap(page, '.edw:not([hidden]) [data-act="ai-ask"]'); await settle(page, 400);
+    await tap(page, '.edw:not([hidden]) [data-act="ai-send"]'); await settle(page, 200);
+    const arrived = !held("Fog at the mole.");
+    check("es74", before && arrived, "once its draft has arrived the situation is kept no longer", { before, arrived, rec: keptText().slice(0, 300) });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null; AI = null;
+  }
+  if (reach("es75")) {
+    const q = await quay("Quay draft");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    AI = { provider: "openai", offered: true, model: "m", address: "https://ai.invalid" };
+    const draft = [{ id: "d9", job: "language", card: q.a, lang: "pl", fields: { title: { pl: "Od modelu" }, body: { pl: "Z modelu." } } }];
+    DRAFTS = draft;
+    await keptAnew(true);
+    const OVER = ' textarea[data-ai-d="body"][data-draft="d9"]';
+    let page = null;
+    const open = async () => {
+      const w = await openReply(page, q.a);
+      await tap(page, w + ' [data-act="ce-tab"][data-v="pl"]'); await settle(page, 300);
+      return w;
+    };
+    const next = async () => { await keptAnew(); page = await boot(browser, "en"); await settle(page, 1700); };
+    page = await boot(browser, "en"); await settle(page, 600);
+    await typeIn(page, (await open()) + OVER, "Poprawione przed instalacja.");
+    const done = await installerCloses(page);             /* no pause since the last key */
+    await page.close();
+    await next();
+    const quiet = await standing(page);
+    let w = await open();
+    const first = await valueOf(page, w + OVER);
+    await typeIn(page, w + OVER, "Poprawione przed wylaczeniem.");
+    await settle(page, 1700);
+    await page.close();                                   /* as Windows ends it */
+    await next();
+    w = await open();
+    const second = await valueOf(page, w + OVER), held = keptText().indexOf('"ad":"d9"') >= 0;
+    await tap(page, w + ' [data-act="ai-discard"][data-draft="d9"]'); await settle(page, 900);
+    const discarded = keptText().indexOf('"ad"') < 0;
+    await page.close();
+    DRAFTS = draft; await keptAnew(true);
+    page = await boot(browser, "en"); await settle(page, 600);
+    await typeIn(page, (await open()) + OVER, "Poprawione, potem usuniete.");
+    await settle(page, 1700);
+    await page.close();
+    DRAFTS = [];                                          /* taken away elsewhere */
+    await next();
+    const gone = keptText().indexOf('"ad"') < 0;
+    check("es75", done.gone === true && !done.held && quiet.windows === 0 && first === "Poprawione przed instalacja."
+      && second === "Poprawione przed wylaczeniem." && held && discarded && gone,
+      "what is typed over a draft not yet accepted is kept across the installer's close and Windows ending, and goes once the draft is discarded or no longer there",
+      { done, quiet, first, second, held, discarded, gone });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null; AI = null; DRAFTS = [];
+  }
   check("esE", !errs.length, "no page error", errs);
 } catch (e) {
   check("run", false, "crashed: " + String((e && e.stack) || e).split("\n").slice(0, 3).join(" | "));
@@ -2237,9 +2405,16 @@ const PLANTS = [
   { mark: "es-undo-over-said", leg: "es31", rel: "src/studio.mjs", line: "const undoOver = (e) => e;" },
   { mark: "es-close-spent", leg: "es21", line: "      closeForced = true;" },
   { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
+  { mark: "up-situation", leg: "es72", line: "      void 0;" },
+  { mark: "up-back", leg: "es72", line: "    void x;" },
+  { mark: "up-typed", leg: "es73", line: "    void 0;" },
+  { mark: "up-drops", leg: "es73", line: "  function closeDrops() {}" },
+  { mark: "up-arrived", leg: "es74", line: "          void 0;" },
+  { mark: "up-asks-nothing", leg: "es71", line: "    upLeft = true;" },
+  { mark: "up-drafts", leg: "es75", line: "    return typed;" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 82 + PLANTS.length + 1;
+const EXPECTED = 87 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

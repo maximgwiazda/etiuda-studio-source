@@ -85,6 +85,9 @@
   const runs = new Map();
   const runOf = (dir) => { if (!runs.has(dir)) runs.set(dir, { busy: false, next: 0, went: 0, r: null, failed: false, err: null, sec: "" }); return runs.get(dir); };
 
+  /** Whether a publish is being sent, of any catalog. */
+  const pbSending = () => Array.from(runs.values()).some((r) => r.busy);
+
   /* ---- the window, and what it reads ---- */
   const pbKey = () => edKeyOf(KIND, KIND);
   const pbWin = () => { const e = edsHere(), k = pbKey(); return e && k ? e.win[k] : null; };
@@ -655,5 +658,5 @@
     typingSoon();
   }, true);
 
-  return { PB_ACTS, pbDisc, pbFollow, pbForget, pbGiveBack, pbHeard, pbHtml, pbKept, pbMark, pbMoved, pbSays, pbSeen, pbSent, pbShown, pbSoon, pbStatus, pbWin, prBackTo };
+  return { PB_ACTS, pbDisc, pbFollow, pbForget, pbGiveBack, pbHeard, pbHtml, pbKept, pbMark, pbMoved, pbSays, pbSeen, pbSending, pbSent, pbShown, pbSoon, pbStatus, pbWin, prBackTo };
 };

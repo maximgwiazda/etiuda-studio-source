@@ -40,6 +40,12 @@
  *         window held goes with it
  *   esv19 Undo of a delete, of a change to many or of a restore never puts back over what another program wrote into the draft since
  *   esv20 Undo of a change another program made takes back the one shown and no other
+ *   esv21a the installer's close (STUDIO_HOLD leave, then go) sends what waits and hands over what the editors hold; only go makes a waiting
+ *         removal and lets the window go, asking nothing; before the start is done it says so
+ *   esv21b a save the disk refuses keeps Studio: nothing is let go, the edit is kept and a later close still holds for it
+ *   esv21c Review's answers or put-backs still being saved past a close's wait keep Studio
+ *   esv21d a publish or an import being sent is waited for, the wait ended when Studio is told to stay
+ *   esv21e invitations still being sent, one address or a list, are waited for in the same way
  *   esv6  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: two Studios on two computers over a share (the lock is one directory made at
@@ -68,7 +74,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 57;
+const EXPECTED = 65;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -563,6 +569,117 @@ async function main(argv) {
       "esv8c a window shown again on the list reads the projects folder again (the shell took the hold, or found another Studio holding it, and the list says which): " + J({ lists }));
   }
 
+  /* ---- 8b. THE INSTALLER'S CLOSE: what waits sent, what the editors hold handed over, nothing asked ------------------------------- */
+  {
+    const over = async (name, knob) => {
+      const pr = await mk(name), page = pageOver(root, knob), { P } = page;
+      await P.openDir(pr.dir);
+      P.S.sel = pr.card;
+      const removed = [];
+      P.__get("API").removeProject = async (d) => { removed.push(d); return { error: null, removed: true }; };
+      /* the window's close as the page hears it: true where the page holds it */
+      const held = () => { const e = closeEvent(); P.__get("leaveWindow")(e); return e.prevented; };
+      return { pr, P, hold: P.__get("window.STUDIO_HOLD"), removed, held, closed: page.closed };
+    };
+    const started = (x) => x.P.__set("edStarted", true);
+    const within = (p, ms) => Promise.race([p, sleep(ms).then(() => "still waiting")]);
+    {
+      const x = await over("Closed by the installer");
+      const early = await x.hold.leave();
+      started(x);
+      x.P.queueSave(x.pr.card, { body: { en: "Typed just before the installer asked." } });
+      x.P.queueFacts("Facts typed just before the installer asked.");
+      x.P.S.removing = { dir: "a catalog off the list", name: "Off", offered: false };
+      const list = await x.hold.leave();
+      const sent = cardText(x.pr.dir, x.pr.card), facts = draftOf(x.pr.dir).facts, keptBack = x.removed.length;
+      const gone = await x.hold.go();
+      const after = x.held();
+      check(early === "starting" && Array.isArray(list) && sent === "Typed just before the installer asked." && JSON.stringify(facts).includes("Facts typed")
+            && keptBack === 0 && gone === true && x.removed.length === 1 && !after && x.P.S.cover !== "studio-close",
+        "esv21a --update-close sends what waits and hands over what the editors hold; only once told to go does the page make a waiting removal and let the window close, asking nothing: "
+        + J({ early, list: Array.isArray(list), sent, keptBack, gone, removed: x.removed.length, after, cover: x.P.S.cover }));
+    }
+    {
+      let fault = false;
+      const x = await over("Refused at the installer's close", { card: (d) => (fault ? wire(Promise.resolve(refusedDisk)) : null) });
+      started(x);
+      fault = true;
+      x.P.queueSave(x.pr.card, { body: { en: "Typed and refused by the disk." } });
+      x.P.S.removing = { dir: "a catalog off the list", name: "Off", offered: false };
+      const list = await x.hold.leave();
+      x.hold.stays();
+      const kept = x.P.__get("unsaved").size, removed = x.removed.length, waits = !!x.P.S.removing, after = x.held();
+      check(list === false && kept === 1 && removed === 0 && waits && after && !!x.P.S.err,
+        "esv21b a save the disk refuses keeps Studio: the edit is kept with its sentence, the waiting removal is not made and a close still holds: "
+        + J({ list, kept, removed, waits, after, err: x.P.S.err }));
+    }
+    {
+      const marks = await over("Put-backs still going"), answers = await over("Answers still going");
+      for (const x of [marks, answers]) started(x);
+      marks.P.__set("rvSending", 1);
+      marks.P.__set("rvWriting", new Promise(() => {}));
+      answers.P.__set("stkSending", 1);
+      answers.P.__set("stkIdle", new Promise(() => {}));
+      const [a, b] = await Promise.all([within(marks.hold.leave(), 30000), within(answers.hold.leave(), 30000)]);
+      check(a === false && b === false,
+        "esv21c put-backs or Review answers still being saved past the wait a close gives them keep Studio: " + J({ putBacks: a, answers: b }));
+    }
+    {
+      const imp = await over("Import on its way"), pub = await over("Publish on its way");
+      for (const x of [imp, pub]) started(x);
+      imp.P.S.imps = { sent: { busy: true } };
+      const one = imp.hold.leave(), first = await within(one, 400);
+      imp.P.S.imps = {};
+      const two = await within(one, 8000);
+      imp.P.S.imps = { sent: { busy: true } };
+      const three = imp.hold.leave();
+      await sleep(100);
+      imp.hold.stays();
+      const told = await within(three, 8000);
+      imp.P.S.imps = {};
+      const full = { dir: pub.pr.dir, name: "", fileName: "c.ec", rev: 1, next: 2, langs: ["en"], awaiting: [], lint: { errors: 0, warnings: 0, rows: [] }, strip: { groups: [] },
+        signing: { opens: true, keyId: "k" }, lastKeyId: "k", teams: [{ team: "t-1", relay: true }], others: [], print: "p1" };
+      let answer = null;
+      Object.assign(pub.P.__get("API"), { publishPlan: async () => wire(full), publish: () => new Promise((r) => { answer = r; }),
+        teams: async () => wire({ teams: [] }), desks: async () => wire({ team: null }), changesSince: async () => wire({ list: [] }) });
+      await pub.P.ACTS.publish();
+      const press = pub.P.ACTS["do-publish"]();
+      for (let i = 0; i < 100 && !answer; i++) await sleep(20);
+      const going = pub.hold.leave(), meanwhile = await within(going, 400);
+      if (answer) answer({ error: "not sent" });
+      await press;
+      const done = await within(going, 8000);
+      check(first === "still waiting" && Array.isArray(two) && told === false && !!answer && meanwhile === "still waiting" && Array.isArray(done),
+        "esv21d an import or a publish being sent is waited for, and the wait ends where Studio is told to stay: "
+        + J({ first, two: Array.isArray(two), told, pressed: !!answer, meanwhile, done: Array.isArray(done) }));
+    }
+  }
+
+  {
+    const sends = async (name, text) => {
+      const pr = await mk(name), page = pageOver(root, {}), { P } = page, answers = [];
+      await P.openDir(pr.dir);
+      P.__set("edStarted", true);
+      P.__get("API").personInvite = () => new Promise((r) => { answers.push(() => r({ invite: "a1".repeat(16) })); });
+      P.S.teamPickDir = pr.dir;
+      P.ACTS["team-add"]({ getAttribute: () => null });
+      P.S.tmAdd.text = text;
+      const press = P.ACTS["tm-add-go"](), going = P.__get("window.STUDIO_HOLD").leave();
+      const seen = [];
+      for (let i = 0; i < text.split(String.fromCharCode(10)).length; i++) {
+        seen.push(await Promise.race([going, sleep(400).then(() => "still waiting")]));
+        if (answers[i]) answers[i]();
+      }
+      const done = await Promise.race([going, sleep(8000).then(() => "still waiting")]);
+      await press.catch(() => {});
+      return { seen: seen.map(String), asked: answers.length, done: Array.isArray(done) };
+    };
+    const one = await sends("One invitation on its way", "ada@example.com");
+    const list = await sends("A list on its way", "ada@example.com" + String.fromCharCode(10) + "ben@example.com");
+    check(one.asked === 1 && one.seen.join() === "still waiting" && one.done && list.asked === 2 && list.seen.join() === "still waiting,still waiting" && list.done,
+      "esv21e invitations still being sent are waited for, one address or a list to its last row: " + J({ one, list }));
+  }
+
   /* ---- 9. THE WINDOW IS SHOWN AFTER ANOTHER STUDIO TOOK THE FOLDER: an open catalog says so at once ---------------------------------- */
   {
     const pr = await mk("Taken meanwhile");
@@ -818,6 +935,9 @@ async function main(argv) {
       { mark: "esv-own-order", leg: "esv18", rel: "ui/app.js", line: "        else unsaved.set(key, { dir: job.dir, id: job.id, patch: mergePatch(keep, had) });" },
       { mark: "esv-spot-facts", leg: "esv16", rel: "src/studio.mjs", line: "      if (!one.id && kept.facts) kept.facts.now = after;" },
       { mark: "esv-publish-flush", leg: "esv14", rel: "ui/publish-window.js", line: "      await flush(); await flushTag(); await flushFacts();" },
+      { mark: "up-refused", leg: "esv21b", rel: "ui/app.js", line: "    if (mine !== leaveTurn) return false;" },
+      { mark: "up-sending", leg: "esv21d", rel: "ui/app.js", line: "    while (false) {" },
+      { mark: "up-invites", leg: "esv21e", rel: "ui/app.js", line: "  const piSending = () => false;" },
     ],
   });
 

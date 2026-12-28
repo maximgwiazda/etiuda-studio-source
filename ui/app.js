@@ -5255,6 +5255,7 @@
     if (!r || r.error) return;
     const was = JSON.stringify(aiDrafts());
     S.aiDrafts = { dir, drafts: r.drafts || [] };
+    aiEditsOf(dir, S.aiDrafts.drafts);
     if (S.open && S.open.dir === dir) reviewCountPaint();
     if (S.open && S.open.dir === dir && JSON.stringify(S.aiDrafts.drafts) !== was && !S.saving) aiRepaint();
   }
@@ -8078,6 +8079,8 @@
     S.open = null;
     S.tabs = [];
     S.aiSituation = "";
+    S.aiEdit = {};
+    edKept.soon();
     S.prefs = Object.assign({}, PREF_DEFAULTS, r.prefs || {});
     applyAnimations(S.prefs.animations);
     applyDensity(S.prefs.density);
@@ -14846,6 +14849,7 @@
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
     if (gone) { imForget(was.dir); pbForget(was.dir); nrForget(was.dir); whoForget(was.dir); }
+    if (gone) aiEditsOf(was.dir, []);
     if (gone && S.shut.delete(was.dir)) edKept.now();   /* closed editors' typing goes with its catalog, once that is final */
     const listed = await API.projects();
     if (listed && !listed.error) {
@@ -16637,7 +16641,7 @@
       if (!r || r.error) { refuse(x, r); continue; }
       if (x.verdict === "no" && r.discarded === false) { refuse(x, null, "discard-gone"); continue; }
       wrote(x, r);
-      if (Array.isArray(r.drafts)) S.aiDrafts = { dir, drafts: r.drafts };
+      if (Array.isArray(r.drafts)) { S.aiDrafts = { dir, drafts: r.drafts }; aiEditsOf(dir, r.drafts); }
     }
     for (const x of act.recs.filter((r) => r.kind === "flag")) {
       /* ONLY THE FLAGS THE LEAD WAS SHOWN ARE SETTLED: one a desk raised on the card since goes back to the pile, marked as sent again. */
@@ -17296,7 +17300,7 @@
       || projPending || namesKept.size || S.removing || binning.size || S.saving > 0;
     /* A SAVE THE PROGRAM REFUSED HOLDS THE CLOSE ONCE TOO: its edit snapped back and is in no slot, so nothing above says so, and
        the sentence was on screen only for as long as the window stayed (the editing review of 2026-11-22). The close after it goes. */
-    if (closeSent || !(waiting || (saveRefused && !closeForced))) return; /* plant:esv-close-refused */
+    if (closeSent || !(waiting || (saveRefused && !closeForced))) { closeDrops(); return; } /* plant:esv-close-refused */
     e.preventDefault(); e.returnValue = false;
     const anyway = closeForced, refused = saveRefused;
     (async () => {
@@ -17308,8 +17312,38 @@
     })();
   }
   addEventListener("beforeunload", leaveWindow);
+  /* A CLOSE THAT GOES THROUGH DROPS A SITUATION TYPED FOR A DRAFT, as it drops open editors; the installer's keeps it (updateGo). */
+  let aiDropped = false, upLeft = false;
+  function closeDrops() { if (upLeft) return; aiDropped = true; edKept.now(); } /* plant:up-drops */
   /** A close or a sign-out held by a save the program refused says the refusal again where a change of screen cleared it. */
   function refusalAgain(refused) { if (refused && !S.err) { S.err = refusedErr; paint(); } }
+  /** The presses on their way, waited for at most 10 s: false where they are still being saved. */
+  const marksSent = () => Promise.race([rvWriting, new Promise((r) => setTimeout(() => r(false), 10000))]);
+  /* THE INSTALLER'S CLOSE (shell/main.js updateCloses), nothing asked: `leave` waits for a publish, an import or invitations being sent, sends what
+     waits as a close does and hands over what the editors hold, false where Studio must stay and "starting" before its start is done;
+     `go`, once that is on disk, lets the window go; `stays` takes both back. */
+  let leaveTurn = 0;
+  async function updateLeave() {
+    if (!edStarted) return "starting";
+    const mine = ++leaveTurn;
+    while (pbSending() || imSending() || piSending()) { /* plant:up-sending */
+      await new Promise((r) => setTimeout(r, 50));
+      if (mine !== leaveTurn) return false;
+    }
+    rvLeave();
+    const sent = await sendAll(), marks = rvSending > 0 ? await marksSent() : true;
+    if (mine !== leaveTurn || !sent || !marks || S.saving > 0) return false; /* plant:up-refused */
+    edKept.now();
+    return editorsAsideNow() || false;
+  }
+  async function updateGo() {
+    const mine = leaveTurn;
+    /* a removal waiting on the Undo bar is made as a close makes it */
+    if (!(await leaveSent(true, "")) || mine !== leaveTurn || S.saving > 0) return false;
+    closeSent = edCloseOk = upLeft = true; /* plant:up-asks-nothing */
+    return true;
+  }
+  function updateStays() { leaveTurn++; closeSent = edCloseOk = upLeft = false; paint(); return true; }
   /** What waits sent, for a window closing or a sign-out: true where all of it is on disk. `late` is what the person is told where the
    *  presses take longer than is waited for; `anyway`, the second press, is told nothing. */
   async function leaveSent(anyway, late) {
@@ -17320,7 +17354,7 @@
     /* AT MOST 10 S FOR THE PRESSES, as for a save on its way above: a share that stalls never holds the window. Past it the
        window stays open and says the presses are still being saved, the write still on its way, and the next close
        closes whatever the answer (closeForced), as a refused edit's does. */
-    const marks = rvSending > 0 ? await Promise.race([rvWriting, new Promise((r) => setTimeout(() => r(false), 10000))]) : true;
+    const marks = rvSending > 0 ? await marksSent() : true;
     /* PAST THE CAP THE PERSON IS TOLD, not left at a window that silently waits for a second close (the test architect's read). */
     if (!marks && !anyway) {
       S.err = late;
@@ -17380,6 +17414,9 @@
     shown: (r) => shownHold(r), /* plant:esv-hold-shown */
     /* the editors' typing, for the shell to keep as Studio restarts for another account */
     aside: () => editorsAsideNow(), /* plant:es-aside */
+    leave: () => updateLeave(),
+    go: () => updateGo(),
+    stays: () => updateStays(),
   };
   /* WHAT THE EDITORS HOLD, HANDED TO THE SHELL as Studio restarts for another account (shell/main.js editorsAsideKept): every window holding
      unsaved changes in every catalog's tab, each with its catalog, as plain data. What this start could not
@@ -17393,13 +17430,37 @@
       S.shut.forEach((list, dir) => list.forEach((o, shut) => o.eds.forEach((x) => out.push({ dir, cat: o.cat, w: plain(x.w), shut, step: o.step }))));
       imKept().forEach((x) => out.push(plain(x)));   /* a pasted text waiting on the Import page is typing too */
       pbKept().forEach((x) => out.push(plain(x)));   /* and so are a revision's note and its reason for errors */ /* plant:pb-aside */
+      if (!aiDropped) aiKept().forEach((x) => out.push(x)); /* plant:up-situation */
       return out;
     } catch { return null; }
+  }
+  /* A situation typed for a draft, each catalog's own (`cat`): that of the one in front in S, another's in its tab's place. And what is
+     typed over a draft not yet accepted, by its catalog and the draft's id. */
+  function aiKept() {
+    const typed = S.tabs.map((t) => {
+      const front = onDir(t.dir), p = t.place, ai = front ? S.aiSituation : p && p.situation;
+      return ai && ai.trim() ? { dir: t.dir, cat: front ? edCatalog() : p.cat, ai } : null;
+    }).filter(Boolean);
+    const over = Object.keys(S.aiEdit).filter((id) => S.aiEdit[id].dir).map((id) => { const { dir, ...held } = S.aiEdit[id]; return { dir, ad: id, held }; });
+    return typed.concat(over); /* plant:up-drafts */
+  }
+  /** Held by the draft's id, so given back with no tab and no folder read; what was typed since the start stands. */
+  function aiEditBack(x) { S.aiEdit[x.ad] = Object.assign({}, x.held, S.aiEdit[x.ad], { dir: x.dir }); }
+  /** A catalog's drafts read: what was typed over one no longer among them goes. */
+  function aiEditsOf(dir, drafts) {
+    Object.keys(S.aiEdit).forEach((id) => { if (S.aiEdit[id].dir === dir && !drafts.some((d) => d.id === id)) delete S.aiEdit[id]; });
+    edKept.soon();
+  }
+  /** A situation given back into its box, with no window and no question; one typed since the start stands. */
+  function aiGiveBack(x) {
+    if (x.cat && x.cat !== edCatalog()) return false;
+    if (!S.aiSituation) S.aiSituation = x.ai; /* plant:up-back */
+    return true;
   }
   /* THE SAME, KEPT ON THIS COMPUTER'S DISK WHILE IT IS TYPED (ui/typing-kept.js says when, shell/main.js typingKept where), so Windows ending,
      or Studio ended, loses none of it. While the start gives back what was kept (editorsBack), `edDuePlaces` answers what is still due of
      it, and a write says both at once, so a catalog slow to answer holds back no keeping of what is typed meanwhile. */
-  let edDuePlaces = null;
+  let edDuePlaces = null, edStarted = false;
   const edKept = typeof window !== "undefined" && window.STUDIO_TYPING_KEPT
     ? window.STUDIO_TYPING_KEPT.keeper({ read: editorsAsideNow, send: async (list) => {
       if (edDuePlaces) return !API.editorsAside || typeof ((await API.editorsAside(edDuePlaces(), list)) || {}).kept === "number";
@@ -17451,7 +17512,7 @@
      answer or a stop part way, is told to the shell by its place in the list, which keeps it for a later start. The person ends where the start put them. */
   async function editorsBack(list) {
     const handed = Array.isArray(list) ? list : [];
-    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.im && typeof x.im.text === "string") || (x.pb && typeof x.pb === "object")));
+    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.im && typeof x.im.text === "string") || (x.pb && typeof x.pb === "object") || typeof x.ai === "string" || typeof x.ad === "string"));
     if (!handed.length) { edDuePlaces = null; edKept.go([]); return; }
     edShutBack(due.filter((y) => y.w && y.shut !== undefined));
     due = due.filter((y) => !(y.w && y.shut !== undefined));
@@ -17461,14 +17522,16 @@
     const was = S.screen === "project" && S.open ? S.open.dir : "";
     try {
       for (const x of due.filter((y) => y.pb)) { if (pbGiveBack(x)) due = due.filter((y) => y !== x); }   /* kept by catalog, whose window reads it: no tab */
+      for (const x of due.filter((y) => y.ad)) { aiEditBack(x); due = due.filter((y) => y !== x); }
       for (const x of due.filter((y) => !y.dir && y.im)) { if (imGiveBack(x)) due = due.filter((y) => y !== x); }   /* for a new catalog: no tab */
       for (const dir of [...new Set(due.map((x) => x.dir))]) {
         if (!S.tabs.some((t) => t.dir === dir)) { const r = await API.open(dir); if (r && !r.error) landOn(r); }
         else if (!onDir(dir)) await openDir(dir);
         if (!onDir(dir)) continue;
-        for (const x of due.filter((y) => y.dir === dir)) {
+        /* a situation first, so that a window given back draws it in its box */
+        for (const x of due.filter((y) => y.dir === dir).sort((a, b) => !!b.ai - !!a.ai)) {
           /* one that does not come back stays kept and holds back no other */
-          try { if (x.im ? imGiveBack(x) : edGiveBack(x)) due = due.filter((y) => y !== x); }
+          try { if (x.ai ? aiGiveBack(x) : x.im ? imGiveBack(x) : edGiveBack(x)) due = due.filter((y) => y !== x); }
           catch { const e = edsHere(), k = edKeyOfWin(e, x.w); if (k) edDrop(e, k); }
         }
       }
@@ -17705,6 +17768,8 @@
     if (listMissed[from]) { delete listMissed[from]; listMissed[to] = true; }
     S.projects.forEach((x) => { if (x.dir === from) x.dir = to; });
     S.tabs.forEach((x) => { if (x.dir === from) x.dir = to; });
+    Object.keys(S.aiEdit).forEach((id) => { if (S.aiEdit[id].dir === from) S.aiEdit[id].dir = to; });
+    edKept.soon();
     if (S.open && S.open.dir === from) S.open.dir = to;
     if (S.stack && S.stack.dir === from) S.stack.dir = to;
     if (stkAway.has(from)) { const st = stkAway.get(from); stkAway.delete(from); st.dir = to; stkAway.set(to, st); }
@@ -18316,6 +18381,7 @@
     if (at < 0) return false;
     const here = tabOn() === dir, closing = S.tabs[at];
     tabsDrop((t) => t === closing);
+    edKept.soon(); /* a situation typed for a draft goes with its tab */
     nrForget(dir); whoForget(dir);
     const gone = await API.discardUntouched(dir);
     const removed = !!(gone && !gone.error && gone.removed);
@@ -19999,8 +20065,11 @@
         const was = S.aiDrafts && S.aiDrafts.dir === dir ? S.aiDrafts.drafts || [] : [];
         S.aiDrafts = { dir, drafts: was.filter((d) => !(job === "language" && d.job === "language" && d.card === card && d.lang === lang)).concat([r.draft]) };
         if (job === "situation") {
-          const place = S.open && S.open.dir === dir ? null : (S.tabs.find((t) => t.dir === dir) || {}).place;
-          if (place) place.situation = ""; else if (S.open && S.open.dir === dir) { S.aiSituation = ""; if (ceNew()) S.aiShow = r.draft.id; }
+          /* its place too: the one in front can have one from a screen tab opened over it */
+          const place = (S.tabs.find((t) => t.dir === dir) || {}).place;
+          if (place) place.situation = "";
+          if (S.open && S.open.dir === dir) { S.aiSituation = ""; if (ceNew()) S.aiShow = r.draft.id; }
+          edKept.now(); /* plant:up-arrived */
         }
         if (S.open && S.open.dir === dir) aiRepaint();
         return;
@@ -20044,6 +20113,7 @@
         S.err = errOf(r); paint(); return;
       }
       delete S.aiEdit[id];
+      edKept.now();
       S.aiDrafts = { dir, drafts: r.drafts || [] };
       if (d.job === "situation") { S.aiShow = null; if (ceNew()) edCloseWin(ceNewKey(), false); }
       const opened = await API.open(dir);
@@ -20058,6 +20128,7 @@
       const r = await API.aiDraftDiscard(dir, id);
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
       delete S.aiEdit[id];
+      edKept.now();
       S.aiDrafts = { dir, drafts: r.drafts || [] };
       if (S.aiShow === id) S.aiShow = null;
       aiRepaint();
@@ -20316,6 +20387,8 @@
     const k = t && t.getAttribute ? t.getAttribute("data-ai-d") : null, id = k ? t.getAttribute("data-draft") : null;
     if (!k || !id) return;
     const held = S.aiEdit[id] = S.aiEdit[id] || {};
+    if (S.open) held.dir = S.open.dir; /* the catalog they are kept under (aiKept) */
+    edKept.soon();
     if (k === "requests") held.requests = Array.from(t.selectedOptions || []).map((o) => o.value);
     else if (k === "shelf") held.shelf = String(t.value || "");
     else { held[k] = held[k] || {}; held[k][t.getAttribute("data-l")] = String(t.value || ""); }
@@ -20323,6 +20396,7 @@
   function aiSituationTyped(t) {
     if (!t || t.id !== "newCardSituation") return;
     S.aiSituation = String(t.value || "");
+    edKept.soon(); /* plant:up-typed */
     const b = document.querySelector('[data-ai-job="' + CSS.escape(aiKey("situation")) + '"] [data-act="ai-ask"]');
     if (b) b.hidden = !S.aiSituation.trim();
   }
@@ -21158,6 +21232,7 @@
     if (!(await restoreTabs(h.tabs))) paint();
     /* What this person had typed when another account took Studio comes back in its editors. */
     try { await editorsBack(h.editorsAside); } catch { /* what was not given back the shell still keeps */ }
+    edStarted = true;
     if (S.screen === "projects") homeWaitStart();
     shown();
     signatureShow();
@@ -21239,7 +21314,7 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.settings(CORE));
   Object.assign(ACTS, SETTINGS_ACTS);
   const {
-    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
+    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, piSending, teamCoverHtml, teamLetGoCoverHtml,
     teamProjectInfo, teamTargetDir, tpToggle
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
@@ -21255,12 +21330,12 @@
   Object.assign(ACTS, ORG_ACTS);
   /* The Import page (ui/import-page.js). */
   const {
-    IM_ACTS, imBack, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imMoved, imOn, imPaint, imStart, imUndo, imWhy
+    IM_ACTS, imBack, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imMoved, imOn, imPaint, imSending, imStart, imUndo, imWhy
   } = Object.assign(CORE, window.STUDIO_SCREENS.importing(CORE));
   Object.assign(ACTS, IM_ACTS);
   /* The publish window (ui/publish-window.js), on the teams' names of ui/catalog-teams.js. */
   const {
-    PB_ACTS, pbDisc, pbForget, pbGiveBack, pbHeard, pbHtml, pbKept, pbMark, pbMoved, pbSays, pbSent, pbShown, pbSoon, pbStatus
+    PB_ACTS, pbDisc, pbForget, pbGiveBack, pbHeard, pbHtml, pbKept, pbMark, pbMoved, pbSays, pbSending, pbSent, pbShown, pbSoon, pbStatus
   } = Object.assign(CORE, window.STUDIO_SCREENS.publishing(CORE));
   Object.assign(ACTS, PB_ACTS);
   /* Last of the page's listeners, so each has kept what was typed before a job's line is held to it. */

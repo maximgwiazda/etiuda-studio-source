@@ -9,6 +9,10 @@
  * asks nothing and the editors stay as they were; a quit asks, showing the hidden window so the question is seen, and Confirm must quit
  * whatever the held quit reset.
  *
+ * THE INSTALLER'S CLOSE (--update-close, sent as the installer sends it: by a second copy of the program) asks nothing over the same
+ * unsaved editor, the window hidden in the tray, and the next start gives the typing back (tests/tray-studio.mjs ts9 holds the shell's
+ * half from its text).
+ *
  * THE TRAY'S QUIT IS PRESSED THROUGH STUDIO_TEST_TRAY_QUIT, the shell's one test hook for it (read by testOnly, so never in a packaged
  * Studio): each new write to the file it names is one press of the tray menu's Quit (trayQuit). The X is the page's own #winClose.
  *
@@ -18,6 +22,8 @@
  *   tqw3 Cancel on it: Studio stays, the typing still in the window, nothing written
  *   tqw4 the next X hides again, asking nothing, the typing still held
  *   tqw5 the tray's Quit again, then Confirm: the Studio process exits, and the typing given up was never written
+ *   tqw6 --update-close over a hidden window holding typing: the Studio process exits, the typing unwritten
+ *   tqw7 the next start: the reply's window is back with the typing in it, still unwritten
  *
  * Every word typed is invented. Exit 0 when every check holds, 1 when any fails, 2 when the leg could not run.
  */
@@ -25,7 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { openStudio } from "./shell-door.mjs";
+import { openStudio, secondCopy } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
@@ -150,9 +156,42 @@ async function main(argv) {
     await studio.shut();
   }
 
+  const ud = path.join(SCRATCH, "ud");
+  const written = () => (JSON.parse(fs.readFileSync(draftAt, "utf8")).cards || []).filter((x) => (x.title || {}).en === TYPED).length;
+  const asked = await openStudio(WHO, { projects, userDataDir: ud });
+  try {
+    const page = asked.page;
+    const gone = new Promise((r) => { if (asked.child.exitCode !== null) r(true); else asked.child.once("exit", () => r(true)); });
+    await settleOn(page, '!!document.querySelector(\'#main tr.pick[data-id] [data-act="card-edit"]\')', { bound: 30000 });
+    await pressWhen(page, '#main tr.pick[data-id] [data-act="card-edit"]', { who: WHO });
+    await settleOn(page, '!!document.querySelector(' + JSON.stringify(TITLE) + ')', { bound: 30000 });
+    await page.evaluate((sel, v) => { const e = document.querySelector(sel); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, TITLE, TYPED);
+    await pressWhen(page, "#winClose", { who: WHO });
+    await settleOn(page, 'document.visibilityState === "hidden"', { bound: 8000 });
+    /* past the pause the typing is written after, so tqw7 does not rest on tqw6's own write alone */
+    await sleep(1500);
+    const second = secondCopy(WHO, ud, projects, ["--update-close"]);
+    const exited = await Promise.race([gone, sleep(20000).then(() => false)]);
+    if (!exited) second.kill();
+    check(exited && written() === 0, "tqw6 --update-close over a hidden window holding typing: the Studio process exits, the typing unwritten: "
+      + JSON.stringify({ exited, written: written() }));
+  } finally {
+    await asked.shut();
+  }
+
+  const after = await openStudio(WHO, { projects, userDataDir: ud });
+  try {
+    try { await settleOn(after.page, '(() => { const f = document.querySelector(' + JSON.stringify(TITLE) + '); return !!f && f.value === ' + JSON.stringify(TYPED) + '; })()', { bound: 30000 }); } catch (e) { /* read below */ }
+    const field = await after.page.evaluate((sel) => { const f = document.querySelector(sel); return f ? f.value : null; }, TITLE);
+    check(field === TYPED && written() === 0, "tqw7 the next start gives the reply's window back with the typing in it, still unwritten: "
+      + JSON.stringify({ field, written: written() }));
+  } finally {
+    await after.shut();
+  }
+
   if (!keep) dropScratch(SCRATCH, "tray-quit-window");
   process.stdout.write("tray-quit-window  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  process.exit(failed || asserted !== 6 ? 1 : 0);
+  process.exit(failed || asserted !== 8 ? 1 : 0);
 }
 
 main(process.argv.slice(2)).catch(e => {

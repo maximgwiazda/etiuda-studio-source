@@ -775,6 +775,10 @@
   /* Try again takes the rows never asked, whatever stopped the list, and the one row a clock refused. */
   const piAgain = (o) => !!o && (o.k === "unsent" || o.k === "limit" || (o.k === "stopped" && o.again === true));
   const piBusyAt = (dir) => piRunning.has(piKey(dir));
+  /* Confirm in Add people admits and invites before and beside a list's own run. */
+  let piAdding = 0;
+  /** Whether people are being admitted or invited, of any team. */
+  const piSending = () => piAdding > 0 || piRunning.size > 0; /* plant:up-invites */
   function piParse(text) {
     const t = String(text == null ? "" : text), out = [];
     if (t.indexOf("@") < 0) return out;
@@ -1747,28 +1751,31 @@
     S.cover = null; S.teamWant = ""; S.dkNote = null; S.tmAdd = null; piKeep(dir, null); paint();
     let admitted = 0;
     const no = [];
-    for (const p of picks) {
-      let r = null;
-      try { r = await API.personAdmit(dir, p.person, "list"); } catch { r = null; }
-      if (!onTeamDir(dir)) return;
-      if (!r || r.error) { no.push({ address: p.name || p.address || T("Name not known"), o: { k: "said", said: fullNamed(errOf(r), personShown(p.person)) } }); /* plant:full-named-list */ continue; }
-      admitted++;
-      /* On the team from now on: a member's row at once, with Remove, before the list or a computer of theirs says so. */
-      if (S.people) S.people.away = (S.people.away || []).filter((x) => x.person !== p.person).concat([{ person: p.person, name: p.name || "", address: p.address || "", removal: r.removal || null }]); /* plant:tp-admit-row */
-    }
-    /* The rows of those admitted stand at once, not after the next read. */
-    if (admitted) paint();
-    if (rows.length) {
-      piKeep(dir, L);
-      if (rows.length === 1 && !rows[0].o) {
-        paint();
-        let r;
-        try { r = await API.personInvite(dir, rows[0].address); } catch (e) { r = { error: String((e && e.message) || e) }; }
-        rows[0].o = piOutcome(r);
+    piAdding++;
+    try {
+      for (const p of picks) {
+        let r = null;
+        try { r = await API.personAdmit(dir, p.person, "list"); } catch { r = null; }
+        if (!onTeamDir(dir)) return;
+        if (!r || r.error) { no.push({ address: p.name || p.address || T("Name not known"), o: { k: "said", said: fullNamed(errOf(r), personShown(p.person)) } }); /* plant:full-named-list */ continue; }
+        admitted++;
+        /* On the team from now on: a member's row at once, with Remove, before the list or a computer of theirs says so. */
+        if (S.people) S.people.away = (S.people.away || []).filter((x) => x.person !== p.person).concat([{ person: p.person, name: p.name || "", address: p.address || "", removal: r.removal || null }]); /* plant:tp-admit-row */
       }
-      L.busy = false;
-      await piRun(L);
-    }
+      /* The rows of those admitted stand at once, not after the next read. */
+      if (admitted) paint();
+      if (rows.length) {
+        piKeep(dir, L);
+        if (rows.length === 1 && !rows[0].o) {
+          paint();
+          let r;
+          try { r = await API.personInvite(dir, rows[0].address); } catch (e) { r = { error: String((e && e.message) || e) }; }
+          rows[0].o = piOutcome(r);
+        }
+        L.busy = false;
+        await piRun(L);
+      }
+    } finally { piAdding--; }
     L.busy = false;
     /* An address at a domain not allowed goes back to the field with why, once the others have gone through. */
     const refused = rows.filter((x) => x.o && x.o.k === "domain");
@@ -2262,7 +2269,7 @@
   }
 
   return {
-    TEAM_ACTS, bubHeld, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
+    TEAM_ACTS, bubHeld, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, piSending, teamCoverHtml, teamLetGoCoverHtml,
     teamProjectInfo, teamTargetDir, tpToggle
   };
 };

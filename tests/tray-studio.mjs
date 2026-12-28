@@ -317,8 +317,112 @@ async function run() {
     + JSON.stringify({ qOn, qOff }));
 
   /* Leg 2: --update-close with the window hidden ends the process */
-  check(mainText.includes("updateClose") && /updateClose\(argv\)\)?\s*\{\s*quitting\s*=\s*true;\s*app\.quit\(\);/.test(mainText),
-    "ts2a second-instance handler calls app.quit() on --update-close");
+  check(/app\.on\("second-instance", \(e, argv\) => \{ onSecondInstance\(argv\); \}\);/.test(mainText)
+        && /if \(updateClose\(args\)\) return updateCloses\(\);/.test(mainText),
+    "ts2a the second-instance handler hands --update-close to updateCloses");
+
+  /* Leg 2b on: THE INSTALLER'S CLOSE (shell/main.js updateCloses) over the real askPage, closeHeld, window close listener and typing
+     record, the page a stand-in whose hooks answer as each case says. */
+  {
+    const nodeTyping = nodeRequire("../src/typing-kept.cjs");
+    const from = mainText.indexOf("const UPDATE_HELD_MS"), fnAt = mainText.indexOf("async function updateCloses()", from);
+    const updateSrc = from < 0 || fnAt < 0 ? "" : mainText.slice(from, mainText.indexOf("\n}", fnAt) + 2);
+    const listenAt = mainText.indexOf('win.on("close", (e) => {');
+    const listenSrc = listenAt < 0 ? "" : mainText.slice(listenAt, mainText.indexOf("\n  });", listenAt) + 6);
+    const ENTRY = { dir: "catalog", w: { kind: "card", staged: { body: "Typed just now." } } };
+    /* `page`: the hooks, or null for a page with none yet; `how`: what else is so of the window and the disk */
+    const studio = (page, how) => {
+      const o = how || {}, ud = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-up-close-")), file = path.join(ud, nodeTyping.FILE_NAME);
+      const out = { log: [], quit: 0, shown: 0, hidden: 0, clock: 0, written: () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "") };
+      const kept = nodeTyping.typingKept({ dir: () => ud, write: (at, text) => { if (o.diskRefuses) throw Object.assign(new Error("held"), { code: "EBUSY" }); fs.writeFileSync(at, text); out.log.push("written"); } });
+      const hooks = page && Object.fromEntries(Object.keys(page).map((k) => [k, () => { out.log.push(k); return page[k](); }]));
+      const win = { isDestroyed: () => !!o.destroyed, hide() { out.hidden++; },
+        webContents: { isLoading: () => !!o.loading, executeJavaScript: async (src) => new Function("window", "return (" + src + ");")(hooks ? { STUDIO_HOLD: hooks } : {}) } };
+      let listener = null;
+      const api = new Function("theWindow", "app", "showStudio", "typingKept", "keptPicks", "HIDE_WAIT_MS", "Date", "decideClose", "createTray",
+        "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems", "maybeFirstClose", "readQuitOnClose", "console", "hideToTray", "savePlaceNow", "win", [
+          "let quitting = false;", "let studioTray = null;", "function trayHostShown() { return true; }", ensureTraySrc, closeHeldSrc,
+          extractFunction(mainText, "trayQuit"), "async " + extractFunction(mainText, "askPage"), updateSrc,
+          listenSrc,
+          "return { close: () => updateCloses(), second: () => updateCloses(), quitting: () => quitting };"].join("\n"));
+      const made = api(o.none ? null : win, { quit() { out.quit++; out.log.push("quit"); } }, () => { out.shown++; }, kept, (x) => x, 150,
+        { now: () => Date.now() + out.clock }, decideClose, createTray, fakeElec.Tray, fakeElec.Menu, () => ({ isEmpty: () => false }),
+        () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, () => false, { error() {}, log() {}, warn() {} },
+        (w) => { w.hide(); }, () => {}, Object.assign(win, { on: (_t, f) => { listener = f; } }));
+      /* a close of the window as the installer's taskkill or a person's X makes it: whether it was held, and whether it hid */
+      out.windowClose = () => { let held = false; const before = out.hidden; if (listener) listener({ preventDefault() { held = true; } }); return { held, hid: out.hidden > before }; };
+      return Object.assign(out, made, { win });
+    };
+    const good = () => ({ leave: () => [ENTRY], go: () => true, stays: () => true });
+    let a = null, why = "";
+    try {
+      a = studio(good());
+      await a.close();
+      a.after = a.windowClose();
+    } catch (e) { why = e.message; }
+    check(!!a && a.log.join() === "leave,written,go,quit" && a.quit === 1 && a.quitting() === true && a.shown === 0 && a.written().indexOf("Typed just now.") >= 0
+          && !a.after.held && !a.after.hid,
+      "ts9a --update-close: the page is asked, what its editors hold is on disk before the window is let go, then Studio quits; the window"
+      + " closed after that neither hides to the tray nor is held: " + JSON.stringify({ why, log: a && a.log, after: a && a.after }));
+
+    /* askPage's own timer keeps no process alive, as in the program, where the app does */
+    const alive = setInterval(() => {}, 1000);
+    const stays = {};
+    const cases = {
+      pageStays: [Object.assign(good(), { leave: () => false }), {}],
+      noAnswer: [Object.assign(good(), { leave: () => new Promise(() => {}) }), {}],
+      pageGone: [Object.assign(good(), { leave: () => Promise.reject(new Error("gone")) }), {}],
+      diskRefuses: [good(), { diskRefuses: true }],
+      goRefused: [Object.assign(good(), { go: () => false }), {}],
+    };
+    for (const name of Object.keys(cases)) {
+      try {
+        const x = studio(cases[name][0], cases[name][1]);
+        await x.close();
+        stays[name] = { quit: x.quit, quitting: x.quitting(), shown: x.shown, told: x.log.indexOf("stays") >= 0, gone: x.log.indexOf("go") >= 0 };
+      } catch (e) { stays[name] = { why: e.message }; }
+    }
+    check(Object.entries(stays).every(([n, x]) => x.quit === 0 && x.quitting === false && x.shown === 1 && x.told && x.gone === (n === "goRefused")),
+      "ts9b a page that must stay, gives no answer or is gone, a record the disk will not take and a window not let go: Studio does not quit,"
+      + " is left not quitting, tells the page and shows its window: " + JSON.stringify(stays));
+
+    const early = {};
+    const starts = { noWindow: [good(), { none: true }], destroyed: [good(), { destroyed: true }], loading: [good(), { loading: true }],
+      noHooks: [null, {}], notStarted: [Object.assign(good(), { leave: () => "starting" }), {}] };
+    for (const name of Object.keys(starts)) {
+      try {
+        const x = studio(starts[name][0], starts[name][1]);
+        await x.close();
+        early[name] = { quit: x.quit, shown: x.shown, written: x.written(), go: x.log.indexOf("go") >= 0 };
+      } catch (e) { early[name] = { why: e.message }; }
+    }
+    check(Object.values(early).every((x) => x.quit === 1 && x.shown === 0 && x.written === "" && !x.go),
+      "ts9c with no window, a window gone or loading, or a page not yet started, Studio quits at once and writes nothing: " + JSON.stringify(early));
+
+    let d = null;
+    try {
+      let answer = null;
+      const x = studio(Object.assign(good(), { leave: () => new Promise((r) => { answer = r; }) }));
+      const going = x.close();
+      await new Promise((r) => setTimeout(r, 10));
+      const during = x.windowClose();
+      await x.second();
+      answer(false);
+      await going;
+      const just = x.windowClose();
+      x.clock += 4000; const within = x.windowClose();
+      x.clock += 1500; const later = x.windowClose();
+      const y = studio(Object.assign(good(), { leave: () => false }));
+      await y.close();
+      y.win.etiudaSessionEnd = true;
+      d = { during, just, within, later, ending: y.windowClose(), asked: x.log.filter((l) => l === "leave").length };
+    } catch (e) { d = { why: e.message }; }
+    const held = (w) => !!w && w.held === true && w.hid === false;
+    clearInterval(alive);
+    check(held(d.during) && held(d.just) && held(d.within) && d.later && d.later.hid && d.ending && !d.ending.held && d.asked === 1,
+      "ts9d the window closed while --update-close is at work, or within five seconds of it, is neither closed nor hidden; after that, and at"
+      + " Windows' end, a close is a close again, and a second request while one is at work asks the page nothing more: " + JSON.stringify(d));
+  }
 
   /* Leg 3: first-close told once */
   const clearedKeysMatch = /const CLEARED_KEYS\s*=\s*\[([^\]]+)\];/.exec(mainText);
@@ -778,6 +882,10 @@ async function run() {
     skip: (line) => console.log("  NOT RUN " + line),
     plants: [
       { mark: "es-hidden-reset", leg: "ts1k", rel: "shell/main.js", line: "  void 0;" },
+      { mark: "up-written", leg: "ts9b", rel: "shell/main.js", line: "    if (Array.isArray(held) && (typingKept.put(keptPicks(held), true), true) && (await ask(\"go\")) === true) return trayQuit();" },
+      { mark: "up-stays", leg: "ts9b", rel: "shell/main.js", line: "    void 0;" },
+      { mark: "up-starting", leg: "ts9c", rel: "shell/main.js", line: "  if (!wc) return trayQuit();" },
+      { mark: "up-holds", leg: "ts9d", rel: "shell/main.js", line: "const updateHolds = () => false;" },
       { mark: "es-close-quit", leg: "ts1l", rel: "shell/main.js", line: "  else if (act === \"close-quit\") { if (!win.isDestroyed()) win.close(); }" },
     ],
   });

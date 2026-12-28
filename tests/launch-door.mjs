@@ -95,7 +95,7 @@ const SELF = path.basename(fileURLToPath(import.meta.url));
    striking one is paying it off. Both directions are checked below. */
 const DIRECT_LAUNCHERS = [
   /* THE DOOR ITSELF. Something has to call spawn, and tests/shell-door.mjs is the one thing here
-     that does: it passes the user-data folder and the projects folder at both of its two launches,
+     that does: it passes the user-data folder and the projects folder at each of its launches,
      refuses rather than spawning where either is missing or points at this desk's own Studio
      profile or this person's own projects, and kills the process TREE on the way out rather than
      the process. Every screen suite goes through it. A second name under this one is a launcher

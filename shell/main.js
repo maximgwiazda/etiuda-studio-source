@@ -1084,6 +1084,7 @@ function createWindow() {
   };
 
   win.on("close", (e) => {
+    if (updateHolds(win)) { e.preventDefault(); return; }
     if (closeHeld(win, e)) return;
     savePlaceNow();
   });
@@ -11750,6 +11751,30 @@ function trayQuit() {
 const TRAY_QUIT_TEST = testOnly("STUDIO_TEST_TRAY_QUIT");
 if (TRAY_QUIT_TEST) fs.watchFile(TRAY_QUIT_TEST, { interval: 100 }, (now, was) => { if (now.size > 0 && now.mtimeMs !== was.mtimeMs) trayQuit(); });
 
+/* THE INSTALLER'S CLOSE ASKS NOTHING (--update-close). The page sends what waits and hands over what its editors hold (ui/app.js
+   STUDIO_HOLD.leave), which is written as for a switch of account before Studio quits. A page that must stay, does not answer within
+   HIDE_WAIT_MS or meets a disk that will not take it keeps Studio open, its window shown. The installer closes the window itself at once
+   after asking, so for UPDATE_HELD_MS, and while this runs, a close neither hides the window nor asks its question. */
+const UPDATE_HELD_MS = 5000;
+let updateGoing = false, updateHeldUntil = 0;
+const updateHolds = (win) => !quitting && !(win && win.etiudaSessionEnd) && (updateGoing || Date.now() < updateHeldUntil); /* plant:up-holds */
+async function updateCloses() {
+  const w = theWindow, wc = w && !(typeof w.isDestroyed === "function" && w.isDestroyed()) && w.webContents;
+  if (!wc || (typeof wc.isLoading === "function" && wc.isLoading())) return trayQuit(); /* plant:up-starting */
+  if (updateGoing) return;
+  updateGoing = true;
+  updateHeldUntil = Date.now() + UPDATE_HELD_MS;
+  const until = Date.now() + HIDE_WAIT_MS, ask = (what) => askPage(w, what, Math.max(1, until - Date.now()));
+  try {
+    const held = await ask("leave");
+    /* true where the page has not put its hooks up yet */
+    if (held === true || held === "starting") return trayQuit();
+    if (Array.isArray(held) && typingKept.put(keptPicks(held), true) && (await ask("go")) === true) return trayQuit(); /* plant:up-written */
+    askPage(w, "stays", HIDE_WAIT_MS); /* plant:up-stays */
+    showStudio(w);
+  } finally { updateGoing = false; }
+}
+
 let lastWaiting = {
   proposalsWaiting: 0,
   requestsWaiting: 0,
@@ -12361,11 +12386,7 @@ function parseTaskArg(argv) {
 
 async function onSecondInstance(argv) {
   const args = Array.isArray(argv) ? argv : [];
-  if (updateClose(args)) {
-    quitting = true;
-    app.quit();
-    return;
-  }
+  if (updateClose(args)) return updateCloses();
   const dir = parseOpenArg(args);
   if (dir) {
     if (await isOpenedRecently(dir)) {
@@ -12395,8 +12416,8 @@ async function onSecondInstance(argv) {
    the lock is keyed on the user-data folder, so a gate's lab of its own is unaffected. */
 const theOnlyOne = app.requestSingleInstanceLock();
 /* THE INSTALLER'S --update-close (the pin's customCheckAppRunning, engine A7): Studio has no tabs to seal, so a first copy started
-   by it exits with no window, and a running copy, the one hidden in the tray included, quits, so the installer can replace it
-   (board 969, S5). */
+   by it exits with no window, and a running copy, the one hidden in the tray included, quits (updateCloses), so the installer can
+   replace it (board 969, S5). */
 const updateClose = (argv) => Array.isArray(argv) && argv.includes("--update-close");
 const studioRuns = theOnlyOne && !updateClose(process.argv);
 if (!studioRuns) {
@@ -12411,14 +12432,7 @@ if (!studioRuns) {
     if (ud) workMoverOf(ud).settle(); /* plant:kw-settle */
     if (ud) sweepWork(ud, app.getPath("temp"));
   } catch {}
-  app.on("second-instance", (e, argv) => {
-    if (updateClose(argv)) {
-      quitting = true;
-      app.quit();
-      return;
-    }
-    onSecondInstance(argv);
-  });
+  app.on("second-instance", (e, argv) => { onSecondInstance(argv); });
 }
 
 if (studioRuns) app.whenReady().then(async () => {

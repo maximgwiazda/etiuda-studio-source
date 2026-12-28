@@ -122,8 +122,8 @@ async function main() {
      hidden in the tray included, quits so the installer can replace it (board 969, S5). */
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   check(/const studioRuns = theOnlyOne && !updateClose\(process\.argv\);/.test(mainText) && /if \(studioRuns\) app\.whenReady\(\)/.test(mainText)
-        && /if \(updateClose\(argv\)\) \{\s*quitting = true;\s*app\.quit\(\);\s*return;\s*\}/.test(mainText),
-    "1e2 Studio reads the --update-close the pin's hook sends: no window for a first copy, and a running one quits rather than coming forward");
+        && /if \(updateClose\(args\)\) return updateCloses\(\);/.test(mainText),
+    "1e2 Studio reads the --update-close the pin's hook sends: no window for a first copy, and a running one closes (updateCloses) rather than coming forward");
   /* The build includes the five-hook cut, not the desk's whole script. The pin's shell/installer.nsh also
      defines the desk's own init and pages. A macro beyond that list, or a hook whose body changed, turns 1e red to be read again. The behaviours below are
      read from the cut, which is what makensis compiles. */

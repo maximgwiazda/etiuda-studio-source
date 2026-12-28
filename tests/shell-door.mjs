@@ -642,6 +642,14 @@ export async function waitGone(pids, ms) {
   return left;
 }
 
+/** A second copy of a Studio already open over `ud`, as the installer or a shortcut starts one: it hands `args` to the first and leaves. */
+export function secondCopy(who, ud, projects, args) {
+  const all = [ROOT, "--user-data-dir=" + ud].concat(args);
+  const env = studioEnv({ STUDIO_PROJECTS: projects });
+  refuseOrGo(who, all, env);
+  return spawn(electronExe(), all, { cwd: ROOT, stdio: "ignore", env });
+}
+
 /** ONE STUDIO, OPEN AND CONNECTED TO.
  *
  *  openStudio(who, { projects, userDataDir, env, waitMs, readySteps, words })

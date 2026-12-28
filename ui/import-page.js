@@ -1071,6 +1071,9 @@
   }, { passive: true, capture: true });
   addEventListener("resize", () => { const im = imOn() ? imHere() : null; if (im) { vl.h = 0; vl.to = -1; imFit(im); vlDraw(true); } });
 
+  /** Whether an import is being sent, of any catalog. */
+  const imSending = () => Object.keys(S.imps).some((k) => S.imps[k].busy);
+
   return { IM_ACTS, imBack, imCancel, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imLive, imMoved, imOn, imPaint,
-    imStart, imUndo, imWhy };
+    imSending, imStart, imUndo, imWhy };
 };

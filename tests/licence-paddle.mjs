@@ -96,7 +96,7 @@ const ROOT = path.resolve(HERE, "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-paddle-legs");
 const NL = "\n";
-const EXPECTED = 206;
+const EXPECTED = 205;
 
 module.registerHooks({
   load(url, context, next) {
@@ -2123,26 +2123,6 @@ async function legs(K, ck) {
     ck(s2.status === 200 && !!s2.body.licence && !s2.body.trial && await licenceHolds(s2.body.licence) && !!s2.body.grant && l2.body.counts.held === 1 && l2.body.counts.of === 3,
       "P47b an owner signing in to Studio on their paid licence holds it, the grant and one seat of its 3: "
       + JSON.stringify({ status: s2.status, trial: !!s2.body.trial, grant: !!s2.body.grant, counts: l2.body && l2.body.counts }));
-  });
-
-  await leg("P48", async () => {
-    /* A PURCHASE AFTER A REFUND, the provider's own: whom the refunded licence kept out stays out (attach.mjs LATEST). */
-    const w = world(K), p = await buy(w, "p48", [[PRICE.deskYear, 5]]), one = w.paidOf(p.buyer.person)[0], desk = edKey();
-    await deskSignin(w, "p48-m", "acme.example", desk);
-    const m = w.db.raw.prepare("SELECT person FROM desk_keys WHERE desk_key = ?").get(desk.pub).person;
-    w.db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, 'google', ?) ON CONFLICT DO NOTHING").run(one.id, "person:" + m);
-    const sat = await deskSignin(w, "p48-m", "acme.example", desk), out = await callSigned(w, "person/remove", p.buyer.lead, { person: hmacHex(HASHK, "etiuda-licence-person-out", one.id + NL + m) }, RQ.personRemoveBytes);
-    w.clock.now += HOUR;
-    const a = { id: pid("adj"), action: "refund", type: "full", status: "approved", transaction_id: p.txn.id, subscription_id: p.sub.id, items: [{ id: "adjitm_1" }] };
-    w.paddle.adjs.set(a.id, a);
-    const e = event("adjustment.created", { id: a.id });
-    await w.post(e);
-    w.clock.now += HOUR;
-    const again = await buy(w, "p48", [[PRICE.deskYear, 5]], { buyer: p.buyer }), two = w.paidOf(p.buyer.person).find(l => l.refunded === 0), back = await deskSignin(w, "p48-m", "acme.example", desk);
-    ck(sat.status === 200 && !!sat.body.certificate && out.status === 200 && w.outcome(e) === "applied" && w.licence(one.id).refunded === 1 && again.r.status === 200 && !!two && two.id !== one.id
-      && back.status === 403 && back.body.reason === "removed",
-      "P48 somebody removed from a licence whose payment is refunded cannot sign in on the one its owner buys next: "
-      + JSON.stringify({ sat: [sat.status, !!(sat.body && sat.body.certificate)], out: [out.status, out.body && out.body.reason], refund: w.outcome(e), again: again.r.status, fresh: !!two && two.id !== one.id, back: [back.status, back.body && back.body.reason] }));
   });
 
   /* Held keeps one meaning: every held outcome any leg above provoked wrote its event row and nothing else. */

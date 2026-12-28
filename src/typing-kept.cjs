@@ -1,7 +1,7 @@
 "use strict";
 /* WHAT IS TYPED IN THE EDITORS AND NOT SAVED, KEPT ON THIS COMPUTER'S DISK, so Windows ending, or the program ended, loses none of it.
  *
- * One file of Studio's own data folder, {format, due, open}, each a list of entries {dir, w}, {dir, im} or {dir, pb} the page hands over as plain data (a `w` with `shut` is a closed editor's)
+ * One file of Studio's own data folder, {format, due, open}, each a list of entries {dir, w}, {dir, im}, {dir, pb}, {dir, ai} (a situation typed for a draft) or {dir, ad, held} (typing over a draft not yet accepted) the page hands over as plain data (a `w` with `shut` is a closed editor's)
  * (ui/app.js editorsAsideNow) and this file never reads into. `open` is what the page's editors hold now, replaced whole at each write;
  * `due` what an earlier start could not give back. It is the work of the account whose work is here (shell/main.js WORK_NAMES), so it is
  * set aside and brought back with it; it is in no catalog's folder and in nothing that travels.
