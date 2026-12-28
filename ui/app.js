@@ -10456,11 +10456,16 @@
     return r;
   }
   /** One of Etiuda's own put back as it came; the parts of the day, which two share, with either of them. What its window held unsaved waits with
-   *  the Undo. */
+   *  the Undo. Rules another computer changed meanwhile are put back over all the same, and the page says so (elseSaid), as of a title. */
   async function vnBack(n) {
     const k = edKeyOf("variable", n), w = k ? edsHere().win[k] : null, typed = w && edStaged(w) ? Object.assign({}, w, { staged: ceCopy(w.staged), base: ceCopy(w.base), wayIn: null }) : null;
-    const r = await vnWrite((dir) => API.putVariable(dir, Object.assign({ from: n, name: n, def: null }, veHasHours(n) ? { hours: null } : {})),
+    const ask = () => Object.assign({ from: n, name: n, def: null, base: vrCat(n) || null }, veHasHours(n) ? { hours: null, baseHours: vrVars().hours || null } : {}); /* plant:tc-own-base */
+    const own = () => vnWrite((dir) => API.putVariable(dir, ask()),
       () => T("“{NAME}” is Etiuda's own again.", { NAME: vrSaid(n) }), null, (here) => { if (w && here) { w.staged = veSnap(n); w.base = veSnap(n); w.ri = -1; w.clashed = false; } });
+    const dir = S.open && S.open.dir;
+    let r = await own(), other = false;
+    while (r && r.refused === "changed" && onDir(dir)) { other = true; veTook(n, r.theirs, r.hours); r = await own(); }
+    if (other && r && !r.error && onDir(dir)) elseSay(vrSaid(n));
     if (r && !r.error && !r.refused && typed && S.undo) { S.undo.held = [typed]; edShutHeld(S.undo, typed); }
     const at = w ? edKeyOfWin(edsHere(), w) : null;
     if (at) { edDraw(at, true); edPlace(); }
@@ -10904,12 +10909,17 @@
     /* A thing that stands as the last revision holds it has no row. */
     const d0 = here && !net ? here.differs : null;
     const differs = (what, id) => !d0 || d0[what].indexOf(id) >= 0;
+    /* A part that stands as the last revision holds it has no row, though another part of its reply differs. */
+    const stands = (id, f, l) => { const held = d0 && d0.parts && d0.parts[id]; return !!held && held.indexOf(l && /^(title|body|note)$/.test(f) ? f + "." + l : f) < 0; }; /* plant:pr-part-as-sent */
     const born = new Set();
     list.forEach((e) => (e.cards || []).forEach((c) => { if (c && !c.was && c.now) born.add(c.id); }));
     let shelfOf = null;
     /* THE ORDER OF REPLIES has a row under each category where it changed; a reply that changed category has its own. */
     const ordered = (e) => {
-      if (!e.order || (d0 && !d0.order) || (e.cards || []).some((c) => c && c.was && c.now && c.was.shelf !== c.now.shelf)) return;
+      if (!e.order || (d0 && !d0.order)) return;
+      /* A category a reply left or came into says no order of its own: that reply's row says what happened there. */
+      const touched = new Set();
+      (e.cards || []).forEach((c) => { if (c && c.was && c.now && c.was.shelf !== c.now.shelf) touched.add(c.was.shelf).add(c.now.shelf); });
       shelfOf = shelfOf || new Map(cards().map((c) => [c.id, c.shelf]));
       const by = (ids) => ids.reduce((m, id) => {
         const k = shelfOf.get(id), of = m.get(k);
@@ -10918,6 +10928,7 @@
       }, new Map());
       const was = by(e.order.was);
       by(e.order.now).forEach((ids, shelf) => {
+        if (touched.has(shelf)) return; /* plant:pr-moved-order */
         if (ids.join("\n") === (was.get(shelf) || []).join("\n")) return;
         const t = tags().find((x) => x.id === shelf);
         /* Where the change did more than reorder, this row's Undo takes back the order alone. */
@@ -10929,7 +10940,7 @@
     list.forEach((e) => {
       const d = e.did;
       if (d && d.kind === "replace" && Array.isArray(d.spots) && d.spots.length) {
-        const moved = (s) => (s.id ? differs("cards", s.id) : !d0 || d0.facts);
+        const moved = (s) => (s.id ? differs("cards", s.id) && !stands(s.id, s.field, s.lang) : !d0 || d0.facts);
         const first = d.spots.find(moved), k = first && first.id ? (born.has(first.id) ? "n" : "c") : "o", key = "replace:" + e.n;
         if (!first) return;
         out[k].push({ e, t: "", what: "", run: chgSaid(chgLine(e).line), key });
@@ -10945,13 +10956,14 @@
         if (!c || !differs("cards", c.id)) return; /* plant:pr-as-sent */
         const t = chgTitle(c), into = (k, what, run) => out[k].push({ e, t, what, run, key: "card:" + c.id });
         if (!c.was || !c.now || (!!c.now.retired && !c.was.retired)) {
+          if (c.was && c.now && stands(c.id, "retired")) return;
           const card = c.now && !c.now.retired ? c.now : c.was || c.now, added = !c.was;
           ls(card).forEach((l) => into(added ? "n" : "r", langName(l), added ? chgRun("", "", text(card.body, l) || text(card.title, l), "")
             : chgRun("", text(card.body, l) || text(card.title, l), "", "")));
           return;
         }
-        const k = born.has(c.id) ? "n" : "c", moved = chgMoved(c.was, c.now);
-        moved.filter((f) => f === "title" || f === "body" || f === "note").forEach((f) => chgMoved(c.was[f], c.now[f]).forEach((l) => {
+        const k = born.has(c.id) ? "n" : "c", moved = chgMoved(c.was, c.now).filter((f) => /^(title|body|note)$/.test(f) || !stands(c.id, f));
+        moved.filter((f) => f === "title" || f === "body" || f === "note").forEach((f) => chgMoved(c.was[f], c.now[f]).filter((l) => !stands(c.id, f, l)).forEach((l) => {
           const p = chgWords((c.was[f] || {})[l], (c.now[f] || {})[l]);
           into(k, f === "body" ? langName(l) : langName(l) + " · " + (f === "title" ? T("Title") : T("Note")), chgRun(p.pre, p.was, p.now, p.post));
         }));
@@ -11350,7 +11362,8 @@
   function cdFail(row, err) { S.err = err; S.cdSaid = { row, err }; paintMain(); }
   /** One row: its glyph or language code, its name and lines, its buttons at the right, and anything under both. */
   function cdRow(k, mark, title, lines, ctl, sub, attrs) {
-    const bad = cdSaidIn() === k ? '<span class="n cd-bad" role="alert">' + esc(T("Not saved.") + " " + errText()) + signInBeside() + "</span>" : "";
+    const typed = k === "name" && S.open ? namesElse.get(S.open.dir) : null, own = cdSaidIn() === k;
+    const bad = own || typed ? '<span class="n cd-bad" role="alert">' + esc(T("Not saved.") + " " + (own ? errText() : nameElseLine(typed.theirs))) + (own ? signInBeside() : "") + "</span>" : "";
     return '<div class="sx-row" data-row="' + esc(k) + '"' + (attrs || "") + ">" + mark + '<div class="t">' + (title ? "<b>" + title + "</b>" : "")
       + (lines || []).filter(Boolean).map((line) => "<small>" + line + "</small>").join("") + bad + "</div>"
       + '<div class="c">' + (ctl || "") + "</div>" + (sub ? '<div class="sx-sub">' + sub + "</div>" : "") + "</div>";
@@ -11374,7 +11387,7 @@
     const L = S.open.langs, p = S.open, last = p.editions.length ? p.editions[p.editions.length - 1] : "";
     const cloud = p.cloud || (p.project && p.project.cloud), teams = ctDetails(p);
     const lives = cdRow("name", I("rename"), esc(T("Catalog name")), [], '<input class="field cd-name" aria-label="' + esc(T("Catalog name"))
-        + '" data-proj="' + esc(p.dir) + '" value="' + esc(namesKept.has(p.dir) ? namesKept.get(p.dir) : p.name || "") + '">')
+        + '" data-proj="' + esc(p.dir) + '" value="' + esc(namesKept.has(p.dir) ? namesKept.get(p.dir) : (namesElse.get(p.dir) || p).name || "") + '">') /* plant:tc-name-back */
       + cdRow("folder", I("folder"), esc(T("Catalog folder")), [esc(T("The draft, its archive, and the inbox an agent drops a file into.")),
         '<span class="cd-path">' + esc(p.dir) + "</span>", cloud ? '<span class="cd-warn">' + esc(cloudSaid(cloud)) + "</span>" : ""],
         cdBtn("settings-reveal", T("Open the folder"), "folder"))
@@ -14716,6 +14729,7 @@
     const f = document.querySelector("[data-naming]");
     if (f && f.isConnected && f.getAttribute && f.getAttribute("data-rename") === "card") cardNameKeep(f);
     S.naming = null;
+    if (nameLineStands()) S.err = null;
   }
   function nameStart(where, key) {
     /* A SCENARIO'S OR A CATEGORY'S NAME IS RENAMED IN ITS EDITOR: F2 on its row opens that editor with the hand in the name. */
@@ -14731,9 +14745,15 @@
     }
     if (S.naming) nameEnd(false);
     S.naming = { where, key };
+    /* What another computer's name kept from being written stands in the field again, with its line. */
+    const typed = where === "row" || where === "tab" ? namesElse.get(key) : null, line = nameLineStands();
+    if (line) S.err = null;
+    if (typed) { S.err = nameElseLine(typed.theirs); S.cdSaid = { row: "name", err: S.err, other: true }; }
     namePaint(where);
+    if (where === "tab" && (typed || line)) paintMain();
     const f = document.querySelector("[data-naming]");
-    if (!f) { S.naming = null; return false; }
+    if (!f) { S.naming = null; if (typed) { S.err = null; paintMain(); } return false; }
+    if (typed) f.value = typed.name;
     if (f.focus) f.focus();
     if (f.select) f.select();
     return true;
@@ -15300,7 +15320,7 @@
     return f === "title" || f === "note" ? fieldWord(f, l && langs().length > 1 ? l : null) : rvField(f);
   }
   /** The part of a reply a row changes, "" for its text. */
-  const stkPartName = (c) => (c && c.scope === "card" && c.op === "change" && c.path && !/^body(\.|$)/.test(c.path) ? stkHead(c.path) : "");
+  const stkPartName = (c) => (c && c.scope === "card" && c.op !== "add" && c.op !== "remove" && c.path && !/^body(\.|$)/.test(c.path) ? stkHead(c.path) : ""); /* plant:stk-part-move */
   function stkRowBody(c) {
     const s = rvSides(c);
     if (s.said) { const words = rvMarkedText(c); return "<p><b>" + esc(s.said) + "</b></p>" + (words ? "<p>" + namedHtml(words) + "</p>" : ""); }
@@ -15523,6 +15543,7 @@
             .map((n) => ({ name: ctFrom(knownName(n.name !== undefined ? n.name : n.label), n.team), note: n.note })),
           src: ctFrom(deskName ? T("from {DESK}", { DESK: deskName }) : T("from a team member"), f.team),
           fromTeam: ctFrom("", f.team), /* plant:ct-flag-row */
+          noted: JSON.stringify((Array.isArray(f.notes) ? f.notes : []).map((n) => (n && n.note) || "")),
           where: stkCardShelf(f.card),
           body: stkFlagBody(f), came: (S.rv.cameFlags || []).some((y) => y && y.card === f.card) ? "late" : (S.rv.cameFlags || []).includes(f.card),
         });
@@ -15557,6 +15578,12 @@
         else if (!st.changed[x.key].own) st.unread[x.key] = null;
       } else delete st.changed[x.key];
       st.seen[x.key] = x.sig;
+    });
+    /* A flag has no file: its notes are what a press answers, so changed ones are as new as a changed row. */
+    out.forEach((x) => {
+      if (x.noted == null) return;
+      if (st.seen[x.key] != null && st.seen[x.key] !== x.noted && !st.entering) st.unread[x.key] = null; /* plant:stk-flag-anew */
+      st.seen[x.key] = x.noted;
     });
     if (S.stkOwn) st.fresh.forEach((f) => S.stkOwn.delete(f));
     if (st.fresh.size) st.own = false;
@@ -15723,8 +15750,8 @@
     const cmt = stkCmt(x), own = x.kind === "check" || x.kind === "flag";
     const changed = x.changed;
     /* Who sent it again, on every such card, and no hour: a file may carry a date alone; the person's own edit is never said as a desk's (the copywriter's words). */
-    const sentVars = changed ? { DESK: changed.who === T("a person whose name is not known") ? T("A person whose name is not known ##desk") : changed.who || "" } : null;
-    const sent = changed && !changed.own ? T("{DESK} sent this again.", sentVars) : ""; /* plant:stk-sent */
+    const sentVars = changed ? { DESK: changed.who || "" } : null;
+    const sent = changed && !changed.own ? T("Newer text from {DESK}.", sentVars) : ""; /* plant:stk-sent */
     const refused = S.stack.refused[x.key];
     /* A commitment's reply stands beside why it is here; a flag's notes stand beside the reply, each under its name. */
     const words = cmt ? x.body.replace(/<p class="stk-was">[\s\S]*$/, "") : x.kind === "flag" ? x.body.replace(/<p class="stk-flag-note">[\s\S]*?<\/p>/g, "")
@@ -17196,11 +17223,11 @@
     unUndo();                              /* an edit is the next change */
     if (pending && (pending.id !== id || pending.dir !== dir)) flush();
     let was = pending && pending.id === id && pending.dir === dir ? pending.patch : null;
-    let wasFrom = was ? pending.from : {};
+    let wasFrom = was ? pending.from : {}, other = !!was && pending.other;
     const key = jobKey({ dir, id });
-    if (unsaved.has(key)) { const u = unsaved.get(key); was = mergePatch(u.patch, was || {}); wasFrom = mergePatch(wasFrom, u.from); unsaved.delete(key); }
+    if (unsaved.has(key)) { const u = unsaved.get(key); was = mergePatch(u.patch, was || {}); wasFrom = mergePatch(wasFrom, u.from); other = other || u.other; unsaved.delete(key); }
     /* of two changes waiting, what the earlier was made from is what the file holds */
-    pending = { dir, id, patch: mergePatch(was, patch), from: mergePatch(from || (own ? fromOf(savedCard(id), patch) : {}), wasFrom) };
+    pending = { dir, id, patch: mergePatch(was, patch), from: mergePatch(from || (own ? fromOf(savedCard(id), patch) : {}), wasFrom), other };
     if (own) { pending.page = was; pending.pageFrom = wasFrom; }
     clearTimeout(timer);
     timer = setTimeout(flush, 350);
@@ -17272,30 +17299,31 @@
       const hw = ceWinOf(job.id);
       if (hw && hw.hold && ceRebase(hw)) { edDraw(edKeyOfWin(edsHere(), hw), true); edPlace(); }
     }
+    if (job.other) elseSay(firstText(r.card.title) || job.id);
     return true;
   }
 
   /** What a save that did not land keeps waiting: the page's own part of it, with what that was made from. */
   function jobKept(job) {
     const own = "page" in job, keep = own ? job.page : job.patch, from = (own ? job.pageFrom : job.from) || {}, key = jobKey(job);
-    const u = unsaved.get(key), had = u ? u.patch : {}, hadFrom = u ? u.from : {};
-    if (pending && jobKey(pending) === key) { pending.patch = mergePatch(keep, pending.patch); pending.from = mergePatch(pending.from, from); }
-    else unsaved.set(key, { dir: job.dir, id: job.id, patch: own ? mergePatch(keep, had) : mergePatch(had, keep), from: own ? mergePatch(hadFrom, from) : mergePatch(from, hadFrom), name: job.name }); /* plant:esv-own-order */
+    const u = unsaved.get(key), had = u ? u.patch : {}, hadFrom = u ? u.from : {}, other = !!(job.other || (u && u.other)); /* plant:tc-mark-kept */
+    if (pending && jobKey(pending) === key) { pending.other = pending.other || other; pending.patch = mergePatch(keep, pending.patch); pending.from = mergePatch(pending.from, from); }
+    else unsaved.set(key, { dir: job.dir, id: job.id, patch: own ? mergePatch(keep, had) : mergePatch(had, keep), from: own ? mergePatch(hadFrom, from) : mergePatch(from, hadFrom), name: job.name, other }); /* plant:esv-own-order */
   }
   /* THE FILE HOLDS ANOTHER TEXT THAN THE SAVE WAS MADE FROM: nothing was written, and the page takes the file as it is. A window's Save
      goes back to its window, whose line says so, and its next Save is made from what the page then shows. The page's own change goes
-     again over the other, which the list of changes then holds, and the page says so. */
+     again over the other, which the list of changes then holds, and the page says so once it lands, at whichever try (`other`, kept with what
+     waits). */
   let elseMoved = "";
   async function jobElse(job, r) {
     const here = !!S.open && S.open.dir === job.dir, was = S.undo;
     if (here) { tookBulk(Object.assign({}, r, { undone: true })); S.undo = was; }
     if ("page" in job) { if (job.page) jobKept(job); elseMoved = job.id; return false; } /* plant:tc-window */
     job.from = fromOf(((r.draft && r.draft.cards) || []).find((c) => c.id === job.id), job.patch);
-    if (!(await saveJob(job))) return false;
-    S.err = elseSaid(firstText((((r.draft && r.draft.cards) || []).find((c) => c.id === job.id) || {}).title) || job.id); /* plant:tc-said */
-    paint();
-    return true;
+    job.other = true; /* plant:tc-said */
+    return saveJob(job);
   }
+  function elseSay(title) { S.err = elseSaid(title); paint(); }
   const elseSaid = (title) => T("“{TITLE}” was also changed elsewhere. The change made here was kept. Undoing it in the list of changes in the Publish window brings the other back, until the next publish.", { TITLE: title });
 
   /* THE LIST, THE MARK AND THE SUGGESTION FOLLOW THE FILE TOO, but the list and the mark only where the save still
@@ -17786,7 +17814,9 @@
     };
   }
   /* ANOTHER COMPUTER'S WORK LANDED IN `dir`, or took it away (shell/main.js leadStoreCatalogs `landed`): what is on screen of that catalog is read
-     again, and the list. The catalogs of one merge are told one by one and read together; a name being typed in place is waited for. */
+     again, and the list. The catalogs of one merge are told one by one and read together; a catalog's name being typed is waited for, since a paint
+     takes its field away and so sends it. */
+  const nameBeingTyped = () => !!S.naming || (!!projPending && !!document.activeElement && document.activeElement.getAttribute("data-proj") === projPending.dir);
   const landedDirs = new Set();
   let landedRun = null;
   function catalogMended(dir) {
@@ -17794,8 +17824,8 @@
     if (!landedRun) landedRun = (async () => {
       try {
         while (landedDirs.size) {
-          await new Promise((r) => setTimeout(r, S.naming ? 200 : 0));
-          if (S.naming) continue;
+          await new Promise((r) => setTimeout(r, nameBeingTyped() ? 200 : 0));
+          if (nameBeingTyped()) continue;
           const dirs = Array.from(landedDirs);
           landedDirs.clear();
           await landedRead((d) => dirs.some((x) => samePath(x, d))); /* plant:tc-told */
@@ -17834,9 +17864,15 @@
   /* What the disk refused, by project folder, painted in the name's field and sent again by
      every flush, as a card's `unsaved` is. */
   const namesKept = new Map();
+  /* The name what is typed was typed over, by folder, from the first key until it lands. */
+  const namesFrom = new Map();
+  /* What was typed over a name another computer had changed, by folder, {name, theirs}, until a name lands or it is dropped. The catalog's
+     name field shows it with its line whenever it is on screen, and nothing sends it but that field. */
+  const namesElse = new Map();
 
   function queueProjectSave(dir, name) {
     if (projPending && projPending.dir !== dir) flushProject();
+    if (!(projPending && projPending.dir === dir) && !namesKept.has(dir)) namesFrom.set(dir, namesElse.has(dir) ? namesElse.get(dir).theirs : projectSavedName(dir)); /* what the line shows is what Enter replaces */
     namesKept.delete(dir);
     projPending = { dir, name };
     clearTimeout(projTimer);
@@ -17862,6 +17898,7 @@
   /* Escape, and an empty name: the field shows the saved name again and nothing is sent. */
   function cancelProjectName(dir, field) {
     dropProjectEdit(dir);
+    nameSaidOff(dir);
     const saved = projectSavedName(dir);
     const put = (el) => { if (el) el.value = saved; };
     put(field);
@@ -17871,7 +17908,7 @@
   }
 
   /* Enter and leaving. An empty name is put back. The name already saved is not sent again. */
-  function commitProjectName(field) {
+  function commitProjectName(field, left) {
     if (!field || !field.getAttribute) return "";
     const dir = field.getAttribute("data-proj");
     if (dir == null || field.readOnly || field.disabled) return "";
@@ -17879,11 +17916,13 @@
     if (!String(name).trim()) return cancelProjectName(dir, field);
     if (String(name).trim() === String(projectSavedName(dir)).trim()) {
       dropProjectEdit(dir);
+      nameSaidOff(dir, left);
       paintStatus();
       return "same";
     }
     if (!(projPending && projPending.dir === dir)) queueProjectSave(dir, name);
     else projPending.name = name;
+    projPending.at = S.naming;
     flushProject();
     return "commit";
   }
@@ -17920,8 +17959,9 @@
     if (t.readOnly || t.disabled) return "";
     const dir = t.getAttribute("data-proj");
     const inPlace = namingField(t) && !!S.naming;
-    const kept = projPending && projPending.dir === dir ? commitProjectName(t) : "";
+    const kept = projPending && projPending.dir === dir ? commitProjectName(t, true) : "";
     if (inPlace) nameEnd(false, kept === "commit" ? t.value : undefined);
+    if (inPlace && !kept && nameLineStands()) { S.err = null; namePaintLeft(true); }
     return kept;
   }
   document.addEventListener("keydown", projectNameKey);
@@ -17964,8 +18004,9 @@
     let moved = () => {};
     renaming = new Promise((res) => { moved = res; });
     try {
-      const r = await API.renameProject(job.dir, job.name);
+      const r = await API.renameProject(job.dir, job.name, namesFrom.get(job.dir));
       S.saving--;
+      if (r && r.refused === "changed") { nameElse(job, r.name); return false; }
       if (!r || r.error) {
         if (r && r.disk) keepName(job);
         S.err = errOf(r); S.cdSaid = { row: "name", err: S.err }; S.diskErr = !!(r && r.disk); if (!(r && r.disk)) refusedOf(r);
@@ -17973,13 +18014,48 @@
       }
       diskMended();
       if (r.dir !== job.dir) moveProject(job.dir, r.dir);
-      const p = S.projects.find((x) => x.dir === r.dir);
-      if (p) p.name = r.name;
-      const tab = S.tabs.find((x) => x.dir === r.dir);
-      if (tab) { tab.name = r.name; paintTabs(); keepTabs(); }
-      if (S.open && S.open.dir === r.dir) S.open.name = r.name;
+      if (projPending && projPending.dir === r.dir) namesFrom.set(r.dir, r.name); else namesFrom.delete(r.dir);
+      nameTook(r.dir, r.name);
+      nameSaidOff(r.dir);
       return true;
     } finally { renaming = null; moved(); }
+  }
+  /** The name `name`, as the file has it, wherever the page holds the catalog's. */
+  function nameTook(dir, name) {
+    const p = S.projects.find((x) => x.dir === dir);
+    if (p) p.name = name;
+    const tab = S.tabs.find((x) => x.dir === dir);
+    if (tab) { tab.name = name; paintTabs(); keepTabs(); }
+    if (S.open && S.open.dir === dir) S.open.name = name;
+  }
+  const nameElseLine = (theirs) => T("Renamed to “{NAME}” on another computer. Enter replaces that name; Esc keeps it.", { NAME: theirs });
+  /** Whether that line is the error standing, as it is for a name renamed in place; Catalog details says it in the name's own row. */
+  const nameLineStands = () => !!(S.cdSaid && S.cdSaid.other && S.err && S.cdSaid.err === S.err);
+  /* THE FILE HOLDS ANOTHER NAME THAN THIS ONE WAS TYPED OVER: nothing was written, and a rename is in no list of changes, so what was typed is
+     kept for the name's field, which stays or opens again. With the hand in another field, or the field off the screen, nothing is said
+     until the person comes back to it. The next Enter is made from the name the line shows, and writes. */
+  function nameElse(job, theirs) {
+    namesFrom.delete(job.dir);
+    nameTook(job.dir, theirs);
+    namesElse.set(job.dir, { name: job.name, theirs });
+    if (nameLineStands()) S.err = null;
+    const a = document.activeElement, free = !S.naming && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)), hand = fieldHeld();
+    paintMain(); paintStatus();
+    if (job.at && free) nameStart(job.at.where, job.dir);
+    hand();
+  }
+  /** What was typed so is let go, once a name lands or the typing is dropped, and its line with it. */
+  function nameSaidOff(dir, left) {
+    const line = nameLineStands();
+    if (line) S.err = null;
+    if (namesElse.delete(dir) || line) namePaintLeft(left);
+  }
+  /** The page painted without the line: where a press took the hand away, once the press is over, so that it lands on what it pressed. */
+  function namePaintLeft(left) {
+    const go = () => { const hand = fieldHeld(); paintMain(); hand(); };
+    if (!left) go();
+    else if (document.querySelector(":active")) document.addEventListener("pointerup", () => setTimeout(go), { once: true });
+    else setTimeout(go);
   }
 
   /* A RENAMED PROJECT'S FOLDER, followed wherever the page holds it: its row, its tab, the open
@@ -18020,7 +18096,7 @@
       const v = m.get(k); m.delete(k); v.dir = to; m.set(to + k.slice(from.length), v);
     }));
     [pending, factsPending, tagPending, projPending].forEach((j) => { if (j && j.dir === from) j.dir = to; });
-    if (factsFrom.has(from)) { factsFrom.set(to, factsFrom.get(from)); factsFrom.delete(from); }
+    [factsFrom, namesFrom, namesElse].forEach((m) => { if (m.has(from)) { m.set(to, m.get(from)); m.delete(from); } });
     [factsKept].forEach((m) => {
       if (!m.has(from)) return;
       const v = m.get(from); m.delete(from); v.dir = to; m.set(to, v);
@@ -18078,7 +18154,7 @@
     if (!same(tagPending)) {
       const kept = tagsKept.get(tagKey(dir, id));
       tagsKept.delete(tagKey(dir, id));
-      tagPending = { dir, id, from: Object.assign({}, kept && kept.from) };
+      tagPending = { dir, id, from: Object.assign({}, kept && kept.from), other: !!(kept && kept.other) };
       TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, kept && kept[k] ? kept[k] : {}); tagPending.from[k] = Object.assign({}, tagPending.from[k]); });
     }
     tagPending[f][l] = v;
@@ -18110,10 +18186,11 @@
     tagsFlying.delete(job);
     if (tagPending && tagKey(tagPending.dir, tagPending.id) === key) {
       TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, job[k] || {}, tagPending[k] || {}); tagPending.from[k] = Object.assign({}, tagPending.from[k], (job.from || {})[k]); });
+      tagPending.other = tagPending.other || job.other;
       return;
     }
     const was = tagsKept.get(key);
-    const next = { dir: job.dir, id: job.id, from: {} };
+    const next = { dir: job.dir, id: job.id, from: {}, other: !!(job.other || (was && was.other)) };
     TAG_TEXT_FIELDS.forEach((k) => { next[k] = Object.assign({}, job[k] || {}, was && was[k] ? was[k] : {}); next.from[k] = Object.assign({}, was && was.from ? was.from[k] : {}, (job.from || {})[k]); });
     tagsKept.set(key, next);
   }
@@ -18135,10 +18212,8 @@
     if (job.win) { elseMoved = job.id; return false; } /* plant:tc-tag */
     const t = (r.tags || []).find((x) => x.id === job.id) || {};
     TAG_TEXT_FIELDS.forEach((f) => { job.from[f] = Object.fromEntries(Object.keys(job[f] || {}).map((l) => [l, tagWordOf(t, f, l)])); });
-    if (!(await saveTag(job))) return false;
-    S.err = elseSaid(firstText(tagText(t)) || job.id);
-    paint();
-    return true;
+    job.other = true;
+    return saveTag(job);
   }
 
   async function saveTag(job) {
@@ -18164,7 +18239,8 @@
       return false;
     }
     diskMended();
-    if (!S.open || S.open.dir !== job.dir) return true;
+    const say = () => { if (job.other) elseSay((r.tag && firstText(tagText(r.tag))) || job.id); return true; };
+    if (!S.open || S.open.dir !== job.dir) return say();
     /* The tag on screen follows the file, as a card does after a save, and the table is NOT
        repainted: a rebuilt field loses the caret somebody is still typing into. */
     const t = tags().find((x) => x.id === job.id);
@@ -18178,7 +18254,7 @@
     S.open.lint = r.lint;
     regTick++;
     touchRail();
-    return true;
+    return say();
   }
 
   /** What every card verb hands back: the one card it made or took out, placed in the page's copy
@@ -19656,7 +19732,7 @@
        and Esc drop it, another tab keeps it with what was typed, and a refusal is said in it. */
     "file-name": () => {
       if (!S.open || !S.open.fileName) return;
-      S.cover = "file-name"; S.err = null; paint();
+      S.cover = "file-name"; S.fileFrom = S.open.fileName; S.err = null; paint();
       const f = $("#fileNameSet");
       if (f && f.select) f.select();
     },
@@ -19664,11 +19740,13 @@
       const field = $("#fileNameSet");
       if (!S.open || S.cover !== "file-name" || !field) return;
       const dir = S.open.dir;
-      const r = await API.changeFileName(dir, String(field.value));
+      const r = await API.changeFileName(dir, String(field.value), S.fileFrom);
+      const other = r && r.refused ? T("The file was renamed to “{NAME}” on another computer. Confirm replaces that name; Cancel keeps it.", { NAME: r.fileName }) : null;
       /* Left for another project meanwhile: the name is on disk if it was accepted, and that tab is not painted from here. */
-      if (!onDir(dir)) { settleCover(dir, !r || r.error ? errOf(r) : null); return; }
+      if (!onDir(dir)) { settleCover(dir, !r || r.error ? errOf(r) : other); return; }
       if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      S.open.fileName = r.fileName; S.open.project.fileName = r.fileName;
+      S.open.fileName = S.fileFrom = r.fileName; S.open.project.fileName = r.fileName;
+      if (other) { S.err = other; paintMain(); paintCover(); return; }
       S.cover = null; S.err = null; paint();
     },
     "audit-pick": (el) => auditLoad(el.getAttribute("data-e")),

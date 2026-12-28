@@ -5,6 +5,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { writeWhole, BUSY } from "./whole-write.cjs";
 import { jsonText as json } from "./plain-json.mjs";
+const { dateChange } = createRequire(import.meta.url)("./catalog-travel.cjs");
 const { STALE_MS, STALE_PAUSE_MAX_MS } = createRequire(import.meta.url)("./stale-redo.cjs");
 const PROJECT_FILE = "project.json";
 
@@ -31,8 +32,9 @@ export function readPatiently(read) {
    (a draft with no project.json yet) or cannot be read, `base` is used as it always was. The other Studio's write between the read and
    the rename makes the compare refuse and the stamp is made again, for STALE_MS; a lock that will not let go, or a budget spent, falls
    back to the plain write (stuck and busy included, as locked), since the draft is already written by now and a refusal would tell the
-   page it was not, and a repeat of the save would add its card twice. It answers the project it wrote. */
-export function stampProject(home, base, make) {
+   page it was not, and a repeat of the save would add its card twice. It answers the project it wrote. `o.still`: an act of Studio's own, which dates
+   no change (src/catalog-travel.cjs dateChange). */
+export function stampProject(home, base, make, o) {
   const at = path.join(home, PROJECT_FILE);
   const until = Date.now() + STALE_MS;
   for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
@@ -41,7 +43,7 @@ export function stampProject(home, base, make) {
       was = readPatiently(() => fs.readFileSync(at));
       cur = JSON.parse(was.toString("utf8").replace(/^\uFEFF/, ""));
     } catch { was = null; cur = base; }
-    const next = make(cur);
+    const next = dateChange(was ? cur : null, make(cur), o);
     try { writeWhole(at, json(next), was ? { was } : undefined); return next; } /* plant:esv-project-was */
     catch (e) {
       const gone = !!e && (e.locked || e.stuck || BUSY.indexOf(e.code) >= 0); /* a lock that will not let go, one that cannot be broken, a refusal that lasted the wait */

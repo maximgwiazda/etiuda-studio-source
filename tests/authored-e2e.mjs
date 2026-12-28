@@ -430,7 +430,9 @@ legs.answers = async () => {
   check(r.ok && told.flag.outcome === "kept" && /looked and left it as it is/.test(told.line), "and the agent's desk says so under the reply, with no new revision", told);
   const late = await boris.ask("studio:answer-undo", at, kept.answer), sent = good(await boris.ask("studio:proposals", at), "the review").flagsSent;
   check(/already been sent/.test(JSON.stringify(late)) && sent.length === 1, "once the team has it, that answer is no longer taken back, and the page is told so", [late, sent]);
-  const undo = await boris.ask("studio:answer-undo", at, no.answer);
+  /* A press of several rows answers each on its own, and is taken back newest first. */
+  let undo = { error: "no answer was named" };
+  for (const id of Object.values(no.answers || {}).reverse()) { undo = await boris.ask("studio:answer-undo", at, id); if (undo.error) break; }
   r = await w.until(async () => (await waits(second)) === rows.length, { within: 2 * HOUR });
   check(!undo.error && r.ok && (await waits(boris)) === rows.length, "undone on the first, the change waits again on both", [undo.error, await waits(boris), await waits(second)]);
   await anna.publishes(A, "Second line");
@@ -485,8 +487,10 @@ legs.passed = async () => {
   check(r.ok && same((await mine(boris)).rows, heard.rows) && same((await mine(second)).rows, heard.rows), "the author's answers reach both of the leader's computers: accepted, and left as it is, the one passed on anew between two looks too", [await kept2(boris), await kept2(second), await mine(boris), await mine(second)]);
   [ok, desk] = await heardBy({ state: "answered", outcome: "kept", author: true });
   check(ok && /author has looked and left it as it is/.test(desk.line), "and the agent reads under the reply that the author left it as it is", desk);
-  const late = [await anna.ask("studio:answer-undo", A.dir, yes.answer), await anna.ask("studio:answer-undo", A.dir, no.answer), await boris.ask("studio:pass-back", at, one.ids)];
-  check(late.slice(0, 2).every((x) => /already been sent/.test(JSON.stringify(x))) && /already answered/.test(JSON.stringify(late[2])), "then neither the author's answers nor the passing on is taken back", late);
+  const late = [], hers = Object.values(yes.answers || {}).concat(no.answer);
+  for (const id of hers) late.push(await anna.ask("studio:answer-undo", A.dir, id));
+  late.push(await boris.ask("studio:pass-back", at, one.ids));
+  check(hers.length === rows.length + 1 && late.slice(0, -1).every((x) => /already been sent/.test(JSON.stringify(x))) && /already answered/.test(JSON.stringify(late[late.length - 1])), "then neither the author's answers nor the passing on is taken back", late);
   await anna.publishes(A, "Second line");
   r = await w.until(async () => ((await mine(boris)).rows.length === 0) && ((await led(boris, c)) || {}).rev === 2, { within: 2 * HOUR });
   check(r.ok && (await waits(boris)) === 0 && (await waits(second)) === 0, "the revision that holds the change ends it everywhere", [await mine(boris), await waits(boris), await waits(second)]);

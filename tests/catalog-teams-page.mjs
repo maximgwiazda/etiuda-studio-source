@@ -116,7 +116,7 @@ async function open(w, o) {
       host: async () => ({ version: "0.1.0", lang, uiLang: lang, tabs: w.tabs ? { open: w.tabs.map((d) => ({ dir: d, name: "Harbour Lamps", rev: 1 })), on: "" } : undefined, theme: "light", signIn: ["microsoft"], tour: { offered: true, taken: true, at: 0 } }),
       baseTake: async (team, catalog) => { window.CALLS.push(["baseTake", String(team), String(catalog)]); if (w.copyNo) return { error: w.copyNo }; w.projects.push(w.copy.row); return Object.assign({ error: null }, copy(w.copy.opened)); },
       projects: async () => ({ root: "C:/studio", projects: copy(w.projects), authored: copy(w.authored || []), sample: "" }), reviewCount: async () => copy(w.count || { error: "none" }),
-      proposalDecide: async (...a) => { window.CALLS.push(["decide", ...a]); return { error: null, ok: true, applied: [], rejected: Object.keys(a[2]), pending: [], decidedTo: null, answer: "a1" }; },
+      proposalDecide: async (...a) => { window.CALLS.push(["decide", ...a]); return { error: null, ok: true, applied: [], rejected: Object.keys(a[2]), pending: [], decidedTo: null, answers: Object.fromEntries(Object.keys(a[2]).map((k) => [k, "a1"])), answer: "a1" }; },
       passOn: async (...a) => { window.CALLS.push(["passOn", ...a]); if (w.passWaits) await new Promise((r) => (window.GO = (window.GO || []).concat([r]))); if (w.passNo) { const said = { frame: w.passNo, vars: {} }; w.passNo = ""; return { error: said.frame, said }; } Object.assign(w, w.after); return { error: null, ok: true, ids: ["i1"] }; },
       passBack: async (...a) => { window.CALLS.push(["passBack", ...a]); Object.assign(w, w.before); return { error: null, ok: true }; },
       answerUndo: async () => ({ error: null, undone: true, file: null, withdrawn: true }),

@@ -400,7 +400,7 @@ async function main(argv) {
     if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
     process.exit(failed ? 1 : 0);
   }
-  if (only === "23a" || only === "23b") {
+  if (only.startsWith("23")) {
     clearScratch(SCRATCH);
     fs.mkdirSync(SCRATCH, { recursive: true });
     await removalsAsDeleted();
@@ -804,6 +804,10 @@ async function main(argv) {
       { mark: "decide-seen-shape", leg: "18e", rel: "src/studio.mjs", line: "  void sent;" },
       { mark: "rv-press-one-row", leg: "23b", rel: "src/studio.mjs", line: "    if (false) {" },
       { mark: "rv-removal-links", leg: "23a", rel: "src/review.mjs", line: "      if (asDelete && c.scope === \"card\") void 0;" },
+      { mark: "rv-marker-holds", leg: "23c", rel: "src/review.mjs", line: "    if (false) return null;" },
+      { mark: "rv-undo-gone", leg: "23d", rel: "src/studio.mjs", line: "    void draft;" },
+      { mark: "rv-next-in-press", leg: "23f", rel: "src/review.mjs", line: "  void added;" },
+      { mark: "rv-undo-by-id", leg: "23e", rel: "src/studio.mjs", line: "  const tags = other && other.keys.includes(\"tags\") ? (is({ tags: 1 }, other.now) ? copyOf(other.was.tags || []) : null) : null;" },
     ],
     check, skip,
   });
@@ -875,6 +879,113 @@ async function removalsAsDeleted() {
     && JSON.stringify(texts()) === JSON.stringify(before) && !readLog(many).reviews.length && !readLog(many).decided.length,
     "23b rows accepted in one press are one entry of the log, and each row's Undo takes back that row alone: "
     + JSON.stringify({ answers: Object.keys(answers).length, entries, one, stays, after: readLog(many).reviews.length }));
+
+  /* one reply of the press would gain a marker line: it waits with its sentence, its new category with it, and the rest is written */
+  const marks = (await Studio.newProject(root, "Marked", [{ code: "en", name: "English" }])).dir;
+  const first = (await Studio.addTag(marks, "shelf", { en: "General" })).tag.id;
+  const plain = (await Studio.addCard(marks, first, "Alpha", "The alpha answer.")).card.id;
+  const sent = readJson(path.join(marks, DRAFT_FILE));
+  sent.cards[0].body.en += " Reworded.";
+  sent.tags.push({ id: "t-marked", kind: "shelf", name: { en: "Parcels" } });
+  sent.cards.push({ id: "c-marked", shelf: "t-marked", title: { en: "Bravo" }, body: { en: "Hello.\n[step]\nBye." } });
+  delete sent.hash; sent.modified = true; sent.hash = (await Engine.format()).contentHash(sent);
+  const came = path.join(marks, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(came), { recursive: true });
+  fs.writeFileSync(came, JSON.stringify(sent, null, 1) + "\n");
+  const three = ["card:" + plain + ":body.en", "tag+:t-marked", "card+:c-marked"];
+  const press = await Studio.decideProposal(marks, came, Object.fromEntries(three.map((k) => [k, "accept"])), "Desk four");
+  const now = readJson(path.join(marks, DRAFT_FILE)), waits = (press.held || []).find((h) => h.key === three[2]);
+  check(press.ok === true && /Reworded/.test(cardOf(now, plain).body.en) && !cardOf(now, "c-marked") && !now.tags.some((t) => t.id === "t-marked")
+    && JSON.stringify(press.accepted) === JSON.stringify([three[0]]) && JSON.stringify(press.pending.slice().sort()) === JSON.stringify(three.slice(1).sort())
+    && !!waits && /would mark a step or an alternative/.test(waits.said.frame) && waits.said.vars.LINE === "[step]" && waits.said.vars.TITLE === "Bravo",
+    "23c a reply that would gain a marker line waits with its sentence, and the rest of the press is written: "
+    + JSON.stringify({ ok: press.ok, refusal: press.refusal, accepted: press.accepted, pending: press.pending, held: press.held }));
+
+  /* a press moves a reply out and removes its category: the move is not undone while the category is gone */
+  const moving = (await Studio.newProject(root, "Moved out", [{ code: "en", name: "English" }])).dir;
+  const home23 = (await Studio.addTag(moving, "shelf", { en: "General" })).tag.id;
+  const goes = (await Studio.addTag(moving, "shelf", { en: "Returns" })).tag.id;
+  const one23 = (await Studio.addCard(moving, goes, "Alpha", "The alpha answer.")).card.id;
+  const asks = readJson((await publishAt(Studio, moving, share, { notes: "one" })).ec);
+  asks.cards[0].shelf = home23;
+  asks.tags = asks.tags.filter((t) => t.id !== goes);
+  delete asks.hash; asks.modified = true; asks.hash = (await Engine.format()).contentHash(asks);
+  const file23 = path.join(moving, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(file23), { recursive: true });
+  fs.writeFileSync(file23, JSON.stringify(asks, null, 1) + "\n");
+  const moveKey = "card:" + one23 + ":shelf", gone23 = "tag-:" + goes;
+  const press23 = await Studio.decideProposal(moving, file23, { [moveKey]: "accept", [gone23]: "accept" }, "Desk four");
+  const ids23 = press23.answers || {}, where = () => cardOf(readJson(path.join(moving, DRAFT_FILE)), one23).shelf;
+  const early = await Studio.undoAnswer(moving, ids23[moveKey]).then(() => null, (e) => e.said || { frame: String(e && e.message) });
+  const held23 = where();
+  const late23 = [];
+  for (const k of [gone23, moveKey]) late23.push(await Studio.undoAnswer(moving, ids23[k]).then(() => "", (e) => String(e && e.message)));
+  check(!!early && /^The category these replies were in has been deleted/.test(early.frame) && early.why !== "undo-over" && held23 === home23
+    && late23.join("") === "" && where() === goes,
+    "23d a move is not undone into a category that is gone, and is once its removal is undone: "
+    + JSON.stringify({ accepted: press23.accepted, early, held: held23, late: late23, then: where() }));
+
+  /* a press brings a reply in a new category and removes an empty one: the reply taken back first, the removal still is */
+  const swap = (await Studio.newProject(root, "Swapped", [{ code: "en", name: "English" }])).dir;
+  const full = (await Studio.addTag(swap, "shelf", { en: "General" })).tag.id;
+  const empty = (await Studio.addTag(swap, "shelf", { en: "Returns" })).tag.id;
+  await Studio.addCard(swap, full, "Alpha", "The alpha answer.");
+  const offers = readJson((await publishAt(Studio, swap, share, { notes: "one" })).ec);
+  offers.tags = offers.tags.filter((t) => t.id !== empty).concat([{ id: "t-parcels", kind: "shelf", name: { en: "Parcels" } }]);
+  offers.cards.push({ id: "c-parcel", shelf: "t-parcels", title: { en: "Bravo" }, body: { en: "The bravo answer." } });
+  delete offers.hash; offers.modified = true; offers.hash = (await Engine.format()).contentHash(offers);
+  const file24 = path.join(swap, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(file24), { recursive: true });
+  fs.writeFileSync(file24, JSON.stringify(offers, null, 1) + "\n");
+  const rows24 = ["card+:c-parcel", "tag+:t-parcels", "tag-:" + empty], tags24 = () => readJson(path.join(swap, DRAFT_FILE)).tags.map((t) => t.id);
+  const press24 = await Studio.decideProposal(swap, file24, Object.fromEntries(rows24.map((k) => [k, "accept"])), "Desk four");
+  const back24 = [];
+  for (const k of rows24) if ((press24.answers || {})[k]) back24.push(await Studio.undoAnswer(swap, press24.answers[k]).then(() => "", (e) => String(e && e.message)));
+  check((press24.accepted || []).length === 3 && back24.length === 3 && back24.join("") === "" && JSON.stringify(tags24()) === JSON.stringify([full, empty])
+    && !cardOf(readJson(path.join(swap, DRAFT_FILE)), "c-parcel"),
+    "23e the reply of a press taken back first, its removal of another category still can be: "
+    + JSON.stringify({ accepted: press24.accepted, said: back24, tags: tags24() }));
+
+  /* a press brings a reply and the link to it: the reply taken back and accepted again, the link comes with it */
+  const linked = (await Studio.newProject(root, "Linked", [{ code: "en", name: "English" }])).dir;
+  const sect = (await Studio.addTag(linked, "shelf", { en: "General" })).tag.id;
+  const lead25 = (await Studio.addCard(linked, sect, "Alpha", "The alpha answer.")).card.id;
+  const names = readJson((await publishAt(Studio, linked, share, { notes: "one" })).ec);
+  names.cards.push({ id: "c-after", shelf: sect, title: { en: "Bravo" }, body: { en: "The bravo answer." } });
+  names.cards.find((c) => c.id === lead25).next = [{ to: "c-after" }];
+  delete names.hash; names.modified = true; names.hash = (await Engine.format()).contentHash(names);
+  const file25 = path.join(linked, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(file25), { recursive: true });
+  fs.writeFileSync(file25, JSON.stringify(names, null, 1) + "\n");
+  const rows25 = ["card+:c-after", "card:" + lead25 + ":next"], nexts = () => (cardOf(readJson(path.join(linked, DRAFT_FILE)), lead25).next || []).map((n) => n.to);
+  const press25 = await Studio.decideProposal(linked, file25, Object.fromEntries(rows25.map((k) => [k, "accept"])), "Desk four");
+  const both = nexts();
+  await Studio.undoAnswer(linked, (press25.answers || {})[rows25[0]]);
+  const without = nexts();
+  const again = await Studio.decideProposal(linked, file25, { [rows25[0]]: "accept" }, "Desk four");
+  check(both.join() === "c-after" && !without.length && nexts().join() === "c-after" && !(again.pending || []).length,
+    "23f a next reply accepted with the link to it, taken back and accepted again, is linked again: "
+    + JSON.stringify({ both, without, then: nexts(), pending: again.pending }));
+  /* the same with a second link in the row, to a reply left waiting: both are owed */
+  const half = (await Studio.newProject(root, "Half linked", [{ code: "en", name: "English" }])).dir;
+  const sect26 = (await Studio.addTag(half, "shelf", { en: "General" })).tag.id;
+  const lead26 = (await Studio.addCard(half, sect26, "Alpha", "The alpha answer.")).card.id;
+  const two = readJson((await publishAt(Studio, half, path.join(SCRATCH, "share26"), { notes: "one" })).ec);
+  for (const x of ["c-taken", "c-left"]) two.cards.push({ id: x, shelf: sect26, title: { en: x }, body: { en: "The answer of " + x + "." } });
+  two.cards.find((c) => c.id === lead26).next = [{ to: "c-taken" }, { to: "c-left" }];
+  delete two.hash; two.modified = true; two.hash = (await Engine.format()).contentHash(two);
+  const file26 = path.join(half, "inbox", "desk.ec"), row26 = "card:" + lead26 + ":next";
+  fs.mkdirSync(path.dirname(file26), { recursive: true });
+  fs.writeFileSync(file26, JSON.stringify(two, null, 1) + "\n");
+  const nexts26 = () => (cardOf(readJson(path.join(half, DRAFT_FILE)), lead26).next || []).map((n) => n.to).sort().join();
+  const press26 = await Studio.decideProposal(half, file26, { "card+:c-taken": "accept", [row26]: "accept" }, "Desk four");
+  const first26 = nexts26();
+  await Studio.undoAnswer(half, (press26.answers || {})["card+:c-taken"]);
+  await Studio.decideProposal(half, file26, { "card+:c-taken": "accept" }, "Desk four");
+  const then26 = nexts26();
+  await Studio.decideProposal(half, file26, { "card+:c-left": "accept" }, "Desk four");
+  check(first26 === "c-taken" && then26 === "c-taken" && nexts26() === "c-left,c-taken",
+    "23g beside a link to a reply left waiting, the one taken back and accepted again is linked again too: " + JSON.stringify([first26, then26, nexts26()]));
 }
 
 /* ---- 18. AN ACCEPT AND ANOTHER STUDIO'S SAVE OF THE SAME DRAFT ----

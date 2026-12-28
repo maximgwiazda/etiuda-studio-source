@@ -476,10 +476,10 @@ async function main(argv) {
       "fn-8c the draft and every file of the archive are byte-identical afterwards ("
       + archiveOf(afterDir).length + " archive files)");
 
-    const expect = Object.assign({}, projectBefore, { fileName: "signed-renamed.ec" });
-    check(same(projectAfter, expect) && projectAfter.id === "signed-catalog"
+    const expect = Object.assign({}, projectBefore, { fileName: "signed-renamed.ec", lastChange: projectAfter.lastChange });
+    check(same(projectAfter, expect) && projectAfter.lastChange > projectBefore.lastChange && projectAfter.id === "signed-catalog"
           && readJson(path.join(dir, DRAFT_FILE)).id === "signed-catalog",
-      "fn-8d project.json differs in fileName alone, and the id in it and in the draft is the same");
+      "fn-8d project.json differs in fileName and in when it was changed alone, and the id in it and in the draft is the same");
 
     const V = Engine.sigRules(), R = Engine.ringRules();
     const doc = readJson(path.join(share, "signed-renamed.ec"));

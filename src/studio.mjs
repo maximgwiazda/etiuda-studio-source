@@ -87,6 +87,7 @@ import { HOLD_FILE } from "./root-hold.cjs";
 /* Required, not imported: the shell does not load these two at start, and a CommonJS file reached only by an ES import is
    linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
 const requireHere = createRequire(import.meta.url);
+const { dateChange, CHANGE_FIELD } = requireHere("./catalog-travel.cjs"), STILL = { still: true };
 const { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } = requireHere("./stale-redo.cjs");
 const { cloudOf } = requireHere("./where.cjs");
 import {
@@ -507,8 +508,12 @@ function openTabs(kept) {
 
 /* ---- opening one ---------------------------------------------------------------------------- */
 
-function writeProject(dir, project) {
-  writeWhole(path.join(dir, PROJECT_FILE), json(project));
+/* `o.still` as in src/stamp-project.mjs stampProject. */
+function writeProject(dir, project, o) {
+  const at = path.join(dir, PROJECT_FILE);
+  let was = null;
+  try { was = JSON.parse(fs.readFileSync(at, "utf8").replace(/^\uFEFF/, "")); } catch { /* a new one, or one that does not read */ }
+  writeWhole(at, json(dateChange(was, project, o)));
 }
 
 /* WHAT A DRAFT IS AWAITING, AND WHICH CARDS - THE ONE DOOR TO IT IN THIS FILE (board 548).
@@ -571,20 +576,20 @@ async function openProject(dir, o) {
   /* THE SCENARIO TOKENS' FORMER SPELLINGS GO FIRST, one change of their own; an open that writes nothing leaves them. */
   if (!(o && o.noStamp) && scenarioRename(JSON.parse(JSON.stringify(draft)))) { /* plant:open-scenario-rename */
     try {
-      const r = await changeMany(home, (d) => { const did = scenarioRename(d); return did ? { did } : { refused: "no changes" }; });
+      const r = await changeMany(home, (d) => { const did = scenarioRename(d); return did ? { did } : { refused: "no changes" }; }, STILL);
       if (!r.refused) { renamed = r.did; draft = r.draft; }
     } catch { /* a folder that refuses the write opens as it stands */ }
   }
   const plan = !(o && o.noStamp) && !(found.project || {}).namesKept ? paxRename(JSON.parse(JSON.stringify(draft))) : null;
   if (plan && plan.places) {
     try {
-      const r = await changeMany(home, (d) => { const did = paxRename(d); return did && did.places ? { did } : { refused: "no changes" }; });
-      if (!r.refused) { renamed = r.did; draft = r.draft; UNDO.get(home).names = true; if (r.did.kept) namesKeep(home, "namesSaid"); }
+      const r = await changeMany(home, (d) => { const did = paxRename(d); return did && did.places ? { did } : { refused: "no changes" }; }, STILL);
+      if (!r.refused) { renamed = r.did; draft = r.draft; UNDO.get(home).names = true; if (r.did.kept) namesKeep(home, "namesSaid", STILL); }
     } catch { /* a folder that refuses the write opens as it stands */ }
   } else if (plan && plan.kept && !(found.project || {}).namesSaid) { /* plant:names-said-once */
     try {
       changesEdit(home, (j) => { j.n = (j.n | 0) + 1; j.list.push({ n: j.n, at: new Date().toISOString(), cards: [], hash: draft.hash, did: plan }); });
-      namesKeep(home, "namesSaid");
+      namesKeep(home, "namesSaid", STILL);
     } catch { /* as above */ }
   }
   const project = Object.assign({}, projectAt(home).project, { draft: found.draftName });
@@ -596,7 +601,7 @@ async function openProject(dir, o) {
     project.opened = new Date().toISOString();
     /* A catalog marked to no account takes the mark of the account that opens it first (`o.account`, shell/main.js catalogMark). */
     if (o && typeof o.account === "string" && o.account && !project.account) project.account = o.account;
-    writeProject(home, project);
+    writeProject(home, project, STILL);
   }
   const awaits = await awaitingFor(draft);
   const shown = Object.assign({}, sentRecord(home, project));
@@ -696,7 +701,7 @@ function discardUntouched(dir) {
       || born.draft !== sha256Text(draftText) || newProjectDir(path.dirname(home), born.name) !== home) return keep;
   const want = { id: draft && draft.id, rev: 0, edition: "", draft: DRAFT_FILE, folder: null, displayName: born.name, born };
   const rest = Object.assign({}, project);
-  delete rest.opened;
+  delete rest.opened; delete rest[CHANGE_FIELD];
   if (Object.keys(rest).sort().join("|") !== Object.keys(want).sort().join("|")
       || Object.keys(want).some((k) => JSON.stringify(rest[k]) !== JSON.stringify(want[k]))) return keep;
   try {
@@ -2617,6 +2622,9 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const did = { kind: "accept" }, when = r.entry && r.entry.at;
   const units = r.entry ? pressRows(r, d, rows.steps) : [];
   let listed = true;
+  /* The accept is in the draft and the log by now: a record that will not take its date is no failure of it, and it is listed all the same. */
+  const dated = () => stampProject(home, projectAt(home).project, (cur) => cur, { changed: true }); /* plant:tc-accept-dated */
+  if (r.catalog) try { dated(); } catch (e) { process.stderr.write("studio  an accept is in the draft, but the catalog's record could not be dated: " + String(e && e.message || e) + "\n"); } /* plant:tc-accept-undated */
   if (r.catalog) listed = journalSteps(home, did, head.draft.hash ? Object.assign({}, head.draft, { hash: hashNow(head.draft, F) }) : head.draft, r.catalog, units, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
@@ -2838,6 +2846,32 @@ function tagsAdded(change, same) {
   return same(now.filter((t) => had.has(t.id)), was) ? now.filter((t) => !had.has(t.id)) : [];
 }
 
+/* The categories and scenarios with a change of them taken out, each told by its id, so one added or taken away since is no change
+   to it; null where one it changed has moved since. An order it changed is put back among those still there. */
+function tagsBack(held, was, now, same) {
+  const byId = (list) => new Map((list || []).map((t) => [t.id, t]));
+  const h = byId(held), w = byId(was), n = byId(now);
+  const mine = new Set(Array.from(new Set([...w.keys(), ...n.keys()])).filter((id) => !same(w.get(id), n.get(id))));
+  if (Array.from(mine).some((id) => !same(h.get(id), n.get(id)) && !same(h.get(id), w.get(id)))) return null;
+  const run = (list, among) => (list || []).map((t) => t.id).filter((id) => among.has(id));
+  const reordered = !same(run(was, n), run(now, w));
+  if (reordered) {
+    const both = new Set(Array.from(w.keys()).filter((id) => n.has(id) && h.has(id)));
+    if (!same(run(held, both), run(now, both)) && !same(run(held, both), run(was, both))) return null;
+  }
+  const out = (held || []).filter((t) => !(mine.has(t.id) && !w.has(t.id))).map((t) => (mine.has(t.id) ? copyOf(w.get(t.id)) : t));
+  (was || []).forEach((t, i) => {
+    if (!mine.has(t.id) || out.some((x) => x.id === t.id)) return;
+    const before = (was || []).slice(0, i).reverse().find((x) => out.some((y) => y.id === x.id));
+    out.splice(before ? out.findIndex((y) => y.id === before.id) + 1 : 0, 0, copyOf(t));
+  });
+  if (reordered) {
+    const order = run(was, byId(out)), slots = out.map((t, i) => (order.includes(t.id) ? i : -1)).filter((i) => i >= 0), held2 = byId(out);
+    slots.forEach((i, k) => { out[i] = held2.get(order[k]); });
+  }
+  return out;
+}
+
 /* The draft with `change` taken out again, refused where what it changed has changed since; a part already back as it was is left.
    A category or scenario it added, or `brought` names among its replies, goes only where nothing else uses it. */
 function revertAnswer(draft, change, same, brought, taken) {
@@ -2870,7 +2904,8 @@ function revertAnswer(draft, change, same, brought, taken) {
   const added = tagsAdded(change, same);
   const rest = change.other && added.length ? Object.assign({}, change.other, { keys: change.other.keys.filter((k) => k !== "tags") }) : change.other;
   const other = rest && !is(keyed(rest.keys), rest.was) ? rest : null;
-  if (other && !is(keyed(other.keys), other.now)) throw refuse(ELSEWHERE);
+  const tags = other && other.keys.includes("tags") ? tagsBack(draft.tags, other.was.tags, other.now.tags, same) : null; /* plant:rv-undo-by-id */
+  if (other && (!is(keyed(other.keys.filter((k) => k !== "tags")), other.now) || (other.keys.includes("tags") && !tags))) throw refuse(ELSEWHERE);
   const made = new Set();
   back.slice().sort((a, b) => a.at - b.at).forEach((c) => {
     const i = place(c.id);
@@ -2882,7 +2917,7 @@ function revertAnswer(draft, change, same, brought, taken) {
   if (change.order) orderBack(cards, change.order);
   if (facts) { if (facts.was == null) delete draft.facts; else draft.facts = copyOf(facts.was); }
   const tagsWere = draft.tags || [];
-  if (other) other.keys.forEach((k) => { if (k in other.was) draft[k] = copyOf(other.was[k]); else delete draft[k]; });
+  if (other) other.keys.forEach((k) => { if (k === "tags") draft.tags = tags; else if (k in other.was) draft[k] = copyOf(other.was[k]); else delete draft[k]; });
   /* A language another reply has come to speak stays declared. */
   if (other && other.keys.includes("langs")) (other.now.langs || []).forEach((l) => {
     if (!(draft.langs || []).some((h) => h.code === l.code) && cards.some((c) => ["title", "body", "note"].some((f) => c[f] && c[f][l.code])))
@@ -2908,6 +2943,19 @@ function revertAnswer(draft, change, same, brought, taken) {
   const kept = new Set((draft.tags || []).map((t) => t && t.id));
   if (tagsWere.some((t) => t && !kept.has(t.id) && cardsUsing(draft, t).length))
     throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
+}
+/* The sentence where a reply taken back would stand under a category, or on a scenario, deleted since; "" where none would. */
+function backGone(draft, change) {
+  const held = new Set((draft.tags || []).map((t) => t && t.id)), cards = draft.cards || [];
+  for (const c of change.cards) {
+    const back = c.was && cards.find((x) => x.id === c.id), now = c.now || {};
+    if (!back) continue;
+    if (back.shelf && back.shelf !== now.shelf && !held.has(back.shelf))
+      return "The category these replies were in has been deleted, so this change can no longer be undone on its own.";
+    if ((back.requests || []).some((id) => (now.requests || []).indexOf(id) < 0 && !held.has(id)))
+      return "The scenario taken off this reply has been deleted, so this change can no longer be undone on its own.";
+  }
+  return "";
 }
 /* A free name beside `at`, where another file has taken it since. */
 function freeBeside(at) {
@@ -3025,8 +3073,12 @@ async function undoAnswer(dir, id, o) {
   if (rec.kept.some((f) => sent.includes(f)) || (rec.source && told.files.includes(path.basename(rec.source)))) { ANSWERS.delete(String(id)); throw undoOver(refuse("This answer has already been sent, so it cannot be undone.")); } /* plant:aa-undo-over */
   const back = fileBack(home, rec), withdrawn = withdrawnSince(home, rec);
   if (rec.change) {
-    try { revertAnswer(readOrRefuse(path.join(home, found.draftName)), rec.change, same, broughtBy(rec.project)); }
+    const tried = readOrRefuse(path.join(home, found.draftName));
+    try { revertAnswer(tried, rec.change, same, broughtBy(rec.project)); }
     catch (e) { if (!e || !e.said) throw e; ANSWERS.delete(String(id)); throw undoOver(e); }
+    /* Kept to be asked again: the removal taken back lets this one be. */
+    const gone = backGone(tried, rec.change);
+    if (gone) throw refuse(gone); /* plant:rv-undo-gone */
   }
   let moved = "", logBack = null, hashWas = "", out = null;
   const taken = [];
@@ -3469,7 +3521,7 @@ async function withDraftOnce(dir, act, o) {
   const listed = !before || journal(home, out.did || null, before, draft, F);
   const edited = new Date().toISOString();
   stampProject(home, found.project, (cur) => madeFrom(Object.assign({}, cur, { draft: found.draftName, id: draft.id },
-    editedStamp(cur, draft.id, edited, o)), o ? o.from : undefined));
+    editedStamp(cur, draft.id, edited, o)), o ? o.from : undefined), o);
   /* THE AWAITING STATE TRAVELS WITH EVERY VERB THAT TOUCHES THE DRAFT, not with the save alone:
      a new card in a two-language catalog is a card awaiting the second one from the moment it
      exists, and a rail that dropped the state on New card would have counted differently
@@ -4065,8 +4117,17 @@ function differsFrom(base, draft, same) {
   const either = (a, b) => Array.from(new Set([...a.keys(), ...b.keys()]));
   const order = (a, b, kind) => [...a.values()].filter(t => t.kind === kind && b.has(t.id)).map(t => t.id).join("\n");
   const other = otherMoved(base, draft, same);
+  const cards = either(was, now).filter(id => { const w = was.get(id), c = now.get(id); return (liveCard(w) || liveCard(c)) && !(w && c && sameReply(same, w, c)); });
+  /* Of a reply both hold, the parts that differ: a field, and for its words a language (`title.en`). */
+  const parts = {};
+  cards.forEach((id) => {
+    if (!was.get(id) || !now.get(id)) return;
+    const w = nextOnce([was.get(id)])[0], c = nextOnce([now.get(id)])[0];
+    parts[id] = fieldsMoved(w, c, same).flatMap((f) => (/^(title|body|note)$/.test(f)
+      ? Object.keys(Object.assign({}, w[f], c[f])).filter((l) => !same((w[f] || {})[l], (c[f] || {})[l])).map((l) => f + "." + l) : [f]));
+  });
   return {
-    cards: either(was, now).filter(id => { const w = was.get(id), c = now.get(id); return (liveCard(w) || liveCard(c)) && !(w && c && sameReply(same, w, c)); }),
+    cards, parts,
     tags: either(tagsWas, tagsNow).filter(id => !same(tagsWas.get(id), tagsNow.get(id))),
     orders: ["request", "shelf"].filter(kind => order(tagsWas, tagsNow, kind) !== order(tagsNow, tagsWas, kind)),
     keys: other ? other.keys : [], facts: !same(base.facts, draft.facts), order: !!orderMoved(base.cards, draft.cards),
@@ -4459,9 +4520,9 @@ function scenarioRename(draft) {
 
 /* An Undo of that rename, from the undo bar or from the publish window's list, is kept with the catalog (namesKept): it is not renamed again.
    namesSaid: a {PAX} left in place has been said on Changes. */
-function namesKeep(home, key) {
+function namesKeep(home, key, o) {
   const k = key || "namesKept", found = projectAt(home);
-  if (found && !(found.project || {})[k]) writeProject(home, Object.assign({}, found.project, { draft: found.draftName, [k]: true }));
+  if (found && !(found.project || {})[k]) writeProject(home, Object.assign({}, found.project, { draft: found.draftName, [k]: true }), o);
 }
 
 /** Every reply, scenario and category a draft holds, by id. */
@@ -4476,7 +4537,7 @@ async function changeMany(dir, act, o) {
   const out = await withDraft(dir, (draft, F) => {
     kept = draft; had = entriesOf(draft);
     return act(draft, F);
-  }, { seen: was, from: o ? o.from : undefined });
+  }, { seen: was, from: o ? o.from : undefined, still: !!(o && o.still) });
   if (out.refused) return out;
   UNDO.set(home, { raw: was.raw, file: found.draftName, hash: out.hash, from: o ? o.was : undefined });
   const now = new Set(entriesOf(kept)), last = changesOf(home).list.slice(-1)[0];
@@ -5203,7 +5264,10 @@ function noteSampleReview(dir, account) {
   for (const id of Object.keys(raised)) if (SAMPLE_REVIEW.indexOf(id) < 0) kept[id] = raised[id].phrase;
   /* The account signed in is the copy's from its first moment, so another account on this computer is not shown it and does not take it. */
   const mark = typeof account === "string" && account ? { account } : {};
-  writeProject(dir, Object.assign({}, found.project, { draft: found.draftName, notPromises: kept }, mark));
+  /* A copy as placed is nobody's change yet, the same as it sets no `edited`. */
+  const next = Object.assign({}, found.project, { draft: found.draftName, notPromises: kept }, mark);
+  delete next[CHANGE_FIELD];
+  writeProject(dir, next, STILL);
 }
 /** Lands the sample in a staging folder beside `root` and moves it into place under `name`; the practice catalog's review is recorded. */
 async function landSample(root, file, name, account) {
@@ -5397,6 +5461,7 @@ function mendVariableName(dir, lost, to) {
  * THE NAME IS PROJECT.JSON'S `displayName` AND THE FOLDER FOLLOWS IT, ALL OR
  * NOTHING: the folder moves first, the name is written after, and a failed write moves the folder back.
  * The older `name` key of a record is neither read nor rewritten (the 2026-09-29 ruling, 0a0e104).
+ * `o.from` is the name this one was typed over: where the record holds neither, another writer changed it and nothing is written.
  */
 const RENAME_STUCK_REFUSAL = "The name could not be saved, and the folder could not be restored. The catalog is now in {NOW} "
   + "and was in {WAS}. Open it there, or move the folder back manually.";
@@ -5406,6 +5471,8 @@ async function renameProject(dir, name, o) {
   const home = path.resolve(String(dir || ""));
   const found = projectAt(home);
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const now = projectName(home, found.project);
+  if (o && typeof o.from === "string" && [o.from.trim(), clean].indexOf(now) < 0) return { refused: "changed", name: now }; /* plant:tc-name-from */
   const to = projectDir(path.dirname(home), Engine.fileStem()(clean));
   /* The same folder on disk under another spelling (a change of case, as Windows reads it) is renamed rather than
      refused. It is asked of the disk, not of toLowerCase(), which folds some letters Windows does not. */
@@ -5460,6 +5527,7 @@ async function changeFileName(dir, name, o) {
   if (!slug) throw refuse(EMPTY_SLUG_REFUSAL, { TEXT: JSON.stringify(String(name == null ? "" : name)) });
   const to = slug + ".ec";
   if (to === from) return { fileName: from, moved: false, dir: home };
+  if (o && typeof o.from === "string" && o.from !== from) return { refused: "changed", fileName: from }; /* as renameProject's */ /* plant:tc-file-from */
   const record = () => writeProject(home, Object.assign({}, p.project, { fileName: to }));
   const folders = (teamsOf(p.project).length ? placesOf(p.project, o).map((x) => x.folder) : [folderHere(p.project, o)]).filter(Boolean).map((f) => path.resolve(f));
   folders.forEach((f) => fs.statSync(f));   /* a share that does not answer throws here, the disk's own refusal */
@@ -6421,14 +6489,22 @@ async function finishHandover(c) {
     }
   }
 
-  const ledBy = (project) => { const row = teamRow(project, written.id); return row && row.relay ? withRow(project, Object.assign({}, row, { relay: Object.assign({}, row.relay, { lead: newOpen.public }) })) : null; };
+  /* `handed` is when the lead's key last changed, later than the change before it even where one press makes several (src/catalog-travel.cjs leadsKept). */
+  const ledBy = (project) => {
+    const row = teamRow(project, written.id), was = row && row.relay;
+    if (!was) return null;
+    const handed = was.lead === newOpen.public && was.handed ? was.handed : Math.max(Number.isFinite(opts.pressed) ? opts.pressed : Date.now(), (Number(was.handed) || 0) + 1);
+    return withRow(project, Object.assign({}, row, { relay: Object.assign({}, was, { lead: newOpen.public, handed }) }));
+  };
   const own = found && found.project ? ledBy(Object.assign({}, found.project, { draft: found.draftName })) : null;
-  if (own) writeProject(home, own);
+  /* The change is the press's: a last step made at a later start never stands over an edit made elsewhere in between. */
+  const led = Number.isFinite(opts.pressed) ? { at: new Date(opts.pressed).toISOString() } : {}; /* plant:handover-pressed */
+  if (own) writeProject(home, own, led);
   /* EVERY LIBRARY CATALOG OF THIS TEAM LEARNS THE NEW LEAD, not only the one pressed (board 962 stage 5, T3; decided, question 5):
      a team may list more than one catalog, and a project still naming the old lead would read the relay's team as another key's. */
   for (const other of teamProjects(opts.projectsRoot, written.id, opts.placed)) {
     const next = path.resolve(other.dir) === home ? null : ledBy(other.project); /* plant:handover-every-lead */
-    if (next) writeProject(other.dir, next);
+    if (next) writeProject(other.dir, next, led);
   }
   const dirs = [home].concat(projectDirsUnder(opts.projectsRoot, opts.placed));
   return { team: teamSummary(written, String(catalogs[0] || "")), written, box: c.box, desks: c.desks,
@@ -6966,7 +7042,7 @@ function setGiven(root, moves, opts) {
         if (r.given === true && cur.edition && !(r.sent && r.sent.edition === cur.edition)) next = owingRow(next, String(cur.edition), "");
       }
       return withRow(c, next);
-    }, cur));
+    }, cur), STILL);
     out.push(x.dir);
   }
   return out;
@@ -7005,10 +7081,11 @@ async function settlePublishing(home) {
   const edition = p.project.publishing, done = await finishPublish(home);
   stampProject(home, p.project, (cur) => {
     let next = Object.assign({}, cur);
-    delete next.publishing; delete next.listedTo;
+    delete next.publishing; delete next.listedTo; delete next.dated;
     if (done && done.rev !== null) return othersOwe(Object.assign(next, { published: new Date().toISOString() }), edition);
     /* The archive gave the edition back, so no team is owed it, and the record is the one before it again. */
     const last = editionsIn(home).pop() || "";
+    if (cur.dated && cur.dated.by === cur[CHANGE_FIELD]) next = Object.assign(next, { [CHANGE_FIELD]: cur.dated.was || undefined }); /* plant:tc-claim-undated */
     if (next.edition === edition) Object.assign(next, { edition: last, rev: last ? Number(archivedCatalog(home, last).rev) || 0 : 0 });
     for (const r of rowsOf(next)) {
       const owed = owedOf(r).filter((e) => e !== edition), row = Object.assign({}, r, { owed });
@@ -7016,7 +7093,7 @@ async function settlePublishing(home) {
       next = withRow(next, row);
     }
     return next;
-  });
+  }, STILL);
   if (done && done.rev !== null) {
     try { journalFrom(home, done.rev, Number(p.project.listedTo) || 0); } catch { /* the list says what it still holds */ }
     if (done.draftHash) undoFollows(home, done.draftHash);
@@ -7293,7 +7370,7 @@ async function publishNow(home, opts) {
     const after = projectAt(home);
     listed = journalFrom(home, done.rev, done.listedTo);
     if (after) stampProject(home, after.project, (cur) => { const next = Object.assign({}, cur,
-      { draft: after.draftName, published: new Date().toISOString() }, teamsOf(cur).length || beside ? {} : { folder: work }); delete next.publishing; delete next.listedTo; return next; }); /* last: a stop before it is finished at the next start (settlePublishing) */
+      { draft: after.draftName, published: new Date().toISOString() }, teamsOf(cur).length || beside ? {} : { folder: work }); delete next.publishing; delete next.listedTo; delete next.dated; return next; }); /* last: a stop before it is finished at the next start (settlePublishing) */
   } catch (e) { recordFault = recordFault || String(e && e.message || e); }
   if (done.draftHash) undoFollows(home, done.draftHash);
   await tellNow(home, [done.edition]); await tellNow(home);

@@ -141,7 +141,7 @@ if (want("wlf3")) {
   const when = "2026-11-20T10:05:00";
   const en = card("en", { who: "Pier desk", at: when }), pl = card("pl", { who: "Pier desk", at: when });
   const own = card("en", { who: "Pier desk", at: when, own: true });
-  check(/Pier desk sent this again\./.test(en) && /Przesłano ponownie: Pier desk\./.test(pl) && !/sent this again/.test(own),
+  check(/Newer text from Pier desk\./.test(en) && /Nowszy tekst: Pier desk\./.test(pl) && !/Newer text from/.test(own),
     "wlf3 a Review card's sent-again line is said in English and in Polish with who and no hour, and never of the person's own edit", { en, pl, own });
 }
 

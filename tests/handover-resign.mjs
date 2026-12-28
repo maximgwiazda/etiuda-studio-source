@@ -14,7 +14,8 @@
  * `unsigned`, each once. hr4: with no head before, the handover writes one. hr5: a handover resumed after a restart, through
  * shell/main.js on stand-ins, keeps that list on the team, the Team screen's next view says it, and a publish again clears it.
  * hr6: a handover stopped in its re-sign after the team file names the new lead completes when called again. hr7: the same stop,
- * its record at (iii), is finished by the shell's resume over the real handoverTeam.
+ * its record at (iii), is finished by the shell's resume over the real handoverTeam. hr8: that resume dates the team's catalogs by
+ * when the handover was pressed, and one changed here since keeps its own later date.
  *
  * Plants, each in a scratch copy (tests/plant-copy.mjs), turn hr6 red: the resume left out, and the re-sign's test of an edition
  * the old lead signed left out, so the second call signs again what the first already signed. ETIUDA_PLANTS=off skips them.
@@ -313,17 +314,26 @@ if (runs("hr5")) {
 
 /* hr7: THE SAME STOP, RESUMED AFTER A RESTART. The record is at (iii) over a team file that already names the new lead, and the
    thread runs the real handoverTeam; once resumeWhenHeld has run, the record is gone. */
-async function resumedOverNewLead() {
-  const fx = await handover("stopped-resume", false, "stopped");
-  const ud = path.join(SCRATCH, "resume-new-lead-ud");
+async function resumedOverNewLead(pressed) {
+  const fx = await handover("stopped-resume" + (pressed ? "-dated" : ""), false, "stopped");
+  const ud = path.join(SCRATCH, "resume-new-lead-ud" + (pressed ? "-dated" : ""));
   fs.mkdirSync(path.join(ud, "projects"), { recursive: true });
+  const pressedOn = path.join(fx.at.projects, "Harbour Lamps"), other = path.join(ud, "projects", "salt-quay-folder"), record = (d) => path.join(d, "project.json");
+  if (pressed) {
+    fs.cpSync(path.join(fx.at.projects, "salt-quay-folder"), other, { recursive: true });
+    for (const [d, at] of [[pressedOn, pressed - 60000], [other, pressed + 60000]]) {
+      const p = JSON.parse(fs.readFileSync(record(d), "utf8"));
+      p.teams.forEach((r) => { r.relay = { rt: "ab".repeat(16), lead: readKeyFile(fx.at.oldKeyPath).public }; });
+      fs.writeFileSync(record(d), JSON.stringify(Object.assign(p, { lastChange: new Date(at).toISOString() }), null, 1) + NL);
+    }
+  }
   fs.copyFileSync(fx.at.newKeyPath, path.join(ud, "signing-key.json"));
   const nk = readKeyFile(fx.at.newKeyPath), ok = readKeyFile(fx.at.oldKeyPath);
   const tf = Store.teamsFile(ud);
   Store.chooseSealed(tf, fx.at.teamId, true, fx.at.dir);
   fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ handover: { team: fx.at.teamId, projectDir: path.join(fx.at.projects, "Harbour Lamps"),
     folder: fx.at.dir, sealed: true, step: "(iii)", oldKeyFile: fx.at.oldKeyPath, oldPub: ok.public, newPub: nk.public,
-    newKeyId: nk.keyId, reason: "" } }, null, 1) + NL);
+    newKeyId: nk.keyId, reason: "", ...(pressed ? { t: pressed } : {}) } }, null, 1) + NL);
   const studio = await import("../src/studio.mjs");
   const out = { first: fx.first === "returned" ? "not stopped" : "stopped", firstLead: fx.firstLead, threw: "" };
   const thread = async (verb, ...a) => {
@@ -338,6 +348,7 @@ async function resumedOverNewLead() {
     const left = JSON.parse(fs.readFileSync(path.join(ud, "studio.json"), "utf8")).handover;
     out.ended = !left;
     out.step = left ? left.step : "";
+    if (pressed) out.dates = [pressedOn, other].map((d) => JSON.parse(fs.readFileSync(record(d), "utf8"))).map((p) => [p.teams.every((r) => r.relay.lead === nk.public), Date.parse(p.lastChange) - pressed]);
   } finally { await sh.done(); }
   return out;
 }
@@ -348,11 +359,18 @@ if (runs("hr7")) {
     + "is gone: " + JSON.stringify(ro));
 }
 
+if (runs("hr8")) {
+  const ro = await resumedOverNewLead(Date.now() - 3600000);
+  check(ro.ended && JSON.stringify(ro.dates) === "[[true,0],[true,60000]]",
+    "hr8 a handover finished at a later start names the new lead in the team's catalogs and dates them by when it was pressed, one changed since keeping its date: " + JSON.stringify(ro));
+}
+
 if (!ONLY) {
   copyPlants({ root: ROOT, self: SELF, label: "handover-resign", onlyVar: "HANDOVER_RESIGN_ONLY", timeout: 240000,
     check: (ok, line) => check(ok, line), skip: (line) => { asserted++; process.stdout.write("  SKIP " + line + NL); }, plants: [
       { mark: "handover-resume", leg: "hr6", rel: "src/studio.mjs", line: "    const handed = null;" },
       { mark: "m9-handover-own", leg: "hr6", rel: "src/studio.mjs", line: "      void own;" },
+      { mark: "handover-pressed", leg: "hr8", rel: "src/studio.mjs", line: "  const led = {};" },
     ] });
 }
 

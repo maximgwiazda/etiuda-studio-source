@@ -459,7 +459,7 @@ async function main(argv) {
   for (let i = 0; i < 200 && !P.S.stack.items.some((x) => h9 && x.key === h9.key && x.changed); i++) await sleep(30);
   const it9 = P.S.stack && h9 ? P.S.stack.items.find((x) => x.key === h9.key) : null;
   const card9 = it9 ? get(P, "stkCardHtml")(it9) : "";
-  check(!!c9 && !!it9 && !!it9.changed && it9.changed.own && textOf(card9).indexOf("sent this again") < 0,
+  check(!!c9 && !!it9 && !!it9.changed && it9.changed.own && textOf(card9).indexOf("Newer text from") < 0,
     "wy9 the person's own edit to a waiting row is never said as a desk's sending it again: "
     + JSON.stringify({ changed: it9 && it9.changed }));
 

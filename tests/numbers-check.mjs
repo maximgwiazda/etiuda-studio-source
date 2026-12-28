@@ -286,8 +286,8 @@ async function runStudioAndUiChecks(N, ck = check) {
 
 /* nc24: A NUMBERS WARNING THE LEAD HAS LEFT AS IT IS (by ruling: not every change requires correction in both languages)
  * goes by the rule every left finding goes by (src/findings-left.mjs): not listed, not counted, kept in project.json, back when its
- * numbers change (its fingerprint is its own line of numbers) and when its card does (the card's hash); the publish plan, which
- * shows everything, still counts it. */
+ * numbers change (its fingerprint is its own line of numbers) and when its card does (the card's hash); the publish plan leaves it
+ * out too. */
 async function runLeftNumbers() {
   clearScratch(SCRATCH);
   const root = path.join(SCRATCH, "projects");
@@ -305,9 +305,9 @@ async function runLeftNumbers() {
   const back = edited.lint.rows.find((r) => r.kind === "numbers" && r.card === card);
   check(!!row && !!left && left.left === true && left.lint.warnings === 0 && !left.lint.rows.some((r) => r.kind === "numbers")
     && again.lint.warnings === 0 && !again.lint.rows.some((r) => r.kind === "numbers")
-    && plan.lint.warnings === 1 && plan.lint.rows.some((r) => r.kind === "numbers" && r.card === card)
+    && plan.lint.warnings === 0 && !plan.lint.rows.some((r) => r.kind === "numbers")
     && edited.lint.warnings === 1 && !!back && back.why !== row.why,
-    "nc24 a numbers warning left as it is is neither listed nor counted, in the answer and at the next open, while the publish plan still counts it, and it comes back when its numbers change: "
+    "nc24 a numbers warning left as it is is neither listed nor counted, in the answer, at the next open and in the publish plan, and it comes back when its numbers change: "
     + JSON.stringify({ left: left && [left.left, left.lint.warnings], open: again.lint.warnings, plan: plan.lint.warnings, back: back && back.why }));
 }
 

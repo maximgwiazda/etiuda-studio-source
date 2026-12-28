@@ -255,6 +255,15 @@ function namedBy(c) {
   return named.filter(Boolean).map(String);
 }
 
+/* The accepted rows that wait where a reply would gain a marker line: all of that reply's, so it is written whole or not at all,
+   and a new category or scenario that no other accepted reply names. */
+function markerRows(card, accepted) {
+  const rows = accepted.filter(c => c.scope === "card" && String(c.id) === String(card.id));
+  const named = new Set(rows.flatMap(namedBy));
+  accepted.forEach(c => { if (!rows.includes(c)) namedBy(c).forEach(t => named.delete(t)); });
+  return rows.concat(accepted.filter(c => c.scope === "tag" && c.op === "add" && named.has(String(c.id))));
+}
+
 /* A REPLY BRINGS ITS CATEGORY AND SCENARIOS. One the catalog lacks and the file still offers is accepted with the reply, into
    `verdicts`; one it cannot bring is in `without`, by the reply's row, for leftOff. */
 function bringTags(draft, fresh, verdicts) {
@@ -1311,6 +1320,9 @@ async function reviewProposal(o) {
   const seen = opts.seen && typeof opts.seen === "object" && !Array.isArray(opts.seen) ? opts.seen : null;
   const moved = seen ? new Set(fresh.filter(c => verdicts.has(c.key) && !(Object.prototype.hasOwnProperty.call(seen, c.key) && seen[c.key] === c.fingerprint)).map(c => c.key)) : new Set(); /* plant:rv-seen-moved */
   moved.forEach(k => verdicts.delete(k));
+  /* The rows an earlier pass of this same decision left waiting for a marker line (below), each with its sentence. */
+  const holding = opts.holding || new Map();
+  holding.forEach((said, k) => verdicts.delete(k));
   const { brought, without } = bringTags(draft, fresh, verdicts);
   const unlisted = bringNext(draft, fresh, verdicts);
   let accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
@@ -1376,8 +1388,16 @@ async function reviewProposal(o) {
   if (imported && landed.applied.length) declareSpoken(landed.catalog, proposal, landed.applied);
   /* Only an accept can put a marker line in: a look does not read the engine's marker rules. */
   const marked = accepted.length ? plainMarkerAmong(Engine.bodyRules(), draft.cards, landed.catalog.cards) : null;
-  if (marked) return Object.assign(noted(accepted.length > 1 ? MARKER_THERE.proposals : MARKER_THERE.proposal, /* plant:marker-review */
-    { TITLE: replyName(draft, marked.card), LINE: marked.line }), { changes, known, pending, notes: origin.notes });
+  if (marked) {
+    const vars = { TITLE: replyName(draft, marked.card), LINE: marked.line };
+    const waits = markerRows(marked.card, accepted);
+    const keys = new Set(waits.map(c => c.key));
+    const said = noted(waits.length > 1 ? MARKER_THERE.proposals : MARKER_THERE.proposal, vars).said;
+    /* That reply waits and the rest of the press is written; where there is no rest, the press is refused. */
+    if (keys.size && fresh.some(c => verdicts.has(c.key) && !keys.has(c.key))) return reviewProposal(Object.assign({}, opts, { holding: new Map([...holding, ...waits.map(c => [c.key, said])]) })); /* plant:rv-marker-holds */
+    return Object.assign(noted(accepted.length + holding.size > 1 ? MARKER_THERE.proposals : MARKER_THERE.proposal, vars), /* plant:marker-review */
+      { changes, known, pending, notes: origin.notes });
+  }
 
   /* WHAT EACH ACCEPTED CHANGE PUT IN A REPLY, as a hash by key, so that a later edition can tell whether the words are still what was accepted. */
   const proved = {};
@@ -1391,7 +1411,7 @@ async function reviewProposal(o) {
   const result = { ok: true, importedFrom: imported, ...(paste ? { paste: true } : {}), ...(unshown ? { unshown } : {}), ...(dropped ? { dropped } : {}),
                    notes: origin.notes, changes, known,
                    accepted, rejected, pending, brought, cameWithout,
-                   applied: landed.applied, skipped: landed.skipped, ...(held.length ? { held } : {}), draftAt: p.draftAt,
+                   applied: landed.applied, skipped: landed.skipped, ...(held.length || holding.size ? { held: held.concat(Array.from(holding, ([key, said]) => ({ key, said }))) } : {}), draftAt: p.draftAt,
                    wrote: [], project: p.project, proposal,
                    foreign: !!origin.foreign, foreignId: origin.foreignId || null,
                    desk: origin.desk || null, passedIn,
@@ -1453,6 +1473,8 @@ async function reviewProposal(o) {
     key: c.key, decision: acceptedKeys.has(c.key) ? "accept" : "reject",
     fingerprint: c.fingerprint, from, by, at: dated && !acceptedKeys.has(c.key) ? dated(deskId, c.key, c.fingerprint, at) : at, source: entry.source, /* plant:aa-act-reject */
   }, under ? { desk: under } : {})));
+  /* A link to a reply of this same press is owed again if that reply is taken back, as one left off is. */
+  accepted.forEach((c) => { const made = nextBy(c).filter(r => added.has(r)); if (made.length) decided.get((under || "") + " " + c.key).lacks = made; }); /* plant:rv-next-in-press */
   /* A reply landed without its category, scenario or next reply still differs from the file there: that is settled with its
      acceptance, a list keeping what it lacks for payNext. */
   if (without.size || unlisted.size) {
@@ -1463,7 +1485,7 @@ async function reviewProposal(o) {
       .filter(c => c.scope === "card" && (c.path === "next" ? short.has(String(c.id)) : (c.path === "shelf" || c.path === "requests") && tagged.has(String(c.id))))
       .forEach(c => decided.set((under || "") + " " + c.key, Object.assign({ key: c.key, decision: "accept",
         fingerprint: c.fingerprint, from, by, at, source: entry.source }, under ? { desk: under } : {},
-        c.path === "next" ? { lacks: Array.from(lacked.get(String(c.id))) } : {})));
+        c.path === "next" ? { lacks: Array.from(new Set([...lacked.get(String(c.id)), ...((decided.get((under || "") + " " + c.key) || {}).lacks || [])])) } : {})));
   }
   log.decided = Array.from(decided.values())
     .sort((a, b) => a.key.localeCompare(b.key) || String(a.desk || "").localeCompare(String(b.desk || "")));

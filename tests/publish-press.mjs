@@ -21,7 +21,7 @@ import { setFolder } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 80;
+const EXPECTED = 84;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -916,10 +916,43 @@ async function main(argv) {
     check(b.ok && !none.titles.length && !none.undos.length && /Nothing has changed since rev 1/.test(none.html),
       "pr4b a reply put back as the last revision holds it has no row, and with none left the window says nothing has changed: " + JSON.stringify([b.got, none]));
     await S.saveCard(pb.dir, pb.seats, { body: { en: "Seats are free today." } });
-    for (const [mark, leg] of [["pr-net", "pr4a"], ["pr-as-sent", "pr4b"]]) {
+    /* a restore that moves a reply back and puts another category's replies back in order */
+    const or = (await S.newProject(root, "Orders", [{ code: "en", name: "English" }])).dir;
+    const orCats = [];
+    for (const n of ["Alpha", "Bravo", "Charlie"]) orCats.push((await S.addTag(or, "shelf", { en: n })).tag.id);
+    const orIds = [];
+    for (const [t, c] of [["One", 0], ["Two", 0], ["Three", 1], ["Four", 1], ["Five", 2]]) orIds.push((await S.addCard(or, orCats[c], t, t + ".")).card.id);
+    await setFolder(or, path.join(SCRATCH, "orders-share"));
+    await S.publishProject(or, { now: "2026-09-01T09:00:00.000Z" });
+    const orFirst = fs.readdirSync(path.join(or, "archive")).filter((n) => !n.startsWith(".")).sort()[0];
+    await S.moveCards(or, [orIds[1]], orCats[0], orIds[0]);
+    await S.moveCards(or, [orIds[2]], orCats[2]);
+    await S.publishProject(or, { now: "2026-09-02T09:00:00.000Z" });
+    await S.restoreEdition(or, orFirst);
+    LEGS.pr4c = async (source) => {
+      const api = { publishPlan: (d) => wire(S.publishPlan(d)), open: (d) => wire(S.openProject(d)), changesSince: (d) => wire(S.changesSince(d)), teams: () => Promise.resolve({ error: null, teams: [] }) };
+      const P = (await windowOn({ api, opened: await api.open(or), source })).P;
+      const got = P.__get("prRows")().o.filter((r) => /Order of replies/.test(said(r.run.replace(/<[^>]+>/g, "")))).map((r) => r.t);
+      return { ok: got.join() === "Alpha", got };
+    };
+    const c = await LEGS.pr4c();
+    check(c.ok, "pr4c after a restore that moved a reply back, a category the move left alone still says its order changed: " + JSON.stringify(c.got));
+    /* a title changed and put back beside a text that still differs */
+    const pt = await twoReplies("Parts");
+    await S.saveCard(pt.dir, pt.refund, { title: { en: "Refunds" } });
+    await S.saveCard(pt.dir, pt.refund, { body: { en: "Refunds take a week." } });
+    await S.saveCard(pt.dir, pt.refund, { title: { en: "Refund" } });
+    LEGS.pr4d = async (source) => {
+      const api = { publishPlan: (d) => wire(S.publishPlan(d)), open: (d) => wire(S.openProject(d)), changesSince: (d) => wire(S.changesSince(d)), teams: () => Promise.resolve({ error: null, teams: [] }) };
+      const got = (await windowOn({ api, opened: await api.open(pt.dir), source })).P.__get("prRows")().c.map((r) => r.what);
+      return { ok: got.join() === "English", got };
+    };
+    const d = await LEGS.pr4d();
+    check(d.ok, "pr4d a title put back as the last revision holds it has no row, though the reply's text still differs: " + JSON.stringify(d.got));
+    for (const [mark, leg] of [["pr-net", "pr4a"], ["pr-as-sent", "pr4b"], ["pr-moved-order", "pr4c"], ["pr-part-as-sent", "pr4d"]]) {
       if (PLANTS_OFF) { skip("php " + mark + " planted out turns " + leg + " red (ETIUDA_PLANTS=off)"); continue; }
       const text = fs.readFileSync(path.join(ROOT, "ui/app.js"), "utf8");
-      const source = { "ui/app.js": text.split("\n").map((l) => (l.indexOf("plant:" + mark + " ") >= 0 ? (mark === "pr-net" ? "    const net = null;" : "") : l)).join("\n") };
+      const source = { "ui/app.js": text.split("\n").map((l) => (l.indexOf("plant:" + mark + " ") >= 0 ? ({ "pr-net": "    const net = null;", "pr-moved-order": "        if (touched.size) return;", "pr-part-as-sent": "    const stands = () => false;" }[mark] || "") : l)).join("\n") };
       check(!(await LEGS[leg](source)).ok, "php " + mark + " planted out turns " + leg + " red");
     }
   } catch (e) {

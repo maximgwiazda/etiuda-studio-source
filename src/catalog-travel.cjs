@@ -39,16 +39,37 @@ const PROJECT_FILE = "project.json", DRAFT_FILE = "draft.json", ARCHIVE = "archi
 /* What a revision changed, kept beside it (src/revision-story.mjs): each computer makes its own, so it never travels. */
 const SUMMARY_FILE = "summary.json";
 /* The fields of project.json that are this computer's own (the open's stamp, the account, the folder it publishes to, that folder's
-   place, `publishing`, the publish it has not finished, `lost`, the kept file a mend has still to say, and `others`, which each computer is told by the
+   place, `publishing`, the publish it has not finished, `dated`, when the catalog was changed before that publish and by it, `lost`, the kept file a mend has still to say, and `others`, which each computer is told by the
    licence service), so they neither travel nor are taken. */
-const LOCAL_FIELDS = ["opened", "account", "folder", "place", "lost", "publishing", "others"]; /* plant:ct-local-fields */
+const LOCAL_FIELDS = ["opened", "account", "folder", "place", "lost", "publishing", "dated", "others"]; /* plant:ct-local-fields */
 /* A catalog's teams travel by which they are and where they stand on the server; what this computer wrote and sent to each stays here
    (src/on-teams.cjs). */
 const TEAM_FIELDS = ["team", "relay", "plain"]; /* plant:ct-team-fields */
 const teamsTravel = (rows) => (Array.isArray(rows) ? rows : []).filter(plain).map((r) => Object.fromEntries(TEAM_FIELDS.filter((k) => has(r, k)).map((k) => [k, r[k]])));
+const rowIn = (rows, team) => (Array.isArray(rows) ? rows : []).find((x) => plain(x) && x.team === team) || {};
+/* A TEAM'S LEAD KEY IS THE ONE IT WAS HANDED TO LAST, whichever version of the catalog stands: `rows` with the lead, and when it was handed
+   (`handed`), of the same team at the same place on the server in `other`, where that is later. A computer new to the team trusts the key named here. */
+const leadsKept = (rows, other) => rows.map((r) => {
+  const a = plain(r.relay) ? r.relay : {}, b = rowIn(other, r.team).relay;
+  return plain(b) && b.rt === a.rt && (Number(b.handed) || 0) > (Number(a.handed) || 0) ? Object.assign({}, r, { relay: Object.assign({}, a, { lead: b.lead, handed: b.handed }) }) : r; /* plant:ct-lead-kept */
+});
 /* The teams `rows` of a landed record with what this computer's own record `cur` holds of each. */
-const teamsLanded = (rows, cur) => teamsTravel(rows).map((r) => Object.assign({}, (plain(cur) && Array.isArray(cur.teams) ? cur.teams : []).find((x) => plain(x) && x.team === r.team) || {}, r));
+const teamsLanded = (rows, cur) => leadsKept(teamsTravel(rows), plain(cur) ? cur.teams : null).map((r) => Object.assign({}, rowIn(plain(cur) ? cur.teams : null, r.team), r));
 const ACCOUNT_FIELD = "account";
+/* WHEN A PERSON LAST CHANGED WHAT TRAVELS OF A CATALOG, in its project.json. The two functions that write that file set it (dateChange), it travels,
+   and a landing keeps the writer's: an act of Studio's own never makes one, and a file's time never stands for it. `o.changed` dates a change
+   of the draft that leaves this record as it was, an accept in Review. `o.at` is when an act finished later was pressed: it dates the change, and
+   never puts a later date back. */
+const CHANGE_FIELD = "lastChange";
+function dateChange(was, next, o) {
+  const held = (p) => {
+    const t = Object.assign({}, travellingOf(p), { [CHANGE_FIELD]: "" }); /* plant:ct-dated-publish */
+    return inOrder(Object.assign(t, { draft: t.draft || DRAFT_FILE }));
+  };
+  if ((o && o.still) || (!(o && o.changed) && held(was) === held(next))) return next;
+  const own = next[CHANGE_FIELD], at = !o || !o.at ? new Date().toISOString() : own > o.at ? own : o.at;
+  return Object.assign({}, next, { [CHANGE_FIELD]: at }); /* plant:ct-dated */
+}
 const ID_OK = /^[a-z0-9][a-z0-9-]{2,63}$/;
 const EDITION_FILES_MAX = 16, WROTE_KEPT = 8;
 /* A Windows device name is no folder (src/publish.mjs DEVICE_NAME, the same list): the folder takes a suffix, as a new catalog's does. */
@@ -363,14 +384,17 @@ function catalogsHere(root, placed, o, names, who) {
   }
   return out;
 }
-/* When the catalog in `dir` was last changed here, in ms: the later of the record's `edited` and its draft's own time, so a change merged
-   late never stands over one made after it; undefined where neither is known, and the merge then takes its own time. */
+/* When a person last changed the catalog in `dir`, in ms, so a change merged late never stands over one made after it; undefined where
+   its record does not say (CHANGE_FIELD), and the merge then takes its own time. */
 function savedAt(dir) {
-  const p = parsePlain(textAt(path.join(dir, PROJECT_FILE))), draft = plain(p) && plainName(p.draft) ? p.draft : DRAFT_FILE;
-  let file = NaN;
-  try { file = Math.floor(fs.statSync(path.join(dir, draft)).mtimeMs); } catch { /* the record alone says it */ }
-  const at = [Date.parse(plain(p) ? p.edited : ""), file].filter(Number.isSafeInteger);
-  return at.length ? Math.max(...at) : undefined;
+  const p = parsePlain(textAt(path.join(dir, PROJECT_FILE))), at = Date.parse(plain(p) ? p[CHANGE_FIELD] : "");
+  return Number.isSafeInteger(at) ? at : undefined; /* plant:ct-dated-by */
+}
+/* Whether the catalog in `dir` still holds what the merge read of it, `seen` {draft, project} as landBundle takes it, its draft named `name`. */
+function asSeen(dir, name, seen) {
+  const raw = seen ? bytesAt(path.join(dir, name)) : null;
+  return !seen || (raw !== null && raw.equals(Buffer.from(seen.draft))
+    && inOrder(travellingOf(parsePlain(textAt(path.join(dir, PROJECT_FILE))))) === inOrder(seen.project));
 }
 /* A folder's bundle is read again only where a file it is made from changed (by size and time) or its name did. */
 function cached(dir, make, cache, name) {
@@ -399,8 +423,8 @@ function stampOf(dir) {
 /* ---- the travel ------------------------------------------------------------------------------------------------------------
    `o`: SY the pinned sync.cjs; me() this Studio's id at the store; host() this computer's name and hostOf(id) another Studio's, as its
    place carries it; roots() {root, placed} the catalogs folder and the catalogs pointed at outside it (which do not travel); older, stem (the engine's catalogFileStem), sampleId; write(at, text, was) a
-   file written whole, only while it holds `was` where that is given; trash(dir) the recycle bin, answering true once the folder is
-   gone; mayLand() whether this Studio may write into its catalogs folder now; account() the mark of the account signed in (accountMark),
+   file written whole, only while it holds `was` where that is given; trash(dir, still) the recycle bin, answering true once the folder is
+   gone, which asks `still()` last and leaves the folder where it answers false (written since the merge read it, or being written); mayLand() whether this Studio may write into its catalogs folder now; account() the mark of the account signed in (accountMark),
    "" where none is, and then nothing travels; busy(dir), where given, whether a verb that may write
    that catalog (a review's decision, a publish) runs now, so the merge neither lands into it nor removes it until the next;
    landed(dir), where given, told of each catalog another computer's work was written into, made or removed here, so it is read again; now(); load() and save(state) the state
@@ -475,6 +499,8 @@ function createCatalogTravel(o) {
           if (!b) { kept = false; break; }
           /* The writer named as the store's place names it, on every computer alike, so each keeps the same catalog. */
           const k = keptBundle(b, c.by, c.t, o.hostOf(c.by)); /* plant:ct-kept-name */
+          const stands = bundleRead(has(patch, item) ? patch[item] : local.items[item], idOfItem(item));
+          if (stands && Array.isArray(k.project.teams)) k.project.teams = leadsKept(k.project.teams, stands.project.teams); /* plant:ct-copy-lead */
           const at = local.dirs[itemOf(k.id)] || landed[itemOf(k.id)];
           const home = at || landBundle(root, "", k, lo); /* plant:ct-keep-both */
           landed[itemOf(k.id)] = home;
@@ -484,16 +510,18 @@ function createCatalogTravel(o) {
         if (!kept) { failed.push(item); continue; }
         if (!has(patch, item)) continue;
         const dir = local.dirs[item] || "";
+        const bad = has(local.damaged, item) ? local.damaged[item] : null;
+        const mine = dir && has(local.items, item) ? bundleRead(local.items[item], idOfItem(item)) : null;
+        const seen = bad ? { draft: bad.raw, project: bad.project } : mine ? { draft: mine.draft.text, project: mine.project } : null;
         if (patch[item] === null) {
-          if (dir && !(await o.trash(dir))) { failed.push(item); continue; }
+          const still = () => !(typeof o.busy === "function" && o.busy(dir)) && asSeen(dir, bad ? bad.name : mine ? mine.draft.name : "", seen); /* plant:ct-bin-still */
+          if (dir && !(await o.trash(dir, still))) { failed.push(item); continue; }
           delete names[item];
           if (dir) tell(dir); /* plant:tc-gone */
           continue;
         }
         const b = bundleRead(patch[item], idOfItem(item));
         if (!b) { failed.push(item); continue; }
-        const bad = has(local.damaged, item) ? local.damaged[item] : null;
-        const mine = dir && has(local.items, item) ? bundleRead(local.items[item], idOfItem(item)) : null;
         let aside = "", lost = false, home = dir;
         if (bad) {
           /* A revision published here that the version to land has not, with no memory of what was agreed to tell it by (judged). */
@@ -505,7 +533,6 @@ function createCatalogTravel(o) {
         /* Nothing newer than what was agreed: the draft alone is put back, so this computer's project.json and editions stand. */
         if (bad && patch[item] === local.items[item]) o.write(path.join(dir, bad.name), b.draft.text, bad.raw);
         else {
-          const seen = bad ? { draft: bad.raw, project: bad.project } : mine ? { draft: mine.draft.text, project: mine.project } : null;
           home = landBundle(root, dir, b, lo, seen); /* plant:ct-land */
           names[item] = { base: path.basename(home), name: b.name };
         }
@@ -673,5 +700,5 @@ function createCatalogTravel(o) {
   return { tend, holding, removed, counted, bigNames, here: hereNow };
 }
 
-module.exports = { SUMMARY_FILE, teamsLanded, travellingOf, LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
+module.exports = { SUMMARY_FILE, teamsLanded, travellingOf, LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, CHANGE_FIELD, dateChange, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
   landBundle, keptBundle, holdsTeam, catalogsHere, createCatalogTravel };

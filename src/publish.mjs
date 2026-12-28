@@ -74,6 +74,7 @@ import { answeredForCatalog, commitPublishedFlags } from "./flags.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
 import { primaryOf } from "./tag-links.mjs";
 import { stampProject, readPatiently } from "./stamp-project.mjs";
+import { CHANGE_FIELD } from "./catalog-travel.cjs";
 import { createRequire } from "node:module";
 /* Required, not imported, as src/studio.mjs takes it: a CommonJS file the shell does not load at start, reached only by
    an ES import, is linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
@@ -1367,7 +1368,7 @@ async function publishFull(o) {
   const rowIn = (cur, p) => (p.team ? rowsOf(cur).find((r) => r.team === p.team) : p.sealing ? { team: p.sealing.team, folder: p.folder } : null);
   const record = (cur, more) => {
     let next = Object.assign({}, cur, { rev, edition, id: catalog.id, fileName: ecName });
-    delete next.draftFrom; delete next.publishing; delete next.listedTo;
+    delete next.draftFrom; delete next.publishing; delete next.listedTo; delete next.dated;
     Object.assign(next, more);
     for (const p of places) {
       const row = rowIn(next, p);
@@ -1383,7 +1384,8 @@ async function publishFull(o) {
   /* The claim taken back: this publish's fields and rows as they were, and the edition owed to nobody. */
   const unclaimed = (cur) => {
     let next = Object.assign({}, cur);
-    for (const k of ["rev", "edition", "id", "fileName", "draftFrom", "publishing", "listedTo"]) if (project[k] === undefined) delete next[k]; else next[k] = project[k];
+    if (next[CHANGE_FIELD] === claimed) next[CHANGE_FIELD] = next.dated ? next.dated.was || undefined : project[CHANGE_FIELD];
+    for (const k of ["rev", "edition", "id", "fileName", "draftFrom", "publishing", "listedTo", "dated"]) if (project[k] === undefined) delete next[k]; else next[k] = project[k];
     for (const r of rowsOf(next)) {
       const was = places.some((p) => p.team === r.team) ? rowsOf(project).find((x) => x.team === r.team) : null;
       const owed = owedOf(r).filter((e) => e !== edition), row = was || Object.assign({}, r, { owed });
@@ -1395,8 +1397,8 @@ async function publishFull(o) {
   /* The acceptances (read above, where they date what they landed) go into the edition, and the mark that stops them
      being counted into a second one is set only once the share holds it. The review log lives in the project folder, so
      the CSV shape has none and the record is written all the same, saying that nothing was decided. */
-  let claimed = false;
-  const takeBack = () => { if (claimed) { try { stampProject(home, project, unclaimed); } catch { /* it owes an edition the archive does not have: the next start puts the record right */ } } };
+  let claimed = "";
+  const takeBack = () => { if (claimed) { try { stampProject(home, project, unclaimed, { still: true }); } catch { /* it owes an edition the archive does not have: the next start puts the record right */ } } };
   try {
     [...stagedOf(archiveHome, edition), ...stagedOf(archiveHome, edition, REFUSED)].forEach(dropFolder); /* one an earlier stop left is not this edition */
     fs.mkdirSync(staging, { recursive: true });
@@ -1406,7 +1408,9 @@ async function publishFull(o) {
     writeWhole(path.join(staging, REPORT_IN_ARCHIVE), json(report));
     writeWhole(path.join(staging, ACCEPTANCES_IN_ARCHIVE), json(acceptanceRecord({ id: catalog.id, rev, edition, previous, diff, acceptances })));
     fs.mkdirSync(path.join(archiveHome, ARCHIVE), { recursive: true });
-    if (claims) try { stampProject(home, project, (cur) => record(cur, { publishing: edition, listedTo })); claimed = true; } catch { /* asked again at the end, and said there */ } /* plant:ct-claim */
+    /* The claim keeps the date it replaces, which a stop puts back where the edition never went out (src/studio.mjs settlePublishing). */
+    const at = new Date().toISOString();
+    if (claims) try { claimed = stampProject(home, project, (cur) => record(cur, { publishing: edition, listedTo, dated: { was: cur[CHANGE_FIELD] || "", by: at } }), { at })[CHANGE_FIELD]; } catch { /* asked again at the end, and said there */ } /* plant:ct-claim */
     renamePatiently(staging, archiveAt);
   } catch (e) { takeBack(); dropFolder(staging); throw e; }
 

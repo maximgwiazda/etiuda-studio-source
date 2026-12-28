@@ -11,7 +11,8 @@
  *   rp5  the bubble's Review opens that file beside the list; Later takes the bubble down and leaves the file counted
  *   rp7  in Polish
  *   rp14 a file that changes under Review: a press within a second of the changed card's first drawing accepts nothing and a
- *        later one answers, the hand stays on its card when another row changes, and Accept all goes by the same rule
+ *        later one answers, the hand stays on its card when another row changes, and Accept all goes by the same rule; a flag
+ *        whose note changes goes by it too
  *   rp11 no row of a file reads the same on both sides: a part of the catalog itself is shown by language and part, and a
  *        difference words cannot show is said or shown whole
  *
@@ -40,14 +41,17 @@ import { publishFull } from "../src/publish.mjs";
 import { setFolder } from "./plain-publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { pageLine } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "review-in-place");
-const EXPECTED = 43;
+const EXPECTED = 47;
 const source = process.env.INPLACE_APP ? fs.readFileSync(path.resolve(process.env.INPLACE_APP), "utf8") : undefined;
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
+/* Each {mark, leg, line, run}: the marked line of ui/app.js replaced turns its leg red. Off under ETIUDA_PLANTS=off. */
+const PLANTS = [];
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -62,7 +66,7 @@ const NB = String.fromCharCode(160);
 const plain = (s) => String(s == null ? "" : s).split(NB).join(" ");
 const textOf = (html) => plain(String(html || "").replace(/<[^>]*>/g, ""));
 
-function pageOver(root, uiLang) {
+function pageOver(root, uiLang, planted) {
   const api = {
     newProject: (n, l, o) => wire(S.newProject(root, n, l, o)),
     open: (d) => wire(S.openProject(d)),
@@ -76,7 +80,7 @@ function pageOver(root, uiLang) {
     changesSince: (d) => wire(S.changesSince(d)),
     discardUntouched: (d) => wire(S.discardUntouched(d)),
   };
-  const home = loadPage({ api, uiLang, source });
+  const home = loadPage({ api, uiLang, source: planted || source });
   home.page.S.host = { tour: { offered: true }, langs: S.builtLangs() };
   return { P: home.page, home };
 }
@@ -261,20 +265,22 @@ async function main(argv) {
   const add = async (title, text) => (await S.addCard(c.dir, tag, title, text)).card.id;
   const hail = await add("Hail", "Hello {NAME_VOCATIVE}, thank you."), greet = await add("Greet", "{DAYPART:good morning|good evening} and welcome.");
   const swapped = await add("Swapped", "Thank you {GENDER:|madam}.");
+  const desk = (await S.addTag(c.dir, "shelf", { en: "Desk", pl: "Biurko" })).tag.id, shifted = await add("Moved", "Moved text.");
   const west = JSON.parse(fs.readFileSync(path.join(c.dir, "draft.json"), "utf8"));
   const sent = JSON.parse(JSON.stringify(west));
   const sentCard = (id) => sent.cards.find((x) => x.id === id);
   sentCard(hail).body.en = "Hello {NAME_GENITIVE}, thank you.";
   sentCard(greet).body.en = "{DAYPART:good day|good night} and welcome.";
   sentCard(swapped).body.en = "Thank you {GENDER:madam|}.";
+  sentCard(shifted).shelf = desk;
   sent.cards.push({ id: "c-brought", shelf: tag, bodyShape: "plain", title: { en: "Brought", pl: "Przyniesiona" },
     body: { en: "Dear {NAME}, it is here.", pl: "Jest, {NAME_VOCATIVE}." } });
   sent.modified = true; delete sent.hash; delete sent.sig;
   const west2 = path.join(c.dir, "inbox", "desk.ec");
   fs.mkdirSync(path.dirname(west2), { recursive: true });
   fs.writeFileSync(west2, JSON.stringify(sent));
-  const worded = async (uiLang) => {
-    const { P: Q } = pageOver(root, uiLang);
+  const worded = async (uiLang, src) => {
+    const { P: Q } = pageOver(root, uiLang, src);
     await Q.ACTS["to-projects"]();
     await Q.ACTS.open(el({ "data-act": "open", "data-dir": c.dir }));
     await sleep(30);
@@ -291,6 +297,7 @@ async function main(argv) {
       Q.S.rv.open = Object.assign({}, o, { changes: [x] });
       return plain(Q.rvRow(x)).split("<p class")[0] + plain(Q.__get("rvMarkList")()); };
     return { body, marked, table: (id) => plain(Q.rvRow(of(id))), short: (id) => plain(Q.__get("stkShort")(asRow(id))),
+      named: (id) => plain(Q.__get("stkShort")(Object.assign(asRow(id), { change: of(id) }))),
       card: () => { const x = of("c-brought"); return plain(Q.__get("replyCardHtml")(Q.__get("stkCardOf")(
         { key: "k", kind: "team", op: "add", title: x.title, becomes: x.becomes, beside: Q.__get("stkBeside")(x, []), body: "" }))); } };
   };
@@ -315,6 +322,13 @@ async function main(argv) {
   const turns = [wEn.body(swapped), wPl.body(swapped)];
   check(turns[0].includes("<u>gender (nothing / madam)</u>") && turns[0].includes("<u>gender (madam / nothing)</u>") && /\(nic \/ madam\)/.test(turns[1]) && /\(madam \/ nic\)/.test(turns[1]),
     "rp9f an empty choice keeps its place and is said: " + JSON.stringify(turns));
+
+  const partNamed = (w, said) => w.named(shifted).startsWith('<i class="stk-part">' + said + "</i>");
+  check(partNamed(wEn, "Category") && partNamed(wPl, "Kategoria"),
+    "rp9g a moved reply's row names the category before its words: " + JSON.stringify([wEn.named(shifted), wPl.named(shifted)]));
+  PLANTS.push({ mark: "stk-part-move", leg: "rp9g",
+    line: '  const stkPartName = (c) => (c && c.scope === "card" && c.op === "change" && c.path && !/^body(\\.|$)/.test(c.path) ? stkHead(c.path) : "");',
+    run: async (src) => partNamed(await worded("en", src), "Category") });
 
   /* ---- 10. A NEXT REPLY THAT IS GONE ------------------------------------------------------------- */
 
@@ -542,13 +556,56 @@ async function main(argv) {
   check(j >= 0 && k >= 0 && once[j] === names3[j] + " text." && once[k] === names3[k] + " text." && twice[j] === word[j] && twice[k] === word[k],
     "rp14c Accept all takes nothing that a file changed under the press, and takes it at the next: " + JSON.stringify([once, twice]));
 
+  /* A flag's note changed while Review stood open: whether "Leave as it is" is taken 200 ms after, and 2 s after. */
+  let flagShops = 0;
+  const flagAnew = async (src) => {
+    const f = await S.newProject(root, "Flag shop " + ++flagShops, L);
+    const shelf = (await S.addTag(f.dir, "shelf", { en: "Post", pl: "Poczta" })).tag.id;
+    const id = (await S.addCard(f.dir, shelf, "Parcel", "It is on its way.")).card.id;
+    const { P: Q } = pageOver(root, "en", src);
+    let now = 1000;
+    try { Q.__set("stkNow", () => now); } catch (e) { /* a page with no such clock */ }
+    await Q.ACTS["to-projects"]();
+    await Q.ACTS.open(el({ "data-act": "open", "data-dir": f.dir }));
+    await sleep(30);
+    await Q.ACTS["disc-review"](el({ "data-act": "disc-review" }));
+    await sleep(120);
+    const noted = async (note) => {
+      Object.assign(Q.S.rv, { flagsCounted: true, flags: [{ card: id, f: ["f1"], langs: ["en"], desk: "", notes: [{ name: "Ann", note }] }] });
+      Q.__get("paintMain")();
+      await sleep(30);
+    };
+    const taken = () => {
+      Q.ACTS["stk-a"](el({ "data-act": "stk-a", "data-a": "no", "data-key": "flag:" + id }));
+      return Object.keys(Q.S.stack.answers).includes("flag:" + id);
+    };
+    await noted("The time is wrong.");
+    await noted("The price is wrong.");
+    now += 200;
+    const early = taken();
+    now += 2000;
+    return { early, late: early ? null : taken() };
+  };
+  const flagged = await flagAnew();
+  check(flagged.early === false && flagged.late === true,
+    "rp14e a flag whose note changes is not left as it is within a second of being drawn, and is after it: " + JSON.stringify(flagged));
+  PLANTS.push({ mark: "stk-flag-anew", leg: "rp14e", line: "      void st.noted;",
+    run: async (src) => { const got = await flagAnew(src); return got.early === false && got.late === true; } });
+
+  for (const pl of PLANTS) {
+    if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  SKIP  plant:" + pl.mark + " turns " + pl.leg + " red (ETIUDA_PLANTS=off)\n"); continue; }
+    const src = pageLine(ROOT, pl.mark, pl.line);
+    let held = true;
+    try { held = src ? await pl.run(src) : true; } catch (e) { held = false; }
+    check(!!src && !held, "plant:" + pl.mark + " turns " + pl.leg + " red" + (src ? "" : " (the mark is not on one line)"));
+  }
   return finish(argv);
 }
 
 function finish(argv) {
-  process.stdout.write("\nreview-in-place  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  if (asserted !== EXPECTED) {
-    process.stdout.write("review-in-place  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
+  process.stdout.write("\nreview-in-place  " + asserted + " assertion(s), " + failed + " failure(s), " + skipped + " skipped\n");
+  if (asserted + skipped !== EXPECTED) {
+    process.stdout.write("review-in-place  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "review-in-place");

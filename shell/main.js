@@ -5487,7 +5487,7 @@ async function fileOfLatestKey(team, folder, key) {
 /* HANDING A TEAM TO THE NEW SIGNING KEY (board 931 (7)): hands the team to this Studio's new key. */
 async function runHandover(dir, why, own) {
   /* `own` {team, folder}: a team handed at its mirror, as Forget my other computers hands each team, with or without a catalog. `own.from`, the former key
-     it is handed from: where its file is the new key's already, the rest of that handover is made. */
+     it is handed from: where its file is the new key's already, the rest of that handover is made. `own.pressed`: when it was asked for, now where not given. */
   const mirrorOnly = !!(own && own.team && own.folder);
   const keyToLock = mirrorOnly ? own.team : await teamKeyFor(dir);
   return teamAct(keyToLock, async () => {
@@ -5555,7 +5555,7 @@ async function runHandover(dir, why, own) {
     oldPub,
     newPub: currentKeyDoc.public,
     newKeyId: currentKeyDoc.keyId,
-    t: Date.now(),
+    t: (own && own.pressed) || Date.now(),
     grant,
     reason,
     same: await teamStillMine(teamId)
@@ -5604,6 +5604,7 @@ async function runHandover(dir, why, own) {
     passphrase: currentSecret,
     teamKeys: (await teamsNow()).teamKeys,
     same: ho.same,
+    pressed: ho.t,
     reason
   });
   if (r && r.team) noteFreshBox(r.team.id, r);
@@ -5719,6 +5720,7 @@ async function resumeHandover(o) {
         passphrase: currentSecret,
         teamKeys: (await teamsNow()).teamKeys,
         same: ho.same,
+        pressed: ho.t,
         reason: handoverReason(ho.reason) /* plant:lb-resume-reason */
       });
       if (r && r.team) noteFreshBox(r.team.id, r);
@@ -7557,14 +7559,14 @@ function leadStoreCatalogs(E) {
     sampleId,
     write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined),
     /* A catalog removed on another computer goes to the recycle bin here, unless a team's folder is kept inside it (catalogTrashable):
-       it stays, and the removal is asked again at each merge. */
-    trash: async (dir) => {
+       it stays, and the removal is asked again at each merge. `still` as src/catalog-travel.cjs asks it. */
+    trash: async (dir, still) => {
       /* Confined as Remove confines the page's path: an existing folder directly under the catalogs folder, never a link. */
       const gone = folderAt(projectPlace(dir));
       if (!gone || !(await catalogTrashable(gone))) return false;
       let linked = true;
       try { linked = fs.lstatSync(gone).isSymbolicLink(); } catch { linked = true; }
-      if (linked) return false;
+      if (linked || !still()) return false; /* plant:ct-bin-asked */
       try { await shell.trashItem(gone); } catch { return false; }
       if (fs.existsSync(gone)) return false;
       placedDrop((d) => pathsSame(d, gone));
@@ -8025,7 +8027,7 @@ async function handOver(team) {
         whole = true;
         if (!(await fetched())) return "later";
       }
-      await runHandover(was.folder, "other-hands", { team, folder: was.folder, from: was.lead });
+      await runHandover(was.folder, "other-hands", { team, folder: was.folder, from: was.lead, pressed: (replacingNow() || {}).at });
       return teamHanded(team);
     }
     catch (err) {
@@ -8049,7 +8051,7 @@ async function handedThrough(team, folder, keys, lead) {
   for (let i = 0; i < keys.length - 2; i++) {
     const to = keys[Math.max(lead, i + 1)];
     await thread.call("handoverTeam", folder, { userData: app.getPath("userData"), projectsRoot: projectsRoot(), placed: placedDirs(), folder,
-      oldKey: keys[i].file, oldPassphrase: keys[i].secret, key: to.file, passphrase: to.secret, teamKeys: (await teamsNow()).teamKeys, same, reason: "other-hands" });
+      oldKey: keys[i].file, oldPassphrase: keys[i].secret, key: to.file, passphrase: to.secret, teamKeys: (await teamsNow()).teamKeys, same, pressed: (replacingNow() || {}).at, reason: "other-hands" });
   }
 }
 /* A team handed over owes its own key made new (keyMadeAgain). */
@@ -10933,18 +10935,18 @@ answer("studio:csv-export", async (e, dir, ids, folder) => !chosen.took("csv", f
   return thread.call("exportCards", projectDir(dir), ids == null ? null : LIST(ids), String(folder || ""));
 }));
 
-answer("studio:rename", async (e, dir, name) => guard(async () => {
+answer("studio:rename", async (e, dir, name, from) => guard(async () => {
   const home = projectDir(dir);
-  const r = await thread.call("renameProject", home, String(name || ""), withHere());
+  const r = await thread.call("renameProject", home, String(name || ""), withHere(from == null ? {} : { from: String(from) }));
   if (r && typeof r.dir === "string" && r.dir) placedMove(home, r.dir); /* a catalog pointed at outside the catalogs folder stays recorded under its new folder */
   return r;
 }));
 
 /* THE PUBLISHED FILE'S NAME, changed on its own press: the page sends the typed text and src/studio.mjs
    makes the slug and moves the one file. */
-answer("studio:file-name", async (e, dir, name) => guard(async () => {
+answer("studio:file-name", async (e, dir, name, from) => guard(async () => {
   return thread.call("changeFileName", projectDir(dir), String(name == null ? "" : name),
-    withHere({ teamKeys: (await teamsNow()).teamKeys }));
+    withHere(Object.assign({ teamKeys: (await teamsNow()).teamKeys }, from == null ? {} : { from: String(from) })));
 }));
 
 /* TAKE AS A BASE: a catalog of this leader's own from one somebody else writes on a team led from here, by that team and that catalog's id.
@@ -12620,7 +12622,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     /* The person's store, for tests/lead-store.mjs. */
     relayRows, replaceGoes, replaceRunNow: () => replaceRun(), replacingNow, formersNow, asTeamLead,
-    pictureShared, pictureSweep, leadStoreLook, leadStoreShown, leadStoreOf, workStoreOf, WORK_NAMES, WORK_FIELDS, workMoverOf, catalogTrashable,
+    pictureShared, pictureSweep, leadStoreLook, leadStoreShown, leadStoreOf, workStoreOf, WORK_NAMES, WORK_FIELDS, workMoverOf, catalogTrashable, leadStoreCatalogs,
     /* Whether the key here has signed, as the store's adoption reads it, for tests/key-keep.mjs. */
     leadStoreHere, keySecret, leadStoreRows, leadStoreAdopt,
     RESET_KEEP_NAMES,

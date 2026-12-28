@@ -1,7 +1,7 @@
 /* THE TEAMS A CATALOG IS ON, as its project.json keeps them: `teams`, one row a team, in the order it joined them.
  *
  *     { team:  the team's id,
- *       relay: {rt, url, lead} | absent,   the team's place on the server and the public half of the key it was made under
+ *       relay: {rt, url, lead, handed} | absent,   the team's place on the server, the public half of its lead's key, and when it was handed to that key
  *       folder, place,                     where this computer writes the team's files
  *       sent:  {rev, edition} | absent,    the last revision this computer knows the team has
  *       owed:  [edition] | absent,         the revisions written here and not known to have reached it, oldest first

@@ -855,8 +855,8 @@ async function main() {
         return l;
       };
       const en = await run("en"), pl = await run("pl");
-      check(en.hand && en.hand.title === "Row 1" && en.hand.changed && en.cards[0].title === "Row 1" && /Desk four sent this again\./.test(en.hand.words)
-        && pl.hand.changed && /Przesłano ponownie: Desk four\./.test(pl.hand.words),
+      check(en.hand && en.hand.title === "Row 1" && en.hand.changed && en.cards[0].title === "Row 1" && /Newer text from Desk four\./.test(en.hand.words)
+        && pl.hand.changed && /Nowszy tekst: Desk four\./.test(pl.hand.words),
         "rp17 a row whose words changed since it was seen comes first, with who sent it again", { en: en.hand, pl: pl.hand });
     });
     await leg("rp18", async () => {

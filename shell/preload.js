@@ -290,8 +290,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   exportCards: (dir, ids, folder) => ipcRenderer.invoke("studio:csv-export", dir, ids, folder),
   draftsSave: (folder) => ipcRenderer.invoke("studio:drafts-save", folder),
 
-  renameProject: (dir, name) => ipcRenderer.invoke("studio:rename", dir, name),
-  changeFileName: (dir, name) => ipcRenderer.invoke("studio:file-name", dir, name),
+  renameProject: (dir, name, from) => ipcRenderer.invoke("studio:rename", dir, name, from),
+  changeFileName: (dir, name, from) => ipcRenderer.invoke("studio:file-name", dir, name, from),
   onLicenceChanged: (fn) => ipcRenderer.on("studio:licence-changed", (_e, v) => fn(v)),
   baseTake: (team, catalog) => ipcRenderer.invoke("studio:base-take", team, catalog),
   archive: (dir) => ipcRenderer.invoke("studio:archive", dir),
