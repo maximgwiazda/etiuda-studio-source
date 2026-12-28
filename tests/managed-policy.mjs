@@ -888,13 +888,13 @@ async function arrivalHolds(mainText) {
   const at = mainText.indexOf("\nfunction policyArrived("), end = mainText.indexOf("\n}\n", at), line = mainText.indexOf("\n", at + 1);
   if (at < 0) return { sliced: false };
   const text = mainText.slice(at, mainText[line - 1] === "}" ? line : end + 3);
-  let told = 0, said = 0;
-  const arrived = new Function("noUpdateRead", "licenceSignal", "leadStoreLook", "replaceGoes", "process", text + "\nreturn policyArrived;")(
-    null, () => { told++; }, () => { throw new Error("no store here"); }, () => {}, { stderr: { write: () => { said++; } } });
+  let told = 0, said = 0, noted = 0;
+  const arrived = new Function("noUpdateRead", "noteTick", "noteOnce", "licenceSignal", "leadStoreLook", "replaceGoes", "process", text + "\nreturn policyArrived;")(
+    null, 1, () => { noted++; }, () => { told++; }, () => { throw new Error("no store here"); }, () => {}, { stderr: { write: () => { said++; } } });
   let threw = false;
   try { arrived(); } catch { threw = true; }
   await new Promise((done) => setTimeout(done, 0));
-  return { kept: !threw && told === 1 && said === 1 };
+  return { kept: !threw && told === 1 && said === 1 && noted === 1 };
 }
 {
   let o = null;
