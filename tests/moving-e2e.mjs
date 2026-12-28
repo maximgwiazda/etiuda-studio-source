@@ -62,7 +62,7 @@ const PLANTS = {
   comes: { page: [["arriving = a && a.file ? a : null;", "arriving = null;"]], red: ["once her conversation ends", "a revision Porto Claims publishes afterwards reaches her", "opened again"] },
   gap: { page: [["if (!landed()) activateCatalog(c, { sig: sig2, file: a.file, fileAt: 0, keep: true });",
     "if (!landed()) { document.getElementById(\"list\").replaceChildren(); setTimeout(() => activateCatalog(c, { sig: sig2, file: a.file, fileAt: 0, keep: true }), 700); }"]], red: ["her desk was never without a catalog"] },
-  work: { page: [["if (same) carryEdition(c);", "if (same) carryEdition(c); else LAYER_KEYS.forEach((n) => lyDel(n));"]], red: ["her own reply, her edit"] },
+  work: { page: [[" carryEdition(c);", " carryEdition(c); else LAYER_KEYS.forEach((n) => lyDel(n));"]], red: ["her own reply, her edit"] },
   stays: { page: [["arriving = a && a.file ? a : null;", "arriving = null;"]], studio: [["rows.filter((o) => o.kind === \"off\" && teams.has(o.team))", "rows.filter(() => false)"]],
     red: ["the Team page of Lodz Claims", "the Administration page", "a revision Lodz Claims publishes afterwards"] },
   seat: { rows: "CREATE TRIGGER planted AFTER INSERT ON people_orders BEGIN INSERT OR IGNORE INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at) "

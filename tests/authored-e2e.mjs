@@ -583,7 +583,7 @@ legs.forged = async () => {
   const both = good(await boris.ask("studio:proposals", at), "the review").flags[0]; let kept1 = "";
   lie = (of, j, asked) => { if (of !== "passed" || !Array.isArray(j.passed)) return null; if (asked.put.length > 1) kept1 = asked.put[1].id; return kept1 ? Object.assign({}, j, { passed: j.passed.filter((m) => m.id !== kept1) }) : null; };
   const some = await boris.ask("studio:pass-on", at, { card: both.card, f: both.f }); lie = null; await w.settle();
-  check(!!kept1 && /Flags passed on: 1 of 2\./.test(some.error || "" ), "a press of two notes of which one arrived says how many went", [kept1, some, both.f]);
+  check(!!kept1 && /Reports passed on: 1 of 2\./.test(some.error || "" ), "a press of two notes of which one arrived says how many went", [kept1, some, both.f]);
   good(await boris.ask("studio:pass-back", at, JSON.parse(fs.readFileSync(path.join(at, "passed.json"), "utf8")).items.map((x) => x.id)), "taken back"); await w.settle();
   /* Three presses at once, the server silent at the first: it is asked once, and all three say so. */
   let puts = 0; hold = async (asked) => { if (asked.put.length) { puts++; await wait(700); throw new Error("no answer"); } };

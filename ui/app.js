@@ -13508,7 +13508,7 @@
   /* A field a finding or a draft names, in the interface's language. Those with no word of their own keep the format's name. */
   const FIELD_WORD = { title: "Title", body: "Text", shelf: "Categories",
                        requests: "Scenarios", role: "Who", id: "Identifier", keys: "Keywords",
-                       k: "Keywords", note: "Note" };
+                       k: "Keywords", note: "Note", lang: "Language" };
 
   function fieldWord(field, lang) {
     if (!field) return T("Do not import");

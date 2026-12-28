@@ -280,7 +280,7 @@
       const same = R.same.length;
       if (same) head = mix(same === 1 ? "Nothing {FROM} is new: {N} reply is the same as in the catalog."
         : "Nothing {FROM} is new: {N} replies are the same as in the catalog.", { FROM: from, N: num(same) });
-      else if (R.retired.length) head = mix("Nothing {FROM} is new.", { FROM: from });
+      else if (R.retired.length) head = R.out.length ? mix("There is nothing to add {FROM}.", { FROM: from }) : mix("Every reply {FROM} is already in the catalog.", { FROM: from });
       else head = imSaid(im) ? mix("No replies were found in {FILE}.", { FILE: fileSpan(im.base) }) : esc(T("No replies were found in the pasted text."));
     } else {
       /* A row that names no category counts only where one has been chosen for such rows. */
@@ -411,7 +411,7 @@
     if (c.kind === "joined") return T("A line standing alone was taken as the end of this reply.");
     if (c.kind === "error") return T("The text is a spreadsheet error: {VALUE}.", { VALUE: c.value });
     if (c.kind === "title") return T("The catalog already has a reply with this title.");
-    if (c.kind === "lang") return T("It is not clear which language this reply is in. It is worth checking.");
+    if (c.kind === "lang") return T("It is not clear which language this reply is in.");
     if (c.kind === "retired") return T("This reply is retired in the catalog and stays retired.");
     if (c.kind === "copy") return T("This text is already in the catalog, under “{TITLE}”.", { TITLE: c.value });
     if (c.kind === "samerow") return T("The same text as in row {ROW}.", { ROW: c.value });
@@ -579,7 +579,7 @@
     const cleaned = (R.changed.html || []).length;
     return imHead(esc(head)) + again + sheets + "<h4>" + esc(T("Columns")) + "</h4>"
       + (R.guessed ? '<p class="im-m">' + esc(T("The headings are unfamiliar, so the columns were recognised by what they hold.")) + "</p>" : "")
-      + (R.guessedTitle ? '<p class="im-m">' + esc(T("The column {NAME} was read as the title, from what it holds.", { NAME: R.guessedTitle })) + "</p>" : "")
+      + (R.guessedTitle ? '<p class="im-m">' + esc(T("The column “{NAME}” was read as titles, judging by its contents.", { NAME: R.guessedTitle })) + "</p>" : "")
       + R.columns.filter((c) => c.field).concat(R.columns.filter((c) => !c.field)).map(col).join("")
       + (cleaned ? '<p class="im-m im-cl">' + mix("Replies cleaned of HTML tags: {N}.", { N: window.STUDIO_T.N(cleaned) }) + "</p>" : "") + notes;
   }

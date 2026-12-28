@@ -70,7 +70,7 @@ function check(cond, line) {
    (polski)", "Treść (angielski)", "Kategorie"), not read out of ui/lang.js. */
 const PL_WORD = {
   id: "Identyfikator", shelf: "Kategorie", requests: "Sytuacje", role: "Kto",
-  keys: "Słowa kluczowe", title: "Tytuł", body: "Treść", note: "Notatka",
+  keys: "Słowa kluczowe", title: "Tytuł", body: "Treść", note: "Notatka", lang: "Język",
 };
 /* A third language is named as the select names it, capital first. */
 const PL_LANG = (l) => l === "en" ? "angielski" : l === "pl" ? "polski" : l === "de" ? "Niemiecki" : l.toUpperCase();

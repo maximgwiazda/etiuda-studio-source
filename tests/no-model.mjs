@@ -450,6 +450,18 @@ const PLANT_STATEMENTS = [
 const PLANT_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bexecFile\b/, /\bcp\b/, /\bsavedCp\b/, /\bstandIn\b/,
   /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/,
   /\bnew\s+Function\b/, /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/];
+/* THE EIGHTH EXCEPTION (claim 17), held the same way: the one read of the computer's own list separator, by reg query at a fixed
+   path of a fixed value, which writes nothing and whose answer is one of three characters. */
+const SEP_FILE = "src/list-separator.cjs";
+const SEP_STATEMENTS = [
+  'const childProcess = require("node:child_process");',
+  'const REG_TOOL = "C:\\\\Windows\\\\System32\\\\reg.exe";',
+  'const HELD = /^ {4}sList {4}REG_SZ {4}([,;\\t])\\r?$/m;',
+  'const out = (run || childProcess.execFileSync)(REG_TOOL, ["query", "HKCU\\\\Control Panel\\\\International", "/v", "sList"],',
+  '{ encoding: "latin1", windowsHide: true, timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });',
+  'module.exports = { listSeparator };'];
+const SEP_ELSEWHERE = [/child_?process/i, /\bREG_TOOL\b/, /\brequire\s*\(/, /(?<![.\w])(?:spawn|exec|fork)\w*\s*\(/, /\bimport\s*\(/, /\beval\s*\(/, /\bnew\s+Function\b/,
+  /\brun\s*\(/, /\bprocess\s*\.\s*(?:binding|dlopen|env)\b/, /\bexports\b/];
 const POLICY_FILE = "src/ai-policy.cjs";
 const POLICY_STATEMENTS = [
   'const { execFileSync, execFile } = require("node:child_process");',
@@ -612,6 +624,7 @@ function scan(files) {
     else if (f.rel === POLICY_FILE) { if (exceptionProblems(f.text, POLICY_STATEMENTS, POLICY_ELSEWHERE).length) out.push("13 " + f.rel); }
     else if (f.rel === PROXY_FILE) { if (exceptionProblems(jsWithoutComments(f.text), PROXY_STATEMENTS, PROXY_ELSEWHERE).length) out.push("15 " + f.rel); }
     else if (f.rel === PLANT_FILE) { if (exceptionProblems(jsWithoutComments(f.text), PLANT_STATEMENTS, PLANT_ELSEWHERE).length) out.push("16 " + f.rel); }
+    else if (f.rel === SEP_FILE) { if (exceptionProblems(jsWithoutComments(f.text), SEP_STATEMENTS, SEP_ELSEWHERE).length) out.push("17 " + f.rel); }
     else if (own && NETWORK.some(re => re.test(claim3Text(f)))) out.push("3 " + f.rel);
     if (f.rel === READ_FILE && exceptionProblems(jsWithoutComments(f.text), READ_STATEMENTS, READ_ELSEWHERE).length) out.push("13 " + f.rel);
     if (own && (VENDOR_KEY.test(f.text) || PROVIDER_KIND.test(f.text) || (KEY_FILES.indexOf(f.rel) < 0 && KEYSETTING.test(f.text))))
@@ -766,7 +779,7 @@ async function main() {
   check(leftOut("engine/pinned/shell/desk-ai.cjs") && !leftOut("engine/pinned/shell/main-not-excluded.js") && !leftOut("src/studio.mjs"),
     "2b the package's exclusions claim 2 passes over are exact: the desk's model module is left out, and a pinned file not named and Studio's own src/studio.mjs are not");
   check(byClaim(3).length === 0,
-    "3  no shipped file of Studio's own, but the ones claims 8, 10 to 13 and 16 hold, reaches a network or starts a program" + say(3));
+    "3  no shipped file of Studio's own, but the ones claims 8, 10 to 13, 16 and 17 hold, reaches a network or starts a program" + say(3));
   check(byClaim(4).length === 0,
     "4  no shipped file of Studio's own holds an API-key setting" + say(4));
   check(byClaim(14).length === 0,
@@ -1336,6 +1349,13 @@ async function main() {
   widenedPlant("16d", "a spawnSync call", t => t.replace("module.exports", 'cp.spawnSync("cmd.exe");\nmodule.exports'));
   check(!!plantFile && scan([{ rel: "src/other.cjs", text: plantReal }]).join() === "3 src/other.cjs",
     "16e the exception's own text in any other file is claim 3: the exception is the one path, not the text");
+
+  /* ---- 17. the eighth exception, held to its exact shape --------------------------------------- */
+  const sepReal = (files.find(f => f.rel === SEP_FILE) || {}).text || "";
+  check(!!sepReal && byClaim(17).length === 0, "17a the shipped " + SEP_FILE + " holds the exception's exact shape: "
+    + exceptionProblems(jsWithoutComments(sepReal), SEP_STATEMENTS, SEP_ELSEWHERE).join("; "));
+  for (const [why, a, b] of [["a write in place of the query", '["query"', '["add"'], ["another program started", "module.exports", 'childProcess.execFileSync("cmd.exe");\nmodule.exports']])
+    check(sepReal.includes(a) && scan([{ rel: SEP_FILE, text: sepReal.replace(a, b) }]).join() === "17 " + SEP_FILE, "17b " + why + " is claim 17");
 
   /* ---- 11, the AI door (board 992): each way it could widen, planted on the shipped text ------------------------------------------ */
   {

@@ -356,7 +356,7 @@ const NO_CATEGORY = { key: "no-category", label: { en: "No category", pl: "Bez k
 
 const FIELD_WORD = {
   title: "Title", body: "Text", shelf: "Categories", requests: "Scenarios",
-  role: "Who", id: "Identifier", keys: "Keywords", k: "Keywords", note: "Note",
+  role: "Who", id: "Identifier", keys: "Keywords", k: "Keywords", note: "Note", lang: "Language",
 };
 
 function fieldFrame(field, lang) {
@@ -805,8 +805,10 @@ async function importCsv(opts) {
       };
       /* Of a row read for its own language, only the cells no heading names one for go under it, whole. */
       if (r.__lang) {
+        /* The text a row was read by goes under what it read as, though its column took a language from another it is read as one with. */
+        parts.forEach(p => put(p, field === "body" ? textHead : null, p.__lang));
         const headed = new Set(mapped.columns.filter(c => c.field === field && c.lang).map(c => c.lang));
-        headed.forEach(code => parts.forEach(p => put(p, headFor(p, field, code), code))); /* plant:headed-stays */
+        headed.forEach(code => parts.forEach((p) => { const h = headFor(p, field, code); put(p, h === textHead ? null : h, code); })); /* plant:headed-stays */
         parts.forEach(p => put(p, headFor(p, field, null), p.__lang));
       } else codes.forEach(code => put(r, headFor(r, field, code) || (code === primary ? headFor(r, field, null) : null), code));
       if (Object.keys(map).length) card[field] = map;

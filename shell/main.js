@@ -4225,7 +4225,7 @@ function licenceSignal() {
    none, null before any. The door is the module's own, asked at the call, with every other member its own. */
 const door = require(path.join(ROOT, "src", "wire.cjs"));
 let serversAnswered = null;
-const heard = (asked) => asked.then((got) => { serversAnswered = true; return got; }, (err) => { serversAnswered = false; throw err; }); /* plant:servers-heard */
+const heard = (asked) => { asked.then(() => { serversAnswered = true; }, () => { serversAnswered = false; }); return asked; }; /* plant:servers-heard */
 const wire = Object.assign(Object.create(door), {
   relayRequest: (...a) => heard(door.relayRequest(...a)),
   licenceRequest: (...a) => heard(door.licenceRequest(...a)),

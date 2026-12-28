@@ -681,7 +681,7 @@ function importPage(ai, api, uiLang, source) {
   const im = () => P.page.__get("imHere()");
   /* A paste already read into one reply, so the page draws its choices and the model's button with no reading stood in. */
   const Cut = P.page.__get("window.STUDIO_CUTTING");
-  const paste = (words) => Object.assign(im(), { doc: Cut.doc(words), R: { replies: [], out: [], same: [], foreign: [], take: ["en"], shelves: [], columns: [],
+  const paste = (words) => Object.assign(im(), { doc: Cut.doc(words), R: { replies: [], out: [], same: [], retired: [], foreign: [], take: ["en"], shelves: [], columns: [],
     doubled: [], notes: [], sheets: null, encodings: null, changed: {}, primary: "en", unsure: "", matched: 0, byId: false, paste: true, fingerprint: "" } });
   const said = [];
   P.page.__set("sayOnly", (x) => { said.push(x); });
