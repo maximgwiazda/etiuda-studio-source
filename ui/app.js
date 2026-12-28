@@ -3401,8 +3401,9 @@
    *  open window takes it in. */
   function setNext(c, ids) {
     const had = new Map((Array.isArray(c.next) ? c.next : []).filter((e) => e && e.to).map((e) => [e.to, e]));
+    const from = fromOf(c, { next: ids });
     if (ids.length) c.next = ids.map((to) => had.get(to) || { to }); else delete c.next;
-    queueSave(c.id, { next: ids.slice() }, ceHeld(c.id) !== c); /* plant:es-next-page */
+    queueSave(c.id, { next: ids.slice() }, ceHeld(c.id) !== c, false, from); /* plant:es-next-page */
   }
   /** Moves the entry at `from` to `to`; the place it lands is the place it is shown. */
   function nextMove(c, from, to) {
@@ -4773,7 +4774,14 @@
       /* what this Save sends is the window's, which holds it and whose Cancel drops it: a refusal gives the page back only its own (saveJob) */
       queueSave(w.id, patch, true, true); /* plant:es-save-writes */
       const landed = await flush();
-      if (!landed) { h.patch = mergePatch(was, h.patch); edDraw(key, true); edPlace(); return; } /* plant:es-save-refused */
+      if (!landed) {
+        h.patch = mergePatch(was, h.patch); /* plant:es-save-refused */
+        const moved = elseMoved === w.id;
+        elseMoved = "";
+        /* the window takes the file's reply; what both changed is said in its line, and with nothing left to say the Save goes on */
+        if (moved) { paint(); if (e.win[key] === w && !w.clashed) return ceSave(key); }
+        edDraw(key, true); edPlace(); return;
+      }
       const now = savedCard(w.id);
       if (now) {
         h.base = ceSnap(now);
@@ -7138,9 +7146,18 @@
     ch2.forEach((x) => { if (x.l) queueTagSave(w.id, x.l, text(w.staged[x.f], x.l), x.f); else if (x.f !== "linked") look[x.f] = w.staged[x.f]; }); /* plant:es-tag-save */
     /* one write for the Save: the look rides the names' job where there is one, else goes alone */
     const rides = Object.keys(look).length && tagPending && tagPending.id === w.id && tagPending.dir === dir;
-    if (rides) tagPending.look = look;
+    if (rides) { tagPending.look = look; Object.assign(tagPending.from, tagLookFrom(w.id, look)); }
+    if (tagPending && tagPending.id === w.id && tagPending.dir === dir) tagPending.win = true;
     let ok = await flushTag();
     if (ok && Object.keys(look).length && !rides) ok = await tagLook(w.id, look);
+    if (!ok && elseMoved === w.id && onDir(dir)) { /* as ceSave */
+      elseMoved = "";
+      tagWinRebase(w);
+      paint();
+      if (!w.clashed) return tagWinSave(key, how, held);
+      tagWinPaint();
+      return;
+    }
     if (ok && onDir(dir) && ch2.some((x) => x.f === "linked")) {
       const on = w.staged.linked, was = w.base.linked || [];
       const r = await linkWrite(dir, w.id, on.filter((id) => was.indexOf(id) < 0), was.filter((id) => on.indexOf(id) < 0));
@@ -10686,13 +10703,30 @@
     onScreen("facts");
     const waiting = factsPending && factsPending.dir === S.open.dir ? factsPending : factsKept.get(S.open.dir);
     const v = waiting ? waiting.text : String((S.open.draft || {}).facts || "");
-    $("#main").innerHTML = '<div class="pad qf"><h1>' + esc(T("Quick facts")) + "</h1>"
+    const hand = factsHand();
+    $("#main").innerHTML = '<div class="pad qf"><h1>' + esc(T("Quick facts")) + "</h1>" + factsBothHtml()
       + '<textarea class="ta" data-facts="1" aria-label="' + esc(T("Quick facts")) + '" placeholder="'
       + esc(T("What the whole team should have to hand: opening hours, prices, deadlines, who does what."))
       + '">' + esc(v) + "</textarea>"
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
+    if (hand) factsHandBack(hand, linesMerged(hand.text, hand.text, v));
   }
+  /** Quick facts' field where the keyboard is in it: its text, caret and scroll, for a repaint to give back. */
+  function factsHand() {
+    const f = document.activeElement;
+    return f && f.isConnected && f.hasAttribute && f.hasAttribute("data-facts") ? { text: f.value, sel: edCaretOf(f), top: f.scrollTop } : null;
+  }
+  function factsHandBack(hand, m) {
+    const f = $("#main [data-facts]");
+    if (!f) return;
+    f.focus({ preventScroll: true });
+    edCaretPut(f, lineCaret(hand.text, m, hand.sel[0]), lineCaret(hand.text, m, hand.sel[1])); /* plant:tc-caret */
+    f.scrollTop = hand.top;
+  }
+  /** Said while the page stands, where the same lines were changed here and elsewhere (factsMet). */
+  const factsBothHtml = () => (S.factsBoth && S.open && samePath(S.factsBoth, S.open.dir) ? '<div class="hint" data-facts-both role="status">' + I("info") + "<span>"
+    + esc(T("The same lines were also changed elsewhere, so both texts are kept: first the one typed here, then the other.")) + "</span></div>" : "");
 
   /* ---- SINCE THE LAST EDITION (board 862): every change in the draft since the last publish ----
    * Each readable and undoable on its own (src/studio.mjs changesSince and undoChange), which is also what the next publish
@@ -11162,7 +11196,10 @@
     if (S.screen === "settings" && !S.cover) sxPagePaint();
     return ok;
   }
-  if (typeof window.addEventListener === "function") ["online", "offline"].forEach((ev) => window.addEventListener(ev, () => { if (doorShown()) paint(); }));
+  if (typeof window.addEventListener === "function") ["online", "offline"].forEach((ev) => window.addEventListener(ev, () => {
+    if (ev === "online" && API && API.online) API.online(); /* plant:tc-online */
+    if (doorShown()) paint();
+  }));
   /* The panel hangs from the account button as the engine's bubble, placed again at every paint since new content takes the pointer with it. */
   let acctUnhang = null;
   function acctHang(box) {
@@ -11444,6 +11481,7 @@
     /* A visit to the Overview ends when anything else paints in its place (ovVisitOpen). */
     if (onScreenTab() || S.screen !== "projects" || doorShown() || S.home === "library" || S.home === "team" || S.home === "import") ovVisitOpen = false;
     libLeave(); /* the Library's width watch; its own paint sets it again */
+    if (S.factsBoth && S.open && samePath(S.factsBoth, S.open.dir) && !(S.screen === "project" && S.section === "facts")) S.factsBoth = "";
     /* THE PANEL IS DROPPED BEFORE THE ELEMENT IT POINTS AT IS REPLACED. It is the one thing on
        this screen that lives outside #main, so nothing else here would take it down with the
        mark it belongs to and it would float over the next screen pointing at nothing. */
@@ -12134,9 +12172,10 @@
    * when a desk sent it, raises the blue bubble beside the Proposals row. */
   const INBOX_MS = 4000;
   let inboxTimer = null, inboxSeen = null;
-  /** What the inbox held at a reading: the files with a row waiting, by project. */
+  /** What the inbox held at a reading: the files with a row waiting, by project, each with what waits in it. */
   function inboxBase(dir, r) {
-    inboxSeen = { dir, files: new Set(((r && r.proposals) || []).filter((p) => p.ok && p.pending > 0).map((p) => p.file)) };
+    inboxSeen = { dir, files: new Map(((r && r.proposals) || []).filter((p) => p.ok && p.pending > 0)
+      .map((p) => [p.file, JSON.stringify([p.pending, p.edition || "", (p.waits && p.waits.mark) || ""])])) };
   }
   function inboxWatch() {
     clearTimeout(inboxTimer);
@@ -12159,10 +12198,16 @@
     const prevFlags = JSON.stringify((S.rv && S.rv.flags) || []);
     const nextFlags = JSON.stringify(r.flags || []);
     const flagsChanged = prevFlags !== nextFlags || !!(S.rv && S.rv.flagsCounted) !== !!r.flagsCounted;
-    if (!come.length && !flagsChanged) return [];
+    const moved = [...was].filter(([f, m]) => inboxSeen.files.get(f) !== m).map(([f]) => f); /* plant:inbox-moved */
+    if (!come.length && !flagsChanged && !moved.length) return [];
     if (S.rv) { S.rv.list = r.proposals || []; S.rv.flags = r.flags || []; S.rv.flagsCounted = !!r.flagsCounted; S.rv.inbox = r.inbox || S.rv.inbox; } else S.rv = rvState(r);
+    /* A file already waiting holds something else now: Review on screen takes it behind the page, the hand staying where it is, and
+       anywhere else its rows are read again on the way back in, the count meanwhile the listing's. */
+    const st = moved.length && S.stack && S.stack.dir === dir && !S.stack.reading && !S.stack.passing.size ? S.stack : null, behind = !!st && stkShown();
+    if (behind) stkResync(dir);
+    else if (st) { st.stale = true; moved.forEach((f) => { delete st.files[f]; }); }
     if (!come.length) {
-      if (S.section === "proposals") { if (S.rv.open) rvAsidePaint(); else paintMain(); }
+      if (S.section === "proposals") { if (S.rv.open) rvAsidePaint(); else if (!behind) paintMain(); }
       onScreen("chrome");
       const num = $('#rail a[data-v="proposals"] .num');
       if (num) rollTo(num, String(reviewCount()));
@@ -12185,21 +12230,26 @@
     paintStatus();
     const desk = come.find((p) => p.desk && p.desk.name);
     if (desk) {
-      sayOnly(T("{DESK} proposes changes to {PROJECT}: {CHANGES}.", { DESK: desk.desk.name, PROJECT: S.open.name,
-        CHANGES: C(desk.pending | 0, "{N} change", "{N} changes") }));
+      sayOnly(arriveSaid(desk));
       if (S.section !== "proposals") arriveShow(desk);
     }
     return come;
   }
-  /** The blue bubble beside the Proposals row: who sent what, for which project, and the promise. */
+  /** What a desk's file brings, in a sentence: its changes, then how many replies it says are wrong; those alone have their own. */
+  function arriveSaid(p) {
+    const flagged = (p.waits && p.waits.flagged) || 0, n = Math.max(0, (p.pending | 0) - (flagged ? p.flags | 0 : 0));
+    const at = { DESK: p.desk.name, PROJECT: S.open.name };
+    if (!n && flagged) return flagged === 1 ? T("{DESK} says a reply in {PROJECT} is wrong.", at) : T("{DESK} says {N} replies in {PROJECT} are wrong.", Object.assign({ N: flagged }, at));
+    return T("{DESK} proposes changes to {PROJECT}: {CHANGES}.", Object.assign({ CHANGES: C(n, "{N} change", "{N} changes") }, at))
+      + (flagged ? " " + T("Flagged replies: {N}.", { N: flagged }) : "");
+  }
+  /** The blue bubble beside the Proposals row: who sent what, and for which project. */
   function arriveShow(p) {
     const box = $("#arrive");
     if (!box || S.cover || S.tour != null || S.places || !S.open) return false;
     onScreen("queue");
     $("#arriveTitle").textContent = T("A file from a team member");
-    $("#arriveBody").textContent = T("{DESK} proposes changes to {PROJECT}: {CHANGES}.", { DESK: p.desk.name,
-      PROJECT: S.open.name, CHANGES: C(p.pending | 0, "{N} change", "{N} changes") });
-    $("#arriveLine").textContent = T("Nothing is written until it is saved.");
+    $("#arriveBody").textContent = arriveSaid(p);
     $("#arriveLater").textContent = T("Later");
     $("#arriveReview").textContent = T("Review ##verb");
     $("#arriveReview").setAttribute("data-file", p.file);
@@ -14724,9 +14774,9 @@
     const id = t.getAttribute("data-id"), l = t.getAttribute("data-l"), c = savedCard(id);
     const v = String(t.value == null ? "" : t.value);
     if (!c || !l || !v.trim() || v === text(c.title, l)) return "same";
-    const was = firstText(c.title);
+    const was = firstText(c.title), from = fromOf(c, { title: { [l]: v } });
     c.title = Object.assign({}, c.title, { [l]: v });
-    queueSave(id, { title: { [l]: v } }, true);
+    queueSave(id, { title: { [l]: v } }, true, false, from);
     pending.name = was;
     flush();
     return "keep";
@@ -15351,7 +15401,7 @@
       });
       const still = first.beside.filter((b) => !cs.some((y) => y !== first && b.head === T("{LANG}, unchanged", { LANG: langName(String(y.change.path || "").slice(5)) })));
       Object.assign(first, { reply: true, key: "reply:" + under + ":" + id, beside: why.concat(also, still), names: cs.flatMap((y) => y.names),
-        held: cs.some((y) => y.held) || why.length > 0, clash: cs.some((y) => y.clash) });
+        held: cs.some((y) => y.held) || why.length > 0, clash: cs.some((y) => y.clash), why: cs.flatMap((y) => y.why || []) });
       if (cs.length < 2) return;
       /* Words changed in more than one language are shown a piece of each, so the quick press hides none of what it takes. */
       const said = new Map();
@@ -15376,14 +15426,14 @@
           const sides = rvSides(c);
           const card = { key: "row:" + (x.desk ? "desk:" + x.desk.id : x.file) + ":" + c.key, kind: x.kind,
             file: x.file, row: c.key, who, at: o.edition || null, title: c.title || rvOrder(c) || (c.scope === "header" ? rvWhat(c) : c.id), held: !!c.conflict,
-            tag: c.op === "remove" ? T("Removed ##card") : c.op === "add" && c.scope === "card" && x.kind === "team" ? T("New reply") : "",
+            tag: c.op === "remove" ? T("Removed ##card") : c.op === "add" && c.scope === "card" && x.kind === "team" && c.why !== "gone" ? T("New reply") : "",
             op: c.op, was: sides.was, becomes: sides.becomes, said: sides.said, beside: stkBeside(c, x.rows), paste: !!o.paste,
             src: x.kind !== "team" ? who : ctFrom(x.desk && who === nameless && joinedOf(x.desk.id)
               ? T("A proposal from a person whose name is not known, joined {DATE}", { DATE: joinedOf(x.desk.id) }) : T("from {DESK}", { DESK: who }), x.team),
             nameless: x.kind === "team" && !!x.desk && who === nameless && !!joinedOf(x.desk.id), team: x.kind === "team" ? ctFrom("", x.team) : "", /* plant:ct-row-team */
             where: stkWhere(c), /* plant:stk-where */
             body: stkRowBody(c), names: stkNames(c),
-            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "", change: c, clash: !!c.conflict, goes: [c.goes === true], came: c.came };
+            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "", change: c, clash: !!c.conflict, why: c.conflict ? [c.why] : [], goes: [c.goes === true], came: c.came };
           const kf = x.kind === "team" && x.desk ? stkKeptFrom(c) : null;
           if (kf) {
             const body = Object.assign({}, c.to); delete body.id; delete body.from;
@@ -15430,7 +15480,7 @@
       if (cs.length < 2) return;
       const names = cs.map((c) => (c.team ? c.who + " (" + c.team + ")" : c.who)).join(", "), first = cs[0];
       Object.assign(first, { key: "kept:" + g, members: cs.map((c) => c.member), who: names, src: T("from {DESK}", { DESK: names }), names: cs.flatMap((c) => c.names),
-        held: cs.some((c) => c.held), clash: cs.some((c) => c.clash), sig: JSON.stringify(cs.map((c) => c.sig)) });
+        held: cs.some((c) => c.held), clash: cs.some((c) => c.clash), why: cs.flatMap((c) => c.why || []), sig: JSON.stringify(cs.map((c) => c.sig)) });
       cs.slice(1).forEach((c) => out.splice(out.indexOf(c), 1)); /* plant:stk-kept-group */
     });
     if (S.rv && S.rv.flagsCounted && Array.isArray(S.rv.flags)) { /* plant:stk-flag-item */
@@ -15627,6 +15677,14 @@
     + (x.changed ? '<span class="chip stk-warn" data-changed="1">' + esc(T("Changed since you saw it")) + "</span>" : "")
     + (x.came ? '<span class="chip stk-warn" data-came="1">' + esc(x.came === "late" ? T("Came back, answer not known") : T("Came back unanswered")) + "</span>" : "")
     + (x.tag ? '<span class="chip stk-tag">' + esc(x.tag) + "</span>" : "");
+  /** Why a card is held where the catalog has moved under it, in one line; what an import's own checks say stands beside its words. */
+  function stkClashSaid(x) {
+    const why = x.clash ? x.why || [] : [];
+    return why.includes("gone") ? T("This was removed from the catalog. Accepting it brings it back.")
+      : why.includes("older") ? T("This suggestion was written over an earlier version, so accepting it may undo a later change.")
+        : why.includes("import") ? T("The catalog was changed here after the import was read, so accepting this may undo that change.")
+          : why.length ? T("It is not known which version this suggestion was written over, so accepting it may undo a later change.") : "";
+  }
   const stkSrc = (x) => (x.file && !authorOn() ? '<button type="button" class="ba-src" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(x.src) + "</button>"
     : x.src ? '<span class="ba-src">' + esc(x.src) + "</span>" : "");
   /** The card in hand, as replyCardHtml takes it. */
@@ -15648,6 +15706,7 @@
       chips: stkChips(x) + (x.later ? '<span class="chip stk-q">' + esc(T("Later ##tag")) + "</span>" : ""),
       src: x.later || (x.members && !x.reply) || x.nameless || x.fromTeam ? stkSrc(x) : "",
       words: words
+        + (stkClashSaid(x) ? '<p class="stk-was">' + esc(stkClashSaid(x)) + "</p>" : "") /* plant:stk-clash-said */
         + (sent ? '<p class="stk-was">' + esc(sent) + "</p>" : "")
         + stkWhoseHtml(x)
         + (refused ? '<p class="ba-refused">' + stkRefusedHtml(refused) + "</p>" : ""), /* plant:stk-refused */
@@ -16498,7 +16557,7 @@
     : x.card && x.card.sig && stkSig(c) !== x.card.sig ? "changed" : "");
   const stkUnreached = (o, file) => (o && errOf(o) ? o : { said: { frame: "Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", vars: { P: file } } });
   /* A part as the card names it: the field and its language, else the reply's title. */
-  const stkPartSaid = (p) => { const path = String(p.row || "").split(":")[2]; return path ? rvField(path) : p.card && p.card.title || ""; };
+  const stkPartSaid = (p) => { const path = (/^(?:card|tag):.*:([^:]*)$/.exec(String(p.row || "")) || [])[1]; return path ? rvField(path) : p.card && p.card.title || ""; };
   /* ONE PRESS, WRITTEN: each file's rows in one landing with their attribution, a finding, a flag or a draft by its own verb. Each
      write names what it did (`answer`), which Undo takes back. What was not written comes back to the pile with its reason. */
   async function stkWrite(st, act) {
@@ -17067,8 +17126,20 @@
      the edit already typed was dropped without a word. Tab-then-type does that in well under a
      third of a second. `flush` takes the pending job synchronously before its first await, so
      calling it here and then replacing the slot cannot race with it. */
-  /* `own` is a window's Save, flushed at once by its caller: the job then carries as `page` what the page itself had waiting for the reply. */
-  function queueSave(id, patch, page, own) {
+  /** The fields of `patch` as `c`, the reply the page read, has them: what a save of them is made from (src/studio.mjs cardMoved). */
+  function fromOf(c, patch) {
+    const out = {};
+    if (c) Object.keys(patch).forEach((f) => {
+      if (CE_MAPS.indexOf(f) >= 0) out[f] = Object.fromEntries(Object.keys(patch[f] || {}).map((l) => [l, text(c[f], l)]));
+      else if (f === "replies") { out.body = Object.assign({}, c.body); out.bodyShape = c.bodyShape || "plain"; }
+      else if (f === "next") out.next = (Array.isArray(c.next) ? c.next : []).map((e) => e && e.to).filter(Boolean);
+      else out[f] = c[f] === undefined ? null : c[f];
+    });
+    return out;
+  }
+  /* `own` is a window's Save, flushed at once by its caller: the job then carries as `page` what the page itself had waiting for the reply.
+     `from` is what a page's own change was made from, read before the page's copy took it; a window's is the reply as the page has it. */
+  function queueSave(id, patch, page, own, from) {
     const dir = S.open.dir;
     /* A WINDOW'S OWN ACT ON ITS REPLY IS HELD BY THE WINDOW until Save (ceSave); the page's own writers (`page`) go to the file now. */
     const held = !page ? ceHeld(id) : null, hw = held ? ceWinOf(id) : null;
@@ -17076,10 +17147,12 @@
     unUndo();                              /* an edit is the next change */
     if (pending && (pending.id !== id || pending.dir !== dir)) flush();
     let was = pending && pending.id === id && pending.dir === dir ? pending.patch : null;
+    let wasFrom = was ? pending.from : {};
     const key = jobKey({ dir, id });
-    if (unsaved.has(key)) { was = mergePatch(unsaved.get(key).patch, was || {}); unsaved.delete(key); }
-    pending = { dir, id, patch: mergePatch(was, patch) };
-    if (own) pending.page = was;
+    if (unsaved.has(key)) { const u = unsaved.get(key); was = mergePatch(u.patch, was || {}); wasFrom = mergePatch(wasFrom, u.from); unsaved.delete(key); }
+    /* of two changes waiting, what the earlier was made from is what the file holds */
+    pending = { dir, id, patch: mergePatch(was, patch), from: mergePatch(from || (own ? fromOf(savedCard(id), patch) : {}), wasFrom) };
+    if (own) { pending.page = was; pending.pageFrom = wasFrom; }
     clearTimeout(timer);
     timer = setTimeout(flush, 350);
     paintStatus();
@@ -17103,18 +17176,15 @@
   async function saveJob(job) {
     if (renaming) { await renaming; job.dir = movedTo(job.dir); } /* plant:esv-follow-card */
     S.saving++; paintStatus();
-    const r = await API.saveCard(job.dir, job.id, job.patch); /* plant:ckw-late-id */
+    const r = await API.saveCard(job.dir, job.id, job.patch, job.from); /* plant:ckw-late-id */
     S.saving--;
+    if (r && r.refused === "changed") return jobElse(job, r);
     if (!r || r.error) {
       /* A window's Save leaves here only what the page had waiting before it. The answers come in the order sent, so of two changes
          refused the later is the newer; what a Save took along is older than anything refused since. */
       const own = "page" in job;
       const keep = own ? job.page : job.patch; /* plant:esv-own-page */
-      if (r && r.disk && keep) {
-        const key = jobKey(job), had = unsaved.has(key) ? unsaved.get(key).patch : {};
-        if (pending && jobKey(pending) === key) pending.patch = mergePatch(keep, pending.patch);
-        else unsaved.set(key, { dir: job.dir, id: job.id, patch: own ? mergePatch(keep, had) : mergePatch(had, keep), name: job.name }); /* plant:esv-own-order */
-      }
+      if (r && r.disk && keep) jobKept(job);
       if (own) stxPrev = null;   /* nothing of it waits here any more, which is no "draft saved" */ /* plant:es-own-quiet */
       /* A reply gone from the file is named as it was saved (`name`), not by its id; a window's own Save keeps its window, so not there. */
       const gone = !own && !!r && !!r.said && r.said.frame === "no reply {ID} in {FILE}";
@@ -17155,6 +17225,29 @@
     }
     return true;
   }
+
+  /** What a save that did not land keeps waiting: the page's own part of it, with what that was made from. */
+  function jobKept(job) {
+    const own = "page" in job, keep = own ? job.page : job.patch, from = (own ? job.pageFrom : job.from) || {}, key = jobKey(job);
+    const u = unsaved.get(key), had = u ? u.patch : {}, hadFrom = u ? u.from : {};
+    if (pending && jobKey(pending) === key) { pending.patch = mergePatch(keep, pending.patch); pending.from = mergePatch(pending.from, from); }
+    else unsaved.set(key, { dir: job.dir, id: job.id, patch: own ? mergePatch(keep, had) : mergePatch(had, keep), from: own ? mergePatch(hadFrom, from) : mergePatch(from, hadFrom), name: job.name }); /* plant:esv-own-order */
+  }
+  /* THE FILE HOLDS ANOTHER TEXT THAN THE SAVE WAS MADE FROM: nothing was written, and the page takes the file as it is. A window's Save
+     goes back to its window, whose line says so, and its next Save is made from what the page then shows. The page's own change goes
+     again over the other, which the list of changes then holds, and the page says so. */
+  let elseMoved = "";
+  async function jobElse(job, r) {
+    const here = !!S.open && S.open.dir === job.dir, was = S.undo;
+    if (here) { tookBulk(Object.assign({}, r, { undone: true })); S.undo = was; }
+    if ("page" in job) { if (job.page) jobKept(job); elseMoved = job.id; return false; } /* plant:tc-window */
+    job.from = fromOf(((r.draft && r.draft.cards) || []).find((c) => c.id === job.id), job.patch);
+    if (!(await saveJob(job))) return false;
+    S.err = elseSaid(firstText((((r.draft && r.draft.cards) || []).find((c) => c.id === job.id) || {}).title) || job.id); /* plant:tc-said */
+    paint();
+    return true;
+  }
+  const elseSaid = (title) => T("“{TITLE}” was also changed elsewhere. The change made here was kept. Undoing it in the list of changes in the Publish window brings the other back, until the next publish.", { TITLE: title });
 
   /* THE LIST, THE MARK AND THE SUGGESTION FOLLOW THE FILE TOO, but the list and the mark only where the save still
      waiting for the card (`newer`, its patch) does not carry them: an answer to the order before the last drag would
@@ -17202,10 +17295,15 @@
      the slot above holds one project's text, and the next project's edit used to take it, so a text the disk refused was
      gone and nothing said so (the editing review of 2026-11-22). The comment above was true while nothing could be held. */
   const factsKept = new Map();
+  /* The text of the file what is typed was made from, by folder, from the first key until it lands. */
+  const factsFrom = new Map();
+  let factsFlight = null, factsOut = [];
 
   function queueFacts(v) {
     unUndo();
     const dir = S.open.dir;
+    if (!(factsPending && factsPending.dir === dir) && !factsKept.has(dir) && !factsOut.some((j) => j.dir === dir))
+      factsFrom.set(dir, String((S.open.draft || {}).facts || ""));
     if (factsPending && factsPending.dir !== dir) factsKept.set(factsPending.dir, factsPending); /* plant:esv-facts-kept */
     factsKept.delete(dir);
     factsPending = { dir, text: String(v) };
@@ -17220,11 +17318,23 @@
     const jobs = Array.from(factsKept.values()).concat(factsPending ? [factsPending] : []);
     if (!jobs.length) return true;
     factsKept.clear(); factsPending = null;
+    factsOut = factsOut.concat(jobs);
+    /* one at a time, since each is made from what the one before it wrote */
+    const before = factsFlight, run = (async () => {
+      if (before) await before.catch(() => {});
+      try { return await factsSend(jobs); } finally { factsOut = factsOut.filter((j) => jobs.indexOf(j) < 0); }
+    })();
+    factsFlight = run;
+    return run;
+  }
+  async function factsSend(jobs) {
     if (renaming) { await renaming; jobs.forEach((j) => { j.dir = movedTo(j.dir); }); }
     for (let i = 0; i < jobs.length; i++) {
       const job = jobs[i];
+      factsKept.delete(job.dir); /* a refused one before it holds the older text */
       S.saving++; paintStatus();
-      const r = await API.saveFacts(job.dir, job.text);
+      let r = await API.saveFacts(job.dir, job.text, factsFrom.get(job.dir));
+      while (r && r.refused === "changed") { factsMet(job, r.facts); r = await API.saveFacts(job.dir, job.text, factsFrom.get(job.dir)); }
       S.saving--;
       if (!r || r.error) {
         jobs.slice(i + 1).forEach((j) => keepFacts(j, false));
@@ -17233,6 +17343,7 @@
         paintMain(); paintStatus(); return false;
       }
       diskMended();
+      factsFrom.set(job.dir, r.facts);
       if (!S.open || S.open.dir !== job.dir) continue;
       listedTook(r);
       S.open.draft.facts = r.facts;
@@ -17240,6 +17351,71 @@
       touchRail();
     }
     return true;
+  }
+  /* THE FILE HOLDS OTHER QUICK FACTS THAN THE TYPING WAS MADE FROM: what each changed goes into one text, both where they changed the same
+     lines, and the field on screen takes it with the caret where it was. */
+  function factsMet(job, theirs) {
+    const newer = factsPending && factsPending.dir === job.dir ? factsPending : null, mine = newer ? newer.text : job.text;
+    const m = linesMerged(factsFrom.has(job.dir) ? factsFrom.get(job.dir) : mine, mine, String(theirs || "")); /* plant:tc-facts */
+    factsFrom.set(job.dir, String(theirs || ""));
+    job.text = m.text;
+    if (newer) newer.text = m.text;
+    if (m.both) S.factsBoth = job.dir;
+    const f = S.screen === "project" && S.section === "facts" && S.open && S.open.dir === job.dir ? $("#main [data-facts]") : null;
+    if (!f || f.value !== mine) return;
+    const hand = factsHand();
+    f.value = m.text;
+    if (hand) factsHandBack(hand, m);
+    if (m.both && !$("#main [data-facts-both]")) f.insertAdjacentHTML("beforebegin", factsBothHtml());
+  }
+  /** Where the lines `x` differ from the lines `base`: each run by its lines in both, `from` to `to` of the first, `at` to `end` of the second. */
+  function lineRuns(base, x) {
+    let a = 0, b = base.length, d = x.length;
+    while (a < b && a < d && base[a] === x[a]) a++;
+    while (b > a && d > a && base[b - 1] === x[d - 1]) { b--; d--; }
+    const n = b - a, m = d - a, w = m + 1;
+    if (!n && !m) return [];
+    if (!n || !m || n * m > 4e6) return [{ from: a, to: b, at: a, end: d }];
+    const L = new Uint32Array((n + 1) * w), out = [];
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      L[i * w + j] = base[a + i] === x[a + j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    for (let i = 0, j = 0, run = null; i < n || j < m;) {
+      if (i < n && j < m && base[a + i] === x[a + j]) { run = null; i++; j++; continue; }
+      if (!run) out.push(run = { from: a + i, to: a + i, at: a + j, end: a + j });
+      if (j < m && (i === n || L[i * w + j + 1] >= L[(i + 1) * w + j])) run.end = a + ++j; else run.to = a + ++i;
+    }
+    return out;
+  }
+  /** Two texts made from one, as one: each one's changes, and both, `mine` first, where they changed the same lines (`both`). `map` is where
+   *  each line of `mine` stands in it. */
+  function linesMerged(from, mine, theirs) {
+    const B = from.split("\n"), M = mine.split("\n"), T2 = theirs.split("\n"), a = lineRuns(B, M), b = lineRuns(B, T2), out = [], map = [];
+    let at = 0, both = false;
+    const base = (to) => { while (at < to) { map.push(out.length); out.push(B[at++]); } };
+    while (a.length || b.length) {
+      const first = !b.length || (a.length && (a[0].from < b[0].from || (a[0].from === b[0].from && a[0].to <= b[0].to))) ? a : b;
+      const lo = first[0].from, ga = [], gb = [];
+      let hi = first[0].to;
+      const meets = (r) => !!r && (r.from < hi || (r.from === lo && r.to === hi)), take = (l, g) => { const r = l.shift(); g.push(r); hi = Math.max(hi, r.to); };
+      take(first, first === a ? ga : gb);
+      for (;;) { if (meets(a[0])) take(a, ga); else if (meets(b[0])) take(b, gb); else break; }
+      base(lo);
+      const text2 = (runs, X) => { let p = lo; const r = []; runs.forEach((y) => { r.push(...B.slice(p, y.from), ...X.slice(y.at, y.end)); p = y.to; }); return r.concat(B.slice(p, hi)); };
+      const own = text2(ga, M), other = text2(gb, T2), start = out.length;
+      const two = ga.length && gb.length && own.length && other.length && own.join("\n") !== other.join("\n");
+      const kept = !ga.length ? other : !gb.length || !other.length ? own : !own.length ? other : two ? own.concat(other) : own;
+      own.forEach((l, i) => map.push(start + Math.min(i, Math.max(0, kept.length - 1))));
+      if (two && hi > lo) both = true; /* plant:tc-both */
+      out.push(...kept);
+      at = hi;
+    }
+    base(B.length);
+    return { text: out.join("\n"), both, map };
+  }
+  /** The place `pos` of the text `mine` in what it was merged into. */
+  function lineCaret(mine, m, pos) {
+    const up = mine.slice(0, pos).split("\n"), lines = m.text.split("\n"), n = Math.min(m.map[up.length - 1] || 0, lines.length - 1);
+    return lines.slice(0, n).reduce((s, l) => s + l.length + 1, 0) + Math.min(up[up.length - 1].length, lines[n].length);
   }
   function keepFacts(job, held) {
     if ((factsPending && factsPending.dir === job.dir) || factsKept.has(job.dir)) return;
@@ -17539,16 +17715,55 @@
         if (S.open && S.open.dir === dir) { S.open = r; if (S.stack) S.stack.stale = true; }
       }
     } finally { if (readingAgain === mine) readingAgain = null; free(); }
+    const hand = fieldHeld();
     paint();
+    hand();
     await sendAll();
     return all;
   }
-  /* The catalogs' travel wrote over a damaged draft (shell/main.js leadStoreCatalogs): what is on screen of that catalog is read again. */
-  async function catalogMended(dir) {
-    if (S.screen === "unopened" && S.unopened && samePath(S.unopened.dir, dir)) await openDir(S.unopened.dir);
-    else if (S.screen === "project" && S.open && samePath(S.open.dir, dir)) {
-      await readAgain();
-    } else if (S.screen === "projects" && !S.cover) { S.err = null; await loadProjects(); paint(); }
+  /** The field of the page the keyboard is in, found again after a paint: what answers puts the hand, the caret and what was typed back. */
+  function fieldHeld() {
+    const f = document.activeElement, main = $("#main"), none = () => {};
+    if (!f || !main || !main.contains || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || f.hasAttribute("data-facts")) return none;
+    const sel = f.id ? "#" + CSS.escape(f.id) : Array.from(f.attributes).filter((x) => /^data-/.test(x.name)).map((x) => "[" + x.name + '="' + CSS.escape(x.value) + '"]').join("");
+    if (!sel) return none;
+    const typed = !/^(checkbox|radio)$/.test(f.type) && f.value !== f.defaultValue ? f.value : null, at = edCaretOf(f);
+    return () => {
+      const g = $("#main " + sel);
+      if (!g || g === f) return;
+      if (typed !== null) g.value = typed;
+      g.focus({ preventScroll: true });
+      if (at) edCaretPut(g, at[0], at[1]);
+    };
+  }
+  /* ANOTHER COMPUTER'S WORK LANDED IN `dir`, or took it away (shell/main.js leadStoreCatalogs `landed`): what is on screen of that catalog is read
+     again, and the list. The catalogs of one merge are told one by one and read together; a name being typed in place is waited for. */
+  const landedDirs = new Set();
+  let landedRun = null;
+  function catalogMended(dir) {
+    landedDirs.add(dir);
+    if (!landedRun) landedRun = (async () => {
+      try {
+        while (landedDirs.size) {
+          await new Promise((r) => setTimeout(r, S.naming ? 200 : 0));
+          if (S.naming) continue;
+          const dirs = Array.from(landedDirs);
+          landedDirs.clear();
+          await landedRead((d) => dirs.some((x) => samePath(x, d))); /* plant:tc-told */
+        }
+      } finally { landedRun = null; }
+    })();
+    return landedRun;
+  }
+  async function landedRead(landed) {
+    if (S.screen === "unopened" && S.unopened && landed(S.unopened.dir)) await openDir(S.unopened.dir);
+    else if (S.open && landed(S.open.dir)) await readAgain();
+    const err = S.err;
+    await loadProjects(); /* plant:tc-list */
+    const listed = S.screen === "projects" && /^(overview|library)$/.test(S.home);
+    S.err = listed ? S.err || err : err; /* what was said before stays, and a list not read is said only where it stands */
+    if (listed) { const hand = fieldHeld(); if (S.cover) paintMain(); else paint(); hand(); }
+    paintRail();
   }
   /* `r` is the refusal the shell met taking the folder, where another Studio has it: an open catalog is put out of reach as one that will
      not open is (its tab kept, the sentence on it, what was typed still kept to be sent), not left editable until a save is refused. */
@@ -17756,6 +17971,7 @@
       const v = m.get(k); m.delete(k); v.dir = to; m.set(to + k.slice(from.length), v);
     }));
     [pending, factsPending, tagPending, projPending].forEach((j) => { if (j && j.dir === from) j.dir = to; });
+    if (factsFrom.has(from)) { factsFrom.set(to, factsFrom.get(from)); factsFrom.delete(from); }
     [factsKept].forEach((m) => {
       if (!m.has(from)) return;
       const v = m.get(from); m.delete(from); v.dir = to; m.set(to, v);
@@ -17798,6 +18014,12 @@
     return v != null ? v : text(t[f], l);
   }
 
+  /** What a scenario's or category's save was made from: a word of it, and the look's fields a window changed (src/studio.mjs tagMoved). */
+  const tagWordOf = (t, f, l) => text(f === "text" ? tagText(t) : t[f], l);
+  function tagLookFrom(id, look) {
+    const t = tags().find((x) => x.id === id) || {};
+    return Object.fromEntries(Object.keys(look).map((f) => [f, t[f] === undefined ? null : t[f]]));
+  }
   function queueTagSave(id, l, v, field) {
     const dir = S.open.dir, f = TAG_TEXT_FIELDS.indexOf(field) > 0 ? field : "text";
     unUndo();
@@ -17807,10 +18029,12 @@
     if (!same(tagPending)) {
       const kept = tagsKept.get(tagKey(dir, id));
       tagsKept.delete(tagKey(dir, id));
-      tagPending = { dir, id };
-      TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, kept && kept[k] ? kept[k] : {}); });
+      tagPending = { dir, id, from: Object.assign({}, kept && kept.from) };
+      TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, kept && kept[k] ? kept[k] : {}); tagPending.from[k] = Object.assign({}, tagPending.from[k]); });
     }
     tagPending[f][l] = v;
+    const t0 = tags().find((x) => x.id === id);
+    if (t0 && !(l in tagPending.from[f])) tagPending.from[f][l] = tagWordOf(t0, f, l);
     clearTimeout(tagTimer);
     const primary = langs()[0] || "en";
     const now = tagPending.text[primary];
@@ -17836,12 +18060,12 @@
     const key = tagKey(job.dir, job.id);
     tagsFlying.delete(job);
     if (tagPending && tagKey(tagPending.dir, tagPending.id) === key) {
-      TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, job[k] || {}, tagPending[k] || {}); });
+      TAG_TEXT_FIELDS.forEach((k) => { tagPending[k] = Object.assign({}, job[k] || {}, tagPending[k] || {}); tagPending.from[k] = Object.assign({}, tagPending.from[k], (job.from || {})[k]); });
       return;
     }
     const was = tagsKept.get(key);
-    const next = { dir: job.dir, id: job.id };
-    TAG_TEXT_FIELDS.forEach((k) => { next[k] = Object.assign({}, job[k] || {}, was && was[k] ? was[k] : {}); });
+    const next = { dir: job.dir, id: job.id, from: {} };
+    TAG_TEXT_FIELDS.forEach((k) => { next[k] = Object.assign({}, job[k] || {}, was && was[k] ? was[k] : {}); next.from[k] = Object.assign({}, was && was.from ? was.from[k] : {}, (job.from || {})[k]); });
     tagsKept.set(key, next);
   }
 
@@ -17849,12 +18073,23 @@
      beside it where that was typed too (board 1018, piece A; src/studio.mjs saveTag, which a rename is). */
   function tagCall(job) {
     const more = ["topic", "action"].filter((k) => job[k] && Object.keys(job[k]).length);
-    if (!more.length && !job.look) return API.renameTag(job.dir, job.id, job.text || {});
+    if (!more.length && !job.look) return API.renameTag(job.dir, job.id, job.text || {}, job.from);
     const patch = {};
     if (job.text && Object.keys(job.text).length) patch.text = job.text;
     more.forEach((k) => { patch[k] = job[k]; }); /* plant:a1018-tag-call */
     if (job.look) Object.assign(patch, job.look);   /* a window's Save: its look goes in the same one write as its names */
-    return API.saveTag(job.dir, job.id, patch);
+    return API.saveTag(job.dir, job.id, patch, job.from);
+  }
+  /* The file holds other words than a scenario's or category's save was made from: as a reply's (jobElse). */
+  async function tagElse(job, r) {
+    if (S.open && S.open.dir === job.dir) { const was = S.undo; tookBulk(Object.assign({}, r, { undone: true })); S.undo = was; }
+    if (job.win) { elseMoved = job.id; return false; } /* plant:tc-tag */
+    const t = (r.tags || []).find((x) => x.id === job.id) || {};
+    TAG_TEXT_FIELDS.forEach((f) => { job.from[f] = Object.fromEntries(Object.keys(job[f] || {}).map((l) => [l, tagWordOf(t, f, l)])); });
+    if (!(await saveTag(job))) return false;
+    S.err = elseSaid(firstText(tagText(t)) || job.id);
+    paint();
+    return true;
   }
 
   async function saveTag(job) {
@@ -17865,6 +18100,7 @@
     tagsFlying.delete(job);
     S.saving--;
     if ((tagSaving.get(key) || 0) > 1) tagSaving.set(key, tagSaving.get(key) - 1); else tagSaving.delete(key);
+    if (r && r.refused === "changed") return tagElse(job, r);
     if (!r || r.error) {
       if (r && r.disk) keepTag(job);
       /* an emptied primary name is the window's to show: its tab, its field, its own refusal, so the page's live line says nothing of it */
@@ -17936,8 +18172,9 @@
     unUndo();
     if (!(await flushTag())) return false;
     S.saving++; paintStatus();
-    const r = await API.saveTag(dir, id, patch);
+    const r = await API.saveTag(dir, id, patch, tagLookFrom(id, patch));
     S.saving--;
+    if (r && r.refused === "changed") return tagElse({ dir, id, win: true }, r);
     if (!r || r.error) {
       S.err = errOf(r); S.diskErr = !!(r && r.disk); if (!(r && r.disk)) refusedOf(r);
       paintMain(); paintStatus(); return false;

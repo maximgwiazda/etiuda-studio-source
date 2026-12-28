@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
      which hands over no address (shell/main.js says which it opens). */
   agreement: (lang) => ipcRenderer.invoke("studio:agreement", lang),
   maker: () => ipcRenderer.send("studio:maker"),
+  online: () => ipcRenderer.send("studio:online"),
 
   minimize: () => ipcRenderer.send("studio:window", "minimize"),
   maximize: () => ipcRenderer.send("studio:window", "maximize"),
@@ -74,7 +75,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
 
   open: (dir) => ipcRenderer.invoke("studio:open", dir), /* plant:txic-preload */
   lostRead: (dir) => ipcRenderer.invoke("studio:lost-read", dir),
-  saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
+  saveCard: (dir, id, patch, from) => ipcRenderer.invoke("studio:save-card", dir, id, patch, from),
   saveLinks: (dir, changes) => ipcRenderer.invoke("studio:links-save", dir, changes),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
   /* The field's text, where its replies begin, and the name of the text file it came from. No
@@ -237,8 +238,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   passBack: (dir, ids) => ipcRenderer.invoke("studio:pass-back", dir, ids),
 
   addTag: (dir, kind, text, topic) => ipcRenderer.invoke("studio:tag-add", dir, kind, text, topic),
-  renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),
-  saveTag: (dir, id, patch) => ipcRenderer.invoke("studio:tag-save", dir, id, patch),
+  renameTag: (dir, id, text, from) => ipcRenderer.invoke("studio:tag-rename", dir, id, text, from),
+  saveTag: (dir, id, patch, from) => ipcRenderer.invoke("studio:tag-save", dir, id, patch, from),
   moveTag: (dir, id, delta) => ipcRenderer.invoke("studio:tag-move", dir, id, delta),
   deleteTags: (dir, ids) => ipcRenderer.invoke("studio:tags-delete", dir, ids),
 
@@ -247,7 +248,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   removeLang: (dir, code, confirm) => ipcRenderer.invoke("studio:lang-remove", dir, code, confirm),
   setCommentLang: (dir, code) => ipcRenderer.invoke("studio:comment-lang", dir, code),
 
-  saveFacts: (dir, text) => ipcRenderer.invoke("studio:facts", dir, text),
+  saveFacts: (dir, text, from) => ipcRenderer.invoke("studio:facts", dir, text, from),
   linkTag: (dir, id, what) => ipcRenderer.invoke("studio:tag-link", dir, id, what),
   putVariable: (dir, o) => ipcRenderer.invoke("studio:variable-put", dir, o),
   deleteVariable: (dir, name) => ipcRenderer.invoke("studio:variable-delete", dir, name),

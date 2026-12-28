@@ -226,7 +226,7 @@ function readFromBeside(file) {
   let doc = null;
   try { doc = readJson(besideOf(file), { plain: true }); } catch { return null; }
   return doc && doc.kind === IMPORT_KIND && doc.readFrom && Array.isArray(doc.readFrom.cards)
-    ? { primary: doc.readFrom, others: [], seen: [] } : null;
+    ? { primary: doc.readFrom, others: [], seen: [], from: "import" } : null;
 }
 
 /* The categories and scenarios the draft lacks that an import's still waiting replies name: all a new one names, and of a
@@ -487,9 +487,8 @@ function keyFor(c) {
 /* THE KEY READ BACK, which is how the archive's acceptance record knows which card a decision
  * was about. The log keeps decisions as keys, because a key is what a person reads and types;
  * grouping them by card therefore means undoing `keyFor` rather than storing the pieces twice,
- * and two stores of one fact drift. The split is on the FIRST colon and then the second, so a
- * field path may hold a dot and an id may not hold a colon, which is the property `keyFor` and
- * `assertKeysUnique` already depend on. A key from a future shape is handed back with a null
+ * and two stores of one fact drift. The split is on the FIRST colon and then the LAST, so a
+ * field path may hold a dot and no colon, and an id made on a desk (`u:`, `ui:`) may hold one. A key from a future shape is handed back with a null
  * scope rather than guessed at: the record then files it under `other` and names it whole. */
 function parseKey(key) {
   const s = String(key);
@@ -502,7 +501,7 @@ function parseKey(key) {
   if (scope !== "card" && scope !== "tag")
     return { scope: null, op: "change", id: null, path: null };
   if (op !== "change") return { scope, op, id: rest, path: null };
-  const j = rest.indexOf(":");
+  const j = rest.lastIndexOf(":"); /* plant:key-last-colon */
   return j < 0
     ? { scope, op, id: rest, path: null }
     : { scope, op, id: rest.slice(0, j), path: rest.slice(j + 1) };
@@ -734,7 +733,7 @@ function baseOf(dir, proposal, origin, imported, F, Publish, D) {
     }
     /* A catalog somebody else writes keeps each revision it has seen by that hash (src/authored-home.mjs): one may stand under two signatures. */
     const doc = found ? found.doc : baseHeld(dir, g.sha);
-    return { primary: doc, others: [], seen: seen.concat(doc ? [doc] : []) };
+    return { primary: doc, others: [], seen: seen.concat(doc ? [doc] : []), from: "older" };
   }
   if (origin.foreign) {
     const home = path.join(dir, DECIDED);
@@ -766,7 +765,7 @@ function baseOf(dir, proposal, origin, imported, F, Publish, D) {
     if (rev <= pr) near.push(e);
   }
   if (!near.length) return { primary: null, others: [], seen };
-  if (near.length === 1) return { primary: near[0].doc, others: [], seen: seen.concat([near[0].doc]) };
+  if (near.length === 1) return { primary: near[0].doc, others: [], seen: seen.concat([near[0].doc]), from: Number(near[0].doc.rev) === pr ? "older" : null };
   const mine = shapeOf(proposal, F);
   const ranked = near.map(e => ({ d: e.doc, n: distance(e.shape, mine) }))
     .sort((x, y) => (x.n - y.n) || (Number(x.d.rev) - Number(y.d.rev)));
@@ -786,25 +785,54 @@ function valueIn(doc, c) {
   return String(c.path).split(".").reduce((v, k) => own(v, k), x);
 }
 
+/* `v` with the spaces at the ends of every text gone: a desk writes each text so, and nobody proposed that. */
+function trimmed(v) {
+  if (typeof v === "string") return v.trim(); /* plant:rv-ends */
+  if (Array.isArray(v)) return v.map(trimmed);
+  return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trimmed(x)])) : v;
+}
+/** Whether two sides of a row are the same but for that, a text that is missing being an empty one. */
+function sameText(x, y, F) {
+  const bare = (v, o) => trimmed(v === undefined || v === null ? (typeof o === "string" ? "" : null) : undated(v));
+  return F.canonical(bare(x, y)) === F.canonical(bare(y, x));
+}
+
+/* WHAT AN EDIT WAS WRITTEN OVER, from a desk file's grew: for a row, the team's value there where it has moved between the edit and
+ * the revision the file names, null where the desk does not know it, undefined where nothing is said. A shape it does not know says nothing. */
+function overOf(proposal) {
+  const own = (o, k) => (o !== null && typeof o === "object" && !Array.isArray(o)
+    && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  const over = own(own(proposal, "grew"), "over");
+  return (c) => (c.path == null || c.scope === "header" ? undefined
+    : own(own(own(own(over, c.scope === "card" ? "cards" : "tags"), String(c.id)), "was"), String(c.path)));
+}
+
 /* A ROW IS DROPPED where the file holds the base's value, the difference being the author's, and where no base is known and it
  * has nothing in the new value's place: what the file lacks, a field as much as a reply, may have been added here since. HELD where the
  * draft moved from the base too, or no base is known and the row changes something here, or it proposes a value another
- * candidate edition held or brings back a card an edition had. A held row is accepted only by its own key.
+ * candidate edition held or brings back a card an edition had. A held row is accepted only by its own key, and `why` says what
+ * holds it: "older" and "import", the draft moved since what the file was made from; "gone", removed here since; "unknown".
+ * What the desk says an edit was written over (`base.over`) is nearer than the revision: the draft still at it, nothing is undone.
  */
 function classify(changes, base, F) {
-  const eq = (x, y) => F.canonical(x === undefined ? null : undated(x))
-    === F.canonical(y === undefined ? null : undated(y));
+  const eq = (x, y) => sameText(x, y, F);
   return changes.filter(c => {
+    c.why = base.from || "unknown";
     if (base.primary) {
       const was = valueIn(base.primary, c);
       if (eq(c.to, was)) return false;
       c.conflict = !eq(c.from, was);
     } else if (c.to === undefined) return false;
-    else c.conflict = c.op !== "add";
+    else { c.conflict = c.op !== "add"; c.why = "unknown"; }
     if (!c.conflict && c.op === "add")
       c.conflict = base.seen.some(d => valueIn(d, c) !== undefined);
-    else if (!c.conflict && c.op !== "remove")
-      c.conflict = base.others.some(d => eq(c.to, valueIn(d, c)));
+    else if (!c.conflict && c.op !== "remove" && base.others.some(d => eq(c.to, valueIn(d, c)))) { c.conflict = true; c.why = "unknown"; }
+    if (c.op === "add") c.why = "gone";
+    const over = base.over ? base.over(c) : undefined; /* plant:over-held */
+    if (over !== undefined) c.over = over;
+    if (over === null) { c.conflict = true; c.why = "unknown"; }
+    else if (over !== undefined) { c.conflict = !eq(c.from, over); c.why = "older"; }
+    if (c.conflict && base.own && base.own(c)) c.conflict = false; /* plant:over-own */
     return true;
   });
 }
@@ -855,12 +883,14 @@ function proposalChanges(head, proposal, F, opts) {
     out.push({ scope: "card", op: f.path === "shelf" ? "move" : "change", id: c.id,
                kind: "card", path: f.path, from: f.from, to: f.to })));
 
-  const kept = opts && opts.base ? classify(out, opts.base, F) : out;
+  const said = out.filter(c => c.op === "add" || c.op === "remove" || !sameText(c.from, c.to, F));
+  const kept = opts && opts.base ? classify(said, opts.base, F) : said;
   /* With no base, what a file lacks cannot be told from what it never had: those rows are left out and counted. */
-  if (opts && opts.base && !opts.base.primary) kept.dropped = out.length - kept.length;
+  if (opts && opts.base && !opts.base.primary) kept.dropped = said.length - kept.length;
   const mine = !!(opts && opts.desk);
   kept.forEach(c => {
     c.key = keyFor(c); c.conflict = !!c.conflict;
+    if (!c.conflict) delete c.why;
     c.fingerprint = mine ? fingerprint(F, undefined, c.to) : fingerprint(F, c.from, c.to);
   });
   kept.sort((x, y) => x.key.localeCompare(y.key));
@@ -1221,16 +1251,16 @@ async function reviewProposal(o) {
   const lost = read ? lostTags(read.primary, proposal, draft, before) : new Set();
   if (lost.size) read.primary = Object.assign({}, read.primary, { tags: (read.primary.tags || []).filter(t => !lost.has(String(t.id))) });
   const named = passedIn ? (await import("./authored-passed.mjs")).baseOfItem(dir, passedIn.item, F) : null;
-  const base = named ? { primary: named, others: [], seen: [named] } : read || baseOf(dir, proposal, origin, imported, F, Publish, D);
+  const base = named ? { primary: named, others: [], seen: [named], from: "older" } : read || baseOf(dir, proposal, origin, imported, F, Publish, D);
+  if (origin.desk || named) base.over = overOf(proposal);
+  /* The draft holding what this desk's earlier suggestion put there, a later one of its own undoes nobody's change. */
+  if (origin.desk) base.own = (c) => { const was = before.get(keyFor(c)); return !!was && was.decision === "accept" && c.from !== undefined && was.fingerprint === fingerprint(F, undefined, c.from); };
   const changes = proposalChanges(draft, proposal, F, { foreign: origin.foreign, base,
                                                         desk: !!origin.desk });
-  const held = changes.filter(c => c.conflict).length;
-  const heldRows = counted(held, "{N} row", "{N} rows");
-  if (held) origin.notes.push(base.primary
-    ? noteOf("{ROWS} changed here as well since the copy this file was made from, so look at"
-      + " each such row before accepting it", { ROWS: heldRows })
-    : noteOf("nothing here shows which copy this file was made from, so {ROWS} may undo a"
-      + " change made here; look at each such row before accepting it", { ROWS: heldRows }));
+  const heldRows = (known) => { const n = changes.filter(c => c.conflict && (c.why !== "unknown") === known).length; return n ? { ROWS: counted(n, "{N} row", "{N} rows") } : null; };
+  const since = heldRows(true), unsure = heldRows(false);
+  if (since) origin.notes.push(noteOf("Changed in the catalog since the version each is compared with: {ROWS}. Accepting such a row may undo that change. Each is marked “Check first”.", since));
+  if (unsure) origin.notes.push(noteOf("It is not known which version these were written over: {ROWS}. Accepting such a row may undo a later change. Each is marked “Check first”.", unsure));
   /* A teammate's file only: an import into a catalog never published says nothing. */
   const dropped = changes.dropped || 0, unshown = !!origin.desk && dropped > 0;
   if (unshown) origin.notes.push(noteOf("This file was made from a revision that is not on this computer, so anything it leaves out is not shown."));
@@ -1451,7 +1481,7 @@ function recordFlagKept(dir, cardId, fList, desks, account) {
   return { at, by };
 }
 
-export { REVIEW_LOG, LOG_KIND, DECIDED, DESKS, deskLabel, deskFilesIn, deskOf, openedDeskFile, teamKeyOf, putAway, unknownHeadKeys, besideOf, recordAccepted, recordFlagKept,
+export { REVIEW_LOG, LOG_KIND, DECIDED, DESKS, deskLabel, deskFilesIn, deskOf, openedDeskFile, teamKeyOf, putAway, unknownHeadKeys, overOf, besideOf, recordAccepted, recordFlagKept,
          NEVER, ACCOUNT_STATEMENT, whoDecides, keyFor, namedBy, parseKey,
          fingerprint, valueHash, valueAt, placeAt, checkOrigin, importedAs, proposalChanges, baseOf, classify, marksBeside,
          attachMarks,

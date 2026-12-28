@@ -56,6 +56,8 @@
  *   lt21 a published revision whose catalog.ec does not parse never travels, is written over with the store's copy, and the sends stop
  *   lt22 a catalog that had outgrown what travels, then damaged, is held
  *   lt23 the fields of a catalog's record that are its computer's own neither travel nor are taken
+ *   lt24 of two changes to one catalog the later stands in place, though the earlier was merged after it; lt25 and so does work done after a removal
+ *   lt26 the page is told of every catalog another computer's work landed in, made or removed here
  *   le13 (moved: was "... and the door says it was cleared", then "... its catalogs included"): signed out and in again on the same
  *        computer, every file of every catalog is exactly as it was, byte for byte over the whole catalogs folder, while nothing
  *        of the person's stood here but in their own folder, the door is its ordinary one, and the sign-in gets the key and the team back
@@ -135,6 +137,8 @@
  *   le96 a team whose handover fails here once the relay has the new key holds up no other; le97 and le98 a copy the channel keeps apart stays on this
  *        computer, and opens here, when the keys are replaced and when the team's own key is made new; le99 nor does the team's head name it,
  *        and le100 it is not taken for a catalog that has not arrived
+ *   le101 what another computer sent while this one was closed is here soon after Studio opens, and what it sent while this one was off line soon
+ *        after the network is back, before the first licence check
  *   le55 a former key named freed after the new key's certificate was issued: no team is handed over until a newer certificate is here
  *   le51 a team another computer's key leads is named before the press and taken up with its members
  *   le52 a team on another licence that runs keeps its key, which stays here and in the copy; le54 that key's seat and grant are kept current;
@@ -149,7 +153,7 @@
  *        ls-others-newest (lp9), fg-fresh (le5), fg-handover (le5), fg-mark (le10), clear-keys (le13),
  *        clear-names (le13), so-flush (le24), so-sends (le24), so-bound (le14),
  *        ct-land (lc1), ct-stamp (lc2), ct-keep-both (lc6), ct-latest (lc3), ct-held (le12), ct-missing-held (lc7),
- *        ct-local-fields (lt23),
+ *        ct-local-fields (lt23), ct-saved (lt24), ct-gone-at (lt25), ct-told (lt26), ls-start-look and ls-online-look (le101),
  *        ct-team-deep (lt7), ct-team-file (lt7), ct-busy (lt8), ct-unread (lt10), st-thread-busy (lt9), ct-trash-team (lc14),
  *        so-writes-none (lc16), ct-theirs-refused (lc8), ct-list-theirs (lc8), ct-mark-open (lc15);
  *        retired with the wait and the question: so-owed-stays, so-wait-held, so-offline-asks, so-keeps, so-store-keeps, so-policy-keeps,
@@ -178,7 +182,7 @@ const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
 /* The plants asked for alone; the plants' child, which has ONLY set, takes no notice of it. */
 const PICKED = ONLY ? [] : String(process.env.LEAD_STORE_PLANTS || "").split(",").map((x) => x.trim()).filter(Boolean);
-const EXPECTED = 285; /* a record's own fields staying here (lt23); a computer that comes back after others replaced the keys, and a chain at its end (le87 to le95), with twelve plants; a torn handover and a copy kept apart (le96 to le100), with eight;  a team handed on again before its last handover was sent (le79 to le86) and its five plants;  le71 to le78, a key that does not open while signed in and after a Sign out, and its way back;  the handover cut in the middle (le63 to le70) and its four plants, and 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
+const EXPECTED = 295; /* a record's own fields staying here (lt23); a computer that comes back after others replaced the keys, and a chain at its end (le87 to le95), with twelve plants; a torn handover and a copy kept apart (le96 to le100), with eight;  a team handed on again before its last handover was sent (le79 to le86) and its five plants;  le71 to le78, a key that does not open while signed in and after a Sign out, and its way back;  the handover cut in the middle (le63 to le70) and its four plants, and 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -678,12 +682,12 @@ async function travelChecks() {
     const root = path.join(base, name + "-projects"), bin = path.join(base, name + "-bin");
     fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(bin, { recursive: true });
     let st = null;
-    const c = { name, root, bin, placed: [], busy: [], mended: [], write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined) };
+    const c = { name, root, bin, placed: [], busy: [], landed: [], write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined) };
     c.t = Travel.createCatalogTravel({ SY: Object.assign({}, SY, o && o.SY), me: () => ids[name[0]], host: () => name, hostOf: (id) => (id === ids.A ? "LAPTOP-A" : id === ids.B ? "LAPTOP-B" : ""),
       roots: () => ({ root, placed: c.placed }), older: (a, b) => a < b, stem: (n) => n, sampleId: (o && o.sampleId) || "",
       write: (at, text, was) => c.write(at, text, was),
       trash: async (dir) => { fs.renameSync(dir, path.join(bin, path.basename(dir) + "-" + hex(3))); return true; },
-      mayLand: () => true, account: () => Travel.accountMark("lt-person"), busy: (dir) => c.busy.some((d) => path.resolve(d) === path.resolve(dir)), mended: (dir) => c.mended.push(dir), now: () => (clock += 1000), load: () => st, save: (x) => { st = x; }, seen: () => [], see: () => {} });
+      mayLand: () => true, account: () => Travel.accountMark("lt-person"), busy: (dir) => c.busy.some((d) => path.resolve(d) === path.resolve(dir)), landed: (dir) => c.landed.push(dir), now: () => (clock += 1000), load: () => st, save: (x) => { st = x; }, seen: () => [], see: () => {} });
     return c;
   };
   const draftText = (id, marks, more) => JSON.stringify(Object.assign({ format: 2, kind: "etiuda-catalog", id, rev: 0, langs: [{ code: "en", label: "English" }],
@@ -1063,7 +1067,7 @@ async function travelChecks() {
       const third = await Studio.openProject(a);
       return read(a) === good && asides(a).length === 1 && said === asides(a)[0] && copy.length === 1
         && JSON.parse(fs.readFileSync(path.join(a, copy[0]), "utf8")).edited === "2026-01-07T10:00:00.000Z"
-        && first.lostIn === path.join(a, said) && second.lostIn === first.lostIn && third.lostIn === undefined && projectHere(a).lost === undefined && A.mended.length === 1 && path.resolve(A.mended[0]) === path.resolve(a);
+        && first.lostIn === path.join(a, said) && second.lostIn === first.lostIn && third.lostIn === undefined && projectHere(a).lost === undefined && A.landed.length === 1 && path.resolve(A.landed[0]) === path.resolve(a);
     })();
     const newer = await (async () => {
       const id = "lt-cat-z20", { A, B, a, b } = await pair("22", id);
@@ -1073,13 +1077,13 @@ async function travelChecks() {
       await B.t.tend(io, keys, true);
       spoil(draftAt(a), broken);
       await both(A, B, 3);
-      return read(a) === read(b) && projectHere(a).lost === asides(a)[0] && projectsKept(a).length === 1 && A.mended.length === 1 && projectHere(b).lost === undefined;
+      return read(a) === read(b) && projectHere(a).lost === asides(a)[0] && projectsKept(a).length === 1 && A.landed.length === 1 && projectHere(b).lost === undefined;
     })();
     const none = await (async () => {
       const id = "lt-cat-z21", { A, B, a } = await pair("23", id), good = read(a);
       fs.writeFileSync(draftAt(a), bad(good).cut);
       await both(A, B, 3);
-      return read(a) === good && projectHere(a).lost === undefined && !projectsKept(a).length && A.mended.length === 1;
+      return read(a) === good && projectHere(a).lost === undefined && !projectsKept(a).length && A.landed.length === 1;
     })();
     check(lost && newer && none, "lt19 edits since the version agreed are kept and named until the line is closed, and none is said where there were none; the page is told either way: "
       + short({ lost, newer, none }));
@@ -1173,6 +1177,75 @@ async function travelChecks() {
     await both(A, B, 2);
     check(landed === JSON.stringify([null, null, null, null, null]) && held(b) === JSON.stringify(Object.values(own("b"))) && record(b).displayName === "F renamed" && held(a) === JSON.stringify(Object.values(own("a"))),
       "lt23 the folder, place, mend, unfinished publish and others of a catalog's record stay on their own computer, through its first landing and a later one: " + short({ landed, b: held(b), a: held(a), name: record(b).displayName }));
+  }
+  /* lt24: both computers changed a catalog, and the one that changed it first merges last (its Studio was closed on the change): the later change stands in place on
+     both, whether the record says when the catalog was edited or only the draft's file does. */
+  for (const how of ["record", "file"]) {
+    store.clear();
+    const A = computer("A29" + how), B = computer("B29" + how), W = "lt-cat-w29-" + how;
+    const a = cat(A.root, "W", W);
+    await both(A, B);
+    const b = dirOfId(B.root, W), edit = (d, words) => {
+      const when = (clock += 3600000), p = path.join(d, "project.json");
+      fs.writeFileSync(path.join(d, "draft.json"), draftText(W, [words]));
+      if (how === "record") fs.writeFileSync(p, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(p, "utf8")), { edited: new Date(when).toISOString() }), null, 1) + NL);
+      const file = (how === "record" ? when - 7200000 : when) / 1000;
+      fs.utimesSync(path.join(d, "draft.json"), file, file);
+    };
+    edit(a, "the earlier change");
+    edit(b, "the later change");
+    clock += 60000;
+    await B.t.tend(io, keys, true);
+    clock += 3600000;
+    await both(A, B, 2);
+    const said = (r) => names(r).map((n) => n + ": " + JSON.parse(fs.readFileSync(path.join(r, n, "draft.json"), "utf8")).name);
+    const want = JSON.stringify(["W: the later change", "W (LAPTOP-A): the earlier change"]);
+    check(JSON.stringify(said(A.root)) === want && JSON.stringify(said(B.root)) === want,
+      "lt24 a change made first and merged last gives way to the later one on both computers, kept beside it under its computer's name (when it was made read from the "
+      + how + "): " + short({ a: said(A.root), b: said(B.root) }));
+  }
+  /* lt25: a catalog removed on one computer and worked on afterwards on the other, the removal merged last: the work stands on both. */
+  {
+    store.clear();
+    const A = computer("A30"), B = computer("B30"), Q = "lt-cat-q30";
+    const a = cat(A.root, "Q", Q);
+    await both(A, B);
+    const b = dirOfId(B.root, Q);
+    A.t.removed(Q);
+    fs.renameSync(a, path.join(A.bin, "Q"));
+    const when = ((clock += 3600000) - 60000) / 1000;
+    fs.writeFileSync(path.join(b, "draft.json"), draftText(Q, ["worked on since"]));
+    fs.utimesSync(path.join(b, "draft.json"), when, when);
+    await B.t.tend(io, keys, true);
+    clock += 3600000;
+    await both(A, B, 2);
+    const has = (r) => names(r).map((n) => JSON.parse(fs.readFileSync(path.join(r, n, "draft.json"), "utf8")).name);
+    check(has(A.root).join() === "worked on since" && has(B.root).join() === "worked on since" && !names(B.bin).length,
+      "lt25 a removal made before the other computer's work and merged after it takes that work from neither: " + short({ a: has(A.root), b: has(B.root), bin: names(B.bin) }));
+  }
+  /* lt26: the page is told of every catalog another computer's work was written into, made or removed here, and of nothing else. */
+  {
+    store.clear();
+    const A = computer("A31"), B = computer("B31"), V = "lt-cat-v31", at = (c, list) => c.landed.splice(0).map((d) => path.basename(d)).sort().join() === list;
+    const a = cat(A.root, "V", V);
+    await both(A, B);
+    const first = at(B, "V") && at(A, "");
+    fs.writeFileSync(path.join(a, "draft.json"), draftText(V, ["on A"]));
+    await both(A, B);
+    const later = at(B, "V") && at(A, "");
+    fs.writeFileSync(path.join(a, "draft.json"), draftText(V, ["both on A"]));
+    fs.writeFileSync(path.join(dirOfId(B.root, V), "draft.json"), draftText(V, ["both on B"]));
+    await both(A, B, 2);
+    const kept = names(A.root).filter((n) => n !== "V"), clash = kept.length === 1 && at(B, kept[0]) && at(A, [kept[0], "V"].sort().join());
+    await both(A, B); /* the copy kept on both agreed */
+    A.landed.length = B.landed.length = 0;
+    A.t.removed(V);
+    fs.renameSync(a, path.join(A.bin, "V"));
+    await both(A, B);
+    const gone = at(B, "V") && at(A, "");
+    await both(A, B);
+    check(first && later && clash && gone && at(A, "") && at(B, ""), "lt26 each catalog landed, landed over, kept beside another or removed here by another computer is told, and nothing else is: "
+      + short({ first, later, clash, gone, kept }));
   }
 }
 /* lp11: the copy the store carries, made and read back. */
@@ -3855,6 +3928,42 @@ async function standingIn() {
   } finally { await w.done(); }
 }
 
+/* le101: what another computer sent while this one was closed is here soon after Studio opens, and what it sent while this one was off line soon after
+   the network is back: no look is asked for by the leg, and the first licence check, a minute in, has not run. */
+async function openedAgain() {
+  const w = await workWorld(["quill-lead"]);
+  try {
+    const A = await computerA(w.world, w.svc, w.lab);
+    w.shells.push(A.shell);
+    await lookUntil(A, heldNow(A), 20);
+    const B = await computerOf(w.world, w.svc, w.lab, "b", "quill-lead");
+    w.shells.push(B.shell);
+    const facts = (dir) => { try { return JSON.parse(draftOf(dir)).facts || ""; } catch { return ""; } }, rootB = path.join(w.lab, "b-projects"), idA = projectOf(A.dir).id;
+    const here = () => { const d = catalogsIn(rootB)[idA]; return d ? facts(d) : null; };
+    const first = await lookUntil(B, async () => here() !== null, 20);
+    const sends = async (words) => { await Studio.saveFacts(A.dir, words); return lookUntil(A, async () => { const ch = A.shell.mod.workStoreOf().channel(); return !!ch && (await heldNow(A)()); }, 6); };
+    await B.shell.done();
+    await sends("Written while B was closed.");
+    hourPassed();
+    const at = Date.now(), again = async () => { await w.again(B, "b"); for (const fn of B.shell.win.wcOn["did-finish-load"] || []) fn(); };
+    await again();
+    const opened = await until(() => here() === "Written while B was closed.", 25000), tookMs = Date.now() - at;
+    await B.shell.done();
+    await sends("Written while B was off line.");
+    hourPassed();
+    B.relayT.down = true;
+    await again();
+    await wait(3000);
+    const off = here();
+    B.relayT.down = false;
+    hourPassed();
+    if (B.shell.hears["studio:online"]) B.shell.hear("studio:online");
+    const back = await until(() => here() === "Written while B was off line.", 25000);
+    check(first && opened && off === "Written while B was closed." && back, "le101 what another computer sent while this one was closed is here soon after Studio opens, and what it sent while this one was off line "
+      + "soon after the network is back, before the first licence check: " + short({ first, opened, tookMs, off, back, here: here() }));
+  } finally { await w.done(); }
+}
+
 /* le45: the keys of the catalogs' copy replaced on one computer while the other is off line with a catalog not yet sent; and two computers making the first keys at once. */
 async function keysReplaced() {
   const w = await workWorld(["quill-lead", "quill-race"]);
@@ -3898,7 +4007,7 @@ async function keysReplaced() {
 async function main() {
   try {
     if (only("lp2", "lp3", "lp9")) pure();
-    if (only("lt1", "lt2", "lt3", "lt4", "lt5", "lt6", "lt7", "lt8", "lt9", "lt10", "lt11", "lt12", "lt13", "lt14", "lt15", "lt16", "lt17", "lt18", "lt19", "lt20", "lt21", "lt22", "lt23")) await travelChecks();
+    if (only("lt1", "lt2", "lt3", "lt4", "lt5", "lt6", "lt7", "lt8", "lt9", "lt10", "lt11", "lt12", "lt13", "lt14", "lt15", "lt16", "lt17", "lt18", "lt19", "lt20", "lt21", "lt22", "lt23", "lt24", "lt25", "lt26")) await travelChecks();
     if (only("lp11")) await copyCheck();
     if (only("lp6")) await unadoptedCheck();
     if (only("lp14", "lp15")) await genAndRestChecks();
@@ -3920,6 +4029,7 @@ async function main() {
     if (only("le43")) await handOver();
     if (only("le44")) await teamWaits();
     if (only("le45")) await keysReplaced();
+    if (only("le101")) await openedAgain();
     if (only("le56", "le46", "le47", "le48", "le49", "le57")) await keysMadeNew();
     if (only("le58", "le59", "le60", "le61")) await keysOfBothCopies();
     if (only("le50")) await keysLost();
@@ -3984,7 +4094,7 @@ async function main() {
       { mark: "so-flush", leg: "le24", rel: SH, line: "" },
       { mark: "so-sends", leg: "le24", rel: SH, line: "" },
       { mark: "so-bound", leg: "le14", rel: SH, line: "  })(), 600000);" },
-      { mark: "ct-land", leg: "lc1", rel: CT, line: "        const home = dir || root;" },
+      { mark: "ct-land", leg: "lc1", rel: CT, line: "        home = dir || root;" },
       { mark: "ct-stamp", leg: "lc2", rel: CT, line: "  return dir;" },
       { mark: "ct-keep-both", leg: "lc6", rel: CT, line: "          const home = at || root;" },
       { mark: "ct-missing-held", leg: "lc7", rel: CT, line: "" },
@@ -4003,6 +4113,11 @@ async function main() {
       { mark: "ct-team-file", leg: "lt7", rel: CT, line: "" },
       { mark: "ct-team-deep", leg: "lt7", rel: CT, line: "      if (d.isDirectory() && depth >= TEAM_DEPTH) continue;" },
       { mark: "ct-busy", leg: "lt8", rel: CT, line: "" },
+      { mark: "ct-saved", leg: "lt24", rel: CT, line: "    const saved = (item) => (local.dirs[item] ? undefined : goneAt(item));" },
+      { mark: "ct-gone-at", leg: "lt25", rel: CT, line: "    const gone = plain(state.removedAt) ? state.removedAt : {}, goneAt = () => undefined;" },
+      { mark: "ls-start-look", leg: "le101", rel: SH, line: "" },
+      { mark: "ls-online-look", leg: "le101", rel: SH, line: "" },
+      { mark: "ct-told", leg: "lt26", rel: CT, line: "    const tell = () => {};" },
       { mark: "ct-unread", leg: "lt10", rel: CT, line: "" },
       { mark: "st-thread-busy", leg: "lt9", rel: "src/studio-thread.cjs", line: "" },
       { mark: "ct-trash-team", leg: "lc14", rel: SH, line: "  return true;" },

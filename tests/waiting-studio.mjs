@@ -203,7 +203,7 @@ async function run() {
           ok: true,
           pending: 3,
           desk: { id: "desk-anna", name: "Anna" },
-          proposes: { changes: 3, cards: 1 },
+          waits: { changed: 3, added: 1, keys: ["card:c-1:body.en"] },
         },
       ],
     },
@@ -216,7 +216,7 @@ async function run() {
           ok: true,
           pending: 1,
           desk: { id: "desk-marta", name: "Marta" },
-          proposes: { changes: 0, cards: 2 },
+          waits: { changed: 0, added: 2, keys: ["card:c-1:body.en"] },
         },
         {
           file: "/catalogs/cat2/inbox/p3-decided.ec",
@@ -224,7 +224,7 @@ async function run() {
           ok: true,
           pending: 0,
           desk: { id: "desk-piotr", name: "Piotr" },
-          proposes: { changes: 1, cards: 0 },
+          waits: { changed: 1, added: 0, keys: ["card:c-1:body.en"] },
         },
       ],
     },
@@ -286,7 +286,7 @@ async function run() {
   check(notif1.opts.title === "Anna sent a proposal", "ws1e proposal toast title matches row 184");
   check(notif1.opts.body === "Harbourlight Insurance. Changed replies: 3 · new replies: 1.",
     "ws1f proposal toast body matches row 185");
-  check(Array.isArray(savedStore.told) && savedStore.told.includes("/catalogs/cat1/inbox/p1.ec"),
+  check(Array.isArray(savedStore.told) && savedStore.told.some((t) => t.indexOf("/catalogs/cat1/inbox/p1.ec") === 0),
     "ws1g proposal id is recorded in store");
 
   /* Second run: proposal is already told, should not toast again */
@@ -302,6 +302,28 @@ async function run() {
     lang: "en",
   });
   check(fakeElec1b._notifications.length === 0, "ws1h proposal does not toast again on second run");
+
+  /* A person's later suggestions are told of too, each once, whatever became of the first. */
+  const toldOf = async (steps) => {
+    let kept = { told: [] };
+    const out = [];
+    for (const [waits, row, lang] of steps) {
+      const e = makeFakeElectron();
+      await checkWaiting({ electron: e, projects: [catalog1], listProposals: async () => ({ proposals: row === null ? [] : [Object.assign({}, proposalsFor["/catalogs/cat1"].proposals[0],
+        { pending: waits && waits.keys ? waits.keys.length : 0, waits }, row)] }), desksFor: async () => ({ team: desksForMap["/catalogs/cat1"].team, requests: [] }),
+        store: kept, writeStore: (s) => { kept = JSON.parse(JSON.stringify(s)); }, windowState: {}, lang: lang || "en" });
+      out.push(e._notifications.map((n) => n.opts.title + " | " + n.opts.body.replace("Harbourlight Insurance. ", "")).join());
+    }
+    return out;
+  };
+  const one = { changed: 1, keys: ["card:c-1:body.en"] }, two = { changed: 1, removed: 1, keys: ["card:c-1:body.en", "card-:c-2"] }, none = { keys: [] };
+  const later = await toldOf([[one], [two], [two], [null, { ok: false }], [two], [none], [one]]);
+  check(JSON.stringify(later) === JSON.stringify(["Anna sent a proposal | Changed replies: 1.", "Anna sent a proposal | Changed replies: 1 · removed replies: 1.", "", "", "", "",
+    "Anna sent a proposal | Changed replies: 1."]), "ws1j what comes after the first is told of once, while that waits and after it is answered; a file that could not be read tells nothing twice: " + JSON.stringify(later));
+  const flag = { flagged: 2, keys: ["flag:a", "flag:b"] };
+  const worded = await toldOf([[flag], [none], [Object.assign({}, flag, { other: 1 }), null], [Object.assign({ other: 1 }, flag), {}, "pl"], [none], [flag, {}, "pl"], [none], [{ changed: 4 }]]);
+  check(JSON.stringify(worded) === JSON.stringify(["Anna says a reply is wrong | Flagged replies: 2.", "", "", "Propozycja od członka zespołu: Anna | Zgłoszone odpowiedzi: 2 · inne zmiany: 1.", "",
+    "Zgłoszenie od członka zespołu: Anna | Zgłoszone odpowiedzi: 2.", "", ""]), "ws1k flags alone are said as flags, only what there is is counted, and the leader's own import is told of by nobody: " + JSON.stringify(worded));
 
   /* Across restart: fresh store object with the saved told array */
   const restartStore = JSON.parse(JSON.stringify(savedStore));
@@ -472,8 +494,6 @@ async function run() {
     "ws8i ui/lang.js contains tray tooltip waiting in Polish");
   check(langText.includes("Propozycja od członka zespołu: {NAME}"),
     "ws8j ui/lang.js contains proposal notification title in Polish");
-  check(langText.includes("{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}."),
-    "ws8k ui/lang.js contains proposal notification body in Polish");
   check(langText.includes("Prośba o dołączenie do zespołu {TEAM}: {NAME}"),
     "ws8l ui/lang.js contains request notification title in Polish");
   check(langText.includes("Czeka na stronie Zespół."),
@@ -501,7 +521,7 @@ async function run() {
           ok: true,
           pending: 1,
           desk: { id: "desk-anna", name: "Something Else Entirely" },
-          proposes: { changes: 1, cards: 0 },
+          waits: { changed: 1, added: 0, keys: ["card:c-1:body.en"] },
         },
       ],
     }),
@@ -537,7 +557,7 @@ async function run() {
           ok: true,
           pending: 1,
           desk: null,
-          proposes: { changes: 2, cards: 0 },
+          waits: { changed: 2, added: 0, keys: ["card:c-1:body.en"] },
         },
       ],
     }),
@@ -573,7 +593,7 @@ async function run() {
           ok: true,
           pending: 1,
           desk: null,
-          proposes: { changes: 1, cards: 0 },
+          waits: { changed: 1, added: 0, keys: ["card:c-1:body.en"] },
         },
       ],
     }),
@@ -604,7 +624,7 @@ async function run() {
           ok: true,
           pending: 1,
           desk: { id: "desk-anon", name: "Desk Anon Self Name" },
-          proposes: { changes: 1, cards: 0 },
+          waits: { changed: 1, added: 0, keys: ["card:c-1:body.en"] },
         },
       ],
     }),
@@ -671,7 +691,7 @@ async function run() {
       lang: "en",
     });
     check(fakeElec14._notifications.length === 0, "ws14a no toast while focused in front");
-    check(!savedStore14.told.includes("/catalogs/cat1/inbox/p1.ec"), "ws14b arrival while focused is not marked told");
+    check(!savedStore14.told.some((t) => t.indexOf("/catalogs/cat1/inbox/p1.ec") === 0), "ws14b arrival while focused is not marked told");
 
     const fakeElec14b = makeFakeElectron();
     await checkWaiting({
@@ -685,7 +705,7 @@ async function run() {
       lang: "en",
     });
     check(fakeElec14b._notifications.length === 1, "ws14c arrival toasts once window is no longer in front");
-    check(savedStore14.told.includes("/catalogs/cat1/inbox/p1.ec"), "ws14d arrival is marked told after being toasted");
+    check(savedStore14.told.some((t) => t.indexOf("/catalogs/cat1/inbox/p1.ec") === 0), "ws14d arrival is marked told after being toasted");
   }
 
   /* Leg 15: store save made while check awaited is not overwritten */

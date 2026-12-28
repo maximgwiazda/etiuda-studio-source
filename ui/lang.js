@@ -1421,6 +1421,11 @@
       "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
       "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
+    /* A title changed in the list, or a name sent again, over a change another writer made meanwhile; and Quick facts, which has no Save. */
+    "“{TITLE}” was also changed elsewhere. The change made here was kept. Undoing it in the list of changes in the Publish window brings the other back, until the next publish.":
+      "„{TITLE}” zmieniono także gdzie indziej. Zachowano zmianę wprowadzoną tutaj. Cofnięcie jej na liście zmian w\u00a0oknie publikacji przywraca tamtą, do następnej publikacji.",
+    "The same lines were also changed elsewhere, so both texts are kept: first the one typed here, then the other.":
+      "Te same wiersze zmieniono także gdzie indziej, więc zachowano oba teksty: najpierw wpisany tutaj, potem drugi.",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
@@ -1900,7 +1905,6 @@
     "Etiuda Studio: waiting: {N}": "Etiuda Studio: czeka: {N}",
     "{NAME} sent a proposal": "Propozycja od członka zespołu: {NAME}",
     "A team member sent a proposal": "Nowa propozycja od członka zespołu",
-    "{CATALOG}. Changed replies: {C} · new replies: {N}.": "{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}.",
     "{NAME} requests to join {TEAM}": "Prośba o dołączenie do zespołu {TEAM}: {NAME}",
     "It waits on the Team page.": "Czeka na stronie Zespół.",
     /* THE SIGNING KEY'S TWO WORDS ARE NOT THE COPYWRITER'S YET (board 605). The engine
@@ -2376,15 +2380,13 @@
       + " jej id mówi mimo to, że to ten sam katalog",
     /* Wersja rather than rewizja: the archive's rows have said wersja since board 479 and a
        second word for one thing would read as a second thing. */
-    "{ROWS} changed here as well since the copy this file was made from, so look at each such row before accepting it":
-      "zmienione również w szkicu od czasu kopii, z której powstał ten plik: {ROWS};"
-      + " każdy taki wiersz warto obejrzeć przed przyjęciem",
+    "Changed in the catalog since the version each is compared with: {ROWS}. Accepting such a row may undo that change. Each is marked “Check first”.":
+      "Zmienione w\u00a0katalogu od czasu wersji, z\u00a0którą je porównano: {ROWS}. Przyjęcie takiego wiersza może cofnąć tę zmianę. Każdy jest oznaczony „Do sprawdzenia”.",
     "This file was made from a revision that is not on this computer, so anything it leaves out is not shown.": "Plik powstał na podstawie wersji, której nie ma na tym komputerze, więc nie widać, co w nim pominięto.",
     "Nothing to accept.": "Nie ma nic do przyjęcia.",
     "Nothing to accept": "Nic do przyjęcia",
-    "nothing here shows which copy this file was made from, so {ROWS} may undo a change made here; look at each such row before accepting it":
-      "nic tutaj nie wskazuje, z jakiej kopii powstał ten plik, więc wiersz może cofać zmianę"
-      + " zrobioną w szkicu. Do obejrzenia przed przyjęciem: {ROWS}",
+    "It is not known which version these were written over: {ROWS}. Accepting such a row may undo a later change. Each is marked “Check first”.":
+      "Nie wiadomo, na podstawie której wersji powstały: {ROWS}. Przyjęcie takiego wiersza może cofnąć późniejszą zmianę. Każdy jest oznaczony „Do sprawdzenia”.",
     "the proposal was made against rev {THEIRS} and the draft is at rev {OURS}, so its author had not seen the later rev":
       "propozycja powstała na podstawie wersji {THEIRS}, a szkic jest już w wersji {OURS}, więc"
       + " jej autor nie widział nowszej",
@@ -3477,7 +3479,9 @@
      * this the button's verb, told apart by the suffix the table never shows. */
     "A file from a team member": "Nowy plik od członka zespołu",
     "{DESK} proposes changes to {PROJECT}: {CHANGES}.": "{DESK} proponuje zmiany w katalogu {PROJECT}: {CHANGES}.",
-    "Nothing is written until it is saved.": "Nic nie trafia do katalogu przed zapisaniem.",
+    "{DESK} says a reply in {PROJECT} is wrong.": "{DESK} zgłasza błędną odpowiedź w\u00a0katalogu {PROJECT}.",
+    "{DESK} says {N} replies in {PROJECT} are wrong.": "{DESK} zgłasza błędne odpowiedzi w\u00a0katalogu {PROJECT}: {N}.",
+    "Flagged replies: {N}.": "Zgłoszone odpowiedzi: {N}.",
     "Later": "Później",
     "Review ##verb": "Przejrzyj",
     "Decided": "Rozstrzygnięte",
@@ -3521,6 +3525,10 @@
     "Changed ##card": "Zmieniona",
     "Removed ##card": "Usunięta",
     "Check first ##card": "Najpierw sprawdzić",
+    "This suggestion was written over an earlier version, so accepting it may undo a later change.": "Ta propozycja powstała na podstawie wcześniejszej wersji, więc jej przyjęcie może cofnąć późniejszą zmianę.",
+    "It is not known which version this suggestion was written over, so accepting it may undo a later change.": "Nie wiadomo, na podstawie której wersji powstała ta propozycja, więc jej przyjęcie może cofnąć późniejszą zmianę.",
+    "The catalog was changed here after the import was read, so accepting this may undo that change.": "Po odczytaniu importu zmieniono katalog w\u00a0tym miejscu, więc przyjęcie może cofnąć tę zmianę.",
+    "This was removed from the catalog. Accepting it brings it back.": "Tę pozycję usunięto z\u00a0katalogu. Przyjęcie ją przywróci.",
     "Later ##tag": "Na później",
     "from {DESK}": "od: {DESK}",
     "from a team member": "od członka zespołu",

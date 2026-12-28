@@ -2389,7 +2389,7 @@ const PLANTS = [
   { mark: "es-tag-gone-said", leg: "es15", line: "    S.err = \"x\";" },
   { mark: "es-rebase-same", leg: "es19b", line: "          void 0;" },
   { mark: "es-rebase-same", leg: "es19c", line: "          void 0;" },
-  { mark: "es-save-refused", leg: "es19", line: "      if (!(await flush())) { h.card = ceCopy(savedCard(w.id)); h.patch = {}; edDraw(key, true); edPlace(); return; }" },
+  { mark: "es-save-refused", leg: "es19", line: "        h.card = ceCopy(savedCard(w.id)); h.patch = {};" },
   { mark: "es-move-eds", leg: "es27", line: "    void 0;" },
   { mark: "es-move-eds", leg: "es28", line: "    void 0;" },
   { mark: "es-move-undo", leg: "es27b", rel: "src/studio.mjs", line: "  void 0;" },

@@ -3,6 +3,7 @@
  * Runs after each teamWatch and relaySync completes.
  * British English, no em or en dashes.
  */
+import fs from "node:fs";
 import path from "node:path";
 import { showNotification, APP_IDS } from "../engine/pinned/shell/tray.cjs";
 import { rosterName } from "./team.mjs";
@@ -13,7 +14,13 @@ export const WAITING_WORDS = Object.freeze({
   en: {
     proposalTitle: "{NAME} sent a proposal",
     proposalTitleNameless: "A team member sent a proposal",
-    proposalBody: "{CATALOG}. Changed replies: {C} · new replies: {N}.",
+    flagTitle: "{NAME} says a reply is wrong",
+    flagTitleNameless: "A team member says a reply is wrong",
+    changed: "changed replies: {N}",
+    added: "new replies: {N}",
+    removed: "removed replies: {N}",
+    flagged: "flagged replies: {N}",
+    other: "other changes: {N}",
     requestTitle: "{NAME} requests to join {TEAM}",
     requestTitleUnnamed: "{NAME} requests to join this team",
     requestNameless: "A person whose name is not known",
@@ -26,7 +33,13 @@ export const WAITING_WORDS = Object.freeze({
   pl: {
     proposalTitle: "Propozycja od członka zespołu: {NAME}",
     proposalTitleNameless: "Nowa propozycja od członka zespołu",
-    proposalBody: "{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}.",
+    flagTitle: "Zgłoszenie od członka zespołu: {NAME}",
+    flagTitleNameless: "Nowe zgłoszenie od członka zespołu",
+    changed: "zmienione odpowiedzi: {N}",
+    added: "nowe odpowiedzi: {N}",
+    removed: "usunięte odpowiedzi: {N}",
+    flagged: "zgłoszone odpowiedzi: {N}",
+    other: "inne zmiany: {N}",
     requestTitle: "Prośba o dołączenie do zespołu {TEAM}: {NAME}",
     requestTitleUnnamed: "Prośba o dołączenie do tego zespołu: {NAME}",
     requestNameless: "osoba o nieznanym nazwisku",
@@ -49,6 +62,37 @@ export function formatWaitingWord(key, lang, params) {
   return text;
 }
 
+const PARTS = ["changed", "added", "removed", "flagged", "other"];
+/** What waits in one file as the notification says it: its title's word, flags alone having their own, and its line, which names only what there is. */
+function proposalSaid(lang, catalog, waits, name) {
+  const n = (k) => Number(waits && waits[k]) || 0;
+  const flagsAlone = n("flagged") > 0 && PARTS.every((k) => k === "flagged" || !n(k));
+  const line = PARTS.filter((k) => n(k) > 0).map((k) => formatWaitingWord(k, lang, { N: n(k) })).join(" · ");
+  return { title: formatWaitingWord((flagsAlone ? "flagTitle" : "proposalTitle") + (name ? "" : "Nameless"), lang, { NAME: name }),
+    body: catalog + "." + (line ? " " + line.charAt(0).toUpperCase() + line.slice(1) + "." : "") };
+}
+
+/* WHAT HAS BEEN TOLD is kept in one list: a request by its catalog and desk, and a proposal's waiting rows each as its file, a line's end
+   and the row's key. What is answered is forgotten, so the same reply changed again is news; a file that was not read is left as it was. */
+const TOLD_AT = "\n";
+function forgetAnswered(told, listed) {
+  const read = new Map();
+  for (const all of listed.values()) for (const p of all || []) if (p) read.set(pidOf(p), p.ok ? new Set((p.waits && p.waits.keys) || []) : null);
+  const away = new Map();
+  /* A share out of reach is not a file gone: the folder that holds the desks' folders has to be there. */
+  const gone = (pid) => { if (!away.has(pid)) away.set(pid, !fs.existsSync(pid) && fs.existsSync(path.dirname(path.dirname(pid)))); return away.get(pid); };
+  let moved = false;
+  for (const t of [...told]) {
+    const i = t.indexOf(TOLD_AT);
+    if (i < 0) continue;
+    const pid = t.slice(0, i), now = read.get(pid);
+    if (now === null || (now ? now.has(t.slice(i + 1)) : !gone(pid))) continue;
+    told.delete(t); moved = true;
+  }
+  return moved;
+}
+const pidOf = (p) => String((p && p.file) || "").split(path.sep).join("/");
+
 /** A team's default name as a sentence in `lang` takes it, from its leader's full name ("Family, Given" turned round): in Polish the name
  *  alone in quotation marks; "" with none. A team never renamed stores no name, so each reader draws this in its own language. */
 export function teamDefaultName(lang, person) {
@@ -66,6 +110,7 @@ export async function countWaiting(opts) {
   let requestsWaiting = 0;
   const proposalsByProject = new Map();
   const requestsByProject = new Map();
+  const listedByProject = new Map();   /* every row of a listing that was read */
 
   for (const proj of list) {
     const dir = proj && proj.dir ? String(proj.dir) : "";
@@ -77,6 +122,7 @@ export async function countWaiting(opts) {
       try {
         const res = await listProposals(dir);
         const all = (res && Array.isArray(res.proposals)) ? res.proposals : [];
+        if (res && !res.error) listedByProject.set(dir, all);
         projectProposals = all.filter((p) => p && p.ok && Number(p.pending) > 0);
       } catch {
         projectProposals = [];
@@ -108,6 +154,7 @@ export async function countWaiting(opts) {
     totalWaiting,
     proposalsByProject,
     requestsByProject,
+    listedByProject,
   };
 }
 
@@ -134,7 +181,7 @@ export async function checkWaiting(opts) {
 
   const currentStore = (typeof readStore === "function" ? readStore() : store) || {};
   const toldSet = new Set(Array.isArray(currentStore.told) ? currentStore.told : []);
-  let toldChanged = false;
+  let toldChanged = forgetAnswered(toldSet, counts.listedByProject); /* plant:told-forgotten */
 
   /* Master switch: Notifications on/off */
   const masterNotesOn = currentStore.trayNotes !== false;
@@ -167,25 +214,14 @@ export async function checkWaiting(opts) {
     /* Proposals toasts */
     const proposals = counts.proposalsByProject.get(dir) || [];
     for (const p of proposals) {
-      const pid = String(p.file || "").split(path.sep).join("/");
-      if (!pid) continue;
-      if (!toldSet.has(pid)) {
+      const pid = pidOf(p), keys = (p.waits && p.waits.keys) || [];
+      /* An import is the leader's own act, and nobody sent it: it has no keys. */
+      if (!pid || !keys.length) continue;
+      if (keys.some((k) => !toldSet.has(pid + TOLD_AT + k))) {
         if (canToast && notifyProposalsOn) {
           const verifiedDesk = !!(p && p.ok && p.desk && p.desk.id);
-          const rosterSender = verifiedDesk ? personName(rosterName(team, p.desk.id)) : null;
-
-          const title = rosterSender
-            ? formatWaitingWord("proposalTitle", lang, { NAME: rosterSender })
-            : formatWaitingWord("proposalTitleNameless", lang);
-
-          const changesCount = (p.proposes && p.proposes.changes) || 0;
-          const cardsCount = (p.proposes && p.proposes.cards) || 0;
-
-          const body = formatWaitingWord("proposalBody", lang, {
-            CATALOG: catName,
-            C: changesCount,
-            N: cardsCount,
-          });
+          const sender = verifiedDesk ? personName(rosterName(team, p.desk.id)) : p.passedIn ? personName(p.passedIn.leader) : null;
+          const { title, body } = proposalSaid(lang, catName, p.waits, sender);
 
           const notif = showNotification({
             electron,
@@ -200,7 +236,7 @@ export async function checkWaiting(opts) {
           });
           if (notif) {
             shownToasts.push(notif);
-            toldSet.add(pid);
+            keys.forEach((k) => toldSet.add(pid + TOLD_AT + k));
             toldChanged = true;
           }
         }

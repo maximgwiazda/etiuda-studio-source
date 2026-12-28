@@ -1,6 +1,6 @@
 /* WHAT A TEAM'S LEADER PASSES ON TO THE AUTHOR OF A CATALOG THE TEAM USES: an agent's change, or their word that a reply is wrong, as the leader's own.
  *
- * WRITTEN AFRESH FROM A LIST OF WHAT MAY GO, and never the desk's file with things taken out: the change itself, the revision it was made from,
+ * WRITTEN AFRESH FROM A LIST OF WHAT MAY GO, and never the desk's file with things taken out: the change itself, the revision it was made from, the catalog's text it was written over,
  * and of a flag its reply, language and note. Whose it was, their desk, its key, the flag's own number, a shared reply's origin, dates and how
  * many asked are none of them named here, so nothing new in a desk's file can go with it either. A note travels as it was written.
  *
@@ -8,7 +8,7 @@
  * moved under another's number opens for nobody. */
 import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
-import { clone } from "./review.mjs";
+import { clone, overOf } from "./review.mjs";
 
 const ITEM_KIND = "etiuda-passed-on", ITEM_FORMAT = 1;
 /* The most an item may be before it is sealed: under the server's 64 KB with the seal's own bytes. */
@@ -36,11 +36,25 @@ function changeOf(c) {
   return out;
 }
 const mayGo = (c) => changeOf(c) !== null;
+/* What the agent wrote over, where the leader's Review knew it moved (src/review.mjs overOf): `at(c)` a change's value, null where not known. Kept in the
+   shape a desk's file has, of the changes in `list` alone; undefined where there is none. */
+function overIn(list, at) {
+  const out = {};
+  for (const c of list) {
+    const v = c.path == null || c.scope === "header" ? undefined : at(c);
+    if (v === undefined) continue;
+    const kind = c.scope === "card" ? "cards" : "tags", by = out[kind] || (out[kind] = {});
+    if (!Object.hasOwn(by, c.id)) Object.defineProperty(by, c.id, { value: { was: {} }, enumerable: true, writable: true, configurable: true });
+    by[c.id].was[c.path] = clone(v);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 /** A change to pass on: `changes` as Review's rows have them, a new reply with the category it brings; `base` {rev, sha} the revision they were made from. */
-function changesItem(catalog, changes, base) {
+function changesItem(catalog, changes, base, over) {
   const list = (changes || []).map(changeOf);
   if (!list.length || list.some((c) => !c)) return null;
-  return { kind: ITEM_KIND, format: ITEM_FORMAT, catalog: String(catalog), changes: list, base: { rev: Number(base && base.rev) || 0, sha: HEX64.test(String((base && base.sha) || "").replace(/^sha256:/, "")) ? String(base.sha) : "" } };
+  const was = overIn(list, over || ((c) => { const row = changes.find((x) => String(x.id) === c.id && x.scope === c.scope && x.path === c.path); return row && row.over; })); /* plant:ap-over */
+  return { kind: ITEM_KIND, format: ITEM_FORMAT, catalog: String(catalog), changes: list, ...(was ? { over: was } : {}), base: { rev: Number(base && base.rev) || 0, sha: HEX64.test(String((base && base.sha) || "").replace(/^sha256:/, "")) ? String(base.sha) : "" } };
 }
 /** A flag to pass on: the reply, the language read, the hash of the words that stood and the note. One item a note; how many flagged it is not said, and no
  *  revision is named, since what the leader has is not what the agent read. */
@@ -68,7 +82,7 @@ function itemRead(text, catalog) {
   let v = null;
   try { v = JSON.parse(said); } catch { return null; }
   if (!plain(v) || v.kind !== ITEM_KIND || v.format !== ITEM_FORMAT || v.catalog !== catalog || !(v.flag || plain(v.base))) return null;
-  const item = v.flag ? flagItem(catalog, v.flag) : changesItem(catalog, v.changes, v.base); /* plant:ap-read */
+  const item = v.flag ? flagItem(catalog, v.flag) : changesItem(catalog, v.changes, v.base, overOf({ grew: { over: v.over } })); /* plant:ap-read */
   return item && HEX64.test(String(v.to || "")) ? Object.assign(item, { to: v.to }) : item;
 }
 

@@ -1198,8 +1198,25 @@ function repliesBody(shape, given) {
  * empty string where it carries nothing is a difference the content hash can see and a reader
  * cannot, so every desk would get a new revision for a field nobody filled.
  */
-function saveCard(dir, id, patch) { return unlessStale(dir, () => saveCardOnce(dir, id, patch)); }
-async function saveCardOnce(dir, id, patch) {
+/* A SAVE NAMES THE TEXT IT WAS MADE FROM (`from`, the patch's own fields as the page read them): where the file holds another by now,
+   another computer's work landed here or another Studio's, nothing is written and the answer is refused as "changed", with the draft as it
+   stands. A value the file already holds is no other. A save given no `from` writes. */
+const changedUnder = (now, from, put) => !sameValue(now, from) && !sameValue(now, put); /* plant:from-compare */
+const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const wordOf = (m, k) => String((m && m[k]) == null ? "" : m[k]);
+function cardMoved(card, patch, from) {
+  if (!from || typeof from !== "object") return false; /* plant:tc-again */
+  const next = (l) => (Array.isArray(l) ? l : []).map(e => String(e && typeof e === "object" ? e.to : e)), list = (l) => (Array.isArray(l) ? l.map(String) : []);
+  const read = { shelf: v => v || "", k: v => String(v || "").trim(), requests: list, next, commits: v => v === true, lockLang: v => String(v || "").trim() };
+  if (["title", "body", "note"].some(f => patch[f] && from[f] && Object.keys(patch[f]).some(l => changedUnder(wordOf(card[f], l), wordOf(from[f], l), wordOf(patch[f], l))))) return true;
+  if (Object.keys(read).some(f => f in patch && f in from && changedUnder(read[f](card[f]), read[f](from[f]), read[f](patch[f])))) return true;
+  if (!patch.replies || !from.body) return false;
+  const words = (m) => Object.keys(m || {}).filter(l => m[l]).sort().map(l => [l, m[l]]), shape = (v) => v || "plain";
+  return changedUnder([shape(card.bodyShape), words(card.body)], [shape(from.bodyShape), words(from.body)],
+    [patch.replies.shape, words(repliesBody(patch.replies.shape, patch.replies.blocks))]);
+}
+function saveCard(dir, id, patch, from) { return unlessStale(dir, () => saveCardOnce(dir, id, patch, from)); }
+async function saveCardOnce(dir, id, patch, from) {
   const home = path.resolve(dir);
   const found = projectAt(home);
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
@@ -1210,6 +1227,7 @@ async function saveCardOnce(dir, id, patch) {
   const card = (draft.cards || []).find(c => c.id === id);
   if (!card) throw refuse("no reply {ID} in {FILE}",
     { ID: JSON.stringify(id), FILE: draftAt });
+  if (cardMoved(card, patch, from)) return changedSinceShown(home, { refused: "changed" });
   const cardWas = JSON.parse(JSON.stringify(card)), hashWas = draft.hash && hashNow(draft, F);
 
   const tags = draft.tags || [];
@@ -2082,6 +2100,7 @@ async function readInbox(home, teamKeys, removed, o) {
       proposes: r && r.ok ? proposesOf(r.changes) : null,
       pending: (r && r.ok ? unitsOf(r.pending, r.foreign || r.importedFrom || r.paste) : 0) + (countFlags ? deskFlags.length : 0),
       flags: deskFlags.length,
+      waits: r && r.ok ? waitsOf(r.pending, countFlags ? deskFlags : [], !r.importedFrom && !r.paste) : null,
       /* HOW MANY REWORDED PASSAGES ARE WAITING IN IT (604). A file the text importer wrote
          is the only one that has any, so the column is empty on every other row rather
          than zero: nothing to read is not the same fact as a model having changed nothing.
@@ -2174,6 +2193,24 @@ function proposesOf(changes) {
     tagChanges: n(c => c.scope === "tag" && c.op === "change"),
     removed: n(c => c.op === "remove"),
     header: n(c => c.scope === "header"),
+  };
+}
+
+/* WHAT IN A FILE STILL WAITS, in replies and not in rows, a reply changed in two places being one: for the words said when it comes. A reply
+   brought back is no new one, so it stands under `other` with the categories, the scenarios and the catalog's own fields. `keys` names what
+   waits, for what is told once, where the file is somebody's suggestion (`sent`); `mark` moves whenever any of it does. */
+function waitsOf(pending, flags, sent) {
+  const of = (f) => new Set(pending.filter(f).map((c) => c.scope + ":" + (c.id === null ? c.path : c.id))).size;
+  const card = (c) => c.scope === "card", back = (c) => card(c) && c.op === "add" && c.why === "gone";
+  const flagKeys = flags.map((x) => "flag:" + flagDigest(x.r));
+  return {
+    changed: of((c) => card(c) && (c.op === "change" || c.op === "move")),
+    added: of((c) => card(c) && c.op === "add" && !back(c)),
+    removed: of((c) => card(c) && c.op === "remove"),
+    flagged: new Set(flags.map((x) => x.card)).size,
+    other: of((c) => !card(c) || back(c)),
+    ...(sent ? { keys: pending.map((c) => c.key).concat(flagKeys) } : {}),
+    mark: crypto.createHash("sha256").update(JSON.stringify([pending.map((c) => [c.key, c.fingerprint, !!c.conflict]), flagKeys])).digest("hex").slice(0, 16),
   };
 }
 
@@ -2355,7 +2392,7 @@ async function openProposal(dir, file, o) {
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
-               was, becomes, decided: known.has(c.key), ...(c.passed ? { passed: c.passed } : {}), ...(c.came ? { came: c.came } : {}), ...(Pass.mayGo(c) ? { goes: true } : {}), conflict: !!c.conflict, fingerprint: c.fingerprint,
+               was, becomes, decided: known.has(c.key), ...(c.passed ? { passed: c.passed } : {}), ...(c.came ? { came: c.came } : {}), ...(Pass.mayGo(c) ? { goes: true } : {}), conflict: !!c.conflict, ...(c.conflict ? { why: c.why } : {}), fingerprint: c.fingerprint,
                also: alsoOf(c, lang, head, r.proposal, named),
                cardLang, origLang: cardLang, from: copyOf(c.from), to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
@@ -3398,11 +3435,19 @@ function wordsMap(field, v) {
   return v;
 }
 
-async function saveTag(dir, id, patch) {
+function tagMoved(tag, p, from) {
+  if (!from || typeof from !== "object") return false;
+  const at = { text: TEXT_OF[tag.kind], topic: "topic", action: "action" }, look = { icon: v => v || "", hue: v => (v == null || v === "" ? null : +v), supporting: v => v === true };
+  return Object.keys(at).some(f => isMap(p[f]) && isMap(from[f]) && Object.keys(p[f]).some(l => changedUnder(wordOf(tag[at[f]], l), wordOf(from[f], l), wordOf(p[f], l))))
+    || Object.keys(look).some(f => f in p && f in from && changedUnder(look[f](tag[f]), look[f](from[f]), look[f](p[f])));
+}
+/** `from`, as saveCard's: the fields of `patch` as the page read them. */
+async function saveTag(dir, id, patch, from) {
   const p = patch && typeof patch === "object" ? patch : {};
-  return withDraft(dir, (draft) => {
+  const r = await withDraft(dir, (draft) => {
     const tag = (draft.tags || []).find(t => t.id === id);
     if (!tag) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (tagMoved(tag, p, from)) return { refused: "changed" };
     const own = TAG_FIELDS[tag.kind] || [];
     const name = TEXT_OF[tag.kind];
     if (tag.kind !== "shelf" && ["icon", "hue", "supporting"].some(f => f in p)) /* plant:a1018-intent-look */
@@ -3441,10 +3486,11 @@ async function saveTag(dir, id, patch) {
     }
     return { tag };
   });
+  return r.refused === "changed" ? changedSinceShown(r.dir, r) : r;
 }
 
-async function renameTag(dir, id, text) {
-  return saveTag(dir, id, { text: text && typeof text === "object" ? text : {} });
+async function renameTag(dir, id, text, from) {
+  return saveTag(dir, id, { text: text && typeof text === "object" ? text : {} }, from);
 }
 
 /** `delta` places earlier or later among the tags of its own kind, as one change with one Undo; a carry past either end stops there.
@@ -5101,10 +5147,14 @@ async function addSample(root, lang, o) {
  * engine's own words at the line that reads it: quick facts emptied on purpose is not quick
  * facts never written, and the reader falls back to its built-in text on absence alone. Nothing
  * writes this key until somebody edits it, so a catalog that never had facts does not gain one.
+ *
+ * `from`, where given, is the text the page typed over: a file holding another is left as it is, and the answer carries it (`facts`).
  */
-async function saveFacts(dir, text) {
+async function saveFacts(dir, text, from) {
   return withDraft(dir, (draft) => {
-    draft.facts = String(text == null ? "" : text);
+    const now = String(draft.facts || ""), put = String(text == null ? "" : text);
+    if (typeof from === "string" && changedUnder(now, from, put)) return { refused: "changed", facts: now };
+    draft.facts = put;
     return { facts: draft.facts };
   });
 }

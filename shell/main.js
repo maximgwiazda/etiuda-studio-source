@@ -1245,6 +1245,8 @@ const OPEN_STOPPED = new Set([
   /* The page's start and its settings: no project in them, for host's tabs are empty while Studio does not work (tabsNow). */
   "studio:host", "studio:ui-lang", "studio:theme", "studio:prefs", "studio:shortcuts", "studio:tour", "studio:reset-defaults",
   "studio:agreement", "studio:maker", "studio:window", "studio:zoom", "studio:size",
+  /* The network is back: the account's copy is looked at, as each answered licence check does, Studio working or not. */
+  "studio:online",
   /* The person's own typing, not yet in any project, kept for them on this computer. */
   "studio:editors-kept",
   /* THE WAY OUT: whatever a person made is theirs to save, so every export stays open and a Studio that does not work still hands
@@ -2086,6 +2088,12 @@ answer("studio:agreement", async (e, lang) => {
    (the window itself still opens no window and navigates nowhere, below). */
 const STARDUST_URL = "https://stardustcore.com";
 hear("studio:maker", () => { shell.openExternal(STARDUST_URL); });
+
+/* The network is back, as the page's own event says: the account's copy is looked at then, one look at a time. */
+let onlineLook = null;
+hear("studio:online", () => {
+  if (!onlineLook) onlineLook = leadStoreLook(false).finally(() => { onlineLook = null; }); /* plant:ls-online-look */
+});
 
 hear("studio:window", (e, act) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -3045,8 +3053,8 @@ answer("studio:import-unsend", async (e, dir, file) => guard(async () => {
   return thread.call("importUnsend", home, await proposalFile(home, file, false));
 }));
 
-answer("studio:save-card", async (e, dir, id, patch) => guard(async () => {
-  return thread.call("saveCard", projectDir(dir), String(id || ""), patch || {});
+answer("studio:save-card", async (e, dir, id, patch, from) => guard(async () => {
+  return thread.call("saveCard", projectDir(dir), String(id || ""), patch || {}, from || null);
 }));
 
 /* THE REVIEW QUEUE. Three reads and one decision, and the decision is the same call the command
@@ -7568,8 +7576,8 @@ function leadStoreCatalogs(E) {
     /* A review's decision or a publish writes the draft and project.json on the worker thread without a guard of its own. A thread
        stood in without busy makes nothing busy. */
     busy: (dir) => typeof thread.busy === "function" && thread.busy(dir) === true,
-    /* A damaged draft was written over: the page reads that catalog again. */
-    mended: (dir) => { if (theWindow && !theWindow.isDestroyed()) theWindow.webContents.send("studio:catalog-mended", dir); },
+    /* Another computer's work was written, made or removed here: the page reads that catalog and the list again. */
+    landed: (dir) => { if (theWindow && !theWindow.isDestroyed()) theWindow.webContents.send("studio:catalog-mended", dir); },
   };
 }
 /* Whether the person's store may be on here, as the desk reads it (store.cjs storePolicy): on a managed computer only where PersonalStore
@@ -7585,8 +7593,8 @@ function leadStoreLook(fresh) {
   if ((own && st.signinPerson && own.person !== st.signinPerson) || fs.existsSync(path.join(ud, Kept.MOVE_MARK))) return Promise.resolve(null); /* plant:kw-look-own */
   /* Nor while some of the account's own work still waits in its folder: a place written without it would be the one its other computers follow. */
   if (own && workMoverOf(ud).waits(own.person)) return Promise.resolve(null); /* plant:kw-look-waits */
-  const looked = (s) => s.look(fresh === true).catch((err) => { process.stderr.write("studio  a copy kept with the account was not looked at: " + String(err && err.message || err) + "\n"); return null; });
-  return Promise.all([looked(leadStoreOf()), looked(workStoreOf())]).then(async (got) => {
+  const looked = (of) => new Promise((done) => done(of().look(fresh === true))).catch((err) => { process.stderr.write("studio  a copy kept with the account was not looked at: " + String(err && err.message || err) + "\n"); return null; });
+  return Promise.all([looked(leadStoreOf), looked(workStoreOf)]).then(async (got) => {
     await leadSystemRead();
     await copiesLeftAsked().catch((err) => { process.stderr.write("studio  a copy that keeps its former keys was not asked after: " + String(err && err.message || err) + "\n"); });
     return got[0];
@@ -10675,14 +10683,14 @@ answer("studio:tag-add", async (e, dir, kind, text, topic) => guard(async () => 
   return thread.call("addTag", projectDir(dir), String(kind || ""), text || {}, topic || null);
 }));
 
-answer("studio:tag-rename", async (e, dir, id, text) => guard(async () => {
-  return thread.call("renameTag", projectDir(dir), String(id || ""), text || {});
+answer("studio:tag-rename", async (e, dir, id, text, from) => guard(async () => {
+  return thread.call("renameTag", projectDir(dir), String(id || ""), text || {}, from || null);
 }));
 
 /* EVERY FIELD OF ONE TAG, the one save verb (board 1018, piece A): src/studio.mjs saveTag reads only the fields it knows,
    each by its type, so the patch is handed on as the page sent it, as save-card's is. */
-answer("studio:tag-save", async (e, dir, id, patch) => guard(async () => {
-  return thread.call("saveTag", projectDir(dir), String(id || ""), patch || {});
+answer("studio:tag-save", async (e, dir, id, patch, from) => guard(async () => {
+  return thread.call("saveTag", projectDir(dir), String(id || ""), patch || {}, from || null);
 }));
 
 answer("studio:tag-move", async (e, dir, id, delta) => guard(async () => {
@@ -10716,8 +10724,8 @@ answer("studio:comment-lang", async (e, dir, code) => guard(async () => {
 }));
 
 /* THE CATALOG'S QUICK FACTS, one text, as the format carries it. */
-answer("studio:facts", async (e, dir, text) => guard(async () => {
-  return thread.call("saveFacts", projectDir(dir), String(text == null ? "" : text));
+answer("studio:facts", async (e, dir, text, from) => guard(async () => {
+  return thread.call("saveFacts", projectDir(dir), String(text == null ? "" : text), from == null ? null : String(from));
 }));
 
 /* A scenario linked to replies and taken off others, one change (src/studio.mjs linkTag). */
@@ -12525,6 +12533,9 @@ if (studioRuns) app.whenReady().then(async () => {
   try { pictureSweep(); } catch { /* the next list and the next start try again */ }
   const firstDir = parseOpenArg(process.argv);
   const firstTask = parseTaskArg(process.argv);
+  /* What the person's other computers sent while this one was closed is asked for once the page is up to be told of it, not at the first
+     licence check a minute in. */
+  win.webContents.once("did-finish-load", () => { leadStoreLook(false); }); /* plant:ls-start-look */
   if (firstDir || firstTask) {
     win.webContents.on("did-finish-load", async () => {
       if (firstDir && await isOpenedRecently(firstDir)) {

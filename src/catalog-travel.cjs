@@ -6,11 +6,12 @@
 
    THE MERGE IS THE DESK'S OWN (the pinned shell/sync/sync.cjs mergeOnce), each catalog one item, by its id: a catalog changed on one
    computer since it last took the other's is taken by the other; changed on both before they met, the later write stands in place on
-   every computer, and the version that gave way is kept as a catalog of its own beside it, a new id, no edition, its name followed by
-   the name of the computer that wrote it, so neither side is lost. A catalog removed by Studio's own Remove (removed) goes to the
-   recycle bin on the others, as Remove sends it; a catalog missing from the folder for any other reason (another catalogs folder
-   chosen, a share not reached, a folder moved by hand) is left as it stood, in the store and on every other computer. A catalog
-   over the store's size for one item (the desk's CATALOG_MAX) stays on its own computer.
+   every computer, by when each was made and not when it was merged (savedAt), and the version that gave way is kept as a catalog of its
+   own beside it, a new id, no edition, its name followed by the name of the computer that wrote it, so neither side is lost. A catalog
+   removed by Studio's own Remove (removed) goes to the recycle bin on the others, as Remove sends it, unless it was worked on there
+   since; a catalog missing from the folder for any other reason (another catalogs folder chosen, a share not reached, a folder moved
+   by hand) is left as it stood, in the store and on every other computer. A catalog over the store's size for one item (the desk's
+   CATALOG_MAX) stays on its own computer.
 
    WHOSE A CATALOG IS: project.json's `account` names the account signed in when it was first opened here or landed here (accountMark
    of the hash the sign-in keeps for that account), on this computer alone. Only this account's catalogs travel, and those that name
@@ -362,6 +363,15 @@ function catalogsHere(root, placed, o, names, who) {
   }
   return out;
 }
+/* When the catalog in `dir` was last changed here, in ms: the later of the record's `edited` and its draft's own time, so a change merged
+   late never stands over one made after it; undefined where neither is known, and the merge then takes its own time. */
+function savedAt(dir) {
+  const p = parsePlain(textAt(path.join(dir, PROJECT_FILE))), draft = plain(p) && plainName(p.draft) ? p.draft : DRAFT_FILE;
+  let file = NaN;
+  try { file = Math.floor(fs.statSync(path.join(dir, draft)).mtimeMs); } catch { /* the record alone says it */ }
+  const at = [Date.parse(plain(p) ? p.edited : ""), file].filter(Number.isSafeInteger);
+  return at.length ? Math.max(...at) : undefined;
+}
 /* A folder's bundle is read again only where a file it is made from changed (by size and time) or its name did. */
 function cached(dir, make, cache, name) {
   if (!(cache instanceof Map)) return make();
@@ -393,8 +403,8 @@ function stampOf(dir) {
    gone; mayLand() whether this Studio may write into its catalogs folder now; account() the mark of the account signed in (accountMark),
    "" where none is, and then nothing travels; busy(dir), where given, whether a verb that may write
    that catalog (a review's decision, a publish) runs now, so the merge neither lands into it nor removes it until the next;
-   mended(dir), where given, told that the catalog in `dir` had a damaged draft written over, so it is read again; now(); load() and save(state) the state
-   {rt, ledger, kept, names, pre, removing, big}, `big` the catalogs last found too large to travel, kept beside the store's own, `names` the name each catalog travels under where its folder here is named
+   landed(dir), where given, told of each catalog another computer's work was written into, made or removed here, so it is read again; now(); load() and save(state) the state
+   {rt, ledger, kept, names, pre, removing, removedAt, big}, `removedAt` when each of `removing` was removed, `big` the catalogs last found too large to travel, kept beside the store's own, `names` the name each catalog travels under where its folder here is named
    otherwise (a folder this Studio made for it, a free name), `pre` the catalogs naming no account at this account's first merge here;
    seen() the account marks this computer has seen, and see(mark) adds one (kept past a sign-out). */
 function createCatalogTravel(o) {
@@ -453,6 +463,7 @@ function createCatalogTravel(o) {
   async function apply(patch, copies, local, names, who) {
     const failed = [], root = o.roots().root, may = o.mayLand(), lo = Object.assign({}, o, { mark: who ? who.mark : "" });
     const items = new Set(Object.keys(patch).concat(copies.map((c) => c.item))), landed = {};
+    const tell = (dir) => { if (typeof o.landed === "function") o.landed(dir); }; /* plant:ct-told */
     for (const item of items) {
       if (!may) { failed.push(item); continue; }
       if (local.dirs[item] && typeof o.busy === "function" && o.busy(local.dirs[item])) { failed.push(item); continue; } /* plant:ct-busy */
@@ -467,6 +478,7 @@ function createCatalogTravel(o) {
           const at = local.dirs[itemOf(k.id)] || landed[itemOf(k.id)];
           const home = at || landBundle(root, "", k, lo); /* plant:ct-keep-both */
           landed[itemOf(k.id)] = home;
+          if (!at) tell(home);
           names[itemOf(k.id)] = { base: path.basename(home), name: k.name };
         }
         if (!kept) { failed.push(item); continue; }
@@ -475,13 +487,14 @@ function createCatalogTravel(o) {
         if (patch[item] === null) {
           if (dir && !(await o.trash(dir))) { failed.push(item); continue; }
           delete names[item];
+          if (dir) tell(dir); /* plant:tc-gone */
           continue;
         }
         const b = bundleRead(patch[item], idOfItem(item));
         if (!b) { failed.push(item); continue; }
         const bad = has(local.damaged, item) ? local.damaged[item] : null;
         const mine = dir && has(local.items, item) ? bundleRead(local.items[item], idOfItem(item)) : null;
-        let aside = "", lost = false;
+        let aside = "", lost = false, home = dir;
         if (bad) {
           /* A revision published here that the version to land has not, with no memory of what was agreed to tell it by (judged). */
           const here = newestEdition(dir, o.older), theirs = b.edition ? b.edition.name : "";
@@ -493,11 +506,11 @@ function createCatalogTravel(o) {
         if (bad && patch[item] === local.items[item]) o.write(path.join(dir, bad.name), b.draft.text, bad.raw);
         else {
           const seen = bad ? { draft: bad.raw, project: bad.project } : mine ? { draft: mine.draft.text, project: mine.project } : null;
-          const home = landBundle(root, dir, b, lo, seen); /* plant:ct-land */
+          home = landBundle(root, dir, b, lo, seen); /* plant:ct-land */
           names[item] = { base: path.basename(home), name: b.name };
         }
         if (lost) noteLost(dir, aside, o);
-        if (bad && typeof o.mended === "function") o.mended(dir);
+        tell(home);
       } catch { failed.push(item); }
     }
     return failed;
@@ -569,7 +582,9 @@ function createCatalogTravel(o) {
       if (as.state.ledger[item].h !== null && !has(local.items, item) && local.held.indexOf(item) < 0 && removing.indexOf(item) < 0) local.held.push(item); /* plant:ct-missing-held */
     }
     const ownB = fresh ? io.read(ledgerRel(me)) : null, own = ownB ? o.SY.syncRead(ownB.toString("utf8"), me) : null;
-    let r = o.SY.mergeOnce({ me, now: o.now(), state: as.state, local: local.items, held: local.held, pristine: local.pristine, theirs: t.list, fileOf: t.fileOf, own });
+    const gone = plain(state.removedAt) ? state.removedAt : {}, goneAt = (item) => gone[item]; /* plant:ct-gone-at */
+    const saved = (item) => (local.dirs[item] ? savedAt(local.dirs[item]) : goneAt(item)); /* plant:ct-saved */
+    let r = o.SY.mergeOnce({ me, now: o.now(), state: as.state, local: local.items, held: local.held, pristine: local.pristine, theirs: t.list, fileOf: t.fileOf, own, saved });
     for (const item of Object.keys(as.back)) {
       const e = r.state.ledger[item];
       if (!has(r.patch, item) && e && e.h === sha(as.back[item])) r.patch[item] = as.back[item];
@@ -577,7 +592,7 @@ function createCatalogTravel(o) {
     if (Object.keys(r.patch).length || r.copies.length) r = o.SY.unapplied(state, r, await apply(r.patch, r.copies, local, names, who), local.items, me);
     const left = removing.filter((i) => r.state.ledger[i] && r.state.ledger[i].h !== null);
     const big = local.big.concat((Array.isArray(state.big) ? state.big : []).filter((i) => has(local.damaged, i)));
-    state = Object.assign({ rt: keys.rt }, r.state, { names, pre: state.pre, wrote: Array.isArray(state.wrote) ? state.wrote : [] }, left.length ? { removing: left } : {}, big.length ? { big } : {});
+    state = Object.assign({ rt: keys.rt }, r.state, { names, pre: state.pre, wrote: Array.isArray(state.wrote) ? state.wrote : [] }, left.length ? { removing: left, removedAt: Object.fromEntries(left.filter((i) => has(gone, i)).map((i) => [i, gone[i]])) } : {}, big.length ? { big } : {});
     const changed = place(io, me, state, Object.assign(heldPlaced(io, me, state, local.held.concat(Object.keys(local.damaged))), r.after));
     o.save(state);
     return changed;
@@ -639,7 +654,7 @@ function createCatalogTravel(o) {
     const s = o.load();
     if (!plain(s) || !ID_OK.test(String(id))) return;
     const item = itemOf(id);
-    o.save(Object.assign({}, s, { removing: (Array.isArray(s.removing) ? s.removing : []).filter((i) => i !== item).concat([item]) }));
+    o.save(Object.assign({}, s, { removing: (Array.isArray(s.removing) ? s.removing : []).filter((i) => i !== item).concat([item]), removedAt: Object.assign({}, s.removedAt, { [item]: o.now() }) }));
   }
   const hereNow = () => { const s = o.load() || {}; return here(s.names, plain(s) && s.rt ? whoOf(s.rt, s) : null); };
   /* The id of the catalog whose folder here is `dir` and travels for this account, or "" (a second folder of one id, another

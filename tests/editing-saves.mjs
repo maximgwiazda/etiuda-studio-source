@@ -1047,7 +1047,7 @@ async function main(argv) {
       { mark: "esv-spot-field", leg: "esv13", rel: "src/studio.mjs", line: "      if (c) c.now = copyOf(after);" },
       { mark: "esv-spot-splice", leg: "esv15", rel: "src/studio.mjs", line: "      if (left) Object.assign(left, after[one.field]);" },
       { mark: "esv-own-page", leg: "esv18", rel: "ui/app.js", line: "      const keep = job.patch;" },
-      { mark: "esv-own-order", leg: "esv18", rel: "ui/app.js", line: "        else unsaved.set(key, { dir: job.dir, id: job.id, patch: mergePatch(keep, had) });" },
+      { mark: "esv-own-order", leg: "esv18", rel: "ui/app.js", line: "        else unsaved.set(key, { dir: job.dir, id: job.id, patch: mergePatch(keep, had), from: {} });" },
       { mark: "esv-spot-facts", leg: "esv16", rel: "src/studio.mjs", line: "      if (!one.id && kept.facts) kept.facts.now = after;" },
       { mark: "esv-publish-flush", leg: "esv14", rel: "ui/publish-window.js", line: "      await flush(); await flushTag(); await flushFacts();" },
       { mark: "up-refused", leg: "esv21b", rel: "ui/app.js", line: "    if (mine !== leaveTurn) return false;" },

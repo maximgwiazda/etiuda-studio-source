@@ -256,6 +256,8 @@ async function main(argv) {
     { scope: "card", op: "add", id: "c-three", path: null },
     { scope: "card", op: "remove", id: "c-four", path: null },
     { scope: "tag", op: "change", id: "t-one", path: "label.pl" },
+    { scope: "card", op: "change", id: "u:made-on-a-desk", path: "body.en" },
+    { scope: "tag", op: "change", id: "ui:made-on-a-desk", path: "clause.en" },
     { scope: "tag", op: "add", id: "t-two", path: null },
     { scope: "tag", op: "remove", id: "t-three", path: null },
   ];

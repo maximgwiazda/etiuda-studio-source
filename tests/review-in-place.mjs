@@ -40,7 +40,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "review-in-place");
-const EXPECTED = 37;
+const EXPECTED = 39;
 const source = process.env.INPLACE_APP ? fs.readFileSync(path.resolve(process.env.INPLACE_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -146,7 +146,6 @@ async function main(argv) {
   const come = P.inboxTook(a.dir, { proposals: listed.concat([anna]), inbox: "x" });
   check(come.length === 1 && home.node("#arrive").hidden === false && home.node("#arriveTitle").textContent === "A file from a team member"
         && plain(home.node("#arriveBody").textContent) === "Anna proposes changes to North shop: 3 changes."
-        && home.node("#arriveLine").textContent === "Nothing is written until it is saved."
         && home.node("#arriveReview").textContent === "Review" && home.node("#arriveLater").textContent === "Later",
     "rp4c a desk's file raises the bubble: " + JSON.stringify(plain(home.node("#arriveBody").textContent)));
   const said4 = plain(home.node("#said").textContent);
@@ -162,6 +161,20 @@ async function main(argv) {
   const plainFile = P.inboxTook(a.dir, { proposals: listed.concat([anna, agent]), inbox: "x" });
   check(plainFile.length === 1 && home.node("#arrive").hidden === true && P.S.arrived === true,
     "rp4f a file no desk sent is counted, and no bubble");
+
+  /* A file already waiting that holds something else now: its count is taken, with no bubble and nothing said to have come. */
+  const flags = { ok: true, pending: 2, flags: 2, file: path.join(a.dir, "inbox", "dee.ec"), name: "dee.ec", desk: { name: "Dee" }, waits: { flagged: 1, mark: "1" } };
+  const saidOf = (p) => { P.inboxBase(a.dir, { proposals: listed }); P.inboxTook(a.dir, { proposals: listed.concat([p]), inbox: "x" }); return plain(home.node("#arriveBody").textContent); };
+  const lone = [saidOf(flags), saidOf(Object.assign({}, flags, { waits: { flagged: 2 } })), saidOf(Object.assign({}, flags, { pending: 5, waits: { flagged: 2 } }))];
+  check(JSON.stringify(lone) === JSON.stringify(["Dee says a reply in North shop is wrong.", "Dee says 2 replies in North shop are wrong.", "Dee proposes changes to North shop: 3 changes. Flagged replies: 2."]),
+    "rp4g a flag is not said as a change: " + JSON.stringify(lone));
+  P.arriveHide(); P.S.arrived = false;
+  P.inboxBase(a.dir, { proposals: listed.concat([anna]) });
+  P.S.rv.list = listed.concat([anna]);
+  const grown = Object.assign({}, anna, { pending: 5, edition: "later" }), count = () => P.__get("reviewCount")();
+  const before4 = count(), took4 = P.inboxTook(a.dir, { proposals: listed.concat([grown]), inbox: "x" });
+  check(took4.length === 0 && count() === before4 + 2 && home.node("#arrive").hidden === true && P.S.arrived === false,
+    "rp4h what more a waiting file brings is counted, with no bubble: " + JSON.stringify([before4, count()]));
 
   /* ---- 5. THE BUBBLE'S ANSWERS ---------------------------------------------------------------------- */
 
@@ -355,7 +368,7 @@ async function main(argv) {
   theirs.variables.list[0].rules[0].write.pl = "Zmiana nocna";
   theirs.sample = true;
   theirs.cards.find((x) => x.id === pair).body.en = "{CREW} is here.";
-  theirs.cards.find((x) => x.id === spaced).body.en = "See you soon. ";
+  theirs.cards.find((x) => x.id === spaced).body.en = "See you  soon.";
   theirs.cards.find((x) => x.id === byShelf).next = [{ to: away }];
   theirs.cards.find((x) => x.id === byText).next = [{ to: later }];
   theirs.modified = true; delete theirs.hash; delete theirs.sig;

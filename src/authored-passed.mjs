@@ -200,7 +200,8 @@ const wordsOf = (item) => sha(JSON.stringify([item.changes || null, item.flag ||
 /* The item as a file of the inbox, so Review reads, takes and undoes it as any other: that revision with the change in it. */
 function proposalOf(base, item) {
   const head = clone(base), changes = item.changes.map((c) => Object.assign({}, c, { key: keyFor(c) }));
-  for (const k of ["sig", "hash", "answered"]) delete head[k];
+  for (const k of ["sig", "hash", "answered", "grew"]) delete head[k];
+  if (item.over) head.grew = { over: item.over };
   return Object.assign(applyChanges(head, head, changes, new Set(changes.map((c) => c.key))).catalog, { modified: true });
 }
 const fileOf = (id) => "passed-" + id + ".ec";

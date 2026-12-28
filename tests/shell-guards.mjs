@@ -4017,7 +4017,7 @@ async function main() {
     try { served = await openProbe(MAIN, "real"); } catch (e) { served = { threw: String(e && e.stack || e).slice(0, 300) }; }
     check(!!served && !served.threw && served.shut.length === 0 && served.heardShut.length === 0 && served.asked > 30,
       "22c every channel the table opens is served while Studio does not work (all but the reset's three and the sign-in's two, which"
-      + " act on the world), and the four the shell only hears are all on the open side, so hear() refuses none: " + JSON.stringify(served && (served.threw || served)));
+      + " act on the world), and those the shell only hears are all on the open side, so hear() refuses none: " + JSON.stringify(served && (served.threw || served)));
 
     /* 22d: the way out. A stopped Studio hands each project's cards out as a sheet, one project's edition out as a file, byte for
        byte, its audit pack out, and its statistics workbook out as far as its own refusals go; its projects stay as they were. */

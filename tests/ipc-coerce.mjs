@@ -80,13 +80,16 @@ const SENT = [
   ["studio:import-send", "choices", "the same choices, when the replies are sent"],
   ["studio:import-paste", "cut", "where the replies begin; writeCut keeps only whole numbers from three lists (src/studio.mjs)"],
   ["studio:save-card", "patch", "the card's edited fields; saveCard reads only the fields it knows, each by its type"],
+  ["studio:save-card", "from", "those fields as the page read them; saveCard only compares them with the file's, by the names it knows"],
   ["studio:links-save", "changes", "each reply's next replies as read and as they are to stand, once seen to be an array; saveLinks keeps only entries whose `to` is a string and refuses a list the draft no longer holds"],
   ["studio:proposal-decide", "decisions", "the verdicts by pattern; decideProposal keeps only the values accept and reject"],
   ["studio:proposal-revert", "reverts", "the marks to put back, once seen to be an array; revertProposalMarks keeps only entries whose marks are an array"],
   ["studio:tag-add", "text", "the tag's name by language; textFor makes each a string and refuses a missing primary"],
   ["studio:tag-add", "topic", "a new scenario's nominative by language; addTag holds it to a map of words (wordsMap) and reads it as saveTag reads a topic"],
   ["studio:tag-rename", "text", "the renamed tag's name by language, read by textFor as for a new tag"],
+  ["studio:tag-rename", "from", "those fields as the page read them; saveTag only compares them with the file's, by the names it knows"],
   ["studio:tag-save", "patch", "the tag's edited fields; saveTag reads only the fields it knows, each by its type (board 1018)"],
+  ["studio:tag-save", "from", "those fields as the page read them; saveTag only compares them with the file's, by the names it knows"],
   ["studio:publish", "o", "four fields copied by name (notes, leadNotes, override, fileName), each typed by publishProject; shell-guards 2i and 2j hold the rest out"],
 ];
 function sentAs(channel, param) {

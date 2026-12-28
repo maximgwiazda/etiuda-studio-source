@@ -401,6 +401,12 @@ const same16 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const other = await waits(n("2")); await answers(); await answers(T2);
   check(other === 1 && saidOf(n("1")) === "no" && saidOf(n("2")) === "", "au17 a change the author rejected waits again where another leader passes the same one on, and is answered to the first alone", [other, saidOf(n("1")), saidOf(n("2"))]);
 
+  /* What the agent wrote over goes with it, so the author's Review holds the row as the leader's did. */
+  const heldAs = async (more) => { lay(); const had = changes(["c-1", "Hello."]); await took(n("1"), Pass.itemRead(JSON.stringify(Object.assign(Pass.changesItem(CAT, [Object.assign({ scope: "card", op: "change", id: "c-1", path: "body.en", to: "Hello." }, more)], had.base), { to: had.to })), CAT));
+    return (await Studio.openProposal(home, fileAt(n("1")))).changes.map((c) => c.why || "").join(); };
+  const held17 = [await heldAs({ over: "Earlier words." }), await heldAs({ over: null }), await heldAs({})];
+  check(same16(held17, ["older", "unknown", ""]), "au17 a change written over an earlier text is held at the author's too, one not known is said so, and any other is not", held17);
+
   lay(); await took(n("1"), changes(["c-1", "Hello."])); await decide(n("1"), { [K("c-1")]: "accept" });
   await took(n("1"), changes(["c-1", "Hello."]), "b".repeat(64));
   const asked = await waits(n("1")), first = (await answers())[1];

@@ -32,7 +32,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-queue");
-const EXPECTED = 30;
+const EXPECTED = 35;
 const NL = String.fromCharCode(10);
 const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "a passphrase for the lead's key in this gate";
@@ -305,6 +305,83 @@ async function main(argv) {
     process.stdout.write("       Y refused for " + JSON.stringify(kept.map(k => k.slice(0, 8))) + ", Ala pending after Ola's refusal "
       + JSON.stringify(pending(again)) + NL);
     return olaR.ok && same(kept, [ala.id, ola.id].sort()) && again.ok && pending(again).indexOf(Y_CHANGES) < 0;
+  });
+
+  /* WHAT AN EDIT WAS WRITTEN OVER (grew.over): a desk that took rev 5 and kept its own wording of z from rev 4. */
+  const rev5 = readJson(path.join(dir, ARCHIVE, editionsIn(dir).slice(-1)[0], CATALOG_IN_ARCHIVE));
+  const zAla = "The z answer, in full, says Ala.", Z = "card:" + ids.z + ":body.en", zOld = "The z answer, in full.";
+  const readsOver = async (over, edit, project, desk) => {
+    const at = place(SHARE, deskFile(desk || ala, rev5, { grew: Object.assign({ id: projectId, rev: 5, sha: pinOf(rev5) }, over === undefined ? {} : { over }),
+      edit: edit || (d => { d.cards.find(c => c.id === ids.z).body.en = zAla; }) }), path.relative(SHARE, fileOf(desk || ala)) + ".over.ec");
+    const o = await S.openProposal(project || dir, at), all = await reviewProposal({ project: project || dir, file: at, rules: [{ verb: "accept", pattern: "*" }], write: false });
+    fs.rmSync(at);
+    return JSON.stringify(o.ok ? o.changes.map(c => [c.key, c.why || ""]).concat([all.verdicts ? 0 : (all.applied || all.accepted || []).length]) : [o.refusal]);
+  };
+  const overZ = (was) => ({ cards: { [ids.z]: { r: 4, was: { "body.en": was } } } });
+  await leg("dq2f a row whose text the desk wrote over an earlier one is held, and Accept all leaves it; one it cannot say that of is held as"
+    + " not known; nothing said, or said in another shape, holds nothing", async () => {
+    const got = [await readsOver(overZ(zOld)), await readsOver(overZ(null)), await readsOver(), await readsOver({ cards: [7] }), await readsOver({ cards: { [ids.z]: { was: "x" } } })];
+    process.stdout.write("       " + got.join(" ") + NL);
+    return same(got, [JSON.stringify([[Z, "older"], 0]), JSON.stringify([[Z, "unknown"], 0])].concat(Array(3).fill(JSON.stringify([[Z, ""], 1]))));
+  });
+  await leg("dq2g it is not held where nothing would be undone: the draft back at the text it was written over, or holding this desk's own earlier"
+    + " suggestion; a reply removed here since is held as that", async () => {
+    const back = path.join(projects, "over-back"), own = path.join(projects, "over-own"), gone = path.join(projects, "over-gone");
+    [back, own, gone].forEach(d => fs.cpSync(dir, d, { recursive: true }));
+    await S.saveCard(back, ids.z, { body: { en: zOld } });
+    const first = place(SHARE, deskFile(ala, rev5, { grew: { id: projectId, rev: 5, sha: pinOf(rev5) }, edit: d => { d.cards.find(c => c.id === ids.z).body.en = "Ala's first z."; } }), path.relative(SHARE, fileOf(ala)) + ".first.ec");
+    await reviewProposal({ project: own, file: first, rules: [{ verb: "accept", pattern: Z }], write: true });
+    fs.rmSync(first);
+    const cut = readJson(path.join(gone, DRAFT_FILE)); cut.cards = cut.cards.filter(c => c.id !== ids.z); fs.writeFileSync(path.join(gone, DRAFT_FILE), JSON.stringify(cut));
+    const bea = newDesk("Bea"), got = [await readsOver(overZ(zOld), null, back), await readsOver(undefined, null, own), await readsOver(undefined, null, own, bea), await readsOver(undefined, null, gone)];
+    process.stdout.write("       " + got.join(" ") + NL);
+    return same(got, [JSON.stringify([[Z, ""], 1]), JSON.stringify([[Z, ""], 1]), JSON.stringify([[Z, "older"], 0]), JSON.stringify([["card+:" + ids.z, "gone"], 0])]);
+  });
+  await leg("dq2h spaces at the ends of a text are no change: a desk writes every text without them, so neither the draft's own nor a published"
+    + " one's makes a row, and a reply the lead has changed since is not offered back for it", async () => {
+    const copyS = path.join(projects, "ends"), share = path.join(SCRATCH, "ends-share");
+    fs.cpSync(dir, copyS, { recursive: true });
+    const at = path.join(copyS, DRAFT_FILE), raw = readJson(at), of = (d, k) => d.cards.find(c => c.id === ids[k]);
+    of(raw, "y").body.en += NL + NL; of(raw, "z").body.en += " "; fs.writeFileSync(at, JSON.stringify(raw));
+    await publishAt(S, copyS, share, { notes: "Edition 6.", now: "2026-10-06T09:00:00.000Z" });
+    const rev6 = readJson(path.join(copyS, ARCHIVE, editionsIn(copyS).slice(-1)[0], CATALOG_IN_ARCHIVE)), kept = /\s$/.test(of(rev6, "y").body.en);
+    await S.saveCard(copyS, ids.z, { body: { en: "The lead's newest z." } });
+    const f = place(share, deskFile(ala, rev6, { edit: d => { d.cards.forEach(c => { c.body.en = c.body.en.trim(); }); of(d, "u").body.en = "Ala's u."; } }), path.join("desks", ala.id, "ends.ec"));
+    const keys = keysOf(await reviewProposal({ project: copyS, file: f, rules: [], write: false }));
+    process.stdout.write("       " + JSON.stringify([kept, keys]) + NL);
+    return kept && same(keys, ["card:" + ids.u + ":body.en"]);
+  });
+
+  await leg("dq2i the listing says what waits in replies: one changed in both languages and its keywords is one, a removal, a new one and a category's"
+    + " name are each their own; an answered one leaves the count, and what tells one reading from the next moves with the words", async () => {
+    const copyW = path.join(projects, "waits"), gus = newDesk("Gus");
+    fs.cpSync(dir, copyW, { recursive: true });
+    const put = (words) => place(SHARE, deskFile(gus, rev5, { edit: d => {
+      const y = d.cards.find(c => c.id === ids.y); y.body.en = words; y.body.pl = "Inaczej."; y.title.en = "Another y";
+      d.cards = d.cards.filter(c => c.id !== ids.x); d.cards.push(Object.assign(clone(y), { id: "c-new-one" })); d.tags[0].label.en = "Everything";
+    } }), path.relative(SHARE, fileOf(gus)));
+    const at = put("Y, as Gus says it."), waits = async () => ((await S.listProposals(copyW)).proposals.find(p => p.file === at) || {}).waits;
+    const counts = (w) => [w.changed, w.added, w.removed, w.flagged, w.other, w.keys.length];
+    const all = await waits();
+    await reviewProposal({ project: copyW, file: at, rules: [{ verb: "reject", pattern: X_GOES }], write: true });
+    const rest = await waits(), again = await waits();
+    put("Y, as Gus says it now.");
+    const other = await waits();
+    fs.rmSync(at);
+    process.stdout.write("       " + JSON.stringify([counts(all), counts(rest), rest.mark === again.mark, rest.mark === other.mark]) + NL);
+    return same([counts(all), counts(rest), counts(other)], [[1, 1, 1, 0, 1, 6], [1, 1, 0, 0, 1, 5], [1, 1, 0, 0, 1, 5]]) && rest.mark === again.mark && rest.mark !== other.mark;
+  });
+  await leg("dq2j the card in hand says why its row is held, by what moved, and not for what an import's own checks ask; a reply brought back"
+    + " is no new one", async () => {
+    const { page } = loadPage({ api: {} });
+    const said = page.__get("stkClashSaid"), lines = [[["older"]], [["import"]], [["unknown"]], [["unknown", "older"]], [["gone"]], [[]]].map(([why]) => said({ clash: why.length > 0, held: true, why }));
+    const gather = (why) => { page.S.open = { dir, draft: rev5, project: {} }; page.S.rv = page.rvState({ proposals: [{ file: "f", name: "f", ok: true, pending: 1, desk: { id: "k", name: "Ala" } }] });
+      page.S.stack = { dir, files: { f: { ok: true, deskName: "Ala", changes: [{ key: "card+:c-z", op: "add", scope: "card", id: "c-z", path: null, title: "Z", was: null, becomes: "Z.", to: { id: "c-z" }, conflict: !!why, why }] } },
+        seen: {}, answers: {}, changed: {}, later: {}, back: {}, refused: {}, fresh: new Set(), passing: new Set() };
+      const x = page.__get("stkGather")()[0]; return [x.tag, x.why.join()]; };
+    const cards = [gather(undefined), gather("gone")];
+    process.stdout.write("       " + JSON.stringify([lines.map((l) => l.slice(0, 40)), cards]) + NL);
+    return new Set(lines.slice(0, 3).concat(lines.slice(4))).size === 5 && lines[3] === lines[0] && lines[5] === "" && same(cards, [["New reply", ""], ["", "gone"]]);
   });
 
   /* What is not a desk's genuine proposal is no row. */
