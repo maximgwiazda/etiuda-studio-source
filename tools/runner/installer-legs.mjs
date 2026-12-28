@@ -22,7 +22,8 @@
  * data back off the disk. It runs only where named, meets the window wall, and its record is uninstall-page-*.json.
  * REINSTALL-NO-REBOOT and REINSTALL-NO-REBOOT-ASK: uninstall, then install again without a reboot, as a person does it, through the pages,
  * with the desk installed and running beside; red on a hang, a second Setup process or window, or anything the uninstall left (its block).
- * They run only where named. all-upgrade's planted file is now kept, by the ruling that an install or an update never removes
+ * They run only where named. UPDATE-INSIDE and UPDATE-INSIDE-ALL: Restart pressed in Studio itself, as an account made for the leg, for its
+ * own copy and for the all-users one (their block); only where named, and they meet the window wall. all-upgrade's planted file is now kept, by the ruling that an install or an update never removes
  * what it did not put there, so all-upgrade reads red against a build without the mends.
  *
  * WHAT EACH LEG PRINTS: "  ok   <leg> ...", "  FAIL <leg> ..." or "  --   <leg> no verdict: ...", then one line
@@ -57,7 +58,7 @@ const NO_VERDICT = 78;
    and gave no verdict. */
 const LEG_NAMES = ["list-in-package", "short-stage", "foreign-folder-refused", "uninstall-data", "ts-cycle",
   "all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ts-uninstall", "desk-assoc-kept",
-  "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+  "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "reinstall-no-reboot", "reinstall-no-reboot-ask", "update-inside", "update-inside-all"];
 const FRESH_ACCOUNT_LEGS = ["uninstall-data", "ts-cycle"];
 const LEAVES_ACCOUNT_DATA = ["running-1618", "per-user-at-sign-in", "old-copy-kept", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
 {
@@ -67,7 +68,7 @@ const LEAVES_ACCOUNT_DATA = ["running-1618", "per-user-at-sign-in", "old-copy-ke
   if (broken.length) { process.stdout.write("#legs refused: the leg order is broken: " + broken.join("; ") + "\n"); process.exit(78); }
 }
 /* Run only where named: the installer mends' legs, kept out of a run that names no leg. */
-const NAMED_ONLY = ["list-in-package", "short-stage", "foreign-folder-refused", "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+const NAMED_ONLY = ["list-in-package", "short-stage", "foreign-folder-refused", "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "update-inside", "update-inside-all"];
 let OUT = "";
 const say = (l) => { process.stdout.write(l + "\n"); if (OUT) fs.appendFileSync(path.join(OUT, "legs.txt"), l + "\n"); };
 const refuse = (why) => { say("#legs refused: " + why); process.exit(NO_VERDICT); };
@@ -139,6 +140,31 @@ const PS = {
     "  New-LocalUser -Name $Name -Password $s -PasswordNeverExpires -AccountNeverExpires -ErrorAction Stop | Out-Null",
     "  try { Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $Name -ErrorAction Stop } catch { }",
     "  'made' } catch { 'refused: ' + $_.Exception.Message }"],
+  mkadmin: ["param([string]$Name)",
+    "try { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $Name -ErrorAction Stop; 'added' } catch { 'refused: ' + $_.Exception.Message }"],
+  /* Whether a process holds administrator rights in its token: "yes", "no", or why it could not be read. */
+  elevof: ["param([int]$Id)",
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Tk {",
+    "  [DllImport(\"kernel32.dll\", SetLastError=true)] public static extern IntPtr OpenProcess(uint a, bool i, int p);",
+    "  [DllImport(\"kernel32.dll\")] public static extern bool CloseHandle(IntPtr h);",
+    "  [DllImport(\"advapi32.dll\", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);",
+    "  [DllImport(\"advapi32.dll\", SetLastError=true)] public static extern bool GetTokenInformation(IntPtr t, int c, out int v, int n, out int r);",
+    "  public static string Read(int id) { IntPtr p = OpenProcess(0x1000, false, id), t; if (p == IntPtr.Zero) return \"unread \" + Marshal.GetLastWin32Error();",
+    "    try { if (!OpenProcessToken(p, 8, out t)) return \"unread \" + Marshal.GetLastWin32Error();",
+    "      try { int v, n; return GetTokenInformation(t, 20, out v, 4, out n) ? (v != 0 ? \"yes\" : \"no\") : \"unread \" + Marshal.GetLastWin32Error(); } finally { CloseHandle(t); } } finally { CloseHandle(p); } } }'",
+    "[Tk]::Read($Id)"],
+  /* A program started as the account the way Windows signs a person in, in this session: an administrator's token is then the filtered one,
+     which a task's password logon is not sure to give. Nothing of this run's environment goes with it. */
+  runlogon: ["param([string]$Name, [string]$Exe, [string]$Line)",
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Lg {",
+    "  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct SI { public int cb; public string r, d, t; public int x, y, w, h, cx, cy, fill, flags; public short show, n; public IntPtr b, i, o, e; }",
+    "  [StructLayout(LayoutKind.Sequential)] public struct PI { public IntPtr p, t; public int pid, tid; }",
+    "  [DllImport(\"kernel32.dll\")] static extern bool CloseHandle(IntPtr h);",
+    "  [DllImport(\"advapi32.dll\", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcessWithLogonW(string u, string d, string p, int how, string app, System.Text.StringBuilder line, int flags, IntPtr env, string dir, ref SI s, out PI i);",
+    "  public static string Go(string u, string p, string exe, string line) { SI s = new SI(); s.cb = Marshal.SizeOf(typeof(SI)); PI i;",
+    "    if (!CreateProcessWithLogonW(u, \".\", p, 1, exe, new System.Text.StringBuilder(\"\\\"\" + exe + \"\\\" \" + line), 0, IntPtr.Zero, System.IO.Path.GetDirectoryName(exe), ref s, out i)) return \"refused: Windows error \" + Marshal.GetLastWin32Error();",
+    "    CloseHandle(i.t); CloseHandle(i.p); return \"started\"; } }'",
+    "[Lg]::Go($Name, $env:LEG_PW, $Exe, $Line)"],
   rmuser: ["param([string]$Name)",
     "try { Remove-LocalUser -Name $Name -ErrorAction Stop; 'removed' } catch { 'not removed: ' + $_.Exception.Message }"],
   runas: ["param([string]$Task, [string]$Name, [string]$Exe, [string]$Ud)",
@@ -2099,6 +2125,387 @@ async function reinstallNoReboot(rec, ask) {
     : "installed through its pages, then " + RNR_CYCLES + " times " + (ask ? "uninstalled with the program running in its tray" : "quit and uninstalled") + " from the Apps entry and installed again through its pages without a reboot: one Setup process and one Setup window at every sample, no window stopped responding, no exception, each phase within " + RNR_BOUND_S + " s, nothing left between");
 }
 
+/* ---- an account of the leg's own, as the engine's legs make one --------------------------------------------------- */
+
+function makeAccount(rec, tag) {
+  const name = "etst" + crypto.randomInt(10000, 99999);
+  const acct = { name, secret: "Aa1!" + crypto.randomBytes(24).toString("base64"), share: path.join(LAB, tag + "-" + name) };
+  rec.after("account", () => { acct.secret = null; return ps("rmuser", ["-Name", name]); });
+  const made = ps("mkuser", ["-Name", name], { LEG_PW: acct.secret });
+  if (made !== "made") throw new NoVerdict("a standard account could not be made: " + made);
+  const right = ps("batchright", ["-Name", name]);
+  if (right !== "granted") throw new NoVerdict("the account could not be given the batch-logon right its tasks need: " + right);
+  fs.mkdirSync(acct.share, { recursive: true });
+  const g = spawnSync("icacls", [acct.share, "/grant", name + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict("the account's folder could not be granted to it: " + oneLine(g.stdout || g.stderr));
+  return acct;
+}
+/** The task's own .cmd and end file, under names no command of the leg writes: cmd.exe reads a running .cmd from its offset, so a
+    command that rewrites it ends the task early, exit 0 and no end file. A line naming either is refused. */
+function accountTaskFiles(share, tag, lines) {
+  const cmd = path.join(share, tag + ".task.cmd"), exitFile = path.join(share, tag + ".task.exit"); /* plant:account-task-names */
+  const named = lines.find((l) => [cmd, exitFile].some((f) => String(l).toLowerCase().includes(f.toLowerCase())));
+  if (named !== undefined) throw new Error("a line of the task " + tag + " names the task's own file: " + named);
+  return { cmd, exitFile };
+}
+/** `lines` as a .cmd run once by the account through a password task (its profile loaded, an ordinary token). The task is removed at
+    the leg's end, never at the .cmd's: stopping it would end what the .cmd started (an uninstaller's copy in the temp folder) with it. */
+async function asAccount(rec, acct, tag, lines, timeoutMs) {
+  const task = "etst-" + tag + "-" + acct.name, { cmd, exitFile } = accountTaskFiles(acct.share, tag, lines);
+  fs.writeFileSync(cmd, ["@echo off"].concat(lines, ['>"' + exitFile + '" echo %ERRORLEVEL%']).join("\r\n") + "\r\n");
+  rec.after("task-" + tag, () => ps("unreg", ["-Task", task]));
+  const started = ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", cmd], { LEG_PW: acct.secret });
+  if (started !== "started") return { code: null, said: started };
+  for (let i = 0; i < timeoutMs / 1000; i++) {
+    if (fs.existsSync(exitFile)) { await sleep(500); return { code: parseInt(fs.readFileSync(exitFile, "utf8"), 10), said: "ran" }; }
+    await sleep(1000);
+  }
+  return { code: null, said: "no end within " + Math.round(timeoutMs / 1000) + " s (" + ps("taskinfo", ["-Task", task]) + ")" };
+}
+
+function entryScript(out) {
+  const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+  return ["$e = Get-ItemProperty -LiteralPath " + q(KU.uninstall) + " -ErrorAction SilentlyContinue",
+    "$i = Get-ItemProperty -LiteralPath " + q(KU.install) + " -ErrorAction SilentlyContinue",
+    "if ($e) { Set-Content -LiteralPath " + q(out) + " -Value ([string]$i.InstallLocation + '|' + [string]$e.UninstallString) -Encoding UTF8 } else { Set-Content -LiteralPath " + q(out) + " -Value '' -Encoding UTF8 }"];
+}
+/** An account's own uninstall entry for this build, read as that account. */
+async function accountEntry(rec, acct, tag) {
+  const ps1 = path.join(acct.share, tag + ".ps1"), out = path.join(acct.share, tag + ".txt");
+  fs.writeFileSync(ps1, entryScript(out).join("\r\n") + "\r\n");
+  const r = await asAccount(rec, acct, tag, ['powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ps1 + '"'], 120000);
+  if (!fs.existsSync(out)) throw new NoVerdict("the account's entry could not be read as that account (" + r.said + ")");
+  const [loc, un] = fs.readFileSync(out, "utf8").replace(/^﻿/, "").trim().split("|");
+  return { present: !!un, loc: loc || "", un: un || "" };
+}
+
+/* ---- update-inside, update-inside-all: an update pressed inside the program ----------------------------------------------- */
+
+/* "An update pressed inside Studio runs as the person who pressed it, and gives back what they were typing." The engine's leg of the
+   same name, for Studio. Two versions of this tree are built, the older installed for an account made for the leg and started from that
+   account's own sign-in: a standard account for its own copy, or an administrator's with limited rights for the all-users copy, never the
+   runner's own. The newer setup and a note signed by a stand-in key are put where a finished download leaves them; nothing is served or
+   fetched.
+     update-inside      a setup changed after its check is not run and Studio stays open; a program file held by another process gives
+                        the older Studio open again with the words typed, saying held-files; then the update itself.
+     update-inside-all  the update itself; then the uninstall started by that account clears its updates folder.
+   The update holds where the newer Studio runs as that account without administrator rights, one copy of it, with the reply's window
+   and its words back and nothing of them written, says it was updated, and nothing waits on the update any more.
+   LIMITS. Two files are changed in the checkout while the builds are packed and put back after. shell/main.js opens a debugging port,
+   finds no etiuda.dev, takes the seat's passphrase though packaged, and writes an address to a file where it would open a browser;
+   src/licence.mjs trusts the seat's throwaway root (tests/seated.mjs) in the vendor's place. No other line differs. Consent is never
+   asked on the runner, so a refused elevation is not seen here. */
+const UI_VERSION = { a: "899.0.1", b: "899.0.2" }, UI_WORDS = "lantern harbour";
+const UI_LAB = path.join(LAB, "update-inside"), UI_HANDED = path.join(UI_LAB, "handed.txt");
+const UI_TITLE = '#edw-card input.field[data-f="title"][data-l="en"]';
+let UI_BUILT = null;
+
+/** `text`, a source file, with each [from, to] put in; throws where a place is not found exactly once. */
+function insideSwap(name, text, swaps) {
+  for (const [from, to] of swaps) {
+    const n = text.split(from).length - 1;
+    if (n !== 1) throw new Error(name + " holds " + JSON.stringify(from) + " " + n + " times, not once");
+    text = text.replace(from, () => to);
+  }
+  return text;
+}
+/** shell/main.js and src/licence.mjs with the changes named above. */
+function insideShell(text, pass, handed) {
+  const open = "shell.openExternal(";
+  if (text.split(open).length < 2) throw new Error("shell/main.js opens no browser, so the leg's stand-in for it is stale");
+  return insideSwap("shell/main.js", text, [
+    ['const path = require("node:path");', 'const path = require("node:path");\napp.commandLine.appendSwitch("remote-debugging-port", "0");\napp.commandLine.appendSwitch("host-resolver-rules", "MAP etiuda.dev ~NOTFOUND");'],
+    ['const testOnly = name => (PACKAGED ? "" :', 'const testOnly = name => (name === "STUDIO_KEY_PASSPHRASE" ? ' + JSON.stringify(pass) + ' : PACKAGED ? "" :'],
+  ]).split(open).join("((u) => fs.promises.appendFile(" + JSON.stringify(handed) + ', String(u) + "\\n"))(');
+}
+const insideLicence = (text, root) => insideSwap("src/licence.mjs", text, [
+  ["if (packaged) return { packaged: true, trustedKey: EMBEDDED_VENDOR_ROOT_KEY };", "if (packaged) return { packaged: true, trustedKey: " + JSON.stringify(root) + " };"]]);
+
+/* Both setups, built once a run: {a, b, note, name}; the stand-in key lives in this process alone. */
+function insideBuilds(rec, seated) {
+  if (UI_BUILT) return UI_BUILT;
+  const at = path.join(ROOT, "engine", "pinned", "shell", "updates", "note.cjs");
+  if (!fs.existsSync(at)) throw new NoVerdict("the pin has no shell/updates/note.cjs, so there is no update to press");
+  const N = require(at), key = crypto.generateKeyPairSync("ed25519");
+  const root = key.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+  const main = path.join(ROOT, "shell", "main.js"), licence = path.join(ROOT, "src", "licence.mjs");
+  const was = [main, licence].map((f) => [f, fs.readFileSync(f)]), t0 = Date.now(), out = {};
+  fs.mkdirSync(UI_LAB, { recursive: true });
+  try {
+    fs.writeFileSync(main, insideShell(was[0][1].toString("utf8"), seated.SEAT_PASS, UI_HANDED));
+    fs.writeFileSync(licence, insideLicence(was[1][1].toString("utf8"), seated.SEAT_ROOT));
+    for (const k of ["a", "b"]) {
+      const dist = path.join(LAB, "dist-inside-" + k);
+      try {
+        execFileSync(process.execPath, [path.join(ROOT, "tools", "package.mjs"), "--test-identity"], { cwd: ROOT, stdio: "inherit",
+          env: Object.assign(withoutSigning(), { ETIUDA_STUDIO_DIST: dist, ETIUDA_PACK_VERSION: UI_VERSION[k], ETIUDA_PACK_UPDATE_ROOT: root }) });
+      } catch (e) { throw new NoVerdict("version " + UI_VERSION[k] + " could not be built: " + oneLine(e.message)); }
+      const found = fs.readdirSync(dist).filter((n) => /-setup\.exe$/i.test(n));
+      if (found.length !== 1) throw new NoVerdict(dist + " holds " + found.length + " installers; expected 1");
+      out[k] = path.join(dist, found[0]);
+      const no = G.setupRefusal(G.setupIdentity(out[k]), "studio");
+      if (no) throw new NoVerdict("the setup built is not the test build: " + no);
+    }
+  } finally { for (const [f, b] of was) fs.writeFileSync(f, b); }
+  rec.f("built-s", Math.round((Date.now() - t0) / 1000));
+  const name = path.basename(out.b);
+  const note = N.makeNote({ app: "studio", service: "test", serial: 1, version: UI_VERSION.b, released: new Date().toISOString().slice(0, 10), page: "https://etiuda.dev/",
+    files: [{ for: "win", url: "https://etiuda.dev/files-staging/studio/" + UI_VERSION.b + "/" + name, size: fs.statSync(out.b).size, sha256: E.sha256(out.b) }] },
+    "stand-in", (bytes) => crypto.sign(null, bytes, key.privateKey).toString("hex"));
+  UI_BUILT = Object.assign(out, { note, name });
+  return UI_BUILT;
+}
+/* A catalog of invented replies, as tests/tray-quit-window.mjs plants one, in a folder of its own under `projects`; answers its draft. */
+async function insideCatalog(projects) {
+  const from = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href), pile = path.join(UI_LAB, "pile");
+  const { importCsv } = await from("src/import.mjs"), { json, PROJECT_FILE, DRAFT_FILE } = await from("src/publish.mjs");
+  const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "fixtures", "generate.mjs"), "--seed", "53", "--rows", "8", "--out", pile], { cwd: ROOT, encoding: "utf8", windowsHide: true });
+  if (r.status !== 0) throw new NoVerdict("the invented replies were not made: " + oneLine(r.stderr || r.stdout));
+  const dir = path.join(projects, "inside"), made = await importCsv({ file: path.join(pile, "macros.csv"), id: "update-inside", name: "Update inside" });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, DRAFT_FILE), json(made.catalog), "utf8");
+  fs.writeFileSync(path.join(dir, PROJECT_FILE), json({ id: made.catalog.id, name: "Update inside", rev: 0, edition: "", draft: DRAFT_FILE, folder: null }), "utf8");
+  return path.join(dir, DRAFT_FILE);
+}
+/* Studio's page, once it is drawn, at the port that start of it chose and wrote in its profile; `spent` holds the ports of those already
+   left. Each start needs its own: the update's helper inherits the listening socket of the Studio that started it, so a port named
+   beforehand takes connections for one that has gone and answers none. With `want`, that version's page alone. The console is not read. */
+async function insidePage(ud, seconds, spent, want) {
+  const { default: puppeteer } = await import("puppeteer-core"), portFile = path.join(ud, "DevToolsActivePort");
+  const { launchMarkExpr } = await import(pathToFileURL(path.join(ROOT, "tests", "launch-wait.mjs")).href);
+  let last = "no Studio wrote a port";
+  for (const until = Date.now() + seconds * 1000; Date.now() < until; await sleep(1000)) {
+    let port = "", browser = null, late = false;
+    try { port = (/^\d+/.exec(fs.readFileSync(portFile, "utf8")) || [""])[0]; } catch { /* none yet */ }
+    if (!port || spent.has(port)) { if (port) last = "only the port of a Studio already left"; continue; }
+    try {
+      const joining = puppeteer.connect({ browserURL: "http://127.0.0.1:" + port, defaultViewport: null });
+      joining.then((b) => { if (late) b.disconnect(); }, () => {});
+      browser = await Promise.race([joining, sleep(10000).then(() => { late = true; throw new Error("no answer in 10 s"); })]);
+      last = "a page not drawn yet";
+      for (const page of await browser.pages()) {
+        const up = await Promise.race([page.evaluate("!!window.STUDIO && !!window.STUDIO_READY && document.readyState === 'complete' && " + launchMarkExpr() + " === 'gone'"), sleep(5000).then(() => false)]);
+        if (!up) continue;
+        const version = await page.evaluate(async () => (await window.STUDIO.host()).version);
+        if (want && version !== want) { last = "a Studio of " + version + " is open"; continue; }
+        return { page, version, port, leave: () => { spent.add(port); try { browser.disconnect(); } catch { /* gone */ } } };
+      }
+    } catch (e) { last = "port " + port + ": " + oneLine(e.message); }
+    if (browser) try { browser.disconnect(); } catch { /* gone */ }
+  }
+  return { page: null, version: "", why: last, leave: () => {} };
+}
+/* The page asks this itself as it starts, which is what tells the helper it opened; asked here only once that has been read. */
+const insideState = (page) => page.evaluate(async () => { const s = (await window.STUDIO.updateState()) || {}; return { is: s.is, version: s.version, cause: s.cause, act: s.act }; });
+const insideEditor = (page, words, ms) => page.waitForFunction((q, w) => { const f = document.querySelector(q); return !!f && f.value.includes(w); }, { timeout: ms }, UI_TITLE, words).then(() => true, () => false);
+/* What stood on the page where a step finds nothing: its state and its text, all of it this leg's own. */
+async function insideStood(page) {
+  if (!page) return "no page";
+  try {
+    return oneLine(await Promise.race([page.evaluate(() => JSON.stringify({ screen: (window.STUDIO_READY || {}).screen, bubble: (document.querySelector("#eUpdBub") || {}).innerText || "", about: (document.querySelector(".ab-ver") || {}).innerText || "",
+      editor: !!document.querySelector("#edw-card"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 900) })), sleep(5000).then(() => "the page did not answer in 5 s")]));
+  } catch (e) { return "the page could not be read: " + oneLine(e.message); }
+}
+/* Where the middle of the first match is, null unless a press there meets it. */
+const insideSpot = (page, sel, word) => page.evaluate((q, w) => {
+  for (const b of document.querySelectorAll(q)) {
+    const r = b.getBoundingClientRect();
+    if (!r.width || !r.height || b.disabled || (w && b.innerText.trim().toLowerCase() !== w.toLowerCase())) continue;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
+    if (hit && (hit === b || b.contains(hit))) return { x, y };
+  }
+  return null;
+}, sel, word || "");
+async function insideClick(page, sel, word, what) {
+  for (let i = 0; i < 30; i++) {
+    const at = await insideSpot(page, sel, word);
+    if (at) { await page.mouse.click(at.x, at.y); return; }
+    await sleep(1000);
+  }
+  throw new NoVerdict("Studio showed no " + what + " to press within 30 s: " + await insideStood(page));
+}
+/* About brought up from the Menu, where the offer stands at every moment, and its button pressed: Restart, or Try again once an update was
+   refused. A press on the dim beside an open editor only puts the editors away, so the Menu is pressed until it opens. */
+async function insideRestart(page, word = "Restart") {
+  const button = '.ab-ver [data-up="restart"]';
+  for (let i = 0; i < 10 && !(await page.$(button)); i++) {
+    const row = await insideSpot(page, '#menuList:not([hidden]) [data-act="about"]');
+    if (row) { await page.mouse.click(row.x, row.y); await sleep(1500); continue; }
+    const menu = await page.evaluate(() => { const b = document.querySelector("#btnMenu"), r = b && b.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+    if (menu) await page.mouse.click(menu.x, menu.y);
+    await sleep(1500);
+  }
+  await insideClick(page, button, word, word + " in About");
+}
+async function updateInside(rec, all) {
+  const wall = windowWallRefusal(WHO);
+  if (wall) throw new NoVerdict("the leg opens the installed Studio and the window wall refuses: " + wall[0]);
+  const seated = await import(pathToFileURL(path.join(ROOT, "tests", "seated.mjs")).href);
+  const built = insideBuilds(rec, seated);
+  const acct = makeAccount(rec, all ? "uia" : "ui"), projects = path.join(acct.share, "catalogs");
+  if (all) { const said = ps("mkadmin", ["-Name", acct.name]); if (said !== "added") throw new NoVerdict("the account could not be made an administrator: " + said); }
+  const g = spawnSync("icacls", [UI_LAB, "/grant", acct.name + ":(OI)(CI)M"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict("the leg's folder could not be granted to the account: " + oneLine(g.stdout || g.stderr));
+
+  /* The older version installed, the way that copy's owner installs it. */
+  let dir = "";
+  if (all) {
+    dir = await installMachine(rec, built.a, "older");
+    const first = await asAccount(rec, acct, "profile", ["ver > nul"], 120000);
+    if (first.code !== 0) throw new NoVerdict("the account's first sign-in did not run: " + first.said);
+  } else {
+    const setup = path.join(acct.share, "setup.exe");
+    fs.copyFileSync(built.a, setup);
+    rec.after("their-copy", async () => {
+      const e = await accountEntry(rec, acct, "left");
+      if (!e.present) return "none left";
+      const r = await asAccount(rec, acct, "unleft", ['"' + exeOf(e.un) + '" ' + P.uninstallArgs("user").join(" ")], 300000);
+      return "their uninstaller exit " + r.code + ", folder " + (e.loc && (await goneWithin(e.loc, 60)) > 0 ? "gone" : "still there");
+    });
+    const r = await asAccount(rec, acct, "older", ['"' + setup + '" ' + P.installArgs({ mode: "user" }).join(" ")], 600000), e = await accountEntry(rec, acct, "entry");
+    rec.f("older-exit", r.code === null ? r.said : r.code);
+    if (r.code !== 0 || !e.loc || !fs.existsSync(path.join(e.loc, PRODUCT + ".exe"))) throw new NoVerdict("the older version did not install for the account (" + (r.code === null ? r.said : "exit " + r.code) + ")");
+    dir = e.loc;
+  }
+  const prog = path.join(dir, PRODUCT + ".exe"), profile = ps("profileof", ["-Name", acct.name]);
+  if (!profile || !fs.existsSync(profile)) throw new NoVerdict("the account's profile folder is not known: " + JSON.stringify(profile));
+  rec.after("their-processes", () => { const left = procsOf(prog); return left.length ? left.map((p) => p.pid + " " + E.killTree(p.pid).killed).join(",") : "none running"; });
+
+  /* A finished download, as Studio leaves one, and a seated Studio past its first-run questions with one catalog. */
+  const ud = path.join(profile, "AppData", "Roaming", T.packageName), folder = path.join(profile, "AppData", "Local", T.packageName, "updates", UI_VERSION.b);
+  const waiting = path.join(folder, built.name), recordFile = path.join(ud, "update.json"), outcomeFile = path.join(folder, "outcome.json");
+  const json = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return {}; } };
+  const draft = await insideCatalog(projects);
+  await seated.seatEnv(ud, true, {});
+  fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ root: projects, lang: "en", tour: { offered: true, taken: true } }));
+  fs.writeFileSync(recordFile, JSON.stringify({ note: built.note, opened: UI_VERSION.a }));
+  fs.mkdirSync(folder, { recursive: true });
+  fs.copyFileSync(built.b, waiting);
+  if (!all) { const f = fs.openSync(waiting, "r+"), at = Math.floor(fs.fstatSync(f).size / 2), b = Buffer.alloc(1); fs.readSync(f, b, 0, 1, at); b[0] ^= 0xff; fs.writeSync(f, b, 0, 1, at); fs.closeSync(f); }
+
+  const started = ps("runlogon", ["-Name", acct.name, "-Exe", prog], { LEG_PW: acct.secret });
+  if (started !== "started") throw new NoVerdict("Studio could not be started as the account: " + started);
+  const spent = new Set();
+  let at = await insidePage(ud, 120, spent);
+  rec.after("page", () => { at.leave(); return "left"; });
+  if (!at.page) throw new NoVerdict("the older Studio showed no page (" + at.why + ")");
+  const bad = [], fail = (ok, what) => { if (!ok) bad.push(what); return ok; };
+  const roots = () => { const p = procsOf(prog), ids = new Set(p.map((x) => x.pid)); return p.filter((x) => !ids.has(x.parent)); };
+  const unwritten = () => !fs.readFileSync(draft, "utf8").includes(UI_WORDS);
+  try {
+    let offered = {};
+    for (let i = 0; i < 60; i++) { offered = await insideState(at.page); if (offered.is === "ready" || offered.is === "admin") break; await sleep(1000); }
+    rec.f("started-rights", roots().map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",")); rec.f("installs-by", offered.act);
+    if (offered.is !== "ready" || offered.act !== "restart" || offered.version !== UI_VERSION.b) throw new NoVerdict("the download put in place is not offered by Restart: " + JSON.stringify(offered) + "; " + await insideStood(at.page));
+
+    if (!all) {
+      const was = roots().map((p) => p.pid).join(",");
+      await insideRestart(at.page);
+      let s = {};
+      for (let i = 0; i < 120; i++) { s = await insideState(at.page); if (s.is !== "preparing" && s.is !== "ready") break; await sleep(1000); }
+      const same = roots().map((p) => p.pid).join(",") === was;
+      rec.f("changed-setup", s.is + "/" + (s.cause || "-"));
+      fail(s.is === "stopped" && s.cause === "check" && same && !fs.existsSync(waiting),
+        "a setup changed after its check: Studio says " + JSON.stringify(s) + ", the same Studio open " + yes(same) + ", that setup gone " + yes(!fs.existsSync(waiting)));
+      if (bad.length) { rec.end(false, bad.join("; ")); return; } /* what ran is not known, so nothing after it would be read rightly */
+      fs.copyFileSync(built.b, waiting);
+      await at.page.reload();
+      at.leave();
+      spent.delete(at.port); /* the same Studio, its page drawn again */
+      at = await insidePage(ud, 60, spent);
+      if (!at.page) throw new NoVerdict("Studio's page did not come back after a reload: " + at.why);
+    }
+
+    /* A reply's window with words typed in it and never saved. */
+    await insideClick(at.page, '#rail [data-act="home"][data-v="library"]', "", "Catalogs");
+    await insideClick(at.page, '[data-act="open"]', "", "catalog");
+    await at.page.waitForSelector('#main tr.pick[data-id] [data-act="card-edit"]', { timeout: 30000 }).catch(async () => { throw new NoVerdict("the catalog opened with no reply to edit: " + await insideStood(at.page)); });
+    await at.page.evaluate(() => document.querySelector('#main tr.pick[data-id] [data-act="card-edit"]').click()); /* the glyph shows under the pointer alone */
+    await at.page.waitForSelector(UI_TITLE, { visible: true, timeout: 30000 });
+    await sleep(1000);
+    await at.page.type(UI_TITLE, " " + UI_WORDS);
+    if (!(await insideEditor(at.page, UI_WORDS, 5000))) throw new NoVerdict("the reply's window did not take the words typed");
+    if (!unwritten()) throw new NoVerdict("the words typed are in the catalog before anything was saved, so nothing unsaved is carried");
+
+    if (!all) {
+      const held = ["LICENSES.chromium.html", "LICENSE.electron.txt"].map((n) => path.join(dir, n)).find((f) => fs.existsSync(f)), signal = path.join(acct.share, "held.txt");
+      if (!held) throw new NoVerdict("the installed copy has no file to hold that Studio itself does not use");
+      const holder = spawn("powershell.exe", PS_HEAD.concat([psFile("hold"), "-Target", held, "-Signal", signal]), { windowsHide: true, stdio: "ignore" });
+      let gone = false;
+      holder.on("exit", () => { gone = true; });
+      rec.after("holder", () => (gone ? "had ended" : E.killTree(holder.pid).how));
+      for (let i = 0; i < 60 && !fs.existsSync(signal); i++) await sleep(500);
+      const other = oneLine(ps("tryopen", ["-Target", held]));
+      if (!/being used by another process/i.test(other)) throw new NoVerdict("the file did not stay held: " + other);
+      const was = new Set(procsOf(prog).map((p) => p.pid));
+      await insideRestart(at.page);
+      at.leave();
+      let closed = false;
+      for (let i = 0; i < 600 && !closed; i++) { closed = !procsOf(prog).some((p) => was.has(p.pid)); if (!closed) await sleep(1000); }
+      at = await insidePage(ud, 180, spent);
+      const back = at.page ? await insideEditor(at.page, UI_WORDS, 30000) : false;
+      let s = {};
+      if (at.page) for (let i = 0; i < 60; i++) { s = await insideState(at.page); if (s.is === "refused") break; await sleep(1000); }
+      if (!gone) E.killTree(holder.pid);
+      rec.f("held-outcome", (json(outcomeFile).code ?? "-") + "/" + (json(outcomeFile).stage || "-")); rec.f("held-state", (s.is || "-") + "/" + (s.cause || "-"));
+      fail(closed && at.version === UI_VERSION.a && back && unwritten() && s.is === "refused" && s.cause === "held-files",
+        "a program file held: Studio closed " + yes(closed) + ", the older one open again " + yes(at.version === UI_VERSION.a) + ", the words back " + yes(back) + " and unwritten " + yes(unwritten()) + ", it says " + JSON.stringify(s)
+        + (at.page ? (back ? "" : "; " + await insideStood(at.page)) : "; no page: " + at.why));
+      if (!at.page) { rec.end(false, bad.join("; ")); return; }
+      await sleep(1500);
+    }
+
+    await insideRestart(at.page, all ? "Restart" : "Try again");
+    at.leave();
+    at = await insidePage(ud, 900, spent, UI_VERSION.b);
+    if (!at.page) {
+      rec.f("outcome", JSON.stringify(json(outcomeFile)));
+      const old = await insidePage(ud, 10, spent), stood = await insideStood(old.page);
+      old.leave();
+      bad.push("the newer Studio did not open within 15 min (" + at.why + "); the older one: " + stood);
+      rec.end(false, bad.join("; "));
+      return;
+    }
+    const back = await insideEditor(at.page, UI_WORDS, 30000);
+    for (let i = 0; i < 60 && !json(outcomeFile).opened; i++) await sleep(1000);
+    const runs = roots(), kept = json(recordFile), over = json(outcomeFile), s = await insideState(at.page);
+    const rights = runs.map((p) => ps("elevof", ["-Id", String(p.pid)])).join(",");
+    rec.f("newer", at.version); rec.f("copies", runs.length); rec.f("runs-as", runs.map((p) => (String(p.user).toLowerCase() === acct.name.toLowerCase() ? "the account" : "another")).join(","));
+    rec.f("administrator-rights", rights); rec.f("state", s.is); rec.f("outcome", over.code + "/" + over.stage); rec.f("opened-said", yes(!!over.opened));
+    fail(runs.length === 1 && String(runs[0].user).toLowerCase() === acct.name.toLowerCase(), runs.length + " copies run, as " + (runs.map((p) => p.user).join(",") || "nobody"));
+    fail(rights === "no", "administrator rights: " + rights);
+    fail(back, "the words typed are not back in the reply's window: " + await insideStood(at.page));
+    fail(unwritten(), "the words typed were written into the catalog, which nobody saved");
+    /* The notice of it closes by itself, and the state is then "newest", which a Studio with no note service says only after an update. */
+    fail(s.is === "installed" || s.is === "newest", "the newer Studio says " + JSON.stringify(s));
+    fail(kept.opened === UI_VERSION.b && !kept.asked && !!over.opened, "what is kept: opened " + JSON.stringify(kept.opened || "") + ", a Restart still waiting " + yes(!!kept.asked) + ", the helper told " + yes(!!over.opened));
+    if (all) fail(samePath(machineDir(), dir) && valueOf(regKey(KM.uninstall), "DisplayVersion") === UI_VERSION.b, "the all-users entry says " + JSON.stringify(valueOf(regKey(KM.uninstall), "DisplayVersion")) + " at " + JSON.stringify(machineDir()));
+    /* The all-users uninstall as that person starts it: what an update left in their own local folder goes with it. The file is planted beside
+       the versions' folders, where Studio's own clearing takes nothing. */
+    if (all && !bad.length) {
+      const planted = path.join(path.dirname(folder), "planted.txt"), e = exeOf(valueOf(regKey(KM.uninstall), "UninstallString"));
+      const un = e && fs.existsSync(e) ? e : path.join(dir, UNINSTALLER);
+      at.leave();
+      for (const p of roots()) E.killTree(p.pid);
+      await sleep(3000);
+      fs.mkdirSync(path.dirname(planted), { recursive: true });
+      fs.writeFileSync(planted, "planted by the leg");
+      const said = ps("runlogon", ["-Name", acct.name, "-Exe", un, "-Line", P.uninstallArgs("machine").join(" ")], { LEG_PW: acct.secret });
+      if (said !== "started") throw new NoVerdict("the update held, but the uninstaller could not be started as the account: " + said);
+      const went = await goneWithin(dir, 180);
+      for (let i = 0; i < 30 && fs.existsSync(planted); i++) await sleep(1000);
+      rec.f("their-uninstall", went > 0 ? "gone in " + went + " s" : "still there"); rec.f("updates-folder", fs.existsSync(path.dirname(folder)) ? "left" : "gone");
+      fail(went > 0, "the uninstall the account started left the program's folder");
+      fail(!fs.existsSync(planted), "an all-users uninstall left the updates folder of the person who ran it");
+    }
+    rec.end(!bad.length, bad.length ? bad.join("; ") : (all ? "the all-users uninstall cleared the person's updates folder after it, and " : "a changed setup was not run, a held file gave the older Studio back with its words, and ") + "the update pressed in Studio opened " + UI_VERSION.b
+      + " once, as the account, without administrator rights, with the words typed back and unwritten");
+  } catch (e) {
+    rec.f("stood", await insideStood(at.page));
+    throw e;
+  }
+}
+
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
 
 function record(name) {
@@ -2111,7 +2518,8 @@ function record(name) {
 const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-bare": systemBare, "locked-1618": locked1618, "all-move": allMove, "all-space-d": allSpaceD, "system-push": systemPush, "ts-cycle": tsCycle, "ts-uninstall": tsUninstall, "desk-assoc-kept": deskAssocKept,
   "list-in-package": listInPackage, "short-stage": shortStage, "foreign-folder-refused": foreignFolderRefused, "pre-own-survives": preOwnSurvives,
   "per-user-at-sign-in": perUserAtSignIn, "old-copy-kept": oldCopyKept, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData,
-  "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true) };
+  "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
+  "update-inside": (rec) => updateInside(rec, false), "update-inside-all": (rec) => updateInside(rec, true) };
 
 /* The newer setup, built once from this tree under Studio's test identity, as the marker builds it. */
 const early = legPreflight();

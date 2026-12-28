@@ -21178,8 +21178,8 @@
     /* The engine's own variables.js, for the Variables page and the card editor's chips, and polish.js for a default team name's
        genitive; until it has loaded those paint without values, and the paint after it has them. */
     varsLoad().then((v) => { if (v && S.screen === "project") paintMain(); });
-    /* What the shell says of the update, before the first paint; each later change is painted as it comes. */
-    await updateLoad();
+    /* What the shell says of the update, painted as it comes: the page waits for none of it. */
+    updateLoad();
     /* Whether an AI service is set decides whether the drafting jobs draw anything at all (board 992). Reads a file and the
        policy, and sends nothing. */
     try { await aiLoad(); } catch {}

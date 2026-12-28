@@ -325,7 +325,7 @@ for (const [inst, cur, outcome, action] of [["1.9.0", "2.0.0", "older", "Update"
   ok(twice, "9c the patch applied a second time changes nothing");
   const pkg = fs.readFileSync(path.join(ROOT, "tools", "package.mjs"), "utf8"), eb = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
   ok(/applyNsisPatches\(ROOT\)[\s\S]{0,120}verifyNsisPatches\(ROOT\)[\s\S]{0,80}if \(!nsisStatus\.applied\)/.test(pkg)
-    && /beforePack:[\s\S]{0,200}applyNsisPatches\(\)[\s\S]{0,80}verifyNsisPatches\(\)/.test(eb),
+    && /beforePack:[\s\S]{0,400}applyNsisPatches\(\)[\s\S]{0,80}verifyNsisPatches\(\)/.test(eb),
     "9d npm run package and electron-builder's beforePack both apply the patches and refuse to build when they read back missing");
   /* The patched leave function is compiled into the uninstaller as well. A definition under
      !ifndef BUILD_UNINSTALLER is then missing there, and makensis refuses the uninstaller. */
@@ -942,6 +942,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       + JSON.stringify({ live: flagSets(T, NSH), passDefines, ownDataFlagPatched: status.ownDataFlagPatched }));
     ok(flagSets(T, NSH.replace(/!define ETIUDA_OWN_DELETE_APP_DATA\b/, "!define ETIUDA_OWN_DELETE_APP_DATA_GONE")) === 2,
       "14f control: the define gone from Studio's include, the template's reading compiles again and reads red");
+    ok(status.waitsOutsidePatched === true, "14g the uninstaller that waits for its elevated copy stands outside the install, whose folder could not go otherwise");
   }
 }
 

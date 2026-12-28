@@ -9927,6 +9927,7 @@ policyTaken(aiPolicyText());
 /* What was held back while it was unread is taken now, and the page reads the licence's answer again. */
 function policyArrived() {
   noUpdateRead = { at: 0, off: false };
+  if (noteTick) noteOnce();
   licenceSignal();
   /* Reached from a timer too, where a throw would end the process. */
   new Promise((done) => done(leadStoreLook(false))).then(() => replaceGoes()).catch((err) => { process.stderr.write("studio  what waited on the policy was not taken up: " + String(err && err.message || err) + "\n"); });
@@ -10534,7 +10535,7 @@ const NOTE_FIRST_MS = 60000;
 const NOTE_TICK_MS = 3600000;
 const UPDATE_ROOM = 1.1 * 1000 * 1000 * 1000;
 const PAGE_BUSY_MS = 5000;
-let noteFirst = null, noteTick = null, updatesMade = null, updateCore = null, updatesStarted = null, updateBusy = "", aiSending = 0;
+let noteFirst = null, noteTick = null, updatesMade = null, updateCore = null, updateBusy = "", aiSending = 0;
 /** The running version, as the About and the status bar say it. */
 function runningVersion() { return app.getVersion() || require("../package.json").version || ""; }
 function updateHelper() {
@@ -10583,7 +10584,8 @@ async function updatesMake() {
     program: process.env.APPIMAGE || process.execPath, programArgs: ["--after-update"],
     installKey: installKey(pkg.etiudaTestBuild || APP_IDS.studio), helper: updateHelper(),
     version: runningVersion, built: () => String(pkg.released || ""), lookOff: updateLookOff,
-    nonPersistent: () => policyWaits() || managedPolicy.switchOn(policyTextRead, "nonpersistent"), /* plant:update-pooled */
+    /* While the policy is unread the way to install is not known either, and is asked again at the look that follows its arrival. */
+    nonPersistent: () => { if (policyWaits()) throw new Error("the organisation's settings are not read yet"); return managedPolicy.switchOn(policyTextRead, "nonpersistent"); }, /* plant:update-pooled */
     busy: () => !!updateBusy, /* plant:update-busy */
     /* An AI answer being prepared is lost with the program: the page asks before the Restart. */
     wouldLose: () => aiSending > 0, mayLose: () => {}, /* plant:update-lose */
@@ -10598,7 +10600,7 @@ async function updatesMake() {
 function updatePreparing() { return !!updateCore && updateCore.state().is === "preparing"; }
 const updateFailed = (what) => (err) => { process.stderr.write("studio  " + what + ": " + String(err && err.message || err) + "\n"); };
 /* How the last Restart ended, and what it left cleared. */
-function startUpdates() { updatesStarted = updates().then((U) => U.start()).catch(updateFailed("the last update could not be settled")); }
+function startUpdates() { updates().then((U) => U.start()).catch(updateFailed("the last update could not be settled")); }
 /** One look at the service; machine policy turns it off, and then the service is never asked. */
 async function noteOnce() {
   try { const U = await updates(); if (!updateLookOff()) await U.look(); } /* plant:update-look-off */
@@ -10629,10 +10631,10 @@ async function updateAct(name, arg) {
   if (name === "restart") updateBusy = await pageBusy();
   return U.act(name, arg);
 }
-/* The page asks once it is up, which is what the helper of a Restart waits to hear. */
+/* The page asks once it is up, which is what the helper of a Restart waits to hear. Answered at once with what stands: where an offer
+   stands the start asks the helper's program first, and its end is told as a change. */
 answer("studio:update-state", async () => {
   try {
-    await updatesStarted;
     const U = await updates(), state = U.state();
     setImmediate(() => U.opened()); /* plant:update-opened */
     return state;

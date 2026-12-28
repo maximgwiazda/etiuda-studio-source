@@ -11,6 +11,7 @@
  *    so elevated copy closes any running app before copying files.
  * 3. Every template MessageBox: a silent default (/SD), so a silent run ends with an exit code (SILENT_DEFAULTS).
  * 4. The exit codes a deployment tool can act on (EXIT_CODES).
+ * 4a. The uninstaller waiting for its elevated copy stands outside the install (WAITS_OUTSIDE).
  * 5. A silent run with no switch that no person could start the app from installs for all users, and an all-users install
  *    into a folder ordinary users can change asks first (MACHINE_WIDE).
  * 6. Nothing a non-administrator can write is run, or removed by a walk that follows a link, elevated (AS_ITS_OWNER).
@@ -135,6 +136,13 @@ const EXIT_CODES = [
   ["multiUser.nsh", "!insertmacro UAC_RunElevated", ELEVATION_CODE],
   ["include/allowOnlyOneInstallerInstance.nsh", "notfound:", ["SetErrorLevel 1618"]],
   ["include/extractAppPackage.nsh", "AbortExtract7za:", ["SetErrorLevel 1618"]],
+];
+
+/* 4a. The uninstaller waits for its elevated copy with its own current folder in the install, where un.onInit put it, and Windows removes no
+ *    folder that is some process's current one: the copy then left it behind, said a file in it was in use and ended with 2. The waiting one
+ *    stands in the system folder instead. */
+const WAITS_OUTSIDE = [
+  ["include/UAC.nsh", "!macro UAC_RunElevated", ["!ifdef BUILD_UNINSTALLER", "System::Call 'kernel32::SetCurrentDirectory(t \"$SYSDIR\")'", "!endif"]],
 ];
 
 /* 4b. The retry window before a locked extract's 1618: the template tries five times a second apart, then the box; a
@@ -399,6 +407,7 @@ function verifyNsisPatches(rootDir) {
   const silentMissing = silentDefaultsMissing(nsisDir), unanswered = unansweredBoxes(nsisDir), exitMissing = exitCodesMissing(nsisDir);
   const machineWideMissing = exitCodesMissing(nsisDir, MACHINE_WIDE);
   const retryMissing = retryWindowMissing(nsisDir);
+  const outsideMissing = exitCodesMissing(nsisDir, WAITS_OUTSIDE);
   const ownerMissing = wrapRowsMissing(nsisDir);
   const ownFlagMissing = wrapRowsMissing(nsisDir, OWN_DATA_FLAG);
   const copyGone = setupCopyGone(nsisDir);
@@ -415,6 +424,8 @@ function verifyNsisPatches(rootDir) {
     machineWideMissing,
     retryWindowPatched: retryMissing.length === 0,
     retryMissing,
+    waitsOutsidePatched: outsideMissing.length === 0,
+    outsideMissing,
     asItsOwnerPatched: ownerMissing.length === 0,
     ownerMissing,
     ownDataFlagPatched: ownFlagMissing.length === 0,
@@ -423,7 +434,7 @@ function verifyNsisPatches(rootDir) {
     swapPatched: swapMissing.length === 0,
     swapMissing,
     applied: !!(multiUserUiPatched && installSectionPatched) && silentMissing.length === 0 && unanswered.length === 0
-      && exitMissing.length === 0 && machineWideMissing.length === 0 && retryMissing.length === 0 && ownerMissing.length === 0
+      && exitMissing.length === 0 && machineWideMissing.length === 0 && outsideMissing.length === 0 && retryMissing.length === 0 && ownerMissing.length === 0
       && ownFlagMissing.length === 0 && copyGone
       && swapMissing.length === 0,
   };
@@ -497,6 +508,7 @@ function applyNsisPatches(rootDir) {
   applyExitCodes(path.dirname(uiPath));
   applyWhoamiWas(path.dirname(uiPath));
   applyExitCodes(path.dirname(uiPath), MACHINE_WIDE);
+  applyExitCodes(path.dirname(uiPath), WAITS_OUTSIDE);
   applyRetryWindow(path.dirname(uiPath));
   applyWrapRows(path.dirname(uiPath));
   applyWrapRows(path.dirname(uiPath), OWN_DATA_FLAG);

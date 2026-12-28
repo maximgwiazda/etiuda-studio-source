@@ -51,7 +51,7 @@ const { installKey } = require(path.join(ROOT, "engine", "pinned", "shell", "upd
 const SCRATCH = path.join(ROOT, "scratch", "update-studio-legs");
 const ONLY = process.env.UPDATE_STUDIO_ONLY || "";
 const VENDOR_ROOT = "f78558260ad75c094052f936326a63bffb1a581ac8b91d898ae1fd01b61127ee";
-const EXPECTED = 43;
+const EXPECTED = 45;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -82,13 +82,15 @@ const until = async (cond, ms) => {
 };
 
 let labs = 0;
-/** shell/main.js under an Electron stand-in, its own folders in the scratch. `o`: policy, lang, gate, hang (a thread call that never ends). */
+/** shell/main.js under an Electron stand-in, its own folders in the scratch. `o`: policy, lang, gate, hang (a thread call that never ends), record (update.json as an earlier
+    start left it), silent (the helper never answers, and the start is not waited for). */
 async function shellLab(o) {
   const opts = o || {};
   const dir = path.join(SCRATCH, "lab-" + (++labs)), ud = path.join(dir, "etiuda-studio"), local = path.join(dir, "local");
   const helper = path.join(dir, "helper", "update-helper.exe");
   for (const d of [ud, local, path.join(dir, "downloads"), path.join(dir, "projects", "cat"), path.dirname(helper)]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(helper, "a stand-in helper");
+  if (opts.record) fs.writeFileSync(path.join(ud, "update.json"), JSON.stringify(opts.record));
   const got = { dir, ud, local, helper, handlers: {}, heard: {}, net: [], ask: [], spawn: [], sent: [], asked: [], opened: [], busyWord: "", started: false,
     windows: [], app: {}, quits: 0, hidden: 0, refuses: false, askedAs: [] };
   const webContents = { id: 1, on() {}, once() {}, send: (ch, v) => got.sent.push({ ch, v }), setWindowOpenHandler() {}, getURL: () => pathToFileURL(UI).href,
@@ -129,7 +131,7 @@ async function shellLab(o) {
   const cp = {
     execFileSync: quietSync, execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }), exec: () => quiet, fork: () => quiet,
     execFile: (file, args, options, cb) => {
-      if (path.basename(file) === "update-helper.exe") { got.ask.push({ file, args }); setImmediate(() => cb(null, args[0] === "who" ? "limited\r\n" : "user\r\n")); }
+      if (path.basename(file) === "update-helper.exe") { got.ask.push({ file, args }); if (!opts.silent) setImmediate(() => cb(null, args[0] === "who" ? "limited\r\n" : "user\r\n")); }
       return quiet;
     },
     spawn: (file, args, options) => {
@@ -148,7 +150,7 @@ async function shellLab(o) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
     if (/studio-thread\.cjs$/.test(req)) return { call: (op) => (opts.hang === op ? new Promise(() => {}) : Promise.resolve({})) };
-    if (/ai-policy\.cjs$/.test(req)) return { aiPolicyText: () => opts.policy || "", aiPolicyLook: (done) => done(opts.policy || ""), aiPolicyUnread: () => "" };
+    if (/ai-policy\.cjs$/.test(req)) return { aiPolicyText: () => (opts.policy === null ? null : opts.policy || ""), aiPolicyLook: (done) => done(opts.policy || ""), aiPolicyUnread: () => "" };
     if (/[\\/]updates[\\/]updates\.cjs$/.test(req)) {
       const real = load.apply(this, arguments);
       return Object.assign({}, real, { createUpdates: (given) => {
@@ -173,7 +175,7 @@ async function shellLab(o) {
     got.call = (ch, ev, ...a) => { if (!got.handlers[ch]) throw new Error("no channel " + ch); return got.handlers[ch](ev, ...a); };
     got.act = (...a) => got.call("studio:update-act", got.event, ...a);
     got.state = () => got.call("studio:update-state", got.event);
-    if (!(await until(() => got.started, 20000))) throw new Error("the update was not started");
+    if (!opts.silent && !(await until(() => got.started, 20000))) throw new Error("the update was not started");
     /* The look the timers would make, and the file it offers brought down. */
     got.ready = async () => { await got.main.noteOnce(); await got.act("download"); return until(async () => (await got.state()).is === "ready"); };
     return got;
@@ -478,6 +480,19 @@ leg("us19", () => withLab({}, async (lab) => {
   check(held && refused.join() === "0,0" && leaves(lab) === 1 && lab.quits === 1 && lab.askedAs.join() === "true,false,true",
     "us19 the setup's close is refused while the machine says so, by either way, and taken once it does not; only the setup's own request is said to be one: "
     + [held, refused.join(" "), leaves(lab), lab.quits, lab.askedAs.join(" ")].join(" "));
+}));
+
+leg("us20", () => withLab({ record: { note: NOTE_TEXT }, silent: true }, async (lab) => {
+  await until(() => lab.ask.length > 0);
+  const said = await Promise.race([lab.state(), settled().then(settled).then(() => null)]);
+  check(lab.ask.length === 1 && !lab.started && !!said && said.version === "0.2.0",
+    "us20 a start whose helper never answers still answers the page at once, with the version that stands: " + JSON.stringify(said && [said.is, said.version]));
+}));
+
+leg("us21", () => withLab({ policy: null }, async (lab) => {
+  let said = "";
+  try { said = String(lab.given.nonPersistent()); } catch { said = "not known"; }
+  check(said === "not known", "us21 while the organisation's settings are unread the way to install is not known, and is asked again: " + said);
 }));
 
 const PLANTS = [
