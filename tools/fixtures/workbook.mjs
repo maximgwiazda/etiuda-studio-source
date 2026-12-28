@@ -236,10 +236,18 @@ function sheetXml(rows, opts) {
     ? '<mergeCells count="' + o.merges.length + '">'
       + o.merges.map(m => '<mergeCell ref="' + m + '"/>').join("") + '</mergeCells>'
     : "";
+  const links = (o.links || []).length
+    ? '<hyperlinks>' + o.links.map((l, i) => '<hyperlink ref="' + l.ref + '" r:id="h' + (i + 1) + '"/>').join("") + '</hyperlinks>'
+    : "";
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + '<sheetData>' + body + '</sheetData>' + merges + '</worksheet>';
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheetData>' + body + '</sheetData>' + merges + links + '</worksheet>';
 }
+const linkRels = (links) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+  + links.map((l, i) => '<Relationship Id="h' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"'
+    + ' Target="' + esc(l.url) + '" TargetMode="External"/>').join("") + '</Relationships>';
 
 /** A whole book: sheets, each `{ name, hidden?, rows, merges? }`, and one shared string table
  *  shared by all of them, which is what a spreadsheet writes. */
@@ -252,7 +260,8 @@ function book(sheets, strings, opts) {
     { name: "xl/styles.xml", data: (opts && opts.styles) || STYLES },
     { name: "xl/sharedStrings.xml", data: sharedStringsXml(strings) },
   ].concat(sheets.map((s, i) => ({ name: "xl/worksheets/sheet" + (i + 1) + ".xml",
-                                   data: sheetXml(s.rows, { merges: s.merges }) })));
+                                   data: sheetXml(s.rows, { merges: s.merges, links: s.links }) })),
+  sheets.map((s, i) => (s.links ? { name: "xl/worksheets/_rels/sheet" + (i + 1) + ".xml.rels", data: linkRels(s.links) } : null)).filter(Boolean));
   return zip(parts, opts);
 }
 

@@ -132,7 +132,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 10; /* and ckw31d, ckw39c, ckw80 to 85d, ckw55c, ckw55d */
+const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 10 + 10; /* and ckw31d, ckw39c, ckw80 to 85d, ckw55c, ckw55d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -1980,11 +1980,123 @@ async function main(argv) {
     "ckw85e two replies with typing deleted at once each become a new one, kept over a restart, and creating the first leaves the second's text: "
     + J({ both: both85, restored, made: made85e, left }));
 
+  /* ---- ckw90 to ckw92: a new reply's window and translating -------------------------------------------------------- */
+  const TR = await project("Quay", [EN, PL]);
+  const scen90 = (await S.addTag(TR.dir, "request", { en: "Late boat", pl: "Spoznienie" })).tag.id;
+  await S.saveCard(TR.dir, TR.c1, { requests: [scen90] });
+  const rh = loadPage({ uiLang: "en", api, source }), RP = rh.page; rh.sandbox.innerWidth = WIDE;
+  RP.S.host = P.S.host; RP.S.screen = "projects"; RP.S.tabs = [];
+  RP.landOn(await opened(TR)); RP.S.section = "cards";
+  Object.assign(RP.S, { screen: "project", cover: null, tour: null, wiz: null, places: null });
+  ["card", "card-2"].forEach((k) => { rh.node("#edw-" + k).offsetHeight = 500; });
+  const rpress = async (act, attrs, extra) => { await RP.ACTS[act](Object.assign({ getAttribute: (k) => ((attrs || {})[k] == null ? null : String((attrs || {})[k])) }, extra || {})); await sleep(0); };
+  const rtype = (e, ev) => { rh.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn(Object.assign({ target: e }, ev || {}))); };
+  const rnew = () => { const w = RP.__get("edsHere")(); return w && w.win.card && !w.win.card.id ? w.win.card : null; };
+  const rhtml = () => rh.node("#edw-card").innerHTML;
+  const catDrawn = () => (/id="newCardCat" value="([^"]*)"/.exec(rhtml()) || [])[1];
+
+  await rpress("card-new");
+  const title90 = rh.node("#newCard"); title90.id = "newCard"; title90.value = "Slipway"; rtype(title90);
+  await rpress("cat-add", { "data-id": TR.shelf2 });
+  const kept90 = { cat: rnew().staged.newCardCat, drawn: catDrawn() };
+  await rpress("sc-new-reply", { "data-id": scen90 });
+  Object.assign(kept90, { cat2: rnew().staged.newCardCat, scen: rnew().staged.newCardScen || null });
+  title90.value = ""; rtype(title90);
+  await rpress("cat-add", { "data-id": TR.shelf2 });
+  const empty90 = { cat: rnew().staged.newCardCat, drawn: catDrawn() };
+  RP.S.section = "intents"; /* a scenario's row is on the Scenarios page, which repaints no reply window of itself */
+  await rpress("sc-new-reply", { "data-id": scen90 });
+  Object.assign(empty90, { cat2: rnew().staged.newCardCat, drawn2: catDrawn(), scen: rnew().staged.newCardScen });
+  RP.S.section = "cards";
+  check(J(kept90) === J({ cat: TR.shelf, drawn: TR.shelf, cat2: TR.shelf, scen: null })
+        && J(empty90) === J({ cat: TR.shelf2, drawn: TR.shelf2, cat2: TR.shelf, drawn2: TR.shelf, scen: [scen90] }),
+    "ckw90 + on a category and New reply on a scenario leave a new reply holding typing as it is, and draw an empty one for the press: "
+    + J({ kept90, empty90 }));
+
+  /* ckw91: the new reply's text has Insert variable, the menu on { and the mark under a name nothing fills */
+  const mirror91 = { innerHTML: "", classList: { contains: (c) => c === "mg-mirror" } };
+  const box91 = rh.node("#newCardBody"); box91.id = "newCardBody"; box91.previousElementSibling = mirror91;
+  box91.value = "Hello {NMAE}"; rtype(box91);
+  const marked91 = /class="mg-w"[^>]*>(<u>)?\{NMAE\}/.test(mirror91.innerHTML);
+  box91.value = "Hello {"; rtype(box91, { data: "{", inputType: "insertText" });
+  const menu91 = !!RP.S.vrIns && RP.S.vrIns.brace === true;
+  const own91 = rh.node("#edw-card #newCardBody"); own91.value = "Hello {"; own91.selectionStart = own91.selectionEnd = 7;
+  await rpress("vr-ins", { "data-v": "NAME" });
+  check(/data-act="vr-insert" data-l="en"/.test(rhtml()) && marked91 && menu91 && own91.value === "Hello {NAME}" && rnew().staged.newCardBody === "Hello {NAME}",
+    "ckw91 a new reply's text has Insert variable, the menu on { and the mark under a name nothing fills: "
+    + J({ button: /vr-insert/.test(rhtml()), marked91, menu91, box: own91.value, staged: rnew().staged.newCardBody }));
+
+  /* ckw92: the original stays in the preview while a window that opened on an empty language is open */
+  await rpress("ce-cancel");
+  await rpress("pick", { "data-id": TR.c2 });
+  const see92 = () => RP.__get("ceSeeHtml")(RP.cardById(TR.c2), "pl");
+  const before92 = see92();
+  const pl92 = rh.node("#pl92"); pl92.attrs = { "data-f": "body", "data-l": "pl" }; pl92.value = "Przyplyw dwa razy."; rtype(pl92);
+  const after92 = see92();
+  const orig92 = (h92) => at(h92, [">EN<", "Tides", "The tide turns twice a day."]);
+  await rpress("pick", { "data-id": TR.c1 });
+  const full92 = RP.__get("ceSeeHtml")(RP.cardById(TR.c1), "pl");
+  check(rising(orig92(before92)) && rising(orig92(after92).concat(after92.indexOf("Przyplyw"))) && !/Berths are given/.test(full92),
+    "ckw92 a window that opened on an empty language keeps the original, its language and title above the new text: "
+    + J({ before: orig92(before92), after: orig92(after92), full: /Berths are given/.test(full92) }));
+
+  /* ---- ckw93: the arrows walk the list as it stood at opening ------------------------------------------------------ */
+  const WK = await project("Walk", [EN, PL]);
+  RP.landOn(await opened(WK)); RP.S.section = "cards"; RP.S.awaitOnly = true;
+  await rpress("pick", { "data-id": WK.c2 });
+  const field93 = (f, v) => { const e = rh.node("#f93-" + f); e.attrs = { "data-f": f, "data-l": "pl" }; e.value = v; rtype(e); };
+  field93("title", "Plywy"); field93("body", "Przyplyw dwa razy dziennie.");
+  await rpress("ce-save", {}, { closest: (sel) => (sel === ".edw" ? { getAttribute: (a) => (a === "data-wk" ? "card" : null) } : null) });
+  await rpress("ed-step", { "data-k": "card", "data-d": 1 });
+  const step93 = { left: !RP.__get("visibleCards")().some((c) => c.id === WK.c2), at: RP.S.sel };
+  await rpress("ed-step", { "data-k": "card", "data-d": -1 });
+  Object.assign(step93, { back: RP.S.sel });
+  RP.S.awaitOnly = false;
+  check(step93.left && step93.at === WK.c3 && step93.back === WK.c2,
+    "ckw93 a reply saved out of the filtered list still has a next one, and the way back: " + J(step93));
+
+  /* ckw94: Ctrl+Enter in any field of an editor presses its foot's button, and is listed with the shortcuts */
+  await rpress("ce-cancel");
+  await rpress("pick", { "data-id": WK.c1 });
+  const inWin = (act) => ({ disabled: false, getAttribute: (a) => (a === "data-act" ? act : null), closest: (sel) => (sel === ".edw" ? { getAttribute: (a) => (a === "data-wk" ? "card" : null) } : null) });
+  const boxOf = (act) => ({ querySelector: (sel) => (sel === ".foot button.btn.solid:not([disabled])" && act ? inWin(act) : null) });
+  const inField = (attrs, act, id) => ({ tagName: "INPUT", id: id || "", disabled: false, getAttribute: (a) => (a in attrs ? attrs[a] : null), closest: (sel) => (sel === ".edw" ? boxOf(act) : null) });
+  const rkey = async (target, extra) => {
+    const ev = Object.assign({ key: "Enter", ctrlKey: true, altKey: false, metaKey: false, shiftKey: false, repeat: false, isComposing: false, target, defaultPrevented: false }, extra || {});
+    ev.preventDefault = () => { ev.defaultPrevented = true; }; ev.stopPropagation = ev.stopImmediatePropagation = () => {};
+    for (const capture of [true, false]) rh.doc.heard.filter((x) => x.type === "keydown" && x.capture === capture).forEach((x) => x.fn(ev));
+    await sleep(20);
+  };
+  const title94 = () => readJson(WK.file).cards.find((c) => c.id === WK.c1).title.en;
+  const type94 = (v) => { const e = rh.node("#f94"); e.attrs = { "data-f": "title", "data-l": "en" }; e.value = v; rtype(e); };
+  type94("Berths, held down");
+  await rkey(inField({ "data-f": "title" }, "ce-save"), { repeat: true });
+  const held94 = title94();
+  await rkey(inField({ "data-f": "title" }, null));
+  const none94 = title94();
+  await rkey(inField({ "data-f": "title" }, "ce-save"));
+  const saved94 = title94();
+  RP.S.nextPick = { id: WK.c1, q: "", at: 0 };
+  await rkey(inField({}, "ce-save", "nextFind"));
+  const next94 = (RP.cardById(WK.c1).next || []).length;
+  RP.S.nextPick = null;
+  const K94 = rh.sandbox.StudioKeys, listed94 = (K94.SHORTCUTS.find((d) => d.display === "Ctrl+Enter") || {}).label;
+  const taken94 = K94.scTake("findings", { key: "Enter", code: "Enter", ctrl: 1, alt: 0, shift: 0, meta: 0 });
+  check(held94 === "Berths" && none94 === "Berths" && saved94 === "Berths, held down" && next94 === 0 && listed94 === "Editor: save"
+        && taken94 === null && K94.scChord("findings").key === "F8",
+    "ckw94 Ctrl+Enter in any field of an editor is its foot's button, once, nothing where there is none, and listed: "
+    + J({ held94, none94, saved94, next94, listed94, chord: K94.scChord("findings").key }));
+
   /* ---- plants -------------------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "card-window", onlyVar: "CARD_WINDOW_ONLY", check, skip,
     plants: [
       { mark: "ckw-pick", leg: "ckw1", rel: "ui/app.js", line: "    void 0;" },
+      { mark: "ce-new-kept", leg: "ckw90", rel: "ui/app.js", line: "    if (true) {" },
+      { mark: "nc-marks", leg: "ckw91", rel: "ui/app.js", line: "    return [];" },
+      { mark: "ce-orig", leg: "ckw92", rel: "ui/app.js", line: "    const orig = null;" },
+      { mark: "ce-order", leg: "ckw93", rel: "ui/app.js", line: "    const kept = null;" },
+      { mark: "ctrl-enter", leg: "ckw94", rel: "ui/app.js", line: "    if (false) {" },
       { mark: "ckw-order", leg: "ckw2", rel: "ui/app.js", line: "  const CE_ORDER = [\"content\", \"scn\", \"cat\", \"next\", \"keys\", \"layout\", \"hist\"];" },
       { mark: "ckw-tab", leg: "ckw3", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ckw-one", leg: "ckw5", rel: "ui/app.js", line: "    if (false) {" },

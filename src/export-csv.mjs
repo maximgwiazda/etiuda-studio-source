@@ -125,7 +125,9 @@ async function exportCsv(opts) {
   const catsAt = path.join(outDir, "categories.csv");
   const intentsAt = path.join(outDir, "intents.csv");
   /* The mark Excel reads as UTF-8; without it a Polish Excel opens the letters broken and saves them so. */
-  const write = (at, table) => fs.writeFileSync(at, "\uFEFF" + csv(table));
+  /* The separator of the computer's region, a comma where the caller names none. */
+  const sep = o.sep === ";" || o.sep === "\t" ? o.sep : ","; /* plant:csv-separator */
+  const write = (at, table) => fs.writeFileSync(at, "\uFEFF" + csv(table, sep));
   write(macrosAt, [head].concat(rows));
   write(catsAt, [["key", "label"].concat(others.map(code => "label_" + code))].concat(shelves.map(t => {
     const k = keyOf(F, t.id);

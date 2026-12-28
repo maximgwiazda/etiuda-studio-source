@@ -336,12 +336,12 @@ function csvText(value) {
   return s;
 }
 
-function csvField(v) {
+function csvField(v, sep) {
   const raw = v == null ? "" : String(v);
   const s = csvText(v);
   /* Quoted when the apostrophe was added, and when the field already needed quotes. A
      prefixed field with no comma in it is still one field, not a stray apostrophe. */
-  return (s !== raw || /[",\r\n]/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  return (s !== raw || /[",\r\n]/.test(s) || (sep && s.includes(sep))) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 /** The text of a content cell, trimmed, its marker taken off. `keep` for a table Studio did not
@@ -352,8 +352,8 @@ function cellText(value, keep) {
   return s;
 }
 
-function csvOf(table) {
-  return table.map(r => r.map(csvField).join(",")).join("\r\n") + "\r\n";
+function csvOf(table, sep = ",") {
+  return table.map(r => r.map((v) => csvField(v, sep)).join(sep)).join("\r\n") + "\r\n";
 }
 
 export { decode, rows, table, agreedWidth, delimiterOf, csvField, csvOf, csvText, cellText };

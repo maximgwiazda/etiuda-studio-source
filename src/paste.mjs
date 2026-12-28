@@ -13,9 +13,12 @@
  * a reply cannot choose a different separator. The command line writes pasted.csv, and that name is
  * recognised as a paste, as is each file Studio's own page writes (pasteFileIn).
  */
+import crypto from "node:crypto";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { csvText } from "./csv.mjs";
+import { mapColumn } from "./mapping.mjs";
 
 const PASTE_NAME = "pasted.csv";
 
@@ -229,17 +232,81 @@ function pasteFileIn(base) {
   return path.join(at, "etiuda-studio-paste", name);
 }
 
+/* A quoted cell as a spreadsheet writes one: quotes doubled inside, the closing one at the cell's end. Any other quote is a letter. */
+const QUOTED_CELL = /"((?:[^"]|"")*)"(?=\t|\n|$)/y;
+/* A list copied with its numbers or bullets is one text, whatever tabs stand after them. */
+const LIST_MARK = /^\s*(?:\d{1,3}[.)]|[a-z][.)]|[•·▪◦o*–-])?\s*$/i;
+
+/** Text as tab-separated rows of one width, two or more of them and two columns or more; null for anything else. */
+function cellRows(text) {
+  const s = String(text == null ? "" : text).replace(/\r\n?/g, "\n"), rows = [];
+  let row = [], i = 0;
+  for (;;) {
+    let field = null;
+    if (s[i] === '"') {
+      QUOTED_CELL.lastIndex = i;
+      const hit = QUOTED_CELL.exec(s);
+      if (hit) { field = hit[1].replace(/""/g, '"'); i = QUOTED_CELL.lastIndex; }
+    }
+    if (field == null) {
+      let j = i;
+      while (j < s.length && s[j] !== "\t" && s[j] !== "\n") j++;
+      field = s.slice(i, j);
+      i = j;
+    }
+    row.push(field);
+    if (s[i] === "\t") { i++; continue; }
+    rows.push(row);
+    row = [];
+    if (i >= s.length - 1) break;
+    i++;
+  }
+  while (rows.length && rows[rows.length - 1].every((c) => !c.trim())) rows.pop();
+  const width = rows.length ? rows[0].length : 0;
+  if (rows.length < 2 || width < 2 || rows.some((r) => r.length !== width)) return null;
+  const filled = rows[0].map((_, k) => rows.some((r) => r[k].trim())).filter(Boolean).length;
+  return filled < 2 || rows.every((r) => LIST_MARK.test(r[0])) ? null : rows;
+}
+
+/* Column letters for cells that have no heading row. K is passed over: alone it heads keywords. */
+const LETTERS = "ABCDEFGHIJLMNOPQRSTUVWXYZ";
+const letter = (i) => LETTERS[i % LETTERS.length] + (i < LETTERS.length ? "" : Math.floor(i / LETTERS.length) + 1);
+
+/** Cells pasted as text, written under `base` as a table of its own, or null where the text is no such thing. Its name follows from
+ *  the text alone, so writing it again after a send or a restart gives the same file. */
+function cellsFile(text, base) {
+  const rows = cellRows(text);
+  if (!rows) return null;
+  /* Where no heading names a field, the first row is a reply like the others. */
+  if (!rows[0].some((h) => mapColumn(h, []).field)) rows.unshift(rows[0].map((_, i) => letter(i))); /* plant:lettered */
+  const at = path.resolve(base ? String(base) : os.tmpdir());
+  PASTE_BASES.add(at);
+  const name = "pasted-" + crypto.createHash("sha256").update(String(text)).digest("hex").slice(0, 16) + ".tsv";
+  const file = path.join(at, "etiuda-studio-paste", name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, rows.map((r) => r.map((c) => '"' + c.replace(/"/g, '""') + '"').join("\t")).join("\r\n") + "\r\n", "utf8");
+  return file;
+}
+
+/** Whether a file is a table this module wrote from pasted cells. */
+function isPastedTable(file) {
+  return inPasteFolder(file, /^pasted-[0-9a-f]{16}\.tsv$/);
+}
+
 /** A paste this process would write: pasted.csv, which the command line and a reset still lay,
  *  or pasted-<time>-<seq>.json, under an etiuda-studio-paste directory of a base noted here. */
 function isPasteFile(file) {
+  return inPasteFolder(file, /^(pasted\.csv|pasted(-[a-z0-9]+)+\.json)$/);
+}
+function inPasteFolder(file, named) {
   if (!file) return false;
   const resolved = path.resolve(String(file));
   const dir = path.dirname(resolved);
   if (path.basename(dir).toLowerCase() !== "etiuda-studio-paste") return false;
-  if (!/^(pasted\.csv|pasted(-[a-z0-9]+)+\.json)$/.test(path.basename(resolved).toLowerCase())) return false;
+  if (!named.test(path.basename(resolved).toLowerCase())) return false;
   const holder = path.dirname(dir).toLowerCase();
   for (const base of PASTE_BASES) if (holder === path.resolve(base).toLowerCase()) return true;
   return false;
 }
 
-export { PASTE_NAME, splitPaste, pasteCsv, pasteHasReply, pasteOverride, isPasteFile, pasteFileIn };
+export { PASTE_NAME, splitPaste, pasteCsv, pasteHasReply, pasteOverride, isPasteFile, pasteFileIn, cellsFile, isPastedTable };

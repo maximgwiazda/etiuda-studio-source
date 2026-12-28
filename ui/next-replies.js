@@ -391,6 +391,7 @@
     if (!main || !main.classList || !main.classList.contains("nr-on")) return;
     main.classList.remove("nr-on");
     letGo(); bubOff();
+    core.ceUnhand();
   }
   /** The ground as it now is. Replies that were there glide to their new places and what is new comes in, so a change is seen as one. */
   function draw(o) {

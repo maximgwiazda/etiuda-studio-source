@@ -20,6 +20,11 @@ const TITLE_WORDS = 5;
 const ERROR_VALUE = /^#(NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!|FIELD!|BLOCKED!|UNKNOWN!|CONNECT!|BUSY!|ADR!|ARG!|DZIEL\/0!|LICZBA!|NAZWA\?|ZERO!|N\/D!|ROZLANIE!|OBLICZ!)$/i;
 const firstWords = (s) => String(s).split(/\s+/).filter(Boolean).slice(0, TITLE_WORDS).join(" ").replace(/[.,:;!?]+$/, "");
 const FIELDS_OF_TEXT = ["title", "body", "note"];
+/* A mark a spreadsheet writes where a name goes, [Customer name], ___ or XXXX: the desk fills none. The engine's own step and
+   alternative marks and a link's words are not one. */
+const GAP = /\[(?!(?:step|alt)(?::[^\]]*)?\])(?![^\]]*:\/\/)(?=[^\]\r\n]*\p{L})[^[\]\r\n]{1,40}\](?!\()|_{3,}|(?<![\p{L}\p{N}])(?:X{4,}|x{4,})(?![\p{L}\p{N}])/gu;
+const gapsIn = (r) => Object.values(r.title).concat(Object.values(r.body)).join("\n").match(GAP) || [];
+const gapKey = (g) => (g[0] === "_" ? "___" : g.toLowerCase().replace(/^x+$/, "xxxx"));
 /* A text as it is compared: the same words, whatever space stands around them. */
 const tidy = (s) => String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim();
 /* A name as it is looked up, in any alphabet: never a slug, which holds Latin letters and figures alone. */
@@ -83,10 +88,11 @@ async function readImport(o) {
 
   /* In a paste or a text file of replies, a line standing alone among fuller blocks ends the reply above it. */
   const textual = o.paste || made.textual;
+  const doubtful = new Set(made.doubtful);
   const mostlyFull = doc.cards.filter((c) => c.body).length * 2 >= doc.cards.length;
 
   /* First the rows that are replies, so that a title can be counted among them before any is matched. */
-  const rows = [], out = [], same = [], seen = new Map();
+  const rows = [], out = [], same = [], retired = [], seen = new Map();
   /* The block directly above: `r` its reply, or none where it was left out with text of its own, which a line alone under it shares. */
   let above = null;
   doc.cards.forEach((c, i) => {
@@ -107,7 +113,7 @@ async function readImport(o) {
       above = Object.keys(c.body || {}).length ? { loose, r: null } : null;
       const mine = byId.get(ownId(i));
       /* A reply of the catalog that has no text of its own comes back as it went. */
-      if (mine && !Object.keys(pick(mine.body)).length) same.push(Object.assign(at(i), { id: mine.id, title: say }));
+      if (mine && !Object.keys(pick(mine.body)).length) (mine.retired ? retired : same).push(Object.assign(at(i), { id: mine.id, title: say }));
       else out.push(Object.assign(at(i), { title: say, why: Object.keys(c.body || {}).length ? "language" : "text" }));
       return;
     }
@@ -128,6 +134,24 @@ async function readImport(o) {
 
   const titled = new Map();
   rows.forEach(({ r, say }) => { if (!r.untitled) titled.set(fold(say), (titled.get(fold(say)) || 0) + 1); });
+  /* How many replies of the file each such mark stands in. */
+  const gaps = new Map();
+  rows.forEach(({ r }) => new Set(gapsIn(r).map(gapKey)).forEach((k) => gaps.set(k, (gaps.get(k) || 0) + 1)));
+  /* A reply's text as written, language by language; the catalog's replies in use, by each text they hold, built once. */
+  const textOf = (body) => take.map((l) => tidy((body || {})[l]));
+  const byText = new Map();
+  cards.filter((c) => !c.retired).forEach((c) => Object.entries(c.body || {}).forEach(([l, v]) => {
+    const k = l + "\n" + tidy(v);
+    if (!byText.has(k)) byText.set(k, []);
+    byText.get(k).push(c);
+  }));
+  /* The one that holds every text of `body` as it stands. */
+  const holding = (body) => {
+    const own = Object.keys(body);
+    return (byText.get(own[0] + "\n" + tidy(body[own[0]])) || [])
+      .find((c) => own.every((l) => tidy(body[l]) === tidy(c.body[l])));
+  };
+  const firstAt = new Map();
   const used = new Set();
   let matched = 0, byOwnId = false;
   /* A reply the file names by its own id is taken first, so that no title can take its place. */
@@ -166,7 +190,9 @@ async function readImport(o) {
       if (moved) changes.push({ field: "shelf", lang: "" });
       if (r.k && tidy(r.k) !== tidy(hit.k)) changes.push({ field: "k", lang: "" });
       if (r.requests && asked(r.requests, docTags) !== asked(hit.requests, held)) changes.push({ field: "requests", lang: "" });
-      if (!changes.length) { same.push(Object.assign(at(i), { id: hit.id, title: say })); return; }
+      /* A retired reply stays retired, and is counted apart so that nobody takes it for one in use. */
+      if (!changes.length) { (hit.retired ? retired : same).push(Object.assign(at(i), { id: hit.id, title: say })); return; } /* plant:retired-told */
+      if (hit.retired) r.checks.push({ kind: "retired" });
       Object.assign(r, { op: "change", id: hit.id, was: hit, changes, shelf: moved ? here[0] || "" : hit.shelf,
         shelfNew: moved && !here.length ? label : "" });
     } else {
@@ -179,6 +205,12 @@ async function readImport(o) {
       used.add(r.id);
       /* A title the catalog already has, on a row that no rule ties to one reply, is for the person to look at. */
       if (named.length && choices.match !== "new") r.checks.push({ kind: "title" });
+      const copy = holding(r.body);
+      if (copy) r.checks.push({ kind: "copy", value: (copy.title || {})[primary] || Object.values(copy.title || {})[0] || copy.id }); /* plant:same-text */
+      /* Two rows of a sheet with one text; running text and a document have no rows to name. */
+      const text = JSON.stringify(textOf(r.body)), twin = firstAt.get(text);
+      if (!twin) firstAt.set(text, r);
+      else if (!copy && !textual && made.source !== "word") r.checks.push({ kind: "samerow", value: twin.row + (twin.sheet === r.sheet ? "" : ", " + twin.sheet) });
       let shelf = "", shelfNew = "";
       if (noCategory.has(i)) {
         r.noCategory = true;
@@ -192,8 +224,10 @@ async function readImport(o) {
       r.shelf = shelf; r.shelfNew = shelfNew;
       if (!bare && !r.body[primary]) r.bare = true;
     }
+    if (doubtful.has(i)) r.checks.push({ kind: "lang" });
     const token = unfilled.get(c.id);
-    if (token) r.checks.push({ kind: "token", value: token });
+    const gap = token || gapsIn(r).find((g) => gaps.get(gapKey(g)) > 1);
+    if (gap) r.checks.push({ kind: "token", value: gap }); /* plant:name-gaps */
     if (Object.values(r.title).concat(Object.values(r.body)).some((v) => v.indexOf("\uFFFD") >= 0)) r.checks.push({ kind: "letters" });
     const error = Object.values(r.body).map(tidy).find((v) => ERROR_VALUE.test(v));
     if (error) r.checks.push({ kind: "error", value: error });
@@ -207,8 +241,8 @@ async function readImport(o) {
   const blind = langs.some((l) => !KNOWN.includes(l));
   const guesses = replies.map((r) => plainly(Object.values(r.body)[0]));
   const readingAs = (l) => guesses.filter((g) => g === l).length;
-  const unsure = !choices.lang && langs.length > 1 && (textual ? guesses.includes(null) && (blind || readingAs("en") === readingAs("pl"))
-    : made.unread) ? "lang" : "";
+  const unsure = !choices.lang && langs.length > 1 && (textual || (made.byRow && !made.unread)
+    ? guesses.includes(null) && (blind || readingAs("en") === readingAs("pl")) : made.unread) ? "lang" : "";
   const count = (test) => replies.filter(test).length;
   /* What was changed is counted over the replies that would land, not over the rows left out. */
   const kept = new Set(replies.map((r) => r.sheet + "\n" + r.row));
@@ -223,14 +257,15 @@ async function readImport(o) {
   }
   if (landing.length !== doc.cards.length) countOver(F, doc, report, landing);
   return {
-    replies, out, same, foreign, take, primary, unsure, changed, matched, byId: byOwnId,
+    replies, out, same, retired, foreign, take, primary, unsure, changed, matched, byId: byOwnId,
     shelves: Array.from(new Set(replies.filter((r) => r.shelfNew).map((r) => r.shelfNew))), doubled: made.doubled,
     columns: report.columns.map((c) => Object.assign({ first: made.first[c.header] || "" }, c)),
     guessed: report.columns.some((c) => c.rule === "guessed by content"),
+    guessedTitle: (report.columns.find((c) => c.rule === "title guessed by content") || {}).header || "",
     sheets: made.sheets, textual: made.textual, word: made.source === "word",
     titled: made.source === "word" && made.loose.some((l) => !l), encoding: report.encoding, encodings: made.samples, notes: report.findings,
     counts: { replies: replies.length, new: count((r) => r.op === "new"), change: count((r) => r.op === "change"),
-      same: same.length, out: out.length, check: count((r) => r.checks.length) },
+      same: same.length, retired: retired.length, out: out.length, check: count((r) => r.checks.length) },
     doc, report, catalog,
   };
 }
@@ -253,9 +288,9 @@ function countOver(F, doc, report, cards) {
 }
 
 function nothing() {
-  return { replies: [], out: [], same: [], foreign: [], take: [], primary: "", unsure: "", changed: {}, matched: 0, byId: false, doubled: [],
+  return { replies: [], out: [], same: [], retired: [], foreign: [], take: [], primary: "", unsure: "", changed: {}, matched: 0, byId: false, doubled: [],
     shelves: [], columns: [], guessed: false, sheets: null, encoding: "", encodings: null, notes: [],
-    counts: { replies: 0, new: 0, change: 0, same: 0, out: 0, check: 0 } };
+    counts: { replies: 0, new: 0, change: 0, same: 0, retired: 0, out: 0, check: 0 } };
 }
 
 /** What a refused reading can still say: the headings, so that a column can be chosen, and the sheets and encodings. */

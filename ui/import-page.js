@@ -15,7 +15,7 @@
      "". `texts` holds the texts not on show by the same names. `real` is the shell's last reading, of the text as `read` cuts it. */
   S.imps = {};
   const IM_SEC = "import", TYPE_PAUSE = 250;
-  const imNew = (key, from) => ({ key, from: from || "cards", doc: Cut.doc(""), src: "", texts: {}, file: "", base: "", pasteFile: "", wrote: null,
+  const imNew = (key, from) => ({ key, from: from || "cards", doc: Cut.doc(""), src: "", texts: {}, file: "", base: "", cells: false, pasteFile: "", wrote: null,
     R: null, real: null, read: null, known: null, tongue: null, running: null, turn: null, before: null, going: "", bad: "", badFile: "", ch: {}, past: {}, memo: {}, notes: [], anew: false, encodings: null,
     was: "", back: 0,
     to: key ? "into" : "new", name: "", open: null, pin: null, show: "", err: "", reading: null, stale: false, busy: false, timer: 0,
@@ -24,7 +24,7 @@
   const imHere = () => (S.screen === "project" && S.open ? S.imps[S.open.dir] : S.screen === "projects" ? S.imps[""] : null) || null;
   const imOn = () => !!imHere() && (S.screen === "project" ? S.section === IM_SEC : S.home === IM_SEC);
   const imLive = (im) => !!im && (!!im.file || !!im.going || !!im.text.trim());
-  const imEmpty = () => ({ replies: [], out: [], same: [], foreign: [], take: [], shelves: [], columns: [], doubled: [], notes: [],
+  const imEmpty = () => ({ replies: [], out: [], same: [], retired: [], foreign: [], take: [], shelves: [], columns: [], doubled: [], notes: [],
     sheets: null, encodings: null, changed: {}, primary: "", unsure: "", matched: 0, byId: false, paste: true, fingerprint: "" });
   /* Where nothing is in the catalog yet, or the replies become a new one, they go to the draft at once. */
   const imBare = (im) => im.to === "new" || !cards().length;
@@ -65,11 +65,17 @@
   async function imReadOnce(im) {
     let file = im.file, w = null;
     im.err = "";
+    /* Pasted cells are written as their table before each reading: a send takes the file away, and a restart sweeps it. */
+    if (file && im.cells) {
+      const made = await API.importPaste(im.text, { table: true }, "", "");
+      if (!made || made.error || !made.file) { if (!im.stale) { im.err = imWords(made); im.R = imEmpty(); } return; }
+      file = im.file = made.file;
+    }
     if (!file) {
       if (!im.text.trim()) { Object.assign(im, { R: null, real: null, read: null, known: null, memo: {} }); return; }
       w = Cut.view(im.doc);
       if (im.wrote !== w) {
-        const made = await API.importPaste(w.text, w.cut, im.base, im.pasteFile);
+        const made = await API.importPaste(w.text, Object.assign({ from: im.src }, w.cut), im.base, im.pasteFile);
         if (!made || made.error || !made.file) { if (!im.stale) { im.err = imWords(made); im.R = imCut(im) || imEmpty(); } return; }
         im.pasteFile = made.file;
         im.wrote = w;
@@ -181,18 +187,26 @@
   const headed = (R) => R.columns.length > 0 && R.columns.some((c) => c.header);
   /* A file is offered its columns only where its name says it holds rows. */
   const tabled = (name) => /\.(csv|tsv|txt|md|json|xlsx|xlsm|xls|docx|docm|dotx|dotm|doc|rtf|odt)$/i.test(name);
+  /* The name an import's source goes by; pasted cells have none. */
+  const imSaid = (im) => (im.cells ? "" : im.base);
+  /** Cells pasted from a spreadsheet go the file's road, a table with its columns, never one long reply. */
+  async function imCells(im) {
+    const text = im.text, made = await API.importPaste(text, { table: true }, "", "");
+    if (!made || made.error || !made.file || im.text !== text || im.file || imHere() !== im) return;
+    await imTake(im, made.file, true);
+  }
 
   /** A file taken: shown as being read, then as its replies. One nothing can be made of leaves the page as it was, with the reason. */
-  async function imTake(im, file) {
+  async function imTake(im, file, cells) {
     clearTimeout(im.timer);
     im.pending = false;
     /* A second file dropped while the first is read takes its place: what stood before the first is what a refusal brings back. */
     const turn = im.turn = {};
-    if (!im.going) { im.before = { file: im.file, base: im.base, R: im.R, real: im.real, ch: im.ch, open: im.open, memo: im.memo, was: im.was }; imRemember(im); }
+    if (!im.going) { im.before = { file: im.file, base: im.base, cells: im.cells, R: im.R, real: im.real, ch: im.ch, open: im.open, memo: im.memo, was: im.was }; imRemember(im); }
     const prev = im.before;
     const base = String(file).split(/[\\/]/).pop();
     const past = im.past[base] || { ch: {}, mark: "" };
-    Object.assign(im, { file, base, going: base, bad: "", badFile: "", err: "", R: null, show: "", open: null, memo: {}, was: past.mark, back: 0, changed: false,
+    Object.assign(im, { file, base, cells: !!cells, going: base, bad: "", badFile: "", err: "", R: null, show: "", open: null, memo: {}, was: past.mark, back: 0, changed: false,
       ch: Object.assign({}, past.ch) });
     if (S.undo && S.undo.im) S.undo = null;
     imRepaint(im);
@@ -208,7 +222,7 @@
       /* A letter or a mark made just before the file was dropped was still waiting for its reading. */
       if (im.text.trim() && imBehind(im)) { im.R = imCut(im); imAgain(im); }
     } else {
-      if (im.to === "new" && !im.named) {
+      if (im.to === "new" && !im.named && !im.cells) {
         const name = await imFree(imTidy(base) || T("Team replies"));
         if (im.turn !== turn) return;
         if (!im.named) im.name = name;
@@ -255,18 +269,19 @@
     + ' data-act="im-show" data-v="' + k + '">' + words + "</button>";
   function imLede(im) {
     const R = im.R;
-    if (im.going) return '<span class="im-spin" aria-hidden="true"></span>' + mix("Reading {FILE}…", { FILE: fileSpan(im.going) });
+    if (im.going) return '<span class="im-spin" aria-hidden="true"></span>' + mix("Reading {FILE}…", { FILE: fileSpan(im.cells ? T("pasted text") : im.going) });
     if (!R) return esc(im.key ? T("Paste the replies, or choose their file. They are shown here before the catalog changes.")
       : T("Paste the replies, or choose their file. They are shown here before anything is saved."));
     if (im.file && R.refused && !R.columns.some((c) => c.field === "body")) return esc(T("No column is chosen as the text of the replies."));
     const n = R.replies.length, fresh = R.replies.filter((r) => r.op === "new").length, chg = n - fresh, straight = imBare(im), s = [];
-    const from = im.base ? mix("from {FILE}", { FILE: fileSpan(im.base) }) : esc(T("from the pasted text")), text = !im.file;
+    const from = imSaid(im) ? mix("from {FILE}", { FILE: fileSpan(im.base) }) : esc(T("from the pasted text")), text = !im.file;
     let head;
     if (!n) {
       const same = R.same.length;
       if (same) head = mix(same === 1 ? "Nothing {FROM} is new: {N} reply is the same as in the catalog."
         : "Nothing {FROM} is new: {N} replies are the same as in the catalog.", { FROM: from, N: num(same) });
-      else head = im.base ? mix("No replies were found in {FILE}.", { FILE: fileSpan(im.base) }) : esc(T("No replies were found in the pasted text."));
+      else if (R.retired.length) head = mix("Nothing {FROM} is new.", { FROM: from });
+      else head = imSaid(im) ? mix("No replies were found in {FILE}.", { FILE: fileSpan(im.base) }) : esc(T("No replies were found in the pasted text."));
     } else {
       /* A row that names no category counts only where one has been chosen for such rows. */
       const shelved = new Set(R.replies.filter((r) => !r.noCategory || im.ch.shelf).map((r) => r.shelf || r.shelfNew)).size, plain = straight || !chg;
@@ -285,6 +300,8 @@
     const same = R.same.length;
     if (n && same) s.push(mix(same === 1 ? "The other {N} is the same as in the catalog." : "The other {N} are the same as in the catalog.",
       { N: num(same) }));
+    const retired = (R.retired || []).length;
+    if (retired) s.push(mix("Retired in the catalog: {N}.", { N: num(retired) }));
     const made = imNewShelves(R);
     if (n && !straight && made.length) s.push(made.length < 4
       ? mix(made.length > 1 ? "New categories: {NAMES}." : "New category: {NAMES}.", { NAMES: esc(made.join(", ")) })
@@ -332,7 +349,7 @@
         + esc(w) + "</option>").join("") + "</select>";
   }
   const imWhat = (field, lang) => T({ title: "Title", body: "Text", shelf: "Category", requests: "Scenarios", role: "Who", note: "Note",
-    keys: "Keywords", id: "Identifier" }[field]) + (lang ? " (" + langSaid(lang) + ")" : "");
+    keys: "Keywords", id: "Identifier", lang: "Language" }[field]) + (lang ? " (" + langSaid(lang) + ")" : "");
   const imLangList = (codes) => {
     const w = codes.map((l) => esc(langSaid(l)));
     return w.length < 2 ? w.join("") : mix("{LIST} and {LAST}", { LIST: w.slice(0, -1).join(", "), LAST: w[w.length - 1] });
@@ -394,6 +411,10 @@
     if (c.kind === "joined") return T("A line standing alone was taken as the end of this reply.");
     if (c.kind === "error") return T("The text is a spreadsheet error: {VALUE}.", { VALUE: c.value });
     if (c.kind === "title") return T("The catalog already has a reply with this title.");
+    if (c.kind === "lang") return T("It is not clear which language this reply is in. It is worth checking.");
+    if (c.kind === "retired") return T("This reply is retired in the catalog and stays retired.");
+    if (c.kind === "copy") return T("This text is already in the catalog, under “{TITLE}”.", { TITLE: c.value });
+    if (c.kind === "samerow") return T("The same text as in row {ROW}.", { ROW: c.value });
     return T("Some letters could not be read.");
   }
   function imChips(im, r) {
@@ -532,8 +553,8 @@
   const imOther = () => '<div class="im-again"><button class="btn sm" data-act="im-pick">' + esc(T("Another file…")) + '</button><button class="btn sm" data-act="im-text">'
     + esc(T("Paste text instead")) + "</button></div>";
   function imFile(im) {
-    const R = im.R, again = imOther();
-    if (!R) return imHead(esc(T("The file"))) + again;
+    const R = im.R, again = imOther(), head = T(im.cells ? "Pasted text" : "The file");
+    if (!R) return imHead(esc(head)) + again;
     /* What the file holds and the reading left out. */
     const notes = imLost(R.notes);
     /* Every language the reading holds is offered, so that the choice shown is one of the options. */
@@ -542,7 +563,7 @@
     R.take.concat(R.columns.map(langOf)).forEach((l) => { if (l && codes.indexOf(l) < 0) codes.push(l); });
     const opts = [["", T("Do not import")]];
     ["title", "body", "note"].forEach((f) => codes.forEach((l) => opts.push([f + "." + l, imWhat(f, l)])));
-    ["shelf", "requests", "role", "keys", "id"].forEach((f) => opts.push([f, imWhat(f, "")]));
+    ["shelf", "requests", "role", "keys", "id", "lang"].forEach((f) => opts.push([f, imWhat(f, "")]));
     const col = (c) => {
       const lang = langOf(c);
       const now = c.field ? c.field + (lang ? "." + lang : "") : "";
@@ -556,8 +577,9 @@
       + (s.has ? "" : " disabled") + "><b>" + esc(s.name) + "</b><small>"
       + esc(!s.has ? T("no replies in it") : s.rows === 1 ? T("{N} row ##sheet", { N: s.rows }) : T("{N} rows ##sheet", { N: s.rows })) + "</small></label>").join("") : "";
     const cleaned = (R.changed.html || []).length;
-    return imHead(esc(T("The file"))) + again + sheets + "<h4>" + esc(T("Columns")) + "</h4>"
+    return imHead(esc(head)) + again + sheets + "<h4>" + esc(T("Columns")) + "</h4>"
       + (R.guessed ? '<p class="im-m">' + esc(T("The headings are unfamiliar, so the columns were recognised by what they hold.")) + "</p>" : "")
+      + (R.guessedTitle ? '<p class="im-m">' + esc(T("The column {NAME} was read as the title, from what it holds.", { NAME: R.guessedTitle })) + "</p>" : "")
       + R.columns.filter((c) => c.field).concat(R.columns.filter((c) => !c.field)).map(col).join("")
       + (cleaned ? '<p class="im-m im-cl">' + mix("Replies cleaned of HTML tags: {N}.", { N: window.STUDIO_T.N(cleaned) }) + "</p>" : "") + notes;
   }
@@ -739,7 +761,7 @@
     d.classList.toggle("live", on);
     d.classList.toggle("im-held", held);
     if (held) {
-      d.title = T("Back to the import: {FILE}", { FILE: im.base || T("pasted text") });
+      d.title = T("Back to the import: {FILE}", { FILE: imSaid(im) || T("pasted text") });
       d.setAttribute("aria-label", d.title);
     }
   }
@@ -799,7 +821,8 @@
     }
     const saySent = () => (r.straight ? T("Replies saved to the draft: {N}", { N: n }) + (check ? T(". To check first: {N}", { N: check }) : "")
       : T("Sent to Review: {N}", { N: n }) + (r.rejected ? T(". Already rejected: {N}", { N: r.rejected }) : "")
-        + (r.accepted ? T(". Already accepted: {N}", { N: r.accepted }) : ""));
+        + (r.accepted ? T(". Already accepted: {N}", { N: r.accepted }) : "")
+        + (r.replacedEarlier ? T(". The earlier import of this file is replaced") : ""));
     const said = saySent();
     if (!onDir(key)) { paintDiscs(); return; }
     if (r.straight) {
@@ -826,7 +849,7 @@
     if (im.key) S.section = im.from && im.from !== IM_SEC ? im.from : "cards";
     else S.home = "overview";
     S.err = null;
-    S.undo = live ? worded({ dir: im.key, bulk: true, im, left: true }, () => T("Import closed: {FILE}", { FILE: im.base || T("pasted text") })) : null;
+    S.undo = live ? worded({ dir: im.key, bulk: true, im, left: true }, () => T("Import closed: {FILE}", { FILE: imSaid(im) || T("pasted text") })) : null;
     typingSoon();
     paint();
   }
@@ -874,7 +897,7 @@
       if (!on && !rows && !Object.keys(texts).length) return null;
       return { dir: im.key, im: Object.assign(one({ doc: im.doc, from: im.from0, notes: im.notes, encodings: im.encodings }), { src: im.src,
         base: text || rows ? im.base : "", file: rows ? im.file : "", ch: text || rows ? im.ch : (im.past[""] || {}).ch || {}, past: im.past, to: im.to,
-        name: im.name, named: im.named, texts, memo: im.memo, stand: imStand(im), changed: !!im.changed,
+        name: im.name, named: im.named, texts, memo: im.memo, stand: imStand(im), changed: !!im.changed, cells: !!im.cells,
         mark: rows ? imMark(im) : "" }) };
     }).filter(Boolean);
   }
@@ -892,7 +915,7 @@
     const one = (y) => ({ doc: Cut.doc(y.text, y.cut), from: y.from || "", notes: y.notes || [], encodings: y.encodings || null });
     const now = one(k);
     Object.assign(im, { doc: now.doc, from0: now.from, notes: now.notes, encodings: now.encodings, src: k.src || "", base: k.base || "",
-      ch: k.ch || {}, past: k.past || {}, file: k.file || "", to: k.to || im.to, name: k.name || "", named: !!k.named, memo: k.memo || {}, changed: !!k.changed,
+      ch: k.ch || {}, past: k.past || {}, file: k.file || "", cells: !!k.cells, to: k.to || im.to, name: k.name || "", named: !!k.named, memo: k.memo || {}, changed: !!k.changed,
       was: k.mark || "", show: st.show || "", open: st.open == null ? null : st.open, top: st.top | 0, listTop: st.listTop | 0, back: st.main | 0 });
     if (st.sel) Object.assign(im.doc, { at: st.at | 0, sel: st.sel });
     Object.keys(k.texts || {}).forEach((src) => { im.texts[src] = one(k.texts[src]); });
@@ -971,7 +994,7 @@
       clearTimeout(im.timer);
       imRemember(im);
       imText(im, "", null);
-      Object.assign(im, { file: "", was: "", base: "", ch: (im.past[""] || {}).ch || {}, memo: {}, pending: false, show: "", err: "", bad: "", badFile: "", changed: false });
+      Object.assign(im, { file: "", was: "", base: "", cells: false, ch: (im.past[""] || {}).ch || {}, memo: {}, pending: false, show: "", err: "", bad: "", badFile: "", changed: false });
       typingSoon();
       paint();
       const t = $("#imText");
@@ -979,7 +1002,7 @@
     },
     "im-to": async (el) => {
       const to = el.getAttribute("data-v"), now = imHere();
-      const name = to === "new" && now && !now.name ? await imFree(imTidy(now.base) || T("Pasted replies")) : "";
+      const name = to === "new" && now && !now.name ? await imFree(imTidy(imSaid(now)) || T("Pasted replies")) : "";
       imChoose((ch, im) => {
       im.to = to;
       /* A category of this catalog, and a match against it, mean nothing in a new one. */
@@ -1043,6 +1066,7 @@
   });
   /* The field answers each letter at once; the replies follow where the typing pauses. */
   function imTyped(im, t, e) {
+    const all = !im.text.trim() || (im.doc.sel[0] === 0 && im.doc.sel[1] >= im.text.length);
     Field.took(im, t, e);
     Object.assign(im, { show: "", memo: {}, pending: true });
     typingSoon();
@@ -1053,6 +1077,7 @@
       if (imHere() === im && imOn()) { imPaint(true); follow(); }
       imAgain(im).then(() => { if (imHere() === im && imOn()) { follow(); if (had !== imHas(im)) paint(); } });
     }, TYPE_PAUSE);
+    if (all && /^insertFrom(Paste|Drop)$/.test(e.inputType || "")) imCells(im); /* plant:paste-cells */
   }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || !imOn() || S.cover || S.tour != null || S.menu) return;

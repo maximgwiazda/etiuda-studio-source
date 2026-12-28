@@ -1733,6 +1733,8 @@
     "In an editor: the language tab before this one": "W edytorze: poprzedni język",
     "Editor: next language": "Edytor: następny język",
     "In an editor: the language tab after this one": "W edytorze: następny język",
+    "Editor: save": "Edytor: zapisz",
+    "In an editor: press Save or Create": "W edytorze: naciska Zapisz lub Utwórz",
     "The language, the catalogs folder, and how Studio starts and closes.": "Język, folder katalogów oraz sposób uruchamiania i zamykania Studia.",
     "How Studio looks and moves.": "Wygląd i animacje Studia.",
     "Every shortcut, and how to change it.": "Wszystkie skróty i sposób ich zmiany.",
@@ -2399,9 +2401,8 @@
 
     "there is no catalog at {DIR}, so nothing can be imported into it":
       "pod ścieżką {DIR} nie ma katalogu, więc nie można do niego nic zaimportować",
-    "there is already a file at {DIR} with {ROWS} still waiting; an import never writes over a proposal that is waiting":
-      "pod ścieżką {DIR} jest już plik, a w nim nierozstrzygnięte wiersze: {ROWS}; import nigdy"
-      + " nie nadpisuje propozycji, która czeka",
+    ". The earlier import of this file is replaced":
+      ". Wcześniejszy import tego pliku został zastąpiony",
     /* Two labels rather than one clause: would have been accepted cannot be said of a Polish
        count in one clause, because the verb agrees with the number. */
     "a decision has to be attributable: write whose proposal this is. {ACCEPTED} would have been accepted and {REJECTED} rejected, and nothing was written.":
@@ -3717,8 +3718,8 @@
     "{PLACES} in {N} replies": "{PLACES} w {N} odpowiedziach",
     "Undo here": "Cofnij w tym miejscu",
     "Open {N} editors?": "Otworzyć edytory: {N}?",
-    "Each selected reply opens in an editor of its own. Three show at a time, and the rest are minimised.": "Każda zaznaczona odpowiedź otworzy się we własnym edytorze. Widoczne są trzy naraz, a pozostałe będą zminimalizowane.",
-    "Each selected scenario opens in an editor of its own. Three show at a time, and the rest are minimised.": "Każda zaznaczona sytuacja otworzy się we własnym edytorze. Widoczne są trzy naraz, a pozostałe będą zminimalizowane.",
+    "Each selected reply opens in an editor of its own.": "Każda zaznaczona odpowiedź otworzy się we własnym edytorze.",
+    "Each selected scenario opens in an editor of its own.": "Każda zaznaczona sytuacja otworzy się we własnym edytorze.",
     "Undo for all {N} replies": "Cofnij we wszystkich odpowiedziach ({N})",
     "Restore {N} categories": "Przywróć kategorie ({N})",
     "Restore {N} scenarios": "Przywróć sytuacje ({N})",
@@ -5484,6 +5485,13 @@
     "Some letters could not be read.": "Części liter nie udało się odczytać.",
     "The text is a spreadsheet error: {VALUE}.": "Zamiast treści jest błąd arkusza: {VALUE}.",
     "The catalog already has a reply with this title.": "W katalogu jest już odpowiedź o tym tytule.",
+    "The column {NAME} was read as the title, from what it holds.": "Kolumnę {NAME} odczytano jako tytuły na podstawie jej zawartości.",
+    "This text is already in the catalog, under “{TITLE}”.": "Ten tekst jest już w\u00a0katalogu, pod tytułem „{TITLE}”.",
+    "The same text as in row {ROW}.": "Ten sam tekst co w\u00a0wierszu {ROW}.",
+    "This reply is retired in the catalog and stays retired.": "Ta odpowiedź jest wycofana w\u00a0katalogu i\u00a0taka pozostanie.",
+    "Retired in the catalog: {N}.": "Wycofane w\u00a0katalogu: {N}.",
+    "Nothing {FROM} is new.": "Nic nowego {FROM}.",
+    "It is not clear which language this reply is in. It is worth checking.": "Nie wiadomo, w\u00a0jakim języku jest ta odpowiedź. Warto to sprawdzić.",
     ", new ##category": ", nowa",
     ", unchanged": ", bez zmian",
     "No text": "Brak tekstu",

@@ -32,6 +32,7 @@ const FIELDS = {
   shelf: { lang: false, what: "the category key the card is filed under" },
   requests: { lang: false, what: "the intent clauses this card answers, separated by ;" },
   role: { lang: false, what: "who is on the chat, the value {ROLE} fills" },
+  lang: { lang: false, what: "the language of the row, where a sheet has one row for each language" },
   /* ONE BAG AND NOT ONE PER LANGUAGE, so `lang: false` and a second keyword column is an
      ambiguity the override table has to settle rather than a second language's bag. A pile
      carrying "Keywords (EN)" and "Keywords (PL)" is therefore refused until somebody says which
@@ -59,6 +60,7 @@ const ALIASES = {
   requests: ["intents", "intent", "scenarios", "scenario", "requests", "topics", "usecases", "triggers",
              "intencje", "intencja", "sytuacje", "sytuacja", "prosby"],
   role: ["role", "who", "persona", "speaker", "rola", "kto"],
+  lang: ["language", "lang", "jezyk"],
   keys: ["k", "keywords", "keyword", "searchterms", "searchwords", "searchkeywords",
          "synonyms", "aliases", "terms", "slowakluczowe", "slowokluczowe", "synonimy"],
   title: ["title", "name", "subject", "macroname", "macrotitle", "shortcut", "label",
@@ -103,7 +105,7 @@ const POLISH_KEYS = [
   "identyfikator", "klucz",
   "kategoria", "grupa", "dzial", "sekcja",
   "intencje", "intencja", "sytuacje", "sytuacja", "prosby",
-  "rola", "kto",
+  "rola", "kto", "jezyk",
   "slowakluczowe", "slowokluczowe", "synonimy",
   "tytul", "nazwa", "temat", "tytulmakra", "nazwamakra", "skrot", "etykieta",
   "tresc", "tekst", "odpowiedz", "wiadomosc", "zawartosc", "trescmakra",
@@ -113,6 +115,12 @@ function isPolishHeader(header) {
   return /[ąćęłńóśźż]/i.test(header) || POLISH_KEYS.includes(key(header));
 }
 
+
+/* The forms Polish writes a language in beside a word, and the three-letter codes people head a column with. */
+const MORE_NAMES = { polska: "pl", polskie: "pl", polsku: "pl", angielska: "en", angielskie: "en", angielsku: "en", pol: "pl", eng: "en", ang: "en" }; /* plant:language-forms */
+/* "version" says nothing alone: a column of version numbers would become the replies' text. */
+const VERSION = /(^|[\s_(-])(wersja|version)(?=$|[\s_)-])/i;
+const afterPo = (header) => header.replace(/(^|[\s_(-])po[\s_-]+(?=(polsku|angielsku)\b)/i, "$1");
 
 /* A LANGUAGE NAMED IN WORDS, "Comment (English)" or "Treść (polski)": every two-letter code's
    name in English, in Polish and in itself, as the platform's own Intl names it, folded by key().
@@ -133,7 +141,16 @@ function languageNamed(word) {
       });
     }
   }
-  return NAMED.get(key(word)) || null;
+  return NAMED.get(key(word)) || MORE_NAMES[key(word)] || null;
+}
+/* The language a cell of a Language column names, by code or by name; null where it names none. */
+function languageOf(value) {
+  const k = key(value);
+  if (!k) return null;
+  if (/^[a-z]{2}$/.test(k)) {
+    try { return new Intl.DisplayNames(["en"], { type: "language" }).of(k) !== k ? k : null; } catch { return null; }
+  }
+  return languageNamed(value);
 }
 const NAME_RE = /^(.*?)\s*\(([^()]+)\)$|^(.*?)[_\s-]+([^_\s-]+)$/;
 
@@ -168,8 +185,16 @@ function namedAlone(header, held) {
 
 /** One column's verdict. `field` null means nothing claimed it. */
 function mapColumn(header, held) {
-  const raw = String(header || "").trim();
+  const written = String(header || "").trim(), raw = afterPo(written);
   const flat = raw.toLowerCase();
+  const done = (v) => Object.assign(v, { header: written });
+  if (VERSION.test(raw)) {
+    const rest = raw.replace(VERSION, "$1").replace(/^[\s_()-]+|[\s_()-]+$/g, "");
+    const only = rest && (knownLanguage(rest.toLowerCase(), held) || languageNamed(rest));
+    if (only) return { header: written, field: "body", lang: only, rule: "language named", german: false };
+    const under = rest && mapColumn(rest, held);
+    if (under && under.field && under.lang) return done(under);
+  }
   const m = LANG_RE.exec(flat);
   if (m) {
     const lang = (m[1] || m[4] || m[6] || "").trim();
@@ -177,7 +202,7 @@ function mapColumn(header, held) {
     const k = key(rest);
     for (const f of Object.keys(ALIASES)) {
       if (!FIELDS[f].lang) continue;
-      if (ALIASES[f].includes(k)) return { header: raw, field: f, lang, rule: "language affix", german: GERMAN_KEYS.has(k) };
+      if (ALIASES[f].includes(k)) return { header: written, field: f, lang, rule: "language affix", german: GERMAN_KEYS.has(k) };
     }
   }
   const n = NAME_RE.exec(raw);
@@ -186,7 +211,7 @@ function mapColumn(header, held) {
     const k = key(n[1] != null ? n[1] : n[3]);
     for (const f of Object.keys(ALIASES)) {
       if (!FIELDS[f].lang) continue;
-      if (ALIASES[f].includes(k)) return { header: raw, field: f, lang: named, rule: "language named", german: GERMAN_KEYS.has(k) };
+      if (ALIASES[f].includes(k)) return { header: written, field: f, lang: named, rule: "language named", german: GERMAN_KEYS.has(k) };
     }
   }
   const k = key(raw);
@@ -195,14 +220,14 @@ function mapColumn(header, held) {
     /* A bare "body" with no language on it is the primary language's, which is the one
        assumption in this file and the one worth naming in the report. */
     return Object.assign(FIELDS[f].lang
-      ? { header: raw, field: f, lang: null, rule: "alias, no language named" }
-      : { header: raw, field: f, lang: null, rule: "alias" }, { german: GERMAN_KEYS.has(k) });
+      ? { header: written, field: f, lang: null, rule: "alias, no language named" }
+      : { header: written, field: f, lang: null, rule: "alias" }, { german: GERMAN_KEYS.has(k) });
   }
   const bare = knownLanguage(flat, held);
-  if (bare) return { header: raw, field: "body", lang: bare, rule: "bare language code" };
-  const alone = namedAlone(raw, held);
-  if (alone) return { header: raw, field: "body", lang: alone, rule: "bare language name" };
-  return { header: raw, field: null, lang: null, rule: "nothing claimed it" };
+  if (bare) return { header: written, field: "body", lang: bare, rule: "bare language code" };
+  const alone = namedAlone(raw, held) || (MORE_NAMES[k] && spoken(held).includes(MORE_NAMES[k]) ? MORE_NAMES[k] : null);
+  if (alone) return { header: written, field: "body", lang: alone, rule: "bare language name" };
+  return { header: written, field: null, lang: null, rule: "nothing claimed it" };
 }
 
 /* A GERMAN NAME STAYS UNCLAIMED where an English or Polish heading already holds its field, in its language where it names one,
@@ -229,12 +254,20 @@ function guessColumns(headers, values, held) {
     && values(h).every(v => String(v == null ? "" : v).trim().length <= 20));
   const named = setAside(headers.map(h => mapColumn(h, held)));
   const claimed = headers.map((h, i) => (flags.includes(h) ? "flag" : named[i].field));
-  if (claimed.includes("body") || headers.filter(Boolean).length < 2) return null;
+  const text = claimed.includes("body");
+  if (headers.filter(Boolean).length < 2 || (text && claimed.includes("title"))) return null;
   const free = headers.filter((h, i) => h && !claimed[i]).map(h => {
     const full = values(h).map(v => String(v == null ? "" : v).trim()).filter(Boolean);
     return { h, full, len: full.reduce((n, x) => n + x.length, 0) / (full.length || 1),
       alike: 1 - new Set(full).size / (full.length || 1), num: full.every(x => /^[\d.,\s:/-]+$/.test(x)) };
   }).filter(c => c.full.length && !c.num).sort((a, b) => b.len - a.len);
+  /* Where a heading names the text and none the title, a column that hardly repeats, filled in most rows and no address, is it. */
+  if (text) { /* plant:title-beside-text */
+    const rows = values(headers.find(Boolean)).length;
+    const title = free.find(c => c.alike < 0.1 && c.len >= 4 && c.len <= TITLE_TEXT && c.full.length * 5 >= rows * 4
+      && !c.full.some(x => /^(https?:\/\/|www\.)|^\S+@\S+\.\S+$/i.test(x)));
+    return title ? { [title.h]: "title?" } : null;
+  }
   if (!free.length || free[0].len <= LONG_TEXT) return null;
   const out = Object.assign({ [free[0].h]: "body" }, ...flags.map(h => ({ [h]: "none" }))), rest = free.slice(1).sort((a, b) => headers.indexOf(a.h) - headers.indexOf(b.h));
   const title = claimed.includes("title") ? null : rest.find(c => c.alike < 0.1 && c.len <= TITLE_TEXT);
@@ -279,10 +312,22 @@ function mapHeaders(headers, override, guess, prose, held, read) {
       return { header: h, field: f, lang: lang || null, rule: "override" };
     }
     if (guess && guess[h] === "none") return { header: h, field: null, lang: null, rule: "nothing claimed it" };
+    if (guess && guess[h] === "title?") return { header: h, field: "title", lang: null, rule: "title guessed by content" };
     if (guess && guess[h]) return { header: h, field: guess[h], lang: null, rule: "guessed by content" };
     return mapColumn(h, held);
   });
   setAside(cols);
+  /* Tags beside a category, and a helpdesk's shortcut beside a title, are search words, kept with any keyword column there is. */
+  const words = (c) => Object.assign(c, { field: "keys", lang: null, rule: "search words beside another column", also: true });
+  const auto = (c) => c.rule !== "override";
+  const isTag = (c) => c.field === "shelf" && /^tags?$/.test(key(c.header));
+  if (cols.some(c => c.field === "shelf" && !isTag(c))) {
+    cols.filter(c => auto(c) && isTag(c)).forEach(words); /* plant:tags-keywords */
+  }
+  const isShortcut = (c) => c.field === "title" && /^(shortcut|skrot|kurzel)/.test(key(c.header));
+  if (cols.some(c => c.field === "title" && !isShortcut(c))) {
+    cols.filter(c => auto(c) && isShortcut(c)).forEach(words); /* plant:shortcut-keyword */
+  }
   /* A HELPDESK CALLS ITS REPLY THE COMMENT, so where no column is the text a column headed
      Comment is, and a Comment beside a Body stays the note. A bare language code does not count
      as a column that is the text here, for the reason below. */
@@ -333,12 +378,15 @@ function mapHeaders(headers, override, guess, prose, held, read) {
   const collisions = [];
   for (const f of Object.keys(FIELDS)) {
     if (FIELDS[f].lang) continue;
-    const on = cols.filter(c => c.field === f);
+    const on = cols.filter(c => c.field === f && !c.also);
     const distinct = Array.from(new Set(on.map(c => c.header)));
     if (distinct.length > 1) {
       errorNotes.push(noteOf("columns claiming {F}: {N} ({LIST}). Name one in the override table",
         { F: f, N: distinct.length, LIST: distinct.map(h => JSON.stringify(h)).join(", ") }));
-      collisions.push({ field: f, lang: null, columns: distinct, first: distinct[0] });
+      /* One is read, the one a person chose before any other; the rest stand unread, so that the list of columns says so. */
+      const kept = on.find(c => c.rule === "override") || on[0], others = on.filter(c => c.header !== kept.header);
+      collisions.push({ field: f, lang: null, columns: distinct, first: kept.header });
+      others.forEach(c => Object.assign(c, { field: null, lang: null, rule: "same field as another column" })); /* plant:clash-unread */
     }
   }
   for (const f of Object.keys(FIELDS)) {
@@ -365,4 +413,4 @@ function mapHeaders(headers, override, guess, prose, held, read) {
   return { columns: cols, errors: errorNotes.map(n => n.message), errorNotes, collisions };
 }
 
-export { FIELDS, ALIASES, mapColumn, mapHeaders, key, languageNamed, knownLanguage, guessColumns, fuller };
+export { FIELDS, ALIASES, mapColumn, mapHeaders, key, languageNamed, languageOf, knownLanguage, guessColumns, fuller };

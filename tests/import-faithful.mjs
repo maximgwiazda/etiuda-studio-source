@@ -74,7 +74,7 @@ async function leg8Cover(kept, bad, badAt) {
     dir: SCRATCH, id: "f8kept",
   });
   const warned = (plain.report.findings || []).filter(f => /not valid UTF-8/.test(String(f.what)));
-  const body = plain.catalog.cards.map(c => (c.body && (c.body.en || c.body)) || "").join(" ");
+  const body = plain.catalog.cards.map(c => Object.values(c.body || {}).join(" ")).join(" "); /* whichever language it reads as */
   check(plain.report.encoding === "utf-8" && warned.length === 0 && body.indexOf("\uFFFD") >= 0
     && body.indexOf("ł") >= 0,
     "f8 the same file imported as CSV stays UTF-8, with no encoding warning and both characters"
@@ -827,6 +827,178 @@ async function legStale() {
   check(again.fingerprint !== shown.fingerprint && sent.n === 1, "stale and the new reading sends: " + sent.n);
 }
 
+/* A sheet with a row for each language: the Language column, then the reading where no heading names one. */
+const ROWS_PL = ["Paczka czeka na odbiór w punkcie, proszę zabrać ze sobą dowód.", "Zwrot pieniędzy zajmuje zwykle pięć dni roboczych.",
+  "Dziękujemy za wiadomość, odpowiemy jeszcze dzisiaj."];
+const ROWS_EN = ["Your parcel is waiting at the point, please bring your card with you.", "Your refund will be with you within five working days.",
+  "Thank you for the message, we will answer today."];
+const BOTH = { langs: ["pl", "en"], cards: [], tags: [] };
+const bodiesOf = (r) => r.replies.map(x => Object.keys(x.body).sort().join("+"));
+
+async function legRowLanguage() {
+  const file = put("lr", "lr.csv", csvOfRows([["Tytu\u0142", "Tre\u015b\u0107", "J\u0119zyk", "Kategoria"],
+    ["Parcel", ROWS_PL[0], "PL", "Post"], ["Parcel", ROWS_EN[0], "EN", "Post"], ["Refund", ROWS_EN[1], "English", "Money"],
+    ["Zwrot", ROWS_PL[1], "polski", "Money"], ["Odd", ROWS_EN[2], "", "Post"]]));
+  const r = await reading(file, {}, BOTH);
+  const got = bodiesOf(r), checks = r.replies.map(x => x.checks.map(c => c.kind).join());
+  check(r.counts.replies === 4 && got.join() === "en+pl,en,pl,en" && r.replies[0].body.en === ROWS_EN[0] && r.replies[0].body.pl === ROWS_PL[0]
+    && checks.join() === ",,,lang" && !r.unsure,
+    "lr a Language column is read row by row, a pair with one title and category is one reply in two languages, and a row "
+    + "that names no language is to check first: " + JSON.stringify([got, checks, r.unsure]));
+}
+
+async function legRowReading() {
+  const file = put("rr", "rr.csv", csvOfRows([["Title", "Text", "Category"], ["A", ROWS_PL[0], "Post"], ["B", ROWS_EN[0], "Post"],
+    ["C", ROWS_PL[1], "Money"], ["D", ROWS_EN[1], "Money"], ["E", ROWS_PL[2], "Post"], ["F", "OK 24/7", "Post"]]));
+  const r = await reading(file, {}, BOTH);
+  const got = bodiesOf(r), checks = r.replies.map(x => x.checks.map(c => c.kind).join());
+  check(got.join() === "pl,en,pl,en,pl,pl" && checks.join() === ",,,,,lang",
+    "rr where no heading names a language each row is read for its own, and one that reads as neither is to check first: "
+    + JSON.stringify([got, checks]));
+}
+
+/* Columns that claim one field: tags and a helpdesk's shortcut are search words beside a category and a title. */
+async function legHeadedTitles() {
+  const r = await reading(put("ht", "a.csv", csvOfRows([["Title (EN)", "Title (PL)", "Text"],
+    ["Parcel", "Paczka", "Pana paczka się dziś spóźni."]])), {}, BOTH);
+  const got = [r.replies[0].title, Object.keys(r.replies[0].body)];
+  check(JSON.stringify(got) === JSON.stringify([{ pl: "Paczka", en: "Parcel" }, ["pl"]]),
+    "ht a title headed with a language stays under it beside a text read for its own: " + JSON.stringify(got));
+}
+
+const fieldsOf = (r) => r.columns.map(c => c.field || "-").join();
+
+async function legTagColumns() {
+  const rows = [["Orders", "urgent, weekend", "Late parcel", "Your parcel is late."]];
+  const after = await reading(put("tg", "a.csv", csvOfRows([["Category", "Tags", "Title", "Reply"], ...rows])));
+  const before = await reading(put("tg", "b.csv", csvOfRows([["Tags", "Category", "Title", "Reply"], ...rows.map(r => [r[1], r[0], r[2], r[3]])])));
+  const alone = await reading(put("tg", "c.csv", csvOfRows([["Tags", "Title", "Reply"], rows[0].slice(1)])));
+  check(fieldsOf(after) === "shelf,keys,title,body" && fieldsOf(before) === "keys,shelf,title,body" && after.shelves.join() === "Orders"
+    && before.shelves.join() === "Orders" && after.replies[0].k === "urgent, weekend" && before.replies[0].k === "urgent, weekend"
+    && fieldsOf(alone) === "shelf,title,body" && alone.shelves.join() === "urgent, weekend",
+    "tg beside a category column the tags are keywords in either order, and alone they are the category: "
+    + JSON.stringify([fieldsOf(after), fieldsOf(before), after.shelves, before.shelves, before.replies[0].k, fieldsOf(alone)]));
+}
+
+async function legClash() {
+  const r = await reading(put("cl", "a.csv", csvOfRows([["Category", "Folder", "Title", "Reply"], ["Orders", "Box A", "Late", "Your parcel is late."]])));
+  const chosen = await reading(put("cl", "a.csv", csvOfRows([["Category", "Folder", "Title", "Reply"], ["Orders", "Box A", "Late", "Your parcel is late."]])),
+    { columns: { Folder: "shelf" } });
+  check(fieldsOf(r) === "shelf,-,title,body" && r.shelves.join() === "Orders" && fieldsOf(chosen) === "-,shelf,title,body"
+    && chosen.shelves.join() === "Box A" && r.notes.some(n => /have the same field/.test(n.what)) && !r.notes.some(n => /not recognised/.test(n.what)),
+    "cl of two columns for one field the one not read stands as Do not import, and the one a person chose is the one read: "
+    + JSON.stringify([fieldsOf(r), r.shelves, fieldsOf(chosen), chosen.shelves]));
+}
+
+async function legForms() {
+  const texts = ["Your parcel is late today.", "Pana paczka się dziś spóźni."];
+  const cases = [["Treść polska", "Treść angielska"], ["Treść POL", "Treść ENG"], ["Wersja polska", "Wersja angielska"],
+    ["Odpowiedź po polsku", "Odpowiedź po angielsku"], ["PL version", "English version"], ["POL", "ANG"]];
+  const got = [];
+  for (const [i, [pl, en]] of cases.entries()) {
+    const r = await reading(put("lf", "h" + i + ".csv", csvOfRows([["Title", pl, en], ["Parcel", texts[1], texts[0]]])), {}, BOTH);
+    const one = r.replies[0];
+    got.push(one && one.body.pl === texts[1] && one.body.en === texts[0] ? "ok" : fieldsOf(r));
+  }
+  const version = await reading(put("lf", "v.csv", csvOfRows([["Title", "Wersja", "Treść"], ["Parcel", "3", texts[1]]])), {}, BOTH);
+  check(got.every(x => x === "ok") && fieldsOf(version) === "title,-,body",
+    "lf the Polish forms and three-letter codes of a language head its text, and a version number column is none: "
+    + JSON.stringify([got, fieldsOf(version)]));
+}
+
+async function legQuestions() {
+  const rows = [["Pytanie", "Odpowiedź"], ["Gdzie jest moja paczka?", "Paczka jest w drodze i dotrze jutro przed południem."],
+    ["Czy mogę zwrócić buty?", "Tak, buty można zwrócić w ciągu czternastu dni od odbioru."]];
+  const r = await reading(put("qa", "a.csv", csvOfRows(rows)));
+  const spare = await reading(put("qa", "b.csv", csvOfRows([["Link", "Autor", "Odpowiedź"],
+    ["https://example.org/a", "Ola", rows[1][1]], ["https://example.org/b", "Ola", rows[2][1]]])));
+  check(r.replies.map(x => x.title.pl).join() === rows[1][0] + "," + rows[2][0] && fieldsOf(r) === "title,body"
+    && r.columns[0].rule === "title guessed by content" && fieldsOf(spare) === "-,-,body",
+    "qa where a heading names the text and none the title, the questions are the titles, and a column of addresses or of one "
+    + "name is not: " + JSON.stringify([r.replies.map(x => x.title), fieldsOf(r), fieldsOf(spare)]));
+}
+
+async function legShortcut() {
+  const r = await reading(put("sc", "a.csv", csvOfRows([["Skr\u00f3t", "Nazwa", "Tre\u015b\u0107", "S\u0142owa kluczowe"],
+    ["#zwrot3", "Zwrot", "Zwrot pieni\u0119dzy trwa pi\u0119\u0107 dni.", "pieni\u0105dze"]])));
+  const only = await reading(put("sc", "b.csv", csvOfRows([["Shortcut", "Reply"], ["#rf0", "Your refund is on its way."]])));
+  check(!r.doubled.length && r.replies[0].title.pl === "Zwrot" && r.replies[0].k === "#zwrot3 pieni\u0105dze" && fieldsOf(r) === "keys,title,body,keys"
+    && only.replies[0].title.en === "#rf0",
+    "sc a shortcut beside a title is a keyword with the others and nothing is asked, and alone it is the title: "
+    + JSON.stringify([r.doubled, r.replies[0].k, fieldsOf(r), only.replies[0].title]));
+}
+
+async function legGaps() {
+  const r = await reading(put("gp", "a.csv", csvOfRows([["Title", "Text"],
+    ["One", "Dear [Customer name], your order is here."], ["Two", "Dear [customer name], call ___ today, or see [step] one."],
+    ["Three", "Ring ______ about XXXX and read [the page](https://example.org)."], ["Four", "Once only: [Imi\u0119] and XXXX-1."],
+    ["Five", "[step]\nOpen it.\n[step]\nSee [the page](https://example.org)."]])));
+  const got = r.replies.map(x => x.checks.map(c => c.kind + ":" + c.value).join());
+  check(got.join("|") === "token:[Customer name]|token:[customer name]|token:______|token:XXXX|",
+    "gp a mark that stands for a name in more than one reply is to check first, and the engine's own marks and a link are none: "
+    + JSON.stringify(got));
+}
+
+async function legLinks() {
+  const form = "https://example.org/claim?id=7", text = "Please fill in the claim form.";
+  const sheet = sheetOf("S", [["Title", "Text"], ["Claim", text], ["Mail", "Write to help@example.org today."], ["Formula", "x"]]);
+  sheet.links = [{ ref: "B2", url: form }, { ref: "B3", url: "mailto:help@example.org" }];
+  sheet.rows[3].cells[1] = { ref: "B4", f: 'HYPERLINK("https://example.org/f","the form")', fstr: "the form" };
+  const r = await reading(put("hl", "a.xlsx", book([sheet], [])));
+  check(r.replies.map(x => x.body.en).join("|") === text + " (" + form + ")|Write to help@example.org today.|the form (https://example.org/f)",
+    "hl a link behind the words of a cell keeps its address in brackets, once: " + JSON.stringify(r.replies.map(x => x.body.en)));
+}
+
+async function legReplaced() {
+  fs.rmSync(path.join(SCRATCH, "replaced"), { recursive: true, force: true });
+  const { root, home } = await shop("replaced");
+  const sheet = (folder, text) => put(folder, "replies.csv", csvOfRows([["Category", "Title_en", "Text_en"], ["Bags", "Strap", text]]));
+  const send = (file) => Studio.importSend(root, file, {}, home);
+  const first = await send(sheet("rp-a", "One strap."));
+  const second = await send(sheet("rp-a", "One strap, no more."));
+  const other = await send(sheet("rp-b", "A strap from another desk."));
+  const notes = (text) => Studio.writeCut(text, { starts: [0], joined: [], heads: [0], from: path.join(dirFor("rp-a"), "notes.txt") },
+    "notes.txt", dirFor("rp-work"));
+  await send(notes("Belt\nOne belt.\n").file);
+  const fourth = await send(notes("Belt\nOne belt only.\n").file);
+  const held = inboxOf(home).sort();
+  const reads = (f) => JSON.parse(fs.readFileSync(path.join(home, "inbox", f), "utf8")).cards[0].body.en;
+  check(!first.replacedEarlier && second.replacedEarlier === true && !other.replacedEarlier && fourth.replacedEarlier === true
+    && held.join() === "notes.ec,replies-2.ec,replies.ec" && reads("replies.ec") === "One strap, no more."
+    && reads("replies-2.ec") === "A strap from another desk." && reads("notes.ec") === "One belt only.",
+    "rp a sheet sent again takes the place of its own earlier import still waiting whole, and another file of the same name waits beside it: "
+    + JSON.stringify([held, first.replacedEarlier, second.replacedEarlier, other.replacedEarlier, fourth.replacedEarlier]));
+  const two = put("rp-c", "two.csv", csvOfRows([["Category", "Title_en", "Text_en"], ["Bags", "Handle", "One handle."],
+    ["Bags", "Wheel", "One wheel."]]));
+  const shown = await Studio.importRead(root, two, {}, home);
+  const part = (i) => Studio.importSend(root, two, {}, home, shown.fingerprint, [shown.replies[i].id]);
+  const handle = await part(0), wheel = await part(1);
+  check(!wheel.replacedEarlier && wheel.file !== handle.file && fs.existsSync(handle.file),
+    "rp further replies of the same file wait beside those sent before: " + JSON.stringify([handle.proposal, wheel.proposal]));
+  const again = await send(sheet("rp-a", "One strap, once more."));
+  await Studio.importUnsend(home, again.file);
+  check(again.replacedEarlier === true && reads("replies.ec") === "One strap, no more.",
+    "rp a send taken back puts the import it replaced back as it was: " + JSON.stringify([again.proposal, inboxOf(home)]));
+}
+
+async function legCopies() {
+  fs.rmSync(path.join(SCRATCH, "copies"), { recursive: true, force: true });
+  const { root, home } = await shop("copies");
+  const held = (await draftOf(home)).cards;
+  /* Retired in the draft, as a published reply is: none of these has been published. */
+  const draftAt = path.join(home, fs.readdirSync(home).find((f) => f.endsWith(".draft.json")));
+  const draft = JSON.parse(fs.readFileSync(draftAt, "utf8"));
+  draft.cards[1].retired = true;
+  fs.writeFileSync(draftAt, JSON.stringify(draft, null, 2) + "\n");
+  const [first, gone] = [held[0], held[1]].map((c) => ({ title: c.title.en, body: c.body.en }));
+  const file = put("copies", "c.csv", csvOfRows([["Category", "Title_en", "Text_en"], ["Orders", "Another name", first.body],
+    ["Orders", "Back again", gone.body], ["Orders", "Twin", "The same new words."], ["Orders", "Twin two", "The same new words."]]));
+  const r = await Studio.importRead(root, file, {}, home);
+  const got = r.replies.map((x) => x.checks.map((c) => c.kind + ":" + c.value).join());
+  check(got.join("|") === "copy:" + first.title + "|||samerow:4",
+    "cp a new reply whose text the catalog holds in use, or an earlier row of the sheet, is said to be so: " + JSON.stringify(got));
+}
+
 async function legsLand() {
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
@@ -856,6 +1028,34 @@ const PLANTS = [
     line: "    void sheet;" },
   { mark: "sibling-label", leg: "f10", rel: "src/import.mjs",
     line: "    void shelfOrder;" },
+  { mark: "row-language", leg: "lr", rel: "src/import.mjs",
+    line: "  const langCol = null;" },
+  { mark: "row-reading", leg: "rr", rel: "src/import.mjs",
+    line: "  const rowsHead = null;" },
+  { mark: "tags-keywords", leg: "tg", rel: "src/mapping.mjs",
+    line: "    void isTag;" },
+  { mark: "clash-unread", leg: "cl", rel: "src/mapping.mjs",
+    line: "      void others;" },
+  { mark: "language-forms", leg: "lf", rel: "src/mapping.mjs",
+    line: "const MORE_NAMES = {};" },
+  { mark: "title-beside-text", leg: "qa", rel: "src/mapping.mjs",
+    line: "  if (text) { return null;" },
+  { mark: "shortcut-keyword", leg: "sc", rel: "src/mapping.mjs",
+    line: "    void isShortcut;" },
+  { mark: "name-gaps", leg: "gp", rel: "src/reading.mjs",
+    line: "    void gap;" },
+  { mark: "cell-links", leg: "hl", rel: "src/workbook.mjs",
+    line: "    links.forEach((l) => [].forEach((c) => {" },
+  { mark: "import-replaces", leg: "rp", rel: "src/studio.mjs",
+    line: "  const earlier = \"\";" },
+  { mark: "import-replaces-all", leg: "rp", rel: "src/studio.mjs",
+    line: "    if (was.ok) return file;" },
+  { mark: "import-unsend-back", leg: "rp", rel: "src/studio.mjs",
+    line: "  if (false) putBack(kept.before);" },
+  { mark: "headed-stays", leg: "ht", rel: "src/import.mjs",
+    line: "        void headed;" },
+  { mark: "same-text", leg: "cp", rel: "src/reading.mjs",
+    line: "      void copy;" },
 ];
 
 async function main() {
@@ -870,6 +1070,18 @@ async function main() {
   if (want("f6")) leg6();
   if (want("f10")) await leg10();
   if (want("lands")) await legsLand();
+  if (want("cp")) await legCopies();
+  if (want("ht")) await legHeadedTitles();
+  if (want("rp")) await legReplaced();
+  if (want("hl")) await legLinks();
+  if (want("gp")) await legGaps();
+  if (want("sc")) await legShortcut();
+  if (want("lf")) await legForms();
+  if (want("qa")) await legQuestions();
+  if (want("tg")) await legTagColumns();
+  if (want("cl")) await legClash();
+  if (want("lr")) await legRowLanguage();
+  if (want("rr")) await legRowReading();
   if (!ONLY) {
     copyPlants({
       root: ROOT, self: SELF, label: "import-faithful", onlyVar: "IMPORT_FAITHFUL_ONLY",

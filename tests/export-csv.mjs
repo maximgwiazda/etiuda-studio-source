@@ -25,6 +25,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { importCsv, writeImport } from "../src/import.mjs";
 import { exportCsv } from "../src/export-csv.mjs";
 import * as Engine from "../src/engine.mjs";
@@ -223,6 +224,8 @@ function plants() {
       { mark: "csv-nominative-key", leg: "7a", rel: "src/export-csv.mjs", line: '    clauseOf[t.id] = formOf(t, "clause", primary);' },
       { mark: "csv-nominative-columns", leg: "7a", rel: "src/export-csv.mjs", line: "  const topics = false;" },
       { mark: "csv-read-nominative", leg: "7a", rel: "src/import.mjs", line: "  return null;" },
+      { mark: "csv-separator", leg: "9a", rel: "src/export-csv.mjs", line: '  const sep = ",";' },
+      { mark: "csv-region", leg: "9b", rel: "src/list-separator.cjs", line: '    return ",";' },
     ],
   });
 }
@@ -409,6 +412,26 @@ async function main(argv) {
   check(marks.every(m => m === "efbbbf") && plBack.report.columns[0].field === "id" && (card.body || {}).pl === "Zażółć gęślą jaźń."
     && ((plBack.catalog.tags.find(t => t.id === card.shelf) || {}).label || {}).pl === "Ogólne",
     "8a a Polish export is marked as UTF-8 and imports back with its letters and its categories whole [" + marks.join(" ") + "]");
+
+  /* ---- 9. THE SEPARATOR OF THE COMPUTER'S OWN REGION ------------------------------------- */
+
+  const semiOut = path.join(SCRATCH, "csv-semicolons");
+  await exportCsv({ catalog: lead, out: semiOut, sep: ";" });
+  const semiHead = fs.readFileSync(path.join(semiOut, "macros.csv"), "utf8").split("\r\n")[0];
+  const semiBack = await importCsv({ file: path.join(semiOut, "macros.csv"), id: "lamp-house" });
+  const semiLost = lostOnTheWay(lead, semiBack.catalog, ecBlocks);
+  check(semiHead.startsWith("\uFEFFid;category;") && !semiLost.length,
+    "9a a computer whose lists are split by semicolons gets semicolons, and imported back nothing is lost ["
+    + semiHead.slice(0, 40) + "] " + semiLost.join("; "));
+  const { listSeparator } = createRequire(import.meta.url)("../src/list-separator.cjs");
+  const asked = [];
+  const held = (value) => (file, args) => { asked.push(args.join(" "));
+    return "\r\nHKEY_CURRENT_USER\\Control Panel\\International\r\n    sList    REG_SZ    " + value + "\r\n\r\n"; };
+  const got = [listSeparator(held(";"), "win32"), listSeparator(held(","), "win32"), listSeparator(held("|"), "win32"),
+    listSeparator(() => { throw new Error("no key"); }, "win32"), listSeparator(held(";"), "linux")];
+  check(got.join(" ") === "; , , , ," && asked.length === 3 && asked[0] === "query HKCU\\Control Panel\\International /v sList",
+    "9b the separator is the one the region holds, and a comma where it cannot be read or is none a sheet takes ["
+    + got.join(" ") + "] " + asked[0]);
 
   await formsLeg(F);
   plants();

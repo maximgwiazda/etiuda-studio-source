@@ -633,7 +633,7 @@ let doorButtonsWere = false;
     const tiles = [
       tile("library", T("Catalogs"), lib || unav, true, h.library === "missing"),
       tile("key", T("Signing key"), d.keyPrint ? T("present") : unav, true),
-      tile("servers", T("Etiuda's servers ##tile"), out ? T("out of reach") : up ? T("reachable") : unav, true, out),
+      tile("servers", T("Etiuda's servers ##tile"), out ? T("out of reach") : up ? T("reachable") : h.relay === "" ? T("not recorded") : unav, true, out),
       tile("background", T("Background work"), h.background === "stopped" ? T("stopped") : h.background ? T("running") : unav, true, h.background === "stopped"),
       tile("start", T("Last start"), h.lastStart ? said(h.lastStart) : d.lastStart ? said(d.lastStart) : unav),
       tile("crash", T("Last crash"), h.lastCrash ? said(h.lastCrash) : d.lastCrash ? said(d.lastCrash) : unav),

@@ -37,6 +37,9 @@
  *   ip60, ip61  choices remembered for a file name are laid over the same contents alone, a table and a text, after a restart
  *   ip63        the sentence stays on the page over a restart and leaves at the next choice; with none made, none
  *   ip62        an import over each of two catalogs, both back after a restart
+ *   ip64        cells pasted from a spreadsheet are read as a table, and Paste text instead gives the text back
+ *   ip67        cells with no heading row are lettered, and the first row stays a reply
+ *   ip65, ip66  a reply the catalog has retired is counted apart and told, on the page and on Review's card
  *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English)
  *   ip44 to ip53  an import with no catalog: opened from the question, by paste or a dropped file; Cancel, a used name, a disk
  *               that refuses and an opening that fails leave nothing; kept like other typing and by a sign-out; Save makes it whole
@@ -51,11 +54,15 @@ import { csvOf } from "../src/csv.mjs";
 import { zip } from "../tools/fixtures/workbook.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 62;
+const SELF = fileURLToPath(import.meta.url);
+const EXPECTED = 66;
+/* IMPORT_PAGE_ONLY=ip64 runs that leg alone, which is how its plant's scratch copy runs. */
+const ONLY = process.env.IMPORT_PAGE_ONLY || "";
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -65,6 +72,7 @@ function check(cond, line) {
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
+const skip = (line) => process.stdout.write("  NOT RUN " + line + "\n");
 const wire = (p) => Promise.resolve(p)
   .then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
@@ -73,8 +81,101 @@ async function until(f) { for (let i = 0; i < 1000 && !f(); i++) await sleep(10)
 const text = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/&#39;/g, "'").trim();
 const button = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : attrs[k]), closest: () => null, isConnected: false });
 
+/* Cells copied from a spreadsheet: a table, read as a file is, not one long reply. */
+async function legPasted() {
+  const root = path.join(SCRATCH, "cells"), work = path.join(SCRATCH, "cells-work");
+  fs.mkdirSync(root, { recursive: true });
+  const dir = (await S.newProject(root, "Cells", [{ code: "en", name: "English" }])).dir;
+  const api = {};
+  api.proposals = (d) => wire(S.listProposals(d));
+  api.open = (d) => wire(S.openProject(d));
+  api.projects = async () => ({ error: null, root, projects: [await S.openProject(dir)] });
+  api.importRead = (file, ch, into) => wire(S.importRead(root, file, ch, into));
+  api.importPaste = (words, cut, name, old) => wire(S.writeCut(words, cut, name, work, old));
+  const home = loadPage({ api, uiLang: "en" });
+  const P = home.page;
+  P.S.host = { tour: { offered: true }, langs: S.builtLangs() };
+  const open = await wire(S.openProject(dir));
+  P.S.projects = [{ dir, name: "Cells", langs: open.langs, counts: open.counts }];
+  P.landOn(open);
+  P.ACTS.import(button({}));
+  const im = () => P.__get("imHere()");
+  const cells = 'Title\tText\tCategory\nDelay\t"Your bag is late.\n\nWe will write."\tBags\nSeat\tPick a "window" seat\tSeats\n';
+  const target = { id: "imText", value: cells, selectionStart: cells.length, selectionEnd: cells.length };
+  P.__get('document.querySelector("#imText")').value = cells;
+  home.doc.heard.filter((h) => h.type === "input").forEach((h) => { try { h.fn({ target, inputType: "insertFromPaste" }); } catch (e) { if (/import-/.test(String(e.stack))) throw e; } });
+  await until(() => !!im().file && !!im().R && !im().reading && !im().pending);
+  const R = im().R;
+  const columns = (R && R.columns || []).map((c) => c.field).join();
+  const bodies = (R && R.replies || []).map((r) => r.body.en);
+  const said = text(P.__get('document.querySelector("#main")').innerHTML);
+  P.ACTS["im-text"](button({}));
+  const back = im().text;
+  /* A list copied with its numbers is one text, whatever its tabs. */
+  const bare = await api.importPaste("Delay\tYour bag is late.\nSeat\tPick a seat.\n", { table: true }, "", "");
+  const head = fs.readFileSync(bare.file, "utf8").split("\r\n").slice(0, 2).join("|");
+  check(head === '"A"\t"B"|"Delay"\t"Your bag is late."', "ip67 cells with no heading row are lettered, and the first row stays a reply: " + head);
+  const list = await api.importPaste("1.\tOpen the page.\n2.\tPress Send.\n", { table: true }, "", "");
+  check(columns === "title,body,shelf" && JSON.stringify(bodies) === JSON.stringify(["Your bag is late.\n\nWe will write.", 'Pick a "window" seat'])
+    && /from the pasted text/.test(said) && !/pasted-/.test(said) && back === cells && !im().file && list.file === "",
+    "ip64 cells pasted from a spreadsheet are read as a file's table, quoted cells whole, Paste text instead gives the text back, and a "
+    + "numbered list is no table: " + JSON.stringify([columns, bodies, said.slice(0, 120), back === cells, list.file]));
+}
+
+/* A reply the catalog has retired, brought in again: it stays retired and is told as such, on this page and in Review. */
+async function legRetired() {
+  const root = path.join(SCRATCH, "gone"), work = path.join(SCRATCH, "gone-work");
+  fs.mkdirSync(root, { recursive: true });
+  const base = path.join(root, "base.csv"), again = path.join(root, "again.csv");
+  fs.writeFileSync(base, "Title,Text\nDrop,Words for the drop.\nLost,Old words for the lost bag.\nSeat,A seat.\n");
+  const dir = (await S.importSend(root, base, {}, "", "", null, "Gone")).dir;
+  /* Retired in the draft, as a published reply is: none of these has been published. */
+  const draftAt = path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith(".draft.json")));
+  const draft = JSON.parse(fs.readFileSync(draftAt, "utf8"));
+  draft.cards.slice(0, 2).forEach((c) => { c.retired = true; });
+  fs.writeFileSync(draftAt, JSON.stringify(draft, null, 2) + "\n");
+  fs.writeFileSync(again, "Title,Text\nDrop,Words for the drop.\nLost,New words for the lost bag.\nSeat,A seat.\n");
+  const api = {};
+  api.proposals = (d) => wire(S.listProposals(d));
+  api.proposalOpen = (d, f, l) => wire(S.openProposal(d, f, { lang: l }));
+  api.open = (d) => wire(S.openProject(d));
+  api.projects = async () => ({ error: null, root, projects: [await S.openProject(dir)] });
+  api.importRead = (file, ch, into) => wire(S.importRead(root, file, ch, into));
+  api.importSend = (file, ch, into, fp, ids, name) => wire(S.importSend(root, file, ch, into, fp, ids, name));
+  api.importPaste = (words, cut, name, old) => wire(S.writeCut(words, cut, name, work, old));
+  api.importPick = async () => ({ error: null, file: again });
+  const home = loadPage({ api, uiLang: "en" });
+  const P = home.page, St = P.S;
+  St.host = { tour: { offered: true }, langs: S.builtLangs() };
+  const open = await wire(S.openProject(dir));
+  St.projects = [{ dir, name: "Gone", langs: open.langs, counts: open.counts }];
+  P.landOn(open);
+  P.ACTS.import(button({}));
+  P.ACTS["im-pick"](button({}));
+  const im = () => P.__get("imHere()");
+  await until(() => !!im().R && !!im().file && !im().reading && !im().pending);
+  const R = im().R;
+  P.paint();
+  const said = text(P.__get('document.querySelector("#main")').innerHTML);
+  const kinds = R.replies.map((r) => r.checks.map((c) => c.kind).join()).join("|");
+  check(kinds === "retired" && /The other 1 is the same as in the catalog\./.test(said) && /Retired in the catalog: 1 ?\./.test(said),
+    "ip65 a retired reply brought in again is counted apart from the same, and one whose words changed is to check first: "
+    + JSON.stringify([kinds, R.counts, said.slice(0, 200)]));
+  P.ACTS["im-send"](button({}));
+  await until(() => St.section === "proposals" && !!St.stack && !St.stack.reading && St.stack.items.length);
+  const card = St.stack.items[0];
+  const why = text((card.beside || []).map((b) => b.html || "").join(" "));
+  check(card.held === true && /This reply is retired in the catalog and stays retired\./.test(why),
+    "ip66 and Review's card of it says it stays retired, and holds it out of the press for many: " + JSON.stringify([card.held, why]));
+}
+
 async function main(argv) {
   clearScratch(SCRATCH);
+  if (ONLY) {
+    await (/^ip6[47]$/.test(ONLY) ? legPasted() : legRetired());
+    process.stdout.write("import-page " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    process.exit(failed ? 1 : 0);
+  }
   const root = path.join(SCRATCH, "projects"), work = path.join(SCRATCH, "work");
   fs.mkdirSync(root, { recursive: true });
   const made = await S.newProject(root, "Harbour lines", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
@@ -787,9 +888,16 @@ async function main(argv) {
   act("im-cancel");
 
   await beforeACatalog();
+  await legPasted();
+  await legRetired();
 
   process.stdout.write("\nimport-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) { process.stderr.write("import-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n"); failed++; }
+  copyPlants({ root: ROOT, self: SELF, label: "import-page", onlyVar: "IMPORT_PAGE_ONLY", check, skip,
+    plants: [{ mark: "paste-cells", leg: "ip64", rel: "ui/import-page.js", line: "    void all;" },
+      { mark: "lettered", leg: "ip67", rel: "src/paste.mjs", line: "  void letter;" },
+      { mark: "retired-told", leg: "ip65", rel: "src/reading.mjs", line: "      if (!changes.length) { same.push(Object.assign(at(i), { id: hit.id, title: say })); return; }" },
+      { mark: "retired-review", leg: "ip66", rel: "ui/app.js", line: "      const gone = false;" }] });
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "import-page");
   process.exit(failed ? 1 : 0);
 }

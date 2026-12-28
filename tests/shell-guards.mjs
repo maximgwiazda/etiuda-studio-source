@@ -145,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 213 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 + 1 : 241 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2 + 1; /* 2zg */ /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 213 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 4 + 2 + 2 + 1 + 1 : 241 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 + 1 - 6 + 2 + 2 + 1 + 2; /* 20b, and with plants 20c */ /* 2zg */ /* 25q, 25r, the folders an uninstall takes */ /* less 17's seeding, for 17b and 17c; and 17d, 17e */ /* and 2r2, a kept import */ /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
 const CONN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\Connections";
@@ -769,11 +769,12 @@ async function main() {
     const s = await loadShell("paths-csv", { picks: [{ canceled: false, filePaths: [P("csv-out")] }] });
     const run = async (steps) => { s.calls.length = 0; const out = [];
       for (const [ch, ...a] of steps) { const r = await s.ask(ch, ...a); out.push(r === null ? "null" : "ok"); }
-      return out.join(",") + " " + JSON.stringify(s.calls.map(c => c[0] + ":" + c[c[0] === "exportCards" ? 3 : 2])); };
+      return out.join(",") + " " + JSON.stringify(s.calls.map(c => c[0] + ":" + (c[0] === "exportCards" ? c[3] + ":" + c[4] : c[2]))); };
     const csv = await run([["studio:csv-export", "d", null, Q], ["studio:csv-pick", "t"], ["studio:csv-export", "d", ["c-1"], P("csv-out")],
       ["studio:csv-export", "d", null, P("csv-out")]]);
     s.done();
-    check(csv === "null,ok,ok,null " + JSON.stringify(["exportCards:" + P("csv-out")]),
+    /* The stand-in holds no region, so the separator handed on is the comma. */
+    check(csv === "null,ok,ok,null " + JSON.stringify(["exportCards:" + P("csv-out") + ":,"]),
       "2h the CSV export goes only into the folder its picker answered, once: " + csv);
   }
 
@@ -3733,6 +3734,46 @@ async function main() {
     check(honest && plantsFail,
       "20 the shell's maintenance readings report 'not recorded' for both when nothing was recorded: "
       + JSON.stringify({ lastStart: m && m.lastStart, lastCrash: m && m.lastCrash, health: m && m.health && { lastStart: m.health.lastStart, lastCrash: m.health.lastCrash } }));
+  }
+
+  /* ---- 20b. THE SERVERS' READING IS THE LAST REAL EXCHANGE'S: none yet is none said, one that failed is out of reach, one answered,
+     whatever its status, is reachable. ---- */
+  {
+    const exchanged = async (root, name, o) => {
+      const wireMod = require(path.join(root, "src", "wire.cjs"));
+      const was = wireMod.licenceRequest;
+      let down = true, asked = 0, before = null, unreached = null, answered = null;
+      wireMod.licenceRequest = () => { asked++; return down ? Promise.reject(new Error("no network in this leg"))
+        : Promise.resolve({ status: 500, header: () => "", bytes: Buffer.from("{}") }); };
+      const s = await loadShell(name, Object.assign({ signedIn: true }, o));
+      const reading = async () => ((await s.ask("studio:maintenance")) || {}).health.relay;
+      try {
+        before = asked ? null : await reading();
+        await s.ask("studio:licence-keys"); unreached = await reading();
+        down = false; await s.ask("studio:licence-keys"); answered = await reading();
+      } finally {
+        wireMod.licenceRequest = was;
+        try { s.done(); } catch (e) { /* the shell was already closed */ }
+      }
+      return { before, unreached, answered, asked };
+    };
+    const real = await exchanged(ROOT, "maintenance-servers");
+    check((real.before === null || real.before === "") && real.asked >= 2 && real.unreached === "out-of-reach" && real.answered === "reachable",
+      "20b the servers' reading says out of reach after an exchange that failed and reachable after one answered: " + JSON.stringify(real));
+    if (PLANTS_OFF) console.log("  NOT RUN 20c, the recording taken out of a copy turns 20b red (ETIUDA_PLANTS=off)");
+    else {
+      const at = path.join(SCRATCH, "servers-plant-copy"), main = path.join(at, "shell", "main.js");
+      for (const d of ["shell", "src", "ui", "engine/pinned", "service"]) fs.cpSync(path.join(ROOT, d), path.join(at, d), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, "package.json"), path.join(at, "package.json"));
+      const lines = fs.readFileSync(main, "utf8").split("\n"), hit = lines.filter((l) => l.endsWith("/* plant:servers-heard */"));
+      let cut = null;
+      if (hit.length === 1) {
+        fs.writeFileSync(main, lines.map((l) => (l === hit[0] ? "const heard = (asked) => asked;" : l)).join("\n"));
+        cut = await exchanged(at, "maintenance-servers-cut", { main });
+      }
+      check(!!cut && cut.asked >= 2 && cut.unreached !== "out-of-reach",
+        "20c PLANT: servers-heard taken out of a copy turns 20b red: " + JSON.stringify(cut));
+    }
   }
 
   /* ---- 21. DOES THIS STUDIO WORK, AND WHAT STAYS OPEN WHEN IT DOES NOT (the gate's first half:

@@ -26,7 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { examine } from "../src/source.mjs";
-import { importRead, importSend, openProposal, decideProposal, listProposals, INBOX,
+import { importRead, importSend, importUnsend, openProposal, decideProposal, listProposals, INBOX,
          DECIDED } from "../src/studio.mjs";
 import { importCsv, REPORT_KIND as IMPORT_REPORT_KIND } from "../src/import.mjs";
 import { json, publishFull, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
@@ -356,10 +356,13 @@ async function main(argv) {
     "19a CONTROL: a land that leaves a row waiting leaves the file in the inbox ("
     + (half.pending || []).length + " waiting)");
 
+  const stood = fs.readFileSync(first.file, "utf8");
   const again = await importSend(projects, sheet, {}, shelfAt).catch(e => e);
-  check(again instanceof Error && /with 1 row still waiting/.test(again.message),
-    "19b and importing the same file name then is refused, saying what is really waiting: "
-    + JSON.stringify(String(again.message || "").replace(/^.* with /, "with ")));
+  check(!(again instanceof Error) && path.basename(again.file) === "sheet-2.ec" && again.n === 1 && !again.replacedEarlier
+    && fs.readFileSync(first.file, "utf8") === stood,
+    "19b and the same sheet sent then waits beside the one partly decided, which stands as it was: "
+    + (again instanceof Error ? again.message : path.basename(again.file) + " " + again.n));
+  await importUnsend(shelfAt, again.file);
 
   const rest = await decideProposal(shelfAt, first.file, all, "sheet.csv", null);
   const decidedDir = path.join(shelfAt, DECIDED);

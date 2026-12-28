@@ -446,7 +446,9 @@ function readCell(a, content, strings, styles, notes, row, col) {
     return v === "" ? null : Object.assign(base, { kind: "text", value: v });
   }
   if (type === "str") {
-    return raw === "" ? null : Object.assign(base, { kind: "text", value: escaped(raw) });
+    const f = /<f(?:\s[^>]*)?>\s*HYPERLINK\(\s*(?:"|&quot;)(.*?)(?:"|&quot;)\s*[,)]/i.exec(content);
+    const words = f ? withAddress(escaped(raw), unescapeXml(f[1])) : escaped(raw);
+    return raw === "" ? null : Object.assign(base, { kind: "text", value: words });
   }
   if (type === "b") {
     return Object.assign(base, { kind: "boolean", value: raw === "1" ? "TRUE" : "FALSE" });
@@ -667,6 +669,28 @@ function entryPath(target) {
   return "xl/" + t;
 }
 
+/* A LINK BEHIND A CELL'S WORDS keeps its address after them in brackets, as a Word file's does, unless the words hold it. */
+const LINK = /^(https?|mailto|tel):/i;
+const bare = (url) => url.toLowerCase().replace(/^(mailto:|tel:|https?:\/\/)(www\.)?/, "").replace(/\?.*$/, "").replace(/\/$/, "");
+const withAddress = (words, url) => (LINK.test(url) && !words.toLowerCase().includes(bare(url))
+  ? words + " (" + url.replace(/^(mailto|tel):/i, "") + ")" : words);
+/** The links a sheet declares over its cells, each a range and the address its relationship names. */
+function linksOf(xml, relsXml) {
+  const rel = new Map(), out = [];
+  let m;
+  const re = /<Relationship\s[^>]*\/>/g;
+  while ((m = re.exec(relsXml || ""))) {
+    const a = attrs(m[0]);
+    if (a.Id && a.Target && a.TargetMode === "External") rel.set(a.Id, a.Target);
+  }
+  const he = /<hyperlink\s[^>]*\/?>/g;
+  while ((m = he.exec(xml))) {
+    const a = attrs(m[0]), url = rel.get(a["r:id"]), [from, to] = String(a.ref || "").split(":").map(parseRef);
+    if (url && from) out.push({ from, to: to || from, url });
+  }
+  return out;
+}
+
 /* The parts this reader knows exist and does not read, named so that a person looking for a
    picture or a comment learns from the report that it was left rather than lost. */
 const UNREAD = [
@@ -718,6 +742,11 @@ function readWorkbook(buf) {
     }
     const sheetNotes = [];
     const r = readSheet(xml, strings, styles, sheetNotes);
+    const links = linksOf(xml, get(name.replace(/([^/]+)$/, "_rels/$1.rels")));
+    links.forEach((l) => r.cells.forEach((c) => { /* plant:cell-links */
+      if (c.kind === "text" && c.row >= l.from.row && c.row <= l.to.row && c.col >= l.from.col && c.col <= l.to.col)
+        c.value = withAddress(c.value, l.url);
+    }));
     sheetNotes.forEach(n => notes.push(Object.assign({ sheet: s.name }, n)));
     const rows = r.cells.reduce((a, c) => Math.max(a, c.row), 0);
     const columns = r.cells.reduce((a, c) => Math.max(a, c.col), 0);

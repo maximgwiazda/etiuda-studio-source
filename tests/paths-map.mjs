@@ -15,6 +15,7 @@
  *   nr8  a tree closed into a loop stays one tree under the reply that headed it, and opened anew it is one tree still, headed from the loop
  *   nr9  Save, or Duplicate, pressed while the diagram's write is on its way sends the list the window holds once it has landed
  *   nr7  every act by the keys, the search's Enter and Shift+Enter, the empty page, and Show on the diagram from Replies
+ *   nr12 leaving the diagram opens no editor for the reply pressed there, and leaves every editor already open as it was
  *
  * NR_ONLY=<leg> runs one leg.
  */
@@ -406,6 +407,24 @@ await leg("nr11", "a closed editor's offer takes the diagram's Ctrl+Z only while
   await p.keys("Control+z"); await p.rest(); await p.rest();
   f.editor = eq(await p.evaluate((q) => (document.querySelector(q) || { value: "" }).value.indexOf("More.") >= 0, BOX("d")), true);
   f.stays = eq(C.next("a"), "");
+  f.quietly = eq(p.errs, []);
+  await p.close();
+});
+await leg("nr12", "leaving the diagram opens no editor for the reply pressed there, and leaves every editor already open as it was", async (f) => {
+  const C = await catalog(["a", "b", "c"], { a: "b" }), p = await open(C);
+  const eds = () => p.evaluate(() => [...document.querySelectorAll(".edw[data-card]")].map((e) => e.getAttribute("data-card")));
+  const box = '.edw[data-card="' + C.id.a + '"] textarea[data-f="body"][data-l="en"]';
+  await p.press("b"); await p.go("cards");
+  f.none = eq(await eds(), []);
+  /* a reply's window, typed in and minimised, stands through the diagram: pressed there itself, then with another pressed */
+  await p.evaluate((id) => document.querySelector('#main tr.pick[data-id="' + id + '"] [data-act="card-edit"]').click(), C.id.a); await p.rest();
+  await p.focus(box); await p.keyboard.type(" Typed."); await p.rest();
+  await p.evaluate(() => document.querySelector('.edw [data-act="ed-min"]').click()); await p.rest();
+  await p.go("paths"); await p.press("a"); await p.go("cards");
+  f.kept = eq(await eds(), [C.id.a]);
+  await p.go("paths"); await p.press("b"); await p.go("cards");
+  f.other = eq(await eds(), [C.id.a]);
+  f.typed = eq(await p.evaluate((q) => (document.querySelector(q) || { value: "" }).value.indexOf("Typed.") >= 0, box), true);
   f.quietly = eq(p.errs, []);
   await p.close();
 });

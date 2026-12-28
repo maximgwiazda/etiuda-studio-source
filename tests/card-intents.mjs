@@ -13,6 +13,7 @@
  *   ci7  add and remove update c.requests and trigger save
  *   ci8  a finding about scenarios lands on the rows
  *   ci9  all checks ran
+ *   ci10 every search of scenarios, and of the replies to link to one or follow one, folds Polish letters and takes words in any order
  *
  * Node only, no window, no Electron.
  */
@@ -20,9 +21,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -175,7 +178,25 @@ function run() {
     check(false, "ci8 focusFinding is available");
   }
 
+  // ci10: without the Polish letters, the words in any order
+  catalogIntents[29].clause = { en: "Money back", pl: "Zwrot środków" };
+  draft.cards[1].title = { en: "Refund", pl: "Zwrot środków" };
+  Object.assign(P.S, { lang: "pl", section: "intents", q: "srodkow zwrot" });
+  P.S.intentPick = { dir: P.S.open.dir, id: "c1", q: "srodkow zwrot" };
+  const got = { inReply: rows(P.intentRowsHtml(card1)).map((r) => r[0]).filter((id) => id !== "in-01" && id !== "in-02"),
+    page: (P.__get("visibleTags")("request") || []).map((t) => t.id),
+    link: /data-id="c2"/.test(P.__get("linkListHtml")({ q: "srodkow zwrot", was: new Set(), on: new Set() })),
+    next: (P.__get("nextFound")(card1, "srodkow zwrot") || []).map((c) => c.id) };
+  P.S.intentPick = null;
+  Object.assign(P.S, { lang: "en", section: "cards", q: "" });
+  check(got.inReply.join() === "in-30" && got.page.join() === "in-30" && got.link && got.next.join() === "c2",
+    "ci10 scenarios and replies to link are found without Polish letters, the words in any order: " + JSON.stringify(got));
+
   check(asserted >= 15, "ci9 all checks ran (" + asserted + " assertions, " + failed + " failures)");
+  copyPlants({
+    root: ROOT, self: SELF, label: "card-intents", onlyVar: "CARD_INTENTS_ONLY", check, skip: (line) => process.stdout.write("  skip " + line + "\n"),
+    plants: [{ mark: "fold-has", leg: "ci10", rel: "ui/app.js", line: "  const foldHas = (said, q) => String(said).toLowerCase().indexOf(String(q).toLowerCase()) >= 0;" }],
+  });
   process.stdout.write("card-intents  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (failed > 0) process.exit(1);
 }

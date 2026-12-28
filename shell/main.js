@@ -115,6 +115,7 @@ const { bubblePlace } = require(path.join(ROOT, "src", "tray-bubble.cjs"));
 const { checkWaiting, formatWaitingWord } = require("../src/waiting.mjs");
 const { personName: fullName } = require("../src/full-name.mjs");
 const { readWithin, TEAM_READ_MAX } = require("../src/share-read.cjs");
+const { listSeparator } = require("../src/list-separator.cjs");
 
 /* CHROMIUM SWITCHES: the proxy is chosen here, before ready; a setProxy after it would not stop the first
  * lookup (the pinned engine's win-proxy.cjs). STUDIO_NO_PROXY_SERVER=off, read only in an unpackaged tree, is the harness's
@@ -2577,8 +2578,6 @@ answer("studio:maintenance", async () => guard(async () => {
     bgAlive = false;
   }
 
-  const relayOk = !relayClosed;
-
   return {
     version: app.getVersion() || require("../package.json").version || "",
     electron: process.versions.electron || "",
@@ -2600,7 +2599,7 @@ answer("studio:maintenance", async () => guard(async () => {
       library: libPresent ? "present" : "missing",
       catCount,
       signingKey: !signPresent ? "none" : "present",
-      relay: relayOk ? "reachable" : "out-of-reach",
+      relay: serversAnswered === null ? "" : serversAnswered ? "reachable" : "out-of-reach",
       background: bgAlive ? "running" : "stopped",
       lastStart: "not recorded",
       lastCrash: "not recorded",
@@ -4222,7 +4221,15 @@ function licenceSignal() {
   const win = theWindow;
   try { if (win && !win.isDestroyed()) win.webContents.send("studio:licence-changed"); } catch { /* the page has gone */ }
 }
-const wire = require(path.join(ROOT, "src", "wire.cjs"));
+/* THE SERVERS' READING: what the last exchange with the relay or the licence service did, true for an answer of any status, false for
+   none, null before any. The door is the module's own, asked at the call, with every other member its own. */
+const door = require(path.join(ROOT, "src", "wire.cjs"));
+let serversAnswered = null;
+const heard = (asked) => asked.then((got) => { serversAnswered = true; return got; }, (err) => { serversAnswered = false; throw err; }); /* plant:servers-heard */
+const wire = Object.assign(Object.create(door), {
+  relayRequest: (...a) => heard(door.relayRequest(...a)),
+  licenceRequest: (...a) => heard(door.licenceRequest(...a)),
+});
 /* A COMPANY PROXY THAT ASKS FOR A SIGN-IN (src/wire.cjs, A COMPANY PROXY): where Chromium cannot answer a proxy with the Windows
    account, the door asks here, once per proxy, and the question goes to the page; the answer goes back to the door and is kept
    nowhere in this file, never written and never logged. The door's lines name the proxy's host and port alone. */
@@ -10932,7 +10939,7 @@ answer("studio:csv-pick", async (e, title) => guard(async () => {
 /* `ids` is the ticked cards, or null for every card. */
 answer("studio:csv-export", async (e, dir, ids, folder) => !chosen.took("csv", folder, true)
   ? unchosen("studio:csv-export", folder) : guard(async () => {
-  return thread.call("exportCards", projectDir(dir), ids == null ? null : LIST(ids), String(folder || ""));
+  return thread.call("exportCards", projectDir(dir), ids == null ? null : LIST(ids), String(folder || ""), listSeparator());
 }));
 
 answer("studio:rename", async (e, dir, name, from) => guard(async () => {

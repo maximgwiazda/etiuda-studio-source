@@ -18,7 +18,7 @@ import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { readImport, buildImport } from "./reading.mjs";
 import { writeImport, awaitingCards, NO_CATEGORY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
-import { isPasteFile, pasteFileIn } from "./paste.mjs";
+import { isPasteFile, pasteFileIn, cellsFile, isPastedTable } from "./paste.mjs";
 import { attempt, looksLikeZip, runningText } from "./source.mjs";
 import { FIELDS } from "./mapping.mjs";
 import { unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
@@ -1465,48 +1465,77 @@ function intoProject(into) {
            name: projectName(home, p.project), draft: p.draft };
 }
 
-/* The import waiting in the catalog's inbox, for Review. */
-async function writeProposal(target, at, catalog, report, isPaste) {
+/* The report beside a file the importer wrote into the inbox, or null. */
+function importReportOf(file) {
+  try {
+    const report = JSON.parse(fs.readFileSync(file.replace(/\.ec$/, ".lint.json"), "utf8"));
+    return report && report.kind === IMPORT_REPORT ? report : null;
+  } catch { return null; }
+}
+const decidedSince = (home, file, report) => (readLog(home).reviews || []).some((r) => r.source === path.basename(file)
+  && r.at >= String(report.sentAt || "") && (r.accepted.length || r.rejected.length));
+
+/* The waiting import of the same file, nothing in it decided, whose every waiting reply the new send holds too, by its place; ""
+   where there is none, so that another sheet or further replies of one file wait beside it. */
+async function waitingSame(home, report) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(home, INBOX)); } catch { return ""; }
+  const here = new Set(Object.values(report.places));
+  for (const file of names.filter((n) => n.endsWith(".ec")).map((n) => path.join(home, INBOX, n))) {
+    const old = importReportOf(file);
+    if (!old || old.from !== report.from || decidedSince(home, file, old)) continue;
+    const was = await reviewProposal({ project: home, file, rules: [], write: false });
+    if (was.ok && was.pending.every((c) => c.scope !== "card" || here.has((old.places || {})[c.id]))) return file; /* plant:import-replaces-all */
+  }
+  return "";
+}
+
+/* The import a send took the place of, by the file it now stands in, for as long as that send can be taken back. */
+const REPLACED = new Map();
+
+/* A send of a sheet that is already waiting takes that one's place, and `before` holds its bytes until the send stands. Any other
+   file of the same name waits beside, under a number. */
+async function writeProposal(target, at, catalog, report) {
   const inbox = path.join(target.dir, INBOX);
-  let proposalAt = path.join(inbox, proposalName(at));
-  if (fs.existsSync(proposalAt)) {
-    /* A FILE OF THE SAME NAME WITH NOTHING LEFT TO DECIDE IS PUT AWAY, NOT A REASON TO REFUSE
-       (sense pass 2026-09-22, item 19). Importing an updated sheet a second time was refused
-       "a proposal is already waiting" with nothing waiting at all, because nothing ever left
-       the inbox. One with rows still waiting is refused as before, and now says how many. */
-    const was = await reviewProposal({ project: target.dir, file: proposalAt, rules: [],
-                                       write: false });
+  const earlier = report.from ? await waitingSame(target.dir, report) : ""; /* plant:import-replaces */
+  let proposalAt = earlier || path.join(inbox, proposalName(at));
+  if (!earlier && fs.existsSync(proposalAt)) {
+    /* A file of the same name with nothing left to decide is put away first. */
+    const was = await reviewProposal({ project: target.dir, file: proposalAt, rules: [], write: false });
     if (was.ok && !was.pending.length) {
       putAway(target.dir, proposalAt);
-    } else if (isPaste) {
+    } else {
       const ext = path.extname(proposalAt);
       const pstem = path.basename(proposalAt, ext);
       let n = 2;
       while (fs.existsSync(path.join(inbox, `${pstem}-${n}${ext}`))) n++;
       proposalAt = path.join(inbox, `${pstem}-${n}${ext}`);
-    } else {
-      throw refuse("there is already a file at {DIR} with {ROWS} still waiting; an import"
-        + " never writes over a proposal that is waiting", { DIR: proposalAt,
-          ROWS: counted(was.ok ? was.pending.length : 0, "{N} row", "{N} rows") });
     }
   }
   fs.mkdirSync(inbox, { recursive: true });
   /* THE PROPOSAL LANDS WITH ITS REPORT OR NOT AT ALL: one left without it would wait in the inbox and refuse the same
      import's next try. Only what this call wrote goes; a report already standing beside the name is left. */
   const lintAt = proposalAt.replace(/\.ec$/, ".lint.json");
+  const before = earlier ? [proposalAt, lintAt].map((f) => [f, fs.readFileSync(f)]) : null;
+  /* A waiting import is replaced whole, never written in place. */
+  const put = before ? writeWhole : (file, text) => fs.writeFileSync(file, text, "utf8");
   let wrote = false;
   try {
-    fs.writeFileSync(proposalAt, json(catalog), "utf8");
+    put(proposalAt, json(catalog));
     wrote = true;
-    fs.writeFileSync(lintAt, json(report), "utf8");
+    put(lintAt, json(report));
   } catch (e) {
-    try { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
-    catch { /* the first fault is the one the person is told */ }
+    try {
+      if (before) putBack(before);
+      else { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
+    } catch { /* the first fault is the one the person is told */ }
     throw e;
   }
   return { into: true, dir: target.dir, name: target.name, file: proposalAt,
-           proposal: path.basename(proposalAt), id: catalog.id, report };
+           proposal: path.basename(proposalAt), id: catalog.id, report, before };
 }
+
+const putBack = (files) => files.forEach(([file, bytes]) => writeWhole(file, bytes));
 
 /* WHERE `write` MAKES A CATALOG'S FOLDER, a catalogs folder that had to be made for it goes again when it fails. */
 /* WHAT A STOPPED WRITE LEFT BEHIND HOLDS REPLIES' TEXT, so a catalog's making removes a staging folder of these two names, directly in
@@ -1584,7 +1613,7 @@ async function importRead(root, file, choices, into) {
   const { reading, at, fingerprint, target } = await readFor(file, choices, into);
   const { doc, report, catalog, ...facts } = reading;
   const stem = String((report && report.source) || path.basename(at)).replace(/\.[^.]+$/, "");
-  const paste = isPasteFile(at) && !(reading.cut && reading.cut.name);
+  const paste = (isPasteFile(at) && !(reading.cut && reading.cut.name)) || isPastedTable(at);
   /* A paste has no name of its own to offer a new catalog. */
   return Object.assign(facts, { file: at, base: path.basename(at), paste, fingerprint,
     into: landsIn(target, at), name: target ? target.name : paste ? "" : path.basename(freeProjectDir(root, stem)) });
@@ -1592,7 +1621,7 @@ async function importRead(root, file, choices, into) {
 
 function textOf(file, choices) {
   const at = path.resolve(String(file || ""));
-  if (isPasteFile(at) || !fs.existsSync(at)) return null;
+  if (isPasteFile(at) || isPastedTable(at) || !fs.existsSync(at)) return null;
   try { return runningText({ file: at, encoding: (choices || {}).encoding }); } catch (e) { if (!e || !e.said) throw e; return null; }
 }
 
@@ -1605,8 +1634,8 @@ async function readFor(file, choices, into) {
   const catalog = target ? target.draft : {}, cut = cutOf(at), paste = isPasteFile(at);
   const reading = await readImport({ file: at, choices: choices || {}, catalog, paste, cut, id: newCatalogId(F) });
   /* A paste keeps no name; a text file's words come from the file the person chose. */
-  if (cut && !cut.name && reading.report) reading.report.paste = true;
-  reading.cut = cut ? { name: cut.name } : null;
+  if (((cut && !cut.name) || isPastedTable(at)) && reading.report) reading.report.paste = true;
+  reading.cut = cut ? { name: cut.name, from: cut.from } : null;
   if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
   return { reading, at, seen, fingerprint: seen + "." + sha256Text(asRead(choices || {}, reading)), target };
 }
@@ -1631,10 +1660,19 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
   if ((shown && shown !== now) || (ids || []).some((i) => !known.has(i))) throw refuse(READ_AGAIN);
   const doc = await buildImport(reading, ids);
   if (!doc.cards.length) throw refuse("No reply is chosen to import.");
-  const written = isPasteFile(at), named = (reading.cut || {}).name || "", isPaste = written && !named, n = doc.cards.length;
+  const written = isPasteFile(at) || isPastedTable(at), named = (reading.cut || {}).name || "", isPaste = written && !named, n = doc.cards.length;
   /* What to check first stays beside the file in the inbox, for Review's cards. */
   const chosen = new Set(doc.cards.map((c) => c.id));
-  reading.report.checks = Object.fromEntries(reading.replies.filter((r) => chosen.has(r.id) && r.checks.length).map((r) => [r.id, r.checks]));
+  /* A retired reply is not among them: Review asks the draft as it then stands. */
+  const toCheck = (r) => r.checks.filter((c) => c.kind !== "retired");
+  reading.report.checks = Object.fromEntries(reading.replies.filter((r) => chosen.has(r.id) && toCheck(r).length).map((r) => [r.id, toCheck(r)]));
+  /* The sheet the import came from, by its full path, which a later send of the same one is known by. */
+  const sheet = named ? (reading.cut || {}).from : written ? "" : at;
+  if (sheet) reading.report.from = sha256Text(process.platform === "win32" ? path.resolve(sheet).toLowerCase() : path.resolve(sheet));
+  /* Where each reply stands in that file: its sheet and row, or its title in a text or a document, whose rows are not named. */
+  const titled = reading.textual || reading.word || reading.cut;
+  const placeOf = (r) => (titled ? "t\n" + (r.title[reading.primary] || Object.values(r.title)[0]) : r.sheet + "\n" + r.row);
+  reading.report.places = Object.fromEntries(reading.replies.filter((r) => chosen.has(r.id)).map((r) => [r.id, placeOf(r)]));
   /* And the catalog as it was read, its changed replies alone, so that Review holds a change only where the reply has moved since. */
   if (target) reading.report.readFrom = Object.assign({}, reading.catalog,
     { cards: reading.replies.filter((r) => r.op === "change" && chosen.has(r.id)).map((r) => r.was) });
@@ -1642,8 +1680,15 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
   if (target && (target.draft.cards || []).length) {
     /* A decision on this file made from now on keeps the send from being taken back. */
     reading.report.sentAt = new Date().toISOString();
-    done = await writeProposal(target, named || at, doc, reading.report, isPaste);
-    Object.assign(done, await whatWaits(target.dir, done.file));
+    done = await writeProposal(target, named || at, doc, reading.report);
+    const before = done.before;
+    delete done.before;
+    try { Object.assign(done, await whatWaits(target.dir, done.file)); }
+    catch (e) { if (before) putBack(before); throw e; }
+    if (before) {
+      done.replacedEarlier = true;
+      REPLACED.set(path.resolve(done.file), { sentAt: reading.report.sentAt, before });
+    }
   } else {
     const marked = plainMarkerAmong(Engine.bodyRules(), null, doc.cards);
     if (marked) throw refuse(isPaste ? MARKER_THERE.paste : MARKER_THERE.file, { TITLE: replyName(doc, marked.card), LINE: marked.line });
@@ -1689,34 +1734,34 @@ async function whatWaits(dir, file) {
   return { n: waits.size, rejected: rejected.length, accepted: accepted.length };
 }
 
-/* THE SEND TO REVIEW TAKEN BACK: the file Studio wrote into the inbox and its report go, while none of its rows is decided.
- * Only a file the importer's own report stands beside is taken. */
+/* THE SEND TO REVIEW TAKEN BACK: the file Studio wrote into the inbox and its report go, while none of its rows is decided, and
+ * the import it replaced is put back. Only a file the importer's own report stands beside is taken. */
 async function importUnsend(dir, file) {
   const home = path.resolve(String(dir || "")), at = path.resolve(String(file || ""));
   if (path.dirname(at) !== path.join(home, INBOX) || path.extname(at) !== ".ec") throw refuse("This import is no longer waiting in Review.");
-  const lintAt = at.replace(/\.ec$/, ".lint.json");
-  let report = null;
-  try { report = JSON.parse(fs.readFileSync(lintAt, "utf8")); } catch { report = null; }
-  if (!fs.existsSync(at) || !report || report.kind !== IMPORT_REPORT) throw refuse("This import is no longer waiting in Review.");
-  const decided = (readLog(home).reviews || []).some((r) => r.source === path.basename(at) && r.at >= String(report.sentAt || "")
-    && (r.accepted.length || r.rejected.length));
-  if (decided) throw refuse("Part of this import has already been decided, so it stays in Review.");
-  fs.rmSync(at, { force: true });
-  fs.rmSync(lintAt, { force: true });
+  const lintAt = at.replace(/\.ec$/, ".lint.json"), report = importReportOf(at);
+  if (!fs.existsSync(at) || !report) throw refuse("This import is no longer waiting in Review.");
+  if (decidedSince(home, at, report)) throw refuse("Part of this import has already been decided, so it stays in Review.");
+  const kept = REPLACED.get(at);
+  if (kept && kept.sentAt === report.sentAt) putBack(kept.before); /* plant:import-unsend-back */
+  else { fs.rmSync(at, { force: true }); fs.rmSync(lintAt, { force: true }); }
+  REPLACED.delete(at);
   return { undone: true };
 }
 
 /* A TEXT WITH THE LINES ITS REPLIES BEGIN AT, written as a file of its own and read by readImport. `cut` is {starts, joined,
    heads}, lines from 0, as ui/cutting.js view() gives them; `name` the text file it came from, "" for pasted text. The file on disk the
-   text came from is never written. */
+   text came from is never written. `cut` {table: true} asks for pasted cells as a table of their own: {file: ""} where they are none. */
 function writeCut(text, cut, name, base, replaces) {
   const words = String(text == null ? "" : text).replace(/\r\n?/g, "\n"), from = cut && typeof cut === "object" ? cut : {};
+  if (from.table) return { file: cellsFile(words, base) || "" };
   if (!words.trim()) throw refuse("the paste has no reply in it");
   const lines = (list) => (Array.isArray(list) ? list.filter((i) => Number.isInteger(i) && i >= 0) : []);
   if (replaces && isPasteFile(path.resolve(String(replaces)))) fs.rmSync(path.resolve(String(replaces)), { force: true });
   const at = pasteFileIn(base);
   fs.mkdirSync(path.dirname(at), { recursive: true });
-  fs.writeFileSync(at, JSON.stringify({ text: words, name: path.basename(String(name || "").replace(/\\/g, "/")), starts: lines(from.starts),
+  fs.writeFileSync(at, JSON.stringify({ text: words, name: path.basename(String(name || "").replace(/\\/g, "/")), from: String(from.from || ""),
+    starts: lines(from.starts),
     joined: lines(from.joined), heads: lines(from.heads) }), "utf8");
   return { file: at };
 }
@@ -4782,10 +4827,10 @@ async function undoBulk(dir) {
 }
 
 /** The ticked cards, or every card where none are named, as the importer's three files in `folder`. */
-async function exportCards(dir, ids, folder) {
+async function exportCards(dir, ids, folder, sep) {
   const draft = draftOn(dir);
   const list = ids == null ? null : knownCards(draft, ids);
-  const r = await exportCsv({ catalog: draft, out: folder, ids: list });
+  const r = await exportCsv({ catalog: draft, out: folder, ids: list, sep });
   return { folder: path.resolve(folder), cards: r.cards, left: r.left, files: [r.macros, r.categories, path.join(path.resolve(folder), "intents.csv")] };
 }
 

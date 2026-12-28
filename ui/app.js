@@ -1659,6 +1659,8 @@
   /* THE LIBRARY'S, OVERVIEW'S AND SETTINGS' SEARCH FOLD: Polish "ł" and "Ł" fold to "l", then lower case, NFD, and the
      combining marks dropped, so a Polish name typed without its marks or stroke still finds it. */
   const searchFold = (s) => String(s || "").replace(/[\u0141\u0142]/g, "l").toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); /* plant:txpr-pr19 */
+  /** Whether `said` holds every word of `q`, in any order, Polish letters folded as the other searches fold them. */
+  const foldHas = (said, q) => { const hay = searchFold(said); return searchFold(q).split(/\s+/).every((w) => hay.indexOf(w) >= 0); }; /* plant:fold-has */
   /* A TEAM'S CATALOGS IN THIS LIBRARY (board 962 stage 5, T5): every one the reader found (`projects`), else the one it matched
      before stage 5 (`project`). */
   const teamProjects = (t) => (t && Array.isArray(t.projects) && t.projects.length ? t.projects : t && t.project ? [t.project] : []);
@@ -3231,9 +3233,9 @@
    *  the cards of its own category in file order; typed, every word found in a title in any language. */
   function nextFound(c, q) {
     const have = new Set(nextIds(c).concat([c.id]));
-    const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchFold(q).split(/\s+/).filter(Boolean);
     return cards().filter((x) => !have.has(x.id) && !x.retired && (words.length
-      ? words.every((w) => Object.keys(x.title || {}).some((l) => text(x.title, l).toLowerCase().indexOf(w) >= 0))
+      ? words.every((w) => Object.keys(x.title || {}).some((l) => foldHas(text(x.title, l), w)))
       : x.shelf === c.shelf)).slice(0, NEXT_FOUND);
   }
 
@@ -3343,15 +3345,15 @@
     if (w && !w.scnTop) w.scnTop = have.slice();
     const top = (w && w.scnTop) || have;
     const q = String((S.intentPick && S.intentPick.id === c.id && S.open && S.intentPick.dir === S.open.dir && S.intentPick.q) || "")
-      .toLowerCase().split(/\s+/).filter(Boolean);
+      .trim();
     const ids = top.concat(all.map((t) => t.id).filter((id) => top.indexOf(id) < 0))
       .concat(have.filter((id) => top.indexOf(id) < 0 && !all.some((t) => t.id === id)));
     const rows = ids.map((id) => {
       const t = all.find((x) => x.id === id), on = have.indexOf(id) >= 0, name = t ? intentLabel(t) : id;
       if (!t && !on) return "";
-      if (q.length) {
+      if (q) {
         const hay = (name + " " + (t ? ceLangs().map((l) => text(t.topic, l) + " " + text(t.clause, l)).join(" ") : "")).toLowerCase(); /* plant:c1018-pick-topic */
-        if (!q.every((x) => hay.indexOf(x) >= 0)) return "";
+        if (!foldHas(hay, q)) return "";
       }
       return '<div class="edp-row ed-tick" data-id="' + esc(id) + '"><button type="button" role="checkbox" aria-checked="' + on
         + '" class="ed-tk" data-act="' + (on ? "intent-remove" : "intent-add") + '" data-id="' + esc(id) + '"><i></i><span>' + esc(name) + "</span></button>"
@@ -3428,7 +3430,7 @@
         const box = ceQ("#nextFound"); if (box) box.innerHTML = nextFoundHtml(c);
         return "walk";
       }
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !e.ctrlKey) { /* Ctrl+Enter saves the editor (confirmKey) */
         e.preventDefault();
         const hit = nextFound(c, S.nextPick.q)[Math.min(S.nextPick.at, n - 1)];
         if (hit) nextAdd(c, hit.id);
@@ -3798,13 +3800,16 @@
     const r = shaped(c) ? repliesOf(c) : null, set = deskSet(c);
     const alts = !!r && r.shape === "alts", at = alts ? Math.max(0, Math.min((w && w.rpAt) || 0, r.blocks.length - 1)) : null;
     const ids = alts ? [at] : boxesOf(c); /* plant:cwd-each */
-    const Lp = set ? set.X.cardLang(set.m, set.ctx.langs, l) : l; /* plant:cwd-lock */
-    const reply = (i) => {
-      const said = seeHtml(boxText(c, Lp, i), Lp, set, seeMark);
-      const lab = i == null || !r || !r.blocks[i] ? "" : (r.blocks[i].label || {})[Lp] || "";
-      const k = [i == null || alts ? "" : "<b>" + (i + 1) + "</b>", esc(lab), Lp !== l ? esc(langCode(Lp)) : ""].filter(Boolean).join(" \u00b7 ");
+    /* A WINDOW THAT OPENED ON AN EMPTY LANGUAGE keeps the original above the new text, so typing never takes it away. A reply
+       locked to one language is sent in that one, so there is no other to keep. */
+    const orig = !c.lockLang && w && (w.empty || []).indexOf(l) >= 0 ? langs().find((x) => x !== l && String((c.body || {})[x] || "").trim()) : null; /* plant:ce-orig */
+    const Lp = orig ? l : set ? set.X.cardLang(set.m, set.ctx.langs, l) : l; /* plant:cwd-lock */
+    const reply = (i, La, headed) => {
+      const said = seeHtml(boxText(c, La, i), La, set, seeMark);
+      const lab = i == null || !r || !r.blocks[i] ? "" : (r.blocks[i].label || {})[La] || "";
+      const k = [i == null || alts ? "" : "<b>" + (i + 1) + "</b>", esc(lab), La !== l && !headed ? esc(langCode(La)) : ""].filter(Boolean).join(" \u00b7 ");
       return '<div class="pv-row">' + (k ? '<span class="pv-k">' + k + "</span>" : "")
-        + (said ? '<div class="pv-say" data-say="' + esc(Lp) + '">' + said + "</div>"
+        + (said ? '<div class="pv-say" data-say="' + esc(La) + '">' + said + "</div>"
           : '<p class="pv-none">' + esc(T("The reply shows here as it is written.")) + "</p>") + "</div>";
     };
     const who = T("As {NAME} sees it", { NAME: t.name });
@@ -3813,7 +3818,10 @@
     return '<section class="ed-see" data-see="' + esc(l) + '"><header><h4>' + esc(who)
       + (alts ? " <small>" + esc(T("alternative {N} of {M}", { N: at + 1, M: r.blocks.length })) + "</small>" : "") + "</h4>"
       + '<button type="button" class="btn sm" data-act="vr-test">' + esc(T("Another customer")) + "</button></header>"
-      + '<p class="pv-ctx">' + esc(when) + '</p><div class="pv-list">' + ids.map(reply).join("") + "</div></section>";
+      + '<p class="pv-ctx">' + esc(when) + "</p>"
+      + (orig ? '<div class="pv-list pv-orig"><span class="pv-k">' + esc(langCode(orig)) + '</span><p class="pv-t">' + esc(text(c.title, orig)) + "</p>"
+        + ids.map((i) => reply(i, orig, true)).join("") + "</div>" : "")
+      + '<div class="pv-list">' + ids.map((i) => reply(i, Lp)).join("") + "</div></section>";
   }
   /** The preview brought up to the words in place, as each key is typed. */
   function pvPaint(c) {
@@ -4519,11 +4527,13 @@
     if (!w || !w.id) return shown();
     return [ls.indexOf(w.lang) >= 0 ? w.lang : ls[0] || "en"];
   }
+  /** The languages a reply has no text in, as its window opens on it: their previews keep the original. */
+  const ceEmptyLangs = (c) => (c ? langs().filter((l) => !String((c.body || {})[l] || "").trim()) : []);
   /** A saved card's window opens with the card's text as it stands, every language of it: the live note's base (mlBase), so nothing is
    *  flagged for what the card already had. A reply's is taken when it is first drawn (mlBaseOf). */
   function ceOpenState(id, lang) {
     const c = savedCard(id);
-    return { kind: "card", id, lang: langs().indexOf(lang) >= 0 ? lang : tagWinLang(), folds: {}, mlBase: mlBaseNow(c),
+    return { kind: "card", id, lang: langs().indexOf(lang) >= 0 ? lang : tagWinLang(), folds: {}, mlBase: mlBaseNow(c), empty: ceEmptyLangs(c),
       hold: c ? { card: ceCopy(c), base: ceSnap(c), patch: {} } : null };
   }
 
@@ -4917,7 +4927,7 @@
     onScreen(c ? "cards" : "card");
     let nav = "", body, foot, panel = true;
     if (c) {
-      const list = visibleCards().map((x) => x.id), at = list.indexOf(c.id);
+      const list = ceOrder(w), at = list.indexOf(c.id);
       const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"'
         + (at < 0 || !list[at + d] ? " disabled" : "") + edStepSays(d, word) + ">" + I(icon) + "</button>";
       nav = step(-1, "chevron-up", T("Previous reply")) + step(1, "chevron-down", T("Next reply"));
@@ -4955,7 +4965,7 @@
       const was = e.win[k];
       /* stepping on from a window holding changes leaves them on the Undo bar, as the desk's arrows do */
       if (was && was.id && edStaged(was)) edKeepUndo([{ kind: "card", w: was }], true); /* plant:es-step-keeps */
-      e.win[k] = ceOpenState(id, was ? was.lang : null);
+      e.win[k] = Object.assign(ceOpenState(id, was ? was.lang : null), { order: visibleCards().map((x) => x.id) });
       edDrawn[k] = null;
     }
     const way = edWayIn();
@@ -4991,6 +5001,11 @@
     if (sel && !ceKeyOf(sel)) { const k = ceInto(sel); ceSelWas = S.sel; edBind(); return k; }
     if (!S.sel && was && ceKeyOf(was)) edLetGo(ceKeyOf(was));
     return "";
+  }
+  /** The diagram is left: a reply only pressed there is let go, so Replies opens no editor for it; one a window holds, open or
+   *  minimised, stays in hand. The window last in hand is forgotten with it, so letting go closes none. */
+  function ceUnhand() {
+    if (S.sel && !ceKeyOf(S.sel)) { S.sel = null; ceSelWas = null; } /* plant:nr-unhand */
   }
   /** Whether a part of the card's window has an Escape of its own now, which the host leaves to it. */
   function ceOwnEscape() {
@@ -5033,6 +5048,7 @@
       else w.hold.card[f] = CE_MAPS.indexOf(f) >= 0 ? Object.assign({}, w.hold.card[f], unsaved[f]) : unsaved[f];
     });
     delete w.carry; delete w.gone;
+    w.empty = ceEmptyLangs(c);
     edRekey(w);
     const k = edKeyOfWin(edsHere(), w);
     if (k) { S.sel = c.id; edDrawn[k] = null; }
@@ -5237,8 +5253,11 @@
   function ceNewOpen(draftId) {
     const e = edsMake();
     if (!e) return;
-    const w = ceNew() || ceNewState();
-    S.sel = null; ceSelWas = null; S.err = null; S.aiShow = draftId || null;
+    const had = ceNew(), w = had || ceNewState(), keep = ceNewHolds(had);
+    /* An empty window left from a scenario's press is asked for by nobody's scenario now. */
+    if (!keep) delete w.staged.newCardScen;
+    S.sel = null; ceSelWas = null; S.err = null;
+    if (draftId || !keep) S.aiShow = draftId || null;
     edOpenTag(w);
   }
 
@@ -5995,14 +6014,26 @@
 
   /* ---- A CATEGORY'S OWN ACTS, on its row and in its menu, the category's editor holding the rest ---- */
   /** A new reply born in the category named: the New reply window, its category chosen. */
-  function catAddReply(id) {
-    const e = edsMake();
-    if (!e) return;
-    const w = ceNew() || ceNewState();
-    if (w && w.staged && shelves().some((t) => t.id === id)) w.staged.newCardCat = id;
-    S.sel = null; ceSelWas = null; S.err = null; S.aiShow = null;
-    regFolded().delete(id);
+  /* A PRESS THAT ASKS FOR A NEW REPLY: the open New reply window holding typing, a situation or a draft comes forward as it is;
+     an empty one is drawn for the press, so its Category row, its chosen button and Create agree. */
+  const ceNewHolds = (had) => !!had && (edStaged(had) || !!String(S.aiSituation || "").trim() || !!ncDrafted());
+  function ceNewFor(cat, scen) {
+    const had = ceNew(), w = had || ceNewState();
+    const keep = ceNewHolds(had);
+    if (!keep) { /* plant:ce-new-kept */
+      delete w.staged.newCardScen;
+      if (scen) w.staged.newCardScen = [scen];
+      if (shelves().some((t) => t.id === cat)) w.staged.newCardCat = cat;
+      if (had) edDrawn[edKeyOfWin(edsHere(), had)] = null;
+      S.aiShow = null;
+    }
+    S.sel = null; ceSelWas = null; S.err = null;
     edOpenTag(w);
+  }
+  function catAddReply(id) {
+    if (!edsMake()) return;
+    regFolded().delete(id);
+    ceNewFor(id, null);
   }
   /** The supporting mark switched from the row's menu, as the editor's own tick writes it. */
   async function catSupport(id) {
@@ -6386,8 +6417,8 @@
     onScreen("cards");
     const scenarios = !!(S.editMany && S.editMany.scenarios);
     return "<h2>" + esc(T("Open {N} editors?", { N: S.editMany ? S.editMany.ids.length : 0 })) + "</h2>"
-      + '<div class="body"><p class="lede">' + esc(scenarios ? T("Each selected scenario opens in an editor of its own. Three show at a time, and the rest are minimised.")
-        : T("Each selected reply opens in an editor of its own. Three show at a time, and the rest are minimised.")) + "</p></div>"
+      + '<div class="body"><p class="lede">' + esc(scenarios ? T("Each selected scenario opens in an editor of its own.")
+        : T("Each selected reply opens in an editor of its own.")) + "</p></div>"
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn" data-act="editors-many-go">' + esc(T("Open")) + "</button></div>";
@@ -6856,7 +6887,7 @@
     /* An intent is found by its topic and its clause in every language it is written in, as the cards' search finds it. */
     const said = (t) => [label(t), t.id].concat(kind === "request"
       ? [t.topic, t.clause].map((m) => Object.keys(m || {}).map((k) => m[k]).join(" ")) : []).join(" ");
-    return tags().filter((t) => t.kind === kind && (only ? only.has(t.id) : !q || said(t).toLowerCase().indexOf(q) >= 0));
+    return tags().filter((t) => t.kind === kind && (only ? only.has(t.id) : !q || foldHas(said(t), q)));
   }
 
   /* A CATEGORY'S ICON AND COLOUR BY NAME, in the table and as the editor's tooltips: the designer's names for the engine's icon codes
@@ -6873,12 +6904,9 @@
   }
   /** A new reply for the scenario: the New reply window, the scenario linked and the category of the first reply it has. */
   function scNewReply(id) {
-    const e = edsMake();
-    if (!e || !tags().some((t) => t.id === id)) return;
-    const w = ceNew() || ceNewState(), like = scReplies(id)[0];
-    if (w.staged) { w.staged.newCardScen = [id]; if (like && shelves().some((t) => t.id === like.shelf)) w.staged.newCardCat = like.shelf; }
-    S.sel = null; ceSelWas = null; S.err = null; S.aiShow = null;
-    edOpenTag(w);
+    if (!edsMake() || !tags().some((t) => t.id === id)) return;
+    const like = scReplies(id)[0];
+    ceNewFor(like && like.shelf, id);
   }
   /** Replies shown alone on their page, ticked for the bar, as its own Show lists a selection. */
   function repliesShow(ids) {
@@ -6970,7 +6998,7 @@
   }
   /** The live replies the words find, those linked as the list opened first. In the editor (`open`) a title opens the reply. */
   function linkListHtml(k, open) {
-    const q = k.q.trim().toLowerCase(), all = cards().filter((c) => !c.retired && (!q || titleShown(c).toLowerCase().indexOf(q) >= 0));
+    const q = k.q.trim().toLowerCase(), all = cards().filter((c) => !c.retired && (!q || foldHas(titleShown(c), q)));
     const rows = all.filter((c) => k.was.has(c.id)).concat(all.filter((c) => !k.was.has(c.id)));
     return rows.length ? rows.map((c) => { const on = k.on.has(c.id), id = ' data-id="' + esc(c.id) + '"', name = hitHtml(titleShown(c), q);
       return (open ? '<div class="lk-r">' : '<label class="lk-r">') + tickCell(on, titleShown(c), open ? "ed-link" : "link-tick", id) + dotOf(c.shelf)
@@ -7765,14 +7793,22 @@
     const e = edsHere(), r = e ? EDS.find(e.st, kind, id == null ? "new" : id) : null;
     return r && e.win[r.key] ? r.key : null;
   }
-  /** Prev and Next in a reply's window: the reply before or after this one in the list shown takes it. */
+  /** The ids a reply window's arrows walk: the list as it stood when the window opened, so a save that takes its reply out of the
+   *  list, or moves it, leaves the next one where it was; replies deleted since are passed over. The list shown where it held none. */
+  function ceOrder(w) {
+    const have = new Set(cards().map((x) => x.id));
+    const kept = w.order && w.order.indexOf(w.id) >= 0 ? w.order.filter((id) => have.has(id)) : null; /* plant:ce-order */
+    return kept || visibleCards().map((x) => x.id);
+  }
+  /** Prev and Next in a reply's window: the reply before or after this one in its order takes it. */
   async function ceStep(key, w, d) {
     if (!(await flush())) { edDraw(key, true); return; }
-    const list = visibleCards().map((x) => x.id); /* plant:ckw-step */
+    const list = ceOrder(w); /* plant:ckw-step */
     const to = list[list.indexOf(w.id) + d];
     if (list.indexOf(w.id) < 0 || !to) return;
     /* this window takes the card stepped to, or the window already showing it comes forward */
     const k = ceInto(to, key); /* plant:zk-step */
+    if (k === key) edsHere().win[k].order = w.order; /* a window already open on it keeps its own */
     if (k) edStepBack(k);
     ceSelWas = S.sel; S.err = null; edBind(); paint(); edFocus(k || key);
     /* Done goes back to the card the arrows landed on, not the row first picked */
@@ -7838,8 +7874,9 @@
   function edFit(e) {
     const stood = EDS.showing(e.st);
     if (!EDS.settle(e.st, edView(), !!edMoving)) return false;
-    stood.filter((r) => r.min).map((r) => e.win[r.key]).forEach((w) => {
-      if (w && w.id && S.vrIns && S.vrIns.card === w.id) { S.vrIns = null; vrInsPaint(); } /* plant:zk-menu */
+    stood.filter((r) => r.min).forEach((r) => {
+      const w = e.win[r.key];
+      if (w && S.vrIns && (w.id ? S.vrIns.card === w.id : S.vrIns.nk === r.key)) { S.vrIns = null; vrInsPaint(); } /* plant:zk-menu */
       if (w && veMenuOf(w)) veMenuShut(false);
     });
     return true;
@@ -10578,7 +10615,9 @@
     "vn-open": (el) => vnOpen(el.getAttribute("data-id")),
     "vr-insert": (el) => {
       const l = el.getAttribute("data-l"), at = el.getAttribute("data-vr-at"), i = at == null ? null : +at;
-      S.vrIns = S.vrIns && S.vrIns.card === S.sel && boxKey(S.vrIns.l, S.vrIns.i) === boxKey(l, i) && !S.vrIns.brace ? null : { l, i, brace: false, card: S.sel };
+      const nc = ncJob(el, l, i), on = S.vrIns;
+      const same = !!on && (nc ? on.nk === nc.nk : !on.nk && on.card === S.sel) && boxKey(on.l, on.i) === boxKey(l, i) && !on.brace;
+      S.vrIns = same ? null : Object.assign({ l, i, brace: false, card: S.sel }, nc);
       vrInsPaint();
     },
     "vr-ins": (el) => vrInsTake(el.getAttribute("data-v")),
@@ -10621,7 +10660,7 @@
   }
   /** A part of the reply the menu was opened in: several replies' windows draw the same boxes, so it is found in that reply's own. */
   function vrInsQ(job, sel) {
-    const k = ceKeyOf(job.card);
+    const k = job.nk || ceKeyOf(job.card);
     return k ? $("#edw-" + k + " " + sel) : $(sel); /* plant:es-insert-own */
   }
   function vrInsPaint() {
@@ -10638,24 +10677,27 @@
     m.style.maxHeight = Math.max(0, Math.round(room())) + "px"; /* plant:vr-ins-fit */
   }
   /** A { typed into a box opens its menu. */
-  function vrBrace(e, l, i) {
-    if (e.data === "{" && /^insert/.test(String(e.inputType || ""))) { S.vrIns = { l, i, brace: true, card: S.sel }; vrInsPaint(); }
+  function vrBrace(e, l, i, nc) {
+    if (e.data === "{" && /^insert/.test(String(e.inputType || ""))) { S.vrIns = Object.assign({ l, i, brace: true, card: S.sel }, nc); vrInsPaint(); }
   }
+  /** The text box a menu's job is about. */
+  const vrBoxSel = (job) => (job.box ? "#" + job.box : boxSel(job.l, job.i));
   /* The token goes where the caret is, in place of the { that opened the menu, and is kept as typed text is (boxTyped). */
   function vrInsTake(n) {
     const job = S.vrIns; S.vrIns = null;
     if (!job || !n) { vrInsPaint(); return; }
-    const ta = vrInsQ(job, boxSel(job.l, job.i));
-    const c = cardById(job.card);
-    if (!ta || !c) { vrInsPaint(); return; }
+    const ta = vrInsQ(job, vrBoxSel(job));
+    const c = job.nk ? null : cardById(job.card), nw = job.nk ? edsHere().win[job.nk] : null;
+    if (!ta || (!c && !(nw && !nw.id))) { vrInsPaint(); return; }
     const tok = n === "GENDER" ? "{GENDER:||}" : n === "DAYPART" ? "{DAYPART:|}" : "{" + n + "}";
     const s = String(ta.value || ""), at = ta.selectionStart == null ? s.length : ta.selectionStart;
     const from = job.brace && s.charAt(at - 1) === "{" ? at - 1 : at;
     ta.value = s.slice(0, from) + tok + s.slice(ta.selectionEnd == null ? at : ta.selectionEnd);
     const caret = from + tok.length - (n === "GENDER" ? 3 : n === "DAYPART" ? 2 : 0);
-    boxTyped(c, job.l, job.i, ta);
+    if (nw) ncTyped(nw, job.box.replace(/-w[0-9]+$/, ""), ta);
+    else boxTyped(c, job.l, job.i, ta);
     /* a reply's note that came or went has painted the block again, so the caret goes into the box now on screen */
-    const now = vrInsQ(job, boxSel(job.l, job.i)) || ta;
+    const now = vrInsQ(job, vrBoxSel(job)) || ta;
     if (now.setSelectionRange) { now.focus(); now.setSelectionRange(caret, caret); }
     vrInsPaint();
   }
@@ -10669,7 +10711,7 @@
     const job = S.vrIns;
     if (!job || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return "";
     const a = document.activeElement, inMenu = !!(a && a.closest && a.closest(".vr-insm"));
-    const from = vrInsQ(job, job.brace ? boxSel(job.l, job.i) : '[data-act="vr-insert"][data-l="' + CSS.escape(job.l)
+    const from = vrInsQ(job, job.brace ? vrBoxSel(job) : '[data-act="vr-insert"][data-l="' + CSS.escape(job.l)
       + '"]' + (job.i == null ? ":not([data-vr-at])" : '[data-vr-at="' + job.i + '"]'));
     if (e.key === "Escape") {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -13913,6 +13955,28 @@
       delete s.was;
     }
   }
+  /** The wave under each name nothing fills, in a new reply's text: a new reply has no words that were already there. */
+  function ncMarks(v) {
+    return mlTokens(v, mlKnown()).filter((x) => !x.known).map((x) => ({ at: [x.at, x.end], cur: false })); /* plant:nc-marks */
+  }
+  /** What a { menu or Insert variable is about in a new reply's window, the window and the box; null in a saved reply's. */
+  function ncJob(el, l, i) {
+    const w = ceWinFrom(el);
+    return w && !w.id ? { card: null, nk: edKeyOfWin(edsHere(), w), box: ncId(i == null ? "newCardBody" : ncStep(i + 1), l) + ncSfx(w) } : null;
+  }
+  /** A new reply's field typed into, or a variable put in it: staged, its marks and blank line said, the head's dot following. */
+  function ncTyped(w, name, el) {
+    ceStage(w, name, el.value);
+    if (name === "newCard" && w.miss) ncUnmark(w, el); /* plant:nc-unmark */
+    if (name === "newCardCatName" && w.catMiss) ncCatUnmark(w, el);
+    const step = /^newCardStep(\d+)/.exec(name);
+    if (step || name.indexOf("newCardBody") === 0) {
+      ncBlankSay(w, step ? +step[1] : "");
+      const mirror = el.previousElementSibling;
+      if (mirror && mirror.classList && mirror.classList.contains("mg-mirror")) mirror.innerHTML = mgMirror(el.value, "", ncMarks(el.value));
+    }
+    edPlace(); paintDiscs();
+  }
   function ceNewParts(w) {
     ncRename(w);
     /* A situation's draft opened here (the job's own arrival, or its row in the queue) fills the window, marked; what was typed
@@ -13924,8 +13988,9 @@
     const l = ncLang(w), title = ncId("newCard", l), text = ncId("newCardBody", l);
     /* a text box of the reply under its name: the first, or step or alternative `n` of the further ones */
     const box = (id, name, n) => '<div class="ed-f"><span class="n ce-k">' + esc(name) + "</span>"
-      + '<div class="vm-field">' + mirrorHtml(s[id] || "", "", [])
+      + '<div class="vm-field">' + mirrorHtml(s[id] || "", "", ncMarks(s[id]))
       + '<textarea class="ta tall" id="' + esc(id + sfx) + '" lang="' + esc(l) + '" placeholder="' + esc(T("Write as the customer should read it")) + '">' + esc(s[id] || "") + "</textarea></div>"
+      + vrInsRow(l, n ? n - 1 : null, null)
       + (shape === "plain" ? "" : '<span class="n rp-warn" id="newCardBlank' + n + sfx + '"' + (RP_BLANK.test(s[id] || "") ? "" : " hidden") + ">"
         + esc(T("A blank line would split this text in two on the desks, so it is saved as a single line break.")) + "</span>")
       + "</div>";
@@ -15438,7 +15503,10 @@
     const P = langs()[0];
     by.forEach((cs, id) => {
       const first = cs.find((y) => y.change.path === "body." + P) || cs.find((y) => /^body\./.test(y.change.path || "")) || cs[0];
-      const why = (first.change.checks || []).map((k) => ({ head: "", html: '<p class="im-w">' + esc(imWhy(k)) + "</p>" }));
+      /* An import that changes a retired reply says so, of the catalog as it stands now. */
+      const gone = first.kind === "import" && (cardById(id) || {}).retired; /* plant:retired-review */
+      const why = (first.change.checks || []).concat(gone ? [{ kind: "retired" }] : [])
+        .map((k) => ({ head: "", html: '<p class="im-w">' + esc(imWhy(k)) + "</p>" }));
       const also = cs.filter((y) => y !== first && y.change.op === "change").map((y) => {
         const c = y.change, m = /^(title|body|note)\.(.+)$/.exec(c.path || ""), lang = m ? m[2] : "";
         return { head: m && m[1] === "body" ? T("{LANG}, changed too", { LANG: langName(lang) }) : stkHead(c.path), html: stkRowBody(c) };
@@ -20995,7 +21063,7 @@
     run(el);
   });
   /* ENTER CONFIRMS (desktop polish, 2026-10-12). A single-line field in a dialog presses the
-     solid button in the dialog's foot, and Ctrl+Enter does that from a textarea. A field whose
+     solid button in the dialog's foot, and Ctrl+Enter does that from a textarea and from any field of an editor. A field whose
      own row has a button presses that button instead, so New project's language box adds the
      language and does not make the project. A desk's code is a strip outside any dialog, and
      Enter is its button. A project name, a card's own fields and the
@@ -21043,6 +21111,11 @@
       return press(box.querySelector(".foot button.btn.solid:not([disabled])"));
     }
     if (t.disabled || t.readOnly) return "";
+    /* CTRL+ENTER IN ANY FIELD OF AN EDITOR IS ITS FOOT'S SOLID BUTTON, and nothing where there is none; a key held down presses once. */
+    if (e.ctrlKey && !e.shiftKey && !S.cover && t.closest && t.closest(".edw")) { /* plant:ctrl-enter */
+      e.preventDefault();
+      return e.repeat ? "" : press(t.closest(".edw").querySelector(".foot button.btn.solid:not([disabled])"));
+    }
     const area = tag === "TEXTAREA";
     if (area) { if (!e.ctrlKey || e.shiftKey) return ""; }
     else if (e.ctrlKey || e.shiftKey) return "";
@@ -21375,16 +21448,9 @@
     const ncAny = ncAt ? ceKeys().map((k) => edsHere().win[k]).find((w) => !w.id && ncSfx(w) === (ncAt[2] ? "-w" + ncAt[2] : "")) : null;
     const ncOf = ncAny && ceNewIds(ncAny.staged).indexOf(ncAt[1]) >= 0 ? ncAny : null;
     if (ncOf) {
-      ceStage(ncOf, ncAt[1], el.value);
-      if (ncAt[1] === "newCard" && ncOf.miss) ncUnmark(ncOf, el); /* plant:nc-unmark */
-      if (ncAt[1] === "newCardCatName" && ncOf.catMiss) ncCatUnmark(ncOf, el);
+      ncTyped(ncOf, ncAt[1], el);
       const step = /^newCardStep(\d+)/.exec(ncAt[1]);
-      if (step || ncAt[1].indexOf("newCardBody") === 0) {
-        ncBlankSay(ncOf, step ? +step[1] : "");
-        const mirror = el.previousElementSibling;
-        if (mirror && mirror.classList && mirror.classList.contains("mg-mirror")) mirror.innerHTML = mgMirror(el.value, "", []);
-      }
-      edPlace(); paintDiscs();
+      if (step || ncAt[1].indexOf("newCardBody") === 0) vrBrace(e, ncLang(ncOf), step ? +step[1] - 1 : null, { card: null, nk: edKeyOfWin(edsHere(), ncOf), box: el.id });
       return;
     }
     /* The Reset Studio confirmation word typed enables the press (board 960/reset). */
@@ -21609,7 +21675,7 @@
     EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
     phraseHtml, prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
-    CTX_KINDS, cardNameField, catalogMoving: () => renaming, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,
+    CTX_KINDS, cardNameField, catalogMoving: () => renaming, ceUnhand, ctxBad, ctxRow, deskSay, deskSet, keyLabel, linksTook, lookOf, mPlay, mStill, mTier, markOf, nameStart, nextIds, nextStarts, nextTeam, paintRail,
     paintStatus, repliesOf, whoShown, whoTurned, seeHtml, shaped, testNow: vrTest, touchRail, undoOffer, unUndo
   };
   /* The table of the catalog's pages (ui/page-table.js). */

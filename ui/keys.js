@@ -257,6 +257,16 @@
       hint: "In an editor: the language tab after this one",
       def: { code: "ArrowRight", key: "ArrowRight", ctrl: 0, alt: 1, shift: 0, meta: 0 },
       display: "Alt+Right"
+    },
+    {
+      id: "edSave",
+      scope: "editor",
+      fixed: true,
+      glyph: "accept",
+      label: "Editor: save",
+      hint: "In an editor: press Save or Create",
+      def: { code: "Enter", key: "Enter", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      display: "Ctrl+Enter"
     }
   ];
 
@@ -319,6 +329,9 @@
         return true;
       }
     }
+
+    // Ctrl+Enter is every editor's Save
+    if (ctrl === 1 && alt === 0 && meta === 0 && shift === 0 && (c.key === "Enter" || c.code === "Enter")) return true;
 
     // Space, Enter, Tab, Backspace or Delete with no modifier
     if (ctrl === 0 && alt === 0 && meta === 0 && shift === 0) {

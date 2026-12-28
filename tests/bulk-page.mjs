@@ -440,7 +440,7 @@ async function main(argv) {
   m2.E.ACTS["bulk-edit"]();
   m2.E.ACTS["editors-many-go"]();
   const gone = { cover: m2.E.S.cover, open: m2.opened() };
-  check(askedMany.cover === "editors-many" && askedMany.open === 0 && /^Open 11 editors\? Each selected reply opens in an editor of its own\. Three show at a time, and the rest are minimised\. Cancel Open$/.test(q)
+  check(askedMany.cover === "editors-many" && askedMany.open === 0 && /^Open 11 editors\? Each selected reply opens in an editor of its own\. Cancel Open$/.test(q)
         && cancelled.cover === null && cancelled.open === 0 && gone.cover === null && gone.open === 11,
     "bp10b on eleven it asks first and opens none, Cancel opens none, and Open opens all eleven: " + JSON.stringify({ askedMany, q, cancelled, gone }));
 
@@ -470,7 +470,7 @@ async function main(argv) {
   s2.E.ACTS["tag-bulk-edit"]();
   s2.E.ACTS["editors-many-go"]();
   const scenGone = { cover: s2.E.S.cover, open: s2.opened() };
-  check(askedScen.cover === "editors-many" && askedScen.open === 0 && /^Open 11 editors\? Each selected scenario opens in an editor of its own\. Three show at a time, and the rest are minimised\. Cancel Open$/.test(sq)
+  check(askedScen.cover === "editors-many" && askedScen.open === 0 && /^Open 11 editors\? Each selected scenario opens in an editor of its own\. Cancel Open$/.test(sq)
         && scenShut.cover === null && scenShut.open === 0 && scenShut.ticked && scenGone.cover === null && scenGone.open === 11,
     "bp10d on eleven scenarios it asks first and opens none, Cancel opens none and keeps the ticks, and Open opens all eleven: " + JSON.stringify({ askedScen, sq, scenShut, scenGone }));
 
