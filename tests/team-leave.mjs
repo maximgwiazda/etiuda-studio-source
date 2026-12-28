@@ -571,7 +571,7 @@ const lookAt = (w, s, skip) => {
 const noMark = (p) => { const q = Object.assign({}, p); delete q.teams; return q; };
 const differing = (a, b) => Object.keys(Object.assign({}, a, b)).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort().join();
 
-await leg("lgt1 a project naming a relay team this Studio holds no keys for lists, opens (only the open stamped) and refuses to publish with nothing written; its Team facts offer to let go; letting go through the shell clears the team mark and the place at the dead mirror and nothing else; then the project can choose a team and start one again", async () => {
+await leg("lgt1 a project naming a relay team this Studio holds no keys for lists, opens (only the open stamped) and refuses to publish with nothing written; its Team facts offer to let go; letting go through the shell clears the team mark and the place at the dead mirror, dates the change and writes nothing else; then the project can choose a team and start one again", async () => {
   const w = await world("lgt1", { noChoose: true, noY: true });
   const s = await staleProject(w, "Stale"), s2 = await staleProject(w, "Stale two");
   const sh = await loadShell(w.ud, studioThread);
@@ -594,7 +594,7 @@ await leg("lgt1 a project naming a relay team this Studio holds no keys for list
     const restBefore = lookAt(w, s, /projects\/Stale\/project\.json$/);
     const r = await sh.ask("studio:team-let-go", s.dir);
     const after = projectOf(s.dir);
-    out.cleared = !!r && !r.error && differing(after, noMark(opened)) === "" && after.folder === null && !("teams" in after);
+    out.cleared = !!r && !r.error && differing(after, noMark(opened)) === "lastChange" && after.folder === null && !("teams" in after);
     out.nothingElse = lookAt(w, s, /projects\/Stale\/project\.json$/) === restBefore && !fs.existsSync(mirror) && !fs.existsSync(s.old);
     const again = await Studio.teamFacts(s.dir, { key: w.keyPath, userData: w.ud });
     out.noLonger = again.letGo === false && !again.mark;

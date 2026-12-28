@@ -1056,7 +1056,7 @@ async function main(argv) {
     page.S.rv = page.rvState(clone(listed));
     page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), passing: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
-    const SAID = "This reply has changed since it was flagged.";
+    const SAID = "This reply has changed since it was reported.";
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
     /* The designer's Polish for it. */
     const plSaid = loadPage({ api: {}, uiLang: "pl" }).page.__get("T")(SAID);

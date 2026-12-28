@@ -245,7 +245,7 @@ async function main(argv) {
   await S.addLang(dir, "de", "Deutsch");
   await S.saveFacts(dir, "Quick facts typed since the last edition.");
   const projectAt = path.join(dir, PROJECT_FILE);
-  const sansEdited = (p) => { const o = JSON.parse(fs.readFileSync(p, "utf8")); delete o.edited; return JSON.stringify(o); };
+  const sansEdited = (p) => { const o = JSON.parse(fs.readFileSync(p, "utf8")); delete o.edited; delete o.lastChange; return JSON.stringify(o); };
   const project7 = sansEdited(projectAt);
   const bytes7 = fs.readFileSync(path.join(dir, DRAFT_FILE)), draft7 = draftOf(dir);
   const listed7 = (await S.changesSince(dir)).list.length;
@@ -264,7 +264,7 @@ async function main(argv) {
           { hash: undefined }))
         && sansEdited(projectAt) === project7,
     "cl7b the project keeps who it is: the draft's own id and rev, a hash of what it now holds, and project.json (id, file"
-    + " name, folder, rev, team) as it was but for its edited stamp");
+    + " name, folder, rev, team) as it was but for its edited stamp and when it was changed");
   const listed7a = roll ? (await S.changesSince(dir)).list : [];
   check(!!roll && roll.undoable === true && roll.did && roll.did.kind === "rollback" && roll.did.rev === 4
         && roll.did.edition === published[4] && listed7a.length === 1 && listed7a[0].did

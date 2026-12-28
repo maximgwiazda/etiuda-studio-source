@@ -12260,13 +12260,13 @@
     }
     return come;
   }
-  /** What a desk's file brings, in a sentence: its changes, then how many replies it says are wrong; those alone have their own. */
+  /** What a desk's file brings, in a sentence: its changes, then how many replies it reports; those alone have their own. */
   function arriveSaid(p) {
     const flagged = (p.waits && p.waits.flagged) || 0, n = Math.max(0, (p.pending | 0) - (flagged ? p.flags | 0 : 0));
     const at = { DESK: p.desk.name, PROJECT: S.open.name };
-    if (!n && flagged) return flagged === 1 ? T("{DESK} says a reply in {PROJECT} is wrong.", at) : T("{DESK} says {N} replies in {PROJECT} are wrong.", Object.assign({ N: flagged }, at));
+    if (!n && flagged) return flagged === 1 ? T("{DESK} reports an issue with a reply in {PROJECT}.", at) : T("{DESK} reports an issue with {N} replies in {PROJECT}.", Object.assign({ N: flagged }, at));
     return T("{DESK} proposes changes to {PROJECT}: {CHANGES}.", Object.assign({ CHANGES: C(n, "{N} change", "{N} changes") }, at))
-      + (flagged ? " " + T("Flagged replies: {N}.", { N: flagged }) : "");
+      + (flagged ? " " + T("Reported replies: {N}.", { N: flagged }) : "");
   }
   /** The blue bubble beside the Proposals row: who sent what, and for which project. */
   function arriveShow(p) {
@@ -15348,11 +15348,11 @@
     }).join("");
     const others = Math.max(0, (f.count | 0) - 1);
     /* The card edited in a flagged language since the desk saw it is said before the answer (flags-stats 5). */
-    const edited = f.changed === true ? '<p class="stk-was">' + esc(T("This reply has changed since it was flagged.")) + "</p>" : ""; /* plant:stk-flag-changed */
+    const edited = f.changed === true ? '<p class="stk-was">' + esc(T("This reply has changed since it was reported.")) + "</p>" : ""; /* plant:stk-flag-changed */
     return (text ? "<p>" + namedHtml(text) + "</p>" : "")
       + edited
       + notes
-      + (others > 0 ? '<p class="stk-was">' + esc(T("Also flagged by {N} more.", { N: others })) + "</p>" : "");
+      + (others > 0 ? '<p class="stk-was">' + esc(T("Also reported by {N} more.", { N: others })) + "</p>" : "");
   }
   /** A reply's words in one language as the reader sees them: a shaped reply's marks taken out. */
   function stkWords(c, l) {
@@ -15870,7 +15870,7 @@
     const n = smFig(xs.length), whos = new Set(xs.map((x) => (x.paste ? "" : x.who))), one = whos.size === 1 ? [...whos][0] : "";
     return kind === "team" ? (one ? T("{N} from {WHO}", { N: n, WHO: one }) : T("{N} from {M} team members", { N: n, M: whos.size }))
       : kind === "import" ? (one ? T("{N} imported from {WHO}", { N: n, WHO: one }) : T("{N} imported", { N: n }))
-        : kind === "check" ? T("{N} found by Studio", { N: n }) : kind === "flag" ? T("{N} flagged by the team", { N: n }) : T("{N} drafted by AI", { N: n });
+        : kind === "check" ? T("{N} found by Studio", { N: n }) : kind === "flag" ? T("{N} reported by the team", { N: n }) : T("{N} drafted by AI", { N: n });
   }
   /** The page's one sentence: how many wait and whose, each part pressed to see only those; and what this sitting decided. */
   function stkLedeHtml(view) {
@@ -15894,7 +15894,7 @@
     if (n) return stkBold(n === 1 ? T("{N} decision waits", { N: smFig(n) }) : T("{N} decisions wait", { N: smFig(n) })) + (parts ? ": " + parts : ".") + tail;
     if (!tally) {
       if (searchFold(S.q) && st.acts.length) return '<span class="lede" data-none>' + esc(T("Nothing that waits matches this search.")) + "</span>";
-      return esc(T("Nothing waits for you.")) + '<span class="rvw-sub">' + esc(authorOn() ? T("Changes the team suggests and replies it says are wrong are shown here.") : T("Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here.")) + "</span>";
+      return esc(T("Nothing waits for you.")) + '<span class="rvw-sub">' + esc(authorOn() ? T("Changes the team suggests and replies it reports are shown here.") : T("Changes the team suggests, replies it reports, imported replies and what Studio finds are shown here.")) + "</span>";
     }
     return esc(T("Everything is decided.")) + tail + (done ? ' <button type="button" class="stk-k yes rvw-pub" data-act="stk-publish">' + esc(T("Publish")) + "</button>" : "");
   }
@@ -15936,7 +15936,7 @@
     }
     if (gr.id === "promise") return say(n === 1 ? T("{NAME} found a promise that is not marked", vars) : T("{NAME} found {N} promises that are not marked", vars), bold("Studio"));
     if (gr.id === "check") return say(n === 1 ? T("{NAME} found a place to check", vars) : T("{NAME} found {N} places to check", vars), bold("Studio"));
-    if (x.kind === "flag") return say(n === 1 ? T("{NAME} says one reply is wrong", vars) : T("{NAME} says {N} replies are wrong", vars), bold(T("The team")));
+    if (x.kind === "flag") return say(n === 1 ? T("{NAME} reports an issue with one reply", vars) : T("{NAME} reports an issue with {N} replies", vars), bold(T("The team")));
     return say(n === 1 ? T("{NAME} drafted a text", vars) : T("{NAME} drafted {N} texts", vars), bold(T("AI ##head")));
   }
   /** One row: answered, with its Undo; waiting, its words and its two answers; in hand, the card. */

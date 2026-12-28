@@ -881,7 +881,7 @@ async function main() {
         said[lang + "Publish"] = await page.evaluate(() => (document.querySelector("#stkLede .rvw-pub") || {}).textContent || "");
         await page.close();
       }
-      const ok = said.en === "Nothing waits for you.Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here."
+      const ok = said.en === "Nothing waits for you.Changes the team suggests, replies it reports, imported replies and what Studio finds are shown here."
         && said.enDone === "Everything is decided. In the draft: 1. Publish" && said.enPublish === "Publish"
         && said.pl === "Nic nie czeka na decyzję.Tu pojawiają się zmiany proponowane przez zespół, zgłoszone odpowiedzi, odpowiedzi z importu i to, co znajdzie Studio."
         && said.plDone === "Wszystko rozstrzygnięte. W szkicu: 1. Publikuj" && said.plPublish === "Publikuj";

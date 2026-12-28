@@ -322,7 +322,7 @@ async function run() {
     "Anna sent a proposal | Changed replies: 1."]), "ws1j what comes after the first is told of once, while that waits and after it is answered; a file that could not be read tells nothing twice: " + JSON.stringify(later));
   const flag = { flagged: 2, keys: ["flag:a", "flag:b"] };
   const worded = await toldOf([[flag], [none], [Object.assign({}, flag, { other: 1 }), null], [Object.assign({ other: 1 }, flag), {}, "pl"], [none], [flag, {}, "pl"], [none], [{ changed: 4 }]]);
-  check(JSON.stringify(worded) === JSON.stringify(["Anna says a reply is wrong | Flagged replies: 2.", "", "", "Propozycja od członka zespołu: Anna | Zgłoszone odpowiedzi: 2 · inne zmiany: 1.", "",
+  check(JSON.stringify(worded) === JSON.stringify(["Anna reports an issue with a reply | Reported replies: 2.", "", "", "Propozycja od członka zespołu: Anna | Zgłoszone odpowiedzi: 2 · inne zmiany: 1.", "",
     "Zgłoszenie od członka zespołu: Anna | Zgłoszone odpowiedzi: 2.", "", ""]), "ws1k flags alone are said as flags, only what there is is counted, and the leader's own import is told of by nobody: " + JSON.stringify(worded));
 
   /* Across restart: fresh store object with the saved told array */

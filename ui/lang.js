@@ -1581,7 +1581,7 @@
       "Obok zmiennych wbudowanych zespół może mieć własne: nazwę oraz reguły, które dobierają słowa. Proszę kliknąć <b>Zmienne</b>.",
     "The catalog's languages and folder, and its file name and team once it has them. Click <b>Catalog details</b>.":
       "Języki katalogu i jego folder, a także nazwa pliku i zespół, gdy już są. Proszę kliknąć <b>Szczegóły katalogu</b>.",
-    "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, flagged replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.":
+    "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, reported replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.":
       "Wszystko, co czeka na decyzję: zmiany proponowane przez członków zespołu, odpowiedzi z importu, szkice modelu, zgłoszone odpowiedzi oraz uwagi, czyli to, co Studio radzi poprawić. Proszę kliknąć <b>Do przejrzenia</b>.",
     "A decision":
       "Decyzja",
@@ -2884,7 +2884,7 @@
     "Etiuda's servers refused this, so nothing was passed on.": "Serwery Etiudy odmówiły przyjęcia, więc nic nie zostało przekazane.",
     "Etiuda's servers refused this, so it is still with the author.": "Serwery Etiudy odmówiły wycofania, więc to nadal czeka u autora.",
     "The record of what was passed on could not be read, so nothing was changed.": "Nie udało się odczytać zapisu przekazanych spraw, więc niczego nie zmieniono.",
-    "Flags passed on: {N} of {M}. The others still wait here and can be passed on later.":
+    "Reports passed on: {N} of {M}. The others still wait here and can be passed on later.":
       "Przekazane zgłoszenia: {N} z {M}. Pozostałe nadal tu czekają i można je przekazać później.",
     "Etiuda's servers hold as much from this team as they can at one time, so nothing was passed on. Try again in a few days.":
       "Serwery Etiudy przechowują już tyle spraw tego zespołu, ile mogą naraz, więc nic nie zostało przekazane. Należy spróbować ponownie za kilka dni.",
@@ -3483,9 +3483,9 @@
      * this the button's verb, told apart by the suffix the table never shows. */
     "A file from a team member": "Nowy plik od członka zespołu",
     "{DESK} proposes changes to {PROJECT}: {CHANGES}.": "{DESK} proponuje zmiany w katalogu {PROJECT}: {CHANGES}.",
-    "{DESK} says a reply in {PROJECT} is wrong.": "{DESK} zgłasza błędną odpowiedź w\u00a0katalogu {PROJECT}.",
-    "{DESK} says {N} replies in {PROJECT} are wrong.": "{DESK} zgłasza błędne odpowiedzi w\u00a0katalogu {PROJECT}: {N}.",
-    "Flagged replies: {N}.": "Zgłoszone odpowiedzi: {N}.",
+    "{DESK} reports an issue with a reply in {PROJECT}.": "{DESK} zgłasza odpowiedź z\u00a0problemem w\u00a0katalogu {PROJECT}.",
+    "{DESK} reports an issue with {N} replies in {PROJECT}.": "{DESK} zgłasza odpowiedzi z\u00a0problemem w\u00a0katalogu {PROJECT}: {N}.",
+    "Reported replies: {N}.": "Zgłoszone odpowiedzi: {N}.",
     "Later": "Później",
     "Review ##verb": "Przejrzyj",
     "Decided": "Rozstrzygnięte",
@@ -3536,9 +3536,9 @@
     "Later ##tag": "Na później",
     "from {DESK}": "od: {DESK}",
     "from a team member": "od członka zespołu",
-    "Also flagged by {N} more.": "Inne osoby, które też to zgłosiły: {N}.",
+    "Also reported by {N} more.": "Inne osoby, które też to zgłosiły: {N}.",
     /* A flagged reply edited since the desk saw it. */
-    "This reply has changed since it was flagged.": "Odpowiedź zmieniono po zgłoszeniu.",
+    "This reply has changed since it was reported.": "Odpowiedź zmieniono po zgłoszeniu.",
     "Accept ##door": "Przyjmij",
     "Correct the reply": "Popraw odpowiedź",
     /* A finding's first act, by what it mends (the designer's words). */
@@ -3577,18 +3577,18 @@
     "{N} imported from {WHO}": "odpowiedzi z importu {WHO}:\u00a0{N}",
     "{N} imported": "odpowiedzi z importu:\u00a0{N}",
     "{N} found by Studio": "znalezione przez Studio:\u00a0{N}",
-    "{N} flagged by the team": "zgłoszone przez zespół:\u00a0{N}",
+    "{N} reported by the team": "zgłoszone przez zespół:\u00a0{N}",
     "{N} drafted by AI": "szkice AI:\u00a0{N}",
     "in the draft: {N}": "w szkicu:\u00a0{N}",
     "rejected: {N}": "odrzucone:\u00a0{N}",
     "left as they are: {N}": "bez zmian:\u00a0{N}",
     "Nothing waits for you.": "Nic nie czeka na decyzję.",
-    "Changes the team suggests and replies it says are wrong are shown here.": "Tu pojawiają się zmiany proponowane przez zespół i zgłoszone odpowiedzi.",
+    "Changes the team suggests and replies it reports are shown here.": "Tu pojawiają się zmiany proponowane przez zespół i zgłoszone odpowiedzi.",
     "{PERSON} writes this catalog, so only they can accept a change to it.": "Autor: {PERSON}. Zmianę w tym katalogu może przyjąć tylko autor.",
     "{PERSON} no longer sends this catalog, so a change to it cannot be accepted.": "Autor: {PERSON}. Nowe wersje tego katalogu już nie przychodzą, więc nie można przyjąć w nim zmiany.",
     "The author no longer sends this catalog, so a change to it cannot be accepted.": "Autor nie wysyła już nowych wersji tego katalogu, więc nie można przyjąć w nim zmiany.",
     "Somebody else writes this catalog, so only they can accept a change to it.": "Ten katalog pisze ktoś inny. Zmianę może w nim przyjąć tylko autor.",
-    "Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here.": "Tu pojawiają się zmiany proponowane przez zespół, zgłoszone odpowiedzi, odpowiedzi z importu i to, co znajdzie Studio.",
+    "Changes the team suggests, replies it reports, imported replies and what Studio finds are shown here.": "Tu pojawiają się zmiany proponowane przez zespół, zgłoszone odpowiedzi, odpowiedzi z importu i to, co znajdzie Studio.",
     "Everything is decided.": "Wszystko rozstrzygnięte.",
     "Left for later": "Na później",
     "{NAME} brings {N} new replies": "{NAME} wnosi nowe odpowiedzi:\u00a0{N}",
@@ -3597,7 +3597,7 @@
     "{NAME} found {N} promises that are not marked": "{NAME} znalazło nieoznaczone obietnice:\u00a0{N}",
     "{NAME} found a place to check": "{NAME} znalazło miejsce do sprawdzenia",
     "{NAME} found {N} places to check": "{NAME} znalazło miejsca do sprawdzenia:\u00a0{N}",
-    "{NAME} says {N} replies are wrong": "{NAME} zgłasza błędne odpowiedzi:\u00a0{N}",
+    "{NAME} reports an issue with {N} replies": "{NAME} zgłasza odpowiedzi z\u00a0problemem:\u00a0{N}",
     "{NAME} drafted a text": "{NAME}: 1",
     "{NAME} drafted {N} texts": "{NAME}:\u00a0{N}",
     "AI ##head": "Szkice AI",
@@ -3613,7 +3613,7 @@
     "Pasted text": "Wklejony tekst",
     "{NAME} brings a new reply": "{NAME} wnosi nową odpowiedź",
     "{NAME} suggests a change": "{NAME} proponuje zmianę",
-    "{NAME} says one reply is wrong": "{NAME} zgłasza błędną odpowiedź",
+    "{NAME} reports an issue with one reply": "{NAME} zgłasza odpowiedź z\u00a0problemem",
     "Changed since you saw it": "Zmienione od ostatniego wyświetlenia",
     "Newer text from {DESK}.": "Nowszy tekst: {DESK}.",
     "it changed after it was opened": "wiersz zmienił się po otwarciu",
@@ -4248,7 +4248,7 @@
     "Publishing to a team waits for sign-in.": "Publikowanie dla zespołu czeka na logowanie.",
     "Statistics wait for sign-in.": "Statystyki czekają na logowanie.",
     "Taking proposals waits for sign-in.": "Przyjmowanie propozycji czeka na logowanie.",
-    "Answering flags waits for sign-in.": "Odpowiadanie na zgłoszenia czeka na logowanie.",
+    "Reported issues can be answered after signing in.": "Odpowiadanie na zgłoszenia czeka na logowanie.",
     "Studio works after signing in with a trial or a licence, so nothing was done.":
       "Studio działa po zalogowaniu na konto z okresem próbnym lub licencją, więc nic nie zostało zrobione.",
     "Admit ##person": "Przyjmij",

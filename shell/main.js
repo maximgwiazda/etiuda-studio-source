@@ -3060,7 +3060,7 @@ answer("studio:save-card", async (e, dir, id, patch, from) => guard(async () => 
 /* THE REVIEW QUEUE. Three reads and one decision, and the decision is the same call the command
    line makes with the same rules. */
 const PROPOSALS_WAIT = "Taking proposals waits for sign-in.";
-const FLAGS_WAIT = "Answering flags waits for sign-in.";
+const FLAGS_WAIT = "Reported issues can be answered after signing in.";
 answer("studio:proposals", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT); /* plant:f5-proposals */
   const home = reviewDir(dir);
@@ -3123,7 +3123,7 @@ const PASS_SAID = {
   not: "This cannot be passed on.",
   refused: "Etiuda's servers refused this, so nothing was passed on.",
   "back-refused": "Etiuda's servers refused this, so it is still with the author.",
-  part: "Flags passed on: {N} of {M}. The others still wait here and can be passed on later.",
+  part: "Reports passed on: {N} of {M}. The others still wait here and can be passed on later.",
   "passed-full": "Etiuda's servers hold as much from this team as they can at one time, so nothing was passed on. Try again in a few days.",
   "recipient-full": "Too much already waits for this author. This can be passed on once they have answered some of it.",
 };

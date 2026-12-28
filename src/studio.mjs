@@ -3121,7 +3121,7 @@ async function undoAnswer(dir, id, o) {
     const now = projectAt(home);
     if (now.project.editedFirst && !now.project.editedOther && now.project.edited && !editionsIn(home).length
       && await changesCount(home) === 0 && !unlistedIn(changesOf(home), out.hash))
-      stampProject(home, now.project, (cur) => { const p = Object.assign({}, cur); delete p.edited; delete p.editedFirst; delete p.editedOther; return p; });
+      stampProject(home, now.project, untouchedAgain, { still: true });
   }
   if (withdrawn && moved) { fs.rmSync(moved, { force: true }); moved = ""; Passed.reopened(home, path.basename(rec.source)); } /* plant:pa-withdrawn */
   return Object.assign({ undone: true, file: moved || null }, withdrawn ? { withdrawn: true } : {}, listed ? {} : { unlisted: true });
@@ -3480,6 +3480,12 @@ function freeId(draft, base) {
    notes that `edited` was unset before it (`editedFirst`), and an act that stamps without leaving a journal entry, an undo apart,
    notes that something else was changed (`editedOther`); undoChange takes `edited` out again where neither of those has happened to
    anything else, no change is left in the journal and no edition has been published. */
+/* The practice catalog's record with nothing of its one edit left. */
+function untouchedAgain(cur) {
+  const p = Object.assign({}, cur);
+  for (const k of ["edited", "editedFirst", "editedOther", "lastChange"]) delete p[k];
+  return p;
+}
 function editedStamp(cur, id, edited, o) {
   const out = { edited };
   if (!id || id !== sampleId()) return out;
@@ -4296,7 +4302,7 @@ async function undoChange(dir, n, spot, sure, print) {
   const whole = !unlistedIn(changesOf(home), out.hash); /* plant:es-sample-edited */
   const left = await changesCount(home);
   if (was && was.editedFirst && !was.editedOther && was.edited && !editionsIn(home).length && left === 0 && whole)
-    stampProject(home, found.project, (cur) => { const p = Object.assign({}, cur); delete p.edited; delete p.editedFirst; delete p.editedOther; return p; });
+    stampProject(home, found.project, untouchedAgain, { still: true });
   const back = readOrRefuse(path.join(home, found.draftName));
   return Object.assign(out, { draft: back, ...(await changesAndEdits(home, back, found.project)), likely: likelyAll(back, found.project.notPromises) });
 }

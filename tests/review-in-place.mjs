@@ -174,7 +174,7 @@ async function main(argv) {
   const flags = { ok: true, pending: 2, flags: 2, file: path.join(a.dir, "inbox", "dee.ec"), name: "dee.ec", desk: { name: "Dee" }, waits: { flagged: 1, mark: "1" } };
   const saidOf = (p) => { P.inboxBase(a.dir, { proposals: listed }); P.inboxTook(a.dir, { proposals: listed.concat([p]), inbox: "x" }); return plain(home.node("#arriveBody").textContent); };
   const lone = [saidOf(flags), saidOf(Object.assign({}, flags, { waits: { flagged: 2 } })), saidOf(Object.assign({}, flags, { pending: 5, waits: { flagged: 2 } }))];
-  check(JSON.stringify(lone) === JSON.stringify(["Dee says a reply in North shop is wrong.", "Dee says 2 replies in North shop are wrong.", "Dee proposes changes to North shop: 3 changes. Flagged replies: 2."]),
+  check(JSON.stringify(lone) === JSON.stringify(["Dee reports an issue with a reply in North shop.", "Dee reports an issue with 2 replies in North shop.", "Dee proposes changes to North shop: 3 changes. Reported replies: 2."]),
     "rp4g a flag is not said as a change: " + JSON.stringify(lone));
   P.arriveHide(); P.S.arrived = false;
   P.inboxBase(a.dir, { proposals: listed.concat([anna]) });

@@ -4552,7 +4552,7 @@ await leg("si94", async () => {
     headEn: "Review", headPl: "Do przejrzenia", /* was „Przegląd”, the Overview's word too, until 2026-11-29 */
     sentEn: "Proposals and flags from desks wait for sign-in.", sentPl: "Propozycje i zgłoszenia ze stanowisk czekają na logowanie.",
     propEn: "Taking proposals waits for sign-in.", propPl: "Przyjmowanie propozycji czeka na logowanie.",
-    flagEn: "Answering flags waits for sign-in.", flagPl: "Odpowiadanie na zgłoszenia czeka na logowanie.",
+    flagEn: "Reported issues can be answered after signing in.", flagPl: "Odpowiadanie na zgłoszenia czeka na logowanie.",
     afterEn: "Everything else in this catalog works without it.",
   };
   const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
