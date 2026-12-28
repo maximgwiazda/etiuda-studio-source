@@ -36,14 +36,15 @@
 
 # ONE SETUP AT A TIME, the desk's etiudaOneSetup (its shell/installer.nsh) as it stands; the cut stops before it. electron-builder's
 # guard (installer.nsi) refuses a second copy only on ERROR_ALREADY_EXISTS, and a mutex an elevated copy holds answers an unelevated
-# one ERROR_ACCESS_DENIED; this refuses on either, the running copy brought forward, exit 1618. The inner, elevated half is that run.
+# one ERROR_ACCESS_DENIED; this refuses on either, the running copy brought forward, exit 1618. The name is Global\, since a deployment
+# tool's run and a person's are in two sessions. The inner, elevated half is that run.
 !ifmacrondef etiudaOneSetup
 !macro etiudaOneSetup
   ${IfNot} ${UAC_IsInnerInstance}
     Push $0
     Push $1
     Push $2
-    System::Call 'kernel32::CreateMutex(p 0, i 0, t "${APP_GUID}.etiuda-setup") p .r1 ?e'
+    System::Call 'kernel32::CreateMutex(p 0, i 0, t "Global\${APP_GUID}.etiuda-setup") p .r1 ?e'
     Pop $0
     ${If} $0 = 183
     ${OrIf} $0 = 5 # plant:one-setup-denied

@@ -8,6 +8,9 @@
  * Studio is built against. relay/core.cjs uses node:crypto, hence nodejs_compat in wrangler.toml, as the relay's own
  * Worker has it.
  *
+ * A version note's limit is the pin's own reader's (shell/updates/note.cjs), bundled with the rest, and handed to core.mjs as
+ * rules.noteMax: core.mjs imports nothing of the pin.
+ *
  * `serviceWith` is for legs, as the relay's routeWith is: the default export is the service over the vendor's root (the
  * pinned ROOT_PUB, a constant read from no environment) and the Worker's own clock, and only a leg passes other roots.
  *
@@ -16,6 +19,7 @@
  */
 import { v2SignedBytes } from "../../engine/pinned/src/modules/catalog-v2.js";
 import relay from "../../engine/pinned/relay/core.cjs";
+import updateNote from "../../engine/pinned/shell/updates/note.cjs";
 import { makeService, purgeRetention } from "./core.mjs";
 
 export const RULES = Object.freeze({
@@ -32,6 +36,7 @@ export const RULES = Object.freeze({
   callSkewMs: relay.CALL_SKEW_MS,
   grantMaxMs: relay.GRANT_MAX_MS,
   delegationMaxMs: relay.DELEGATION_MAX_MS,
+  noteMax: updateNote.NOTE_MAX,
 });
 
 /** The service over `o.roots` and `o.clock` (env => ms), and for sign-in `o.fetch` (the published keys' one way out, the

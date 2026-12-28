@@ -19,13 +19,14 @@
  *   2  no shipped file, the pinned engine's included, carries a model vendor's endpoint or the
  *      header names such an endpoint wants (the two things a client cannot be written without), but on the lines claim 14
  *      holds in src/customer-ai.mjs and AI_HEADERS' one statement in src/wire.cjs, each standing exactly once
- *   3  no file of Studio's own, the files of claims 8, 10, 11 and 13 apart, reaches a network or starts a program: no fetch call (the word in a
+ *   3  no file of Studio's own, the files of claims 8, 10, 11, 12 and 13 apart, reaches a network or starts a program: no fetch call (the word in a
  *      sentence is not one), no http, https, http2, net, tls, dgram, dns or child_process module
  *      named in ANY form (`from "x"`, `import("x")`, `require("x")`, with or without `node:`, a
  *      subpath such as dns/promises included), no XMLHttpRequest, WebSocket, EventSource or
  *      electron net; and none of the other five doors (board 836): Electron's
  *      utilityProcess, shell.openExternal but for Studio's one maker link at its fixed address and its one release page
- *      (board 991: the kept version note's page on etiuda.dev, admitted again by src/update-note.mjs releasePage) and its one
+ *      (board 991: the kept version note's own page, passed by the note's reader, through the pinned shell/updates/updates.cjs
+ *      pageUrl) and its one
  *      sign-in page (board 980, stage 2: a sign-in provider's page, admitted by src/wire.cjs identityAuthorize) and its one Buy (board 1020:
  *      provider's portal or the team's order page, built by src/buy-path.cjs buyAddress from the kept state), Module._load,
  *      a native binding, a worker given code to eval, or a module name joined from strings. The `command` provider that used to be here ran a program the customer
@@ -81,8 +82,9 @@
  *      may reach the test relay in test builds), an ordinary build reaching what it did before (11bf), and
  *      since board 936 S6, POST to the licence service by a route's name
  *      under its one address (LICENCE_ORIGIN, https://etiuda.dev/licence/v1/), which a development tree alone may move with
- *      ETIUDA_LICENCE_ORIGIN by the same rule, and (board 991, by ruling) GET Studio's own version note at that address's note/studio, with no
- *      body and no argument, its answer read to NOTE_MAX bytes and no further; an installed copy ignores either variable,
+ *      ETIUDA_LICENCE_ORIGIN by the same rule, and (board 991, by ruling) GET Studio's own version note at that address's note/studio, or a
+ *      file a note of this build's may name, judged by the pinned note reader, carrying at most a Range, the answer handed back as
+ *      the stream it is; an installed copy ignores either variable,
  *      and since board 980 stage 2 (by ruling, sign-in as the only way to hold a paid seat) admit
  *      a sign-in provider's page for the browser and POST its token request only at IDENTITY_HOSTS' fixed hosts, https, in
  *      canonical form, with no port, user or fragment, the token request with no query, a form of at most IDENTITY_MAX_SEND
@@ -108,6 +110,10 @@
  *      roots merged into the runtime's bundle as the file loads (board 989), and the one export, each exactly once; anything
  *      else there that reaches a network, names another address, calls the bounded call again, reads another variable,
  *      requires, imports, evaluates or exports is claim 11, and the same text in any other file is claim 3
+ *  12  the FOURTH exception to claim 3 (board 991): Studio's own src/update-run.cjs may start the update's helper,
+ *      update-helper.exe by its name alone, asked for one word or left to run a Restart's plan, each call with its own fixed
+ *      options and no shell. Held as claim 8 holds its file, with its comments taken out; anything else there that starts a
+ *      program, reaches a network, names another program or exports is claim 12, and the same text in any other file is claim 3
  *  13  the FIFTH exception to claim 3 (board 992, the customer's own AI service): Studio's own src/ai-policy.cjs may start
  *      Windows' reg tool at its fixed system path, on Windows alone, to export HKLM\SOFTWARE\Policies\Etiuda into a folder of
  *      its own that it removes and to list the key above, and, where reg cannot, PowerShell at its fixed path with the one constant
@@ -270,6 +276,20 @@ const BUS_STATEMENTS = [
 const BUS_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bBUS_TOOL\b/, /\bask\s*\(/, /\borg\.freedesktop\./, /\bprocess\s*\.\s*platform\b/,
   /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/,
   /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bshell\s*:/, /\bexports\b/];
+/* THE FOURTH EXCEPTION (claim 12), read with its comments taken out: the statements below each exactly once, and nothing left
+   beside them that starts a program, names another or exports. */
+const RUN_FILE = "src/update-run.cjs";
+const RUN_STATEMENTS = [
+  'const { execFile, spawn } = require("node:child_process");',
+  'const HELPER = "update-helper.exe";',
+  'const own = (file) => { if (path.basename(String(file)).toLowerCase() !== HELPER) throw new Error("not the update\'s helper"); return String(file); };',
+  'try { execFile(own(helper), args, { windowsHide: true, timeout: ASK_MS, encoding: "utf8" }, (e, out) => done(e ? "" : String(out).trim())); }',
+  'return spawn(own(helper), ["run", String(plan)], { cwd, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });',
+  'const path = require("node:path");',
+  'module.exports = { ask, run };',
+];
+const RUN_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bexecFile\b/, /\bspawn\b/, /\bHELPER\s*=/, /\brequire\s*\(/, /(?<![.\w])(?:exec|execSync|fork|spawnSync)\s*\(/,
+  /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bprocess\s*\./, /\bshell\s*:/, /\bexports\b/];
 /* THE THIRD EXCEPTION (claim 11), held the same way: Studio's one door to the network, the relay at one fixed address and the
    licence service by a route's name under one (board 936 S6). */
 const WIRE_FILE = "src/wire.cjs";
@@ -305,8 +325,13 @@ const WIRE_STATEMENTS = [
   'return dated(Date.now(), bounded("the server", method, url, headers, body));',
   'async function licenceRequest(route, body) { if (!LICENCE_ROUTE.test(String(route))) throw new Error(',
   'return dated(Date.now(), bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body));',
-  'const NOTE_MAX = 1024;',
-  'async function licenceNote() { return bounded("the licence service", "GET", LICENCE_AT + "note/studio", {}, null, 0, NOTE_MAX); }',
+  /* board 991: the note's one address and a file a note of this build's may name, a GET with at most a Range */
+  'const UPDATE_NOTE_AT = LICENCE_AT + "note/studio";',
+  'const UPDATE_RANGE = /^bytes=[1-9][0-9]{0,9}-$/;',
+  'function updateFile(url) { const N = require("../engine/pinned/shell/updates/note.cjs"); const version = url.split("/").slice(-2)[0]; return N.KINDS.some((kind) => { try { N.makeNote({ app: "studio", service: TESTING ? "test" : "live", serial: 1, version, released: "2020-01-01", page: "https://etiuda.dev/new/1.0.0/", files: [{ for: kind, url, size: 1, sha256: "0".repeat(64) }] }, "any", () => "0".repeat(128)); return true; } catch { return false; } }); }',
+  'async function updateRequest(url, init) { const at = String(url); if (at !== UPDATE_NOTE_AT && !updateFile(at)) throw new Error("Studio fetches its version note and the file the note names, and nothing else");',
+  'const range = String((init && init.headers && init.headers.Range) || "");',
+  'return wireFetch(at, { method: "GET", headers: UPDATE_RANGE.test(range) ? { Range: range } : {}, redirect: "error", cache: "no-store", credentials: "omit", signal: init && init.signal });',
   'async function bounded(what, method, url, headers, body, wait, cap) {',
   'if (cap && size > cap) { stop.abort(); throw new Error(what + " answered more than " + cap + " bytes"); }',
   'const res = await bound(wireFetch(String(url), { method: String(method), headers: headers, body: body || undefined, redirect: "error", cache: "no-store", credentials: "omit", signal: stop.signal }));',
@@ -357,7 +382,7 @@ const WIRE_STATEMENTS = [
   'return bounded("the picture\'s service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
   'const ONWARD_MAX = 3;',
   'if (!taken || landed || sent >= ONWARD_MAX || !identityAdmitted(url, true)) return null;',
-  'module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
+  'module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, updateRequest, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_AT, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
 const WIRE_ELSEWHERE = [/child_process/, /\bnet\b\s*\./, /\bloadedNet\b/, /\bWebSocket\b/, /\bwss?:\/\//, /\bhttps?:\/\//, /\brequire\s*\(/, /\bimport\b/,
   /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bexports\b/, /\bglobalThis\b/,
@@ -548,8 +573,8 @@ function exceptionProblems(text, statements = EXCEPTION_STATEMENTS, elsewhere = 
    second call, another address, or the call in any other file is claim 3. */
 const MAKER = ['const STARDUST_URL = "https://stardustcore.com";', "shell.openExternal(STARDUST_URL);"];
 /* THE RELEASE PAGE (board 991), held the same way: the one openExternal of the offered version's page, whose address is the kept
-   note's, verified under the root and admitted again by src/update-note.mjs releasePage (https://etiuda.dev/ and nothing else). */
-const RELEASE = ['const page = U.releasePage(U.offerOf(readUpdateState(), runningVersion(), Date.now(), "studio", L.trustedKeyNow()));',
+   note's, which the pinned note reader passed (its page on etiuda.dev and nothing else), through the pinned shell/updates pageUrl. */
+const RELEASE = ['const page = (await updates()).pageUrl(recoveryLang() === "pl" ? "pl" : "en");',
   "if (page) shell.openExternal(page);"];
 /* THE SIGN-IN PAGE (board 980, stage 2), held the same way: the one openExternal of a sign-in provider's page, opened only as
    src/wire.cjs identityAuthorize answers it (https at one of IDENTITY_HOSTS, canonical, and "" for anything else), and the
@@ -581,6 +606,7 @@ function scan(files) {
     if (own && /provider/i.test(path.basename(f.rel))) out.push("1 " + f.rel);
     if (ENDPOINT.test(claim2Text(f))) out.push("2 " + f.rel);
     if (f.rel === EXCEPTION_FILE) { if (exceptionProblems(jsWithoutComments(f.text)).length) out.push("8 " + f.rel); }
+    else if (f.rel === RUN_FILE) { if (exceptionProblems(jsWithoutComments(f.text), RUN_STATEMENTS, RUN_ELSEWHERE).length) out.push("12 " + f.rel); }
     else if (f.rel === BUS_FILE) { if (exceptionProblems(f.text, BUS_STATEMENTS, BUS_ELSEWHERE).length) out.push("10 " + f.rel); }
     else if (f.rel === WIRE_FILE) { if (exceptionProblems(f.text, WIRE_STATEMENTS, WIRE_ELSEWHERE).length) out.push("11 " + f.rel); }
     else if (f.rel === POLICY_FILE) { if (exceptionProblems(f.text, POLICY_STATEMENTS, POLICY_ELSEWHERE).length) out.push("13 " + f.rel); }
@@ -740,7 +766,7 @@ async function main() {
   check(leftOut("engine/pinned/shell/desk-ai.cjs") && !leftOut("engine/pinned/shell/main-not-excluded.js") && !leftOut("src/studio.mjs"),
     "2b the package's exclusions claim 2 passes over are exact: the desk's model module is left out, and a pinned file not named and Studio's own src/studio.mjs are not");
   check(byClaim(3).length === 0,
-    "3  no shipped file of Studio's own, but the ones claims 8, 10 and 11 hold, reaches a network or starts a program" + say(3));
+    "3  no shipped file of Studio's own, but the ones claims 8, 10 to 13 and 16 hold, reaches a network or starts a program" + say(3));
   check(byClaim(4).length === 0,
     "4  no shipped file of Studio's own holds an API-key setting" + say(4));
   check(byClaim(14).length === 0,
@@ -821,11 +847,11 @@ async function main() {
     "5z the maker link is clean only as it stands: in shell/main.js, at its fixed address, once; another address, a second call or another file is claim 3");
   const release = RELEASE[0] + "\n" + RELEASE[1] + "\n";
   check(hits("shell/main.js", release) === "" && hits("shell/main.js", maker + release) === ""
-        && hits("shell/main.js", release.replace("U.releasePage(", "(")) === "3 shell/main.js"
+        && hits("shell/main.js", release.replace("(await updates()).pageUrl(", "(")) === "3 shell/main.js"
         && hits("shell/main.js", release.replace("shell.openExternal(page)", "shell.openExternal(u)")) === "3 shell/main.js"
         && hits("shell/main.js", release + "shell.openExternal(page);\n") === "3 shell/main.js" && hits("shell/other.js", release) === "3 shell/other.js",
-    "5z2 the release page is clean only as it stands (board 991): in shell/main.js, through releasePage, once; the address taken"
-    + " around releasePage, another argument, a second call or another file is claim 3");
+    "5z2 the release page is clean only as it stands (board 991): in shell/main.js, through pageUrl, once; the address taken"
+    + " around pageUrl, another argument, a second call or another file is claim 3");
   const signinOpen = SIGNIN[0] + "\n" + SIGNIN[1] + "\n";
   check(hits("shell/main.js", signinOpen) === "" && hits("shell/main.js", maker + release + signinOpen) === ""
         && hits("shell/main.js", signinOpen.replace("wire.identityAuthorize(url)", "url")) === "3 shell/main.js"
@@ -983,6 +1009,27 @@ async function main() {
     && scan([{ rel: "shell/main.js", text: busReal }]).join() === "3 shell/main.js",
     "10n the exception's own text in any other file, Studio's shell included, is claim 3: the exception is the one path, not the text");
 
+  /* ---- 12. the fourth exception, held to its exact shape ---------------------------------------- */
+  const runFile = files.find(f => f.rel === RUN_FILE);
+  const runReal = runFile ? runFile.text : "";
+  const runSaid = exceptionProblems(jsWithoutComments(runReal), RUN_STATEMENTS, RUN_ELSEWHERE);
+  check(!!runFile && scan([{ rel: RUN_FILE, text: runReal }]).length === 0 && byClaim(12).length === 0,
+    "12a the shipped " + RUN_FILE + " is in the package and holds the exception's exact shape: the one require of child_process"
+    + " naming two functions, the helper's one name, its check before each call, the two calls and their options, and the one export"
+    + (runFile ? "" : " (NOT FOUND)") + (runSaid.length ? " (problems: " + runSaid.join("; ") + ")" : ""));
+  const widenedRun = (id, why, edit) => {
+    const text = edit(runReal), got = scan([{ rel: RUN_FILE, text }]).join();
+    check(!!runFile && text !== runReal && got === "12 " + RUN_FILE, id + " " + why + " is claim 12: " + (got || "found clean"));
+  };
+  widenedRun("12b", "another program by name", t => t.replace('const HELPER = "update-helper.exe";', 'const HELPER = "cmd.exe";'));
+  widenedRun("12c", "the name's check taken out", t => t.replace("if (path.basename(String(file)).toLowerCase() !== HELPER) throw new Error(", "if (false) throw new Error("));
+  widenedRun("12d", "a shell for a call", t => t.replace("windowsHide: true, timeout", "windowsHide: true, shell: true, timeout"));
+  widenedRun("12e", "another word for the run", t => t.replace('["run", String(plan)]', '["run", String(plan), "x"]'));
+  widenedRun("12f", "a second call", t => t + '\nspawn("cmd.exe", []);\n');
+  widenedRun("12g", "the starting function handed out", t => t.replace("module.exports = { ask, run };", "module.exports = { ask, run, spawn };"));
+  check(!!runFile && scan([{ rel: "src/other.cjs", text: runReal }]).join() === "3 src/other.cjs",
+    "12h the exception's own text in any other file is claim 3: the exception is the one path, not the text");
+
   /* ---- 11. the third exception, held to its exact shape -----------------------------------------
      Numbered after 10. The ways Studio's one door could widen, each planted on the shipped text: another address, a
      refusal taken out, a second call or socket, a redirect followed, another module, a fetch of the runtime's own, or
@@ -1029,11 +1076,12 @@ async function main() {
   opened("11r3", "the sign-in lab's door taking an address without a lab provider", t => t.replace("if (!LAB || !LAB.provider || parsed.href", "if (parsed.href"));
   opened("11s", "the override taking any address", t => t.replace('/^https:\\/\\/etiuda\\.dev\\/[a-z][a-z0-9-]{0,40}\\/v1\\/$/.test(', "/./.test("));
   opened("11t", "the bounded call made a fourth time", t => t + '\nbounded("x", "GET", u, {}, null);\n');
-  /* The version note's door (board 991): its one route, its cap, and nothing of the caller's in it. */
+  /* The update's door (board 991): its two addresses, the reader that judges a file's, and nothing of the caller's in the call. */
   opened("11ai", "the note asked at another route", t => t.replace('LICENCE_AT + "note/studio"', 'LICENCE_AT + "note/desk"'));
-  opened("11aj", "the note's cap taken out", t => t.replace('if (cap && size > cap) { stop.abort(); throw new Error(what + " answered more than " + cap + " bytes"); }', ""));
-  opened("11ak", "the note's cap widened", t => t.replace("const NOTE_MAX = 1024;", "const NOTE_MAX = 1048576;"));
-  opened("11al", "an argument handed into the note's address", t => t.replace("async function licenceNote() {", "async function licenceNote(app) {").replace('LICENCE_AT + "note/studio"', 'LICENCE_AT + "note/" + app'));
+  opened("11aj", "the address's refusal taken out", t => t.replace("if (at !== UPDATE_NOTE_AT && !updateFile(at)) throw new Error(", "if (false) throw new Error("));
+  opened("11ak", "another program's files admitted", t => t.replace('app: "studio", service: TESTING', 'app: "desk", service: TESTING'));
+  opened("11ak2", "the reader taken from another file", t => t.replace('require("../engine/pinned/shell/updates/note.cjs")', 'require("./note.cjs")'));
+  opened("11al", "the caller's headers carried", t => t.replace("headers: UPDATE_RANGE.test(range) ? { Range: range } : {},", "headers: init.headers,"));
   opened("11u", "a second variable read beside the override", t => t + "\nconst AT = process.env.OTHER;\n");
   opened("11v", "the override taking another host than etiuda.dev", t => t.replace('\\/etiuda\\.dev\\/[a-z]', '\\/[a-z0-9.-]+\\/[a-z]'));
   /* A company proxy (claim 15's module): every call keeps the sign-in listener, the socket keeps Chromium's resolver and its own
@@ -1100,7 +1148,7 @@ async function main() {
         forget();
         const wire = require(at);
         const doors = [["relay", () => wire.relayRequest("POST", "https://etiuda.dev/relay/v1/teams", {}, Buffer.from("{}"))],
-          ["licence", () => wire.licenceRequest("check", Buffer.from("{}"))], ["note", () => wire.licenceNote()],
+          ["licence", () => wire.licenceRequest("check", Buffer.from("{}"))], ["update", () => wire.updateRequest("https://etiuda.dev/licence/v1/note/studio")],
           ["sign-in token", () => wire.identityRequest("https://oauth2.googleapis.com/token", Buffer.from("grant_type=refresh_token"))],
           ["picture", () => wire.identityPicture("google", "https://lh3.googleusercontent.com/a/picture")],
           ["AI service", () => wire.customerAiRequest("https://ai.example.test/v1/", "chat/completions", { "content-type": "application/json" }, Buffer.from("{}"))]];
@@ -1116,7 +1164,7 @@ async function main() {
     if (process.env.ETIUDA_PLANTS === "off") process.stdout.write("  SKIP 11cs lifting plant:wire-omit (ETIUDA_PLANTS=off)\n");
     else {
       const MARK = "/* plant:wire-omit */", wireText = fs.readFileSync(wireTree, "utf8");
-      const planted = wireText.split("\n").map((l) => (l.indexOf(MARK) >= 0 ? l.replace('credentials: "omit", ', "") : l)).join("\n");
+      const planted = wireText.split("\n").map((l) => (l.indexOf(MARK) >= 0 || l.indexOf("/* plant:wire-update-omit */") >= 0 ? l.replace('credentials: "omit", ', "") : l)).join("\n");
       fs.copyFileSync(path.join(ROOT, "src", "signin-lab.cjs"), path.join(credsDir, "signin-lab.cjs"));
       fs.writeFileSync(path.join(credsDir, "wire.cjs"), planted);
       const lifted = planted !== wireText ? await credsOf(path.join(credsDir, "wire.cjs")) : null;

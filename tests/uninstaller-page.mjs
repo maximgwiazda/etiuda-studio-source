@@ -737,7 +737,7 @@ const checkedFirst = nsh => {
   const asked = /^Function un\.checkAppRunning\n\s*!insertmacro CHECK_APP_RUNNING\nFunctionEnd$/m.test(TEMPLATE_UN)
     && /\$\{If\} \$\{Silent\}\n\s*call un\.checkAppRunning\n/.test(TEMPLATE_UN)
     && /\nSection "un\.\$\{UNINSTALL_SECTION_NAME\}"\n[\s\S]*?\$\{IfNot\} \$\{Silent\}\n\s*call un\.checkAppRunning\n/.test(TEMPLATE_UN);
-  const cancel = /MB_RETRYCANCEL[^\n]*IDRETRY`\nStrCpy \$R7 0\n\$\{Else\}\n[\s\S]*?SetErrorLevel 1618\nQuit\b/.test(macroBody(HOOKS, "customCheckAppRunning"));
+  const cancel = /MB_RETRYCANCEL[^\n]*IDRETRY`\nStrCpy \$R7 0\n\$\{Else\}\n[\s\S]*?SetErrorLevel 31\b[^\n]*\nQuit\b/.test(macroBody(HOOKS, "customCheckAppRunning"));
   return { ok: first && clears > ask && asked && cancel, first, ask, clears, asked, cancel };
 };
 check(checkedFirst(PAGES).ok, "uw18 un.RemoveUserData asks the template's un.checkAppRunning before it clears anything, unless silent, where un.onInit has asked;"

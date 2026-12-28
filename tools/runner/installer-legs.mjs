@@ -33,8 +33,8 @@
  * THE WALL. It refuses (exit 78, nothing written) where the file .etiuda-no-installers stands in the home folder, which a desk
  * that must never run an installer creates once for itself; and unless GITHUB_ACTIONS is "true", RUNNER_ENVIRONMENT is
  * "github-hosted", RUNNER_OS is "Windows" and RUNNER_TEMP is set; and unless tests/install-guard.cjs finds neither shipped app
- * present. Every leg also refuses before doing anything while the test build is already registered. running-1618 opens the
- * installed app, so it also meets Studio's window wall, and gives no verdict where the wall refuses.
+ * present. Every leg also refuses before doing anything while the test build is already registered. running-1618, green where
+ * another session's copy ends the run with 30, opens the installed app, so it also meets Studio's window wall, and gives no verdict where the wall refuses.
  */
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -202,6 +202,19 @@ if (ps("elevated") !== "yes")
 const present = (k) => G.regQuery(k).present;
 const valueOf = (k, name) => { const r = G.regQuery(k, null, name); return r.present ? (G.regValues(r.text)[name] || "") : ""; };
 const machineDir = () => valueOf(regKey(KM.install), "InstallLocation");
+/** A folder of the lab only administrators and the system may change, made for an all-users install's /D: a silent all-users run
+    refuses a folder, or a parent, that ordinary accounts can change (packaging/installer/allusers-folder.nsh, code 27), and the
+    runner's temp drive may let them. */
+function adminOnly(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const g = spawnSync("icacls", [dir, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"],
+    { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict(dir + " could not be kept to administrators: " + oneLine(g.stdout || g.stderr));
+  /* The judge refuses an owner that is not trusted, and a folder made here is owned by this account where its token is not split. */
+  const o = spawnSync("icacls", [dir, "/setowner", "*S-1-5-32-544"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (o.status !== 0) throw new NoVerdict(dir + " could not be given to Administrators: " + oneLine(o.stdout || o.stderr));
+  return dir;
+}
 function hku(k) {
   const r = spawnSync("reg", ["query", k], { encoding: "utf8", windowsHide: true, timeout: 30000 });
   if (r.status === 0) return true;
@@ -409,7 +422,7 @@ async function allUpgrade(rec) {
 async function allMove(rec) {
   const old = olderSetup(rec);
   /* Folders with no space: /D must be last and unquoted, so P.installArgs refuses a path holding one, and the product's name has one. */
-  const A = path.join(LAB, "move-a", "app"), B = path.join(LAB, "move-b", "app");
+  const A = path.join(adminOnly(path.join(LAB, "move-a")), "app"), B = path.join(adminOnly(path.join(LAB, "move-b")), "app");
   rec.after("uninstall", uninstallMachine);
   const argsA = P.installArgs({ mode: "machine", dir: A });
   const badA = P.argsFault(argsA, "machine");
@@ -457,7 +470,7 @@ async function allMove(rec) {
 /* ---- (f) all-space-d: a silent all-users install with /D into a folder whose path holds spaces, as a deployment tool passes it ---- */
 
 async function allSpaceD(rec) {
-  const dir = path.join(LAB, "with space", PRODUCT);
+  const dir = path.join(adminOnly(path.join(LAB, "with space")), PRODUCT);
   rec.after("uninstall", uninstallMachine);
   const line = "/S /allusers /D=" + dir;
   rec.f("command", "setup " + line);
@@ -554,16 +567,16 @@ async function running1618(rec) {
   rec.f("exit", r.timedOut ? "timeout" : r.code); rec.f("seconds", r.seconds); rec.f("own-closed", yes(ownGone));
   rec.f("other-alive", othersAlive); rec.f("files-changed", d.files.length ? few(d.files) : 0);
   rec.f("keys-changed", d.keys.length ? few(d.keys) : 0); rec.f("links-changed", d.links.length);
-  const ok = r.code === 1618 && !ownGone && othersAlive > 0 && !d.files.length && !d.keys.length && !d.links.length;
-  rec.end(ok, ok ? "the other account's copy ended the run with 1618, the own copy was left running, and the installed files, keys and shortcuts are as they were"
-    : "exit " + r.code + " (1618 wanted), own copy left running " + yes(!ownGone) + ", other account's copy alive " + yes(othersAlive > 0)
+  const ok = r.code === 30 && !ownGone && othersAlive > 0 && !d.files.length && !d.keys.length && !d.links.length;
+  rec.end(ok, ok ? "the other account's copy ended the run with 30, the own copy was left running, and the installed files, keys and shortcuts are as they were"
+    : "exit " + r.code + " (30 wanted), own copy left running " + yes(!ownGone) + ", other account's copy alive " + yes(othersAlive > 0)
       + ", " + d.files.length + " file(s), " + d.keys.length + " key(s) and " + d.links.length + " shortcut(s) changed");
 }
 
 /* ---- (c) system-bare ------------------------------------------------------------------------------------------- */
 
 async function systemBare(rec) {
-  const dir = path.join(LAB, "as-system");
+  const dir = path.join(adminOnly(path.join(LAB, "as-system")), "app");
   const args = P.plainArgs(dir);
   rec.after("uninstall", async () => {
     const said = [];
@@ -1293,7 +1306,7 @@ async function shortStage(rec) {
    exception for an install that wrote no list). */
 async function preOwnSurvives(rec) {
   const old = olderSetup(rec);
-  const A = path.join(LAB, "pre", "app");
+  const A = path.join(adminOnly(path.join(LAB, "pre")), "app");
   rec.after("uninstall", uninstallMachine);
   const args = P.installArgs({ mode: "machine", dir: A });
   const bad = P.argsFault(args, "machine");
@@ -1348,7 +1361,7 @@ async function preOwnSurvives(rec) {
 /* foreign-folder-refused (B1): a folder that holds other files and no earlier Studio is refused with 2 before anything is written:
    the file there untouched and alone, nothing staged beside it, nothing registered. An empty folder, the control, installs. */
 async function foreignFolderRefused(rec) {
-  const F = path.join(LAB, "pre", "theirs"), notes = path.join(F, "notes.txt"), TEXT = "a person's notes\n";
+  const F = path.join(adminOnly(path.join(LAB, "pre")), "theirs"), notes = path.join(F, "notes.txt"), TEXT = "a person's notes\n";
   fs.mkdirSync(F, { recursive: true });
   fs.writeFileSync(notes, TEXT);
   rec.after("uninstall", uninstallMachine);

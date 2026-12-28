@@ -180,7 +180,7 @@ export const SCANS = {
   "tests/tick-label.mjs": ["ui/index.html", "ui/app.js"],
   "tests/licence.mjs": ["packaging/license_en.txt", "packaging/license_pl.txt", "ui/lang.js", "packaging/*"],
   "tests/linux-build.mjs": ["packaging/etiuda-studio.ico", "shell/main.js"],
-  "tests/release-linux.mjs": ["tools/release.mjs", "tools/release-linux.mjs", "tools/linux-test.cjs", "electron-builder.js"],
+  "tests/release-linux.mjs": ["tools/release.mjs", "tools/release-linux.mjs", "tools/linux-test.cjs", "tools/pack-update.cjs", "electron-builder.js"],
   "tests/format-said.mjs": ["ui/lang.js"],
   "tests/editor-sticky.mjs": ["ui/index.html"],
   "tests/thread-electron.mjs": ["src/**/*.{mjs,js,cjs}"],
@@ -211,7 +211,7 @@ export const SCANS = {
   /* decision 49, the managed installation's policy: the leg reads the reader, the client, the page and the shell as text to plant them
      in memory, and loads the shell and the page stand-in by joined paths */
   /* decision 49, the stand-in for reg.exe: the leg reads every leg's text for its import, and loads the shell and its one read */
-  "tests/reg-stand-held.mjs": ["tests/*.{mjs,cjs,js}", "shell/main.js", "src/ai-policy.cjs", "src/policy-read.cjs", "src/managed-policy.cjs", "src/update-note.mjs", "src/customer-ai.mjs"],
+  "tests/reg-stand-held.mjs": ["tests/*.{mjs,cjs,js}", "shell/main.js", "src/ai-policy.cjs", "src/policy-read.cjs", "src/managed-policy.cjs", "src/update-want.cjs", "src/customer-ai.mjs"],
   "tests/managed-policy.mjs": ["src/managed-policy.cjs", "src/ai-policy.cjs", "src/policy-read.cjs", "ui/settings-and-signin.js", "tests/reg-stand.cjs", "src/licence-client.mjs", "shell/main.js", "ui/app.js", "ui/lang.js", "tests/page-stand-in.mjs"],
   /* decision 49, section 11.11: the leg reads the client as text to plant it in memory, and loads requests.mjs, the interface it rebuilds bytes from */
   "tests/managed-access.mjs": ["src/licence-client.mjs", "src/managed-policy.cjs", "service/licence/requests.mjs"],
@@ -238,8 +238,8 @@ export const SCANS = {
   "tests/import-sense.mjs": ["src/review.mjs", "shell/main.js"],
   "tests/paths-map.mjs": ["shell/main.js", "shell/preload.js", "ui/app.js", "ui/next-replies.js", "ui/index.html", "ui/keys.js", "ui/lang.js", "src/studio.mjs"],
   "tests/replies-boxes.mjs": ["ui/app.js"],
-  "tests/release.mjs": ["tools/release.mjs", "src/licence.mjs", "packaging/license_en.txt", "tools/sellable.mjs", "tools/test-service.cjs", "electron-builder.js"],
-  "tests/test-service.mjs": ["tools/test-service.cjs", "src/signin-lab.cjs", "electron-builder.js", "tools/package.mjs", "tools/sellable.mjs", "shell/main.js", "ui/app.js", "ui/index.html", "ui/lang.js"],
+  "tests/release.mjs": ["tools/release.mjs", "src/licence.mjs", "packaging/license_en.txt", "tools/sellable.mjs", "tools/test-service.cjs", "tools/pack-update.cjs", "electron-builder.js"],
+  "tests/test-service.mjs": ["tools/test-service.cjs", "tools/pack-update.cjs", "src/signin-lab.cjs", "electron-builder.js", "tools/package.mjs", "tools/sellable.mjs", "shell/main.js", "ui/app.js", "ui/index.html", "ui/lang.js"],
   "tests/licence-studio.mjs": ["service/licence/schema.sql"],
   /* reads shell/main.js as text for the check's wiring and the Remove press's code */
   "tests/erased-desks.mjs": ["shell/main.js"],
@@ -258,7 +258,7 @@ export const SCANS = {
   /* reads the hosted workflow as text (as8) */
   "tests/area-shard.mjs": [".github/workflows/hosted-area.yml"],
   "tests/licence-handling.mjs": ["src/licence.mjs"],
-  "tests/update-note.mjs": ["src/update-note.mjs", "src/wire.cjs", "src/licence.mjs", "shell/main.js", "shell/preload.js", "ui/app.js", "ui/lang.js", "ui/index.html", "tools/sign.mjs"],
+  "tests/update-studio.mjs": ["src/update-want.cjs", "src/update-run.cjs", "src/wire.cjs", "src/licence.mjs", "src/managed-policy.cjs", "shell/main.js", "shell/preload.js", "tools/sign.mjs", "tests/seated.mjs"],
   "tests/leak-hunt.mjs": ["tools/engine-pin"],
   "tests/sign-check.mjs": ["tools/sign.mjs"],
   /* Stripe's two secrets (the payment design, B2): the leg spawns the tool through a driver, and reads pay-stripe.mjs and wrangler.toml as text. */
@@ -280,6 +280,16 @@ export const SCANS = {
   "tests/studio-installer-mends.mjs": ["electron-builder.js", "shell/main.js", "packaging/installer-pages.nsh", "packaging/installer/allusers-folder.nsh", "tools/engine-modules.txt", "tools/engine-pin"],
   "tests/allusers-folder.mjs": ["packaging/installer/allusers-folder.nsh", "packaging/installer-pages.nsh", "tools/patch-nsis.cjs", "docs/silent-install.md", "package-lock.json"],
   "tests/nsis-compile.mjs": ["packaging/*.nsh", "packaging/installer/allusers-folder.nsh", "electron-builder.js", "tools/patch-nsis.cjs", "tools/engine-pin", "package-lock.json"],
+  /* The files' Worker is loaded by a joined path and planted in a scratch copy. */
+  "tests/files-worker.mjs": ["service/files/*.{mjs,toml}", "tests/plant-copy.mjs", "tests/plants-tree.mjs"],
+  /* The same Worker run in workerd by wrangler dev, its settings read from wrangler.toml as text. */
+  "tests/files-workerd.mjs": ["service/files/*.{mjs,toml}", "tools/wrangler.mjs"],
+  /* The release command is loaded by a joined path and planted in a scratch copy; the files' Worker answers its stand-in addresses. */
+  "tests/release-update.mjs": ["tools/release-update.mjs", "tools/wrangler.mjs", "service/files/*.{mjs,toml}", "service/licence/wrangler.toml",
+    "tools/sign.mjs", "service/licence/scripts/target.mjs", "tests/plant-copy.mjs", "tests/plants-tree.mjs", "tests/scratch.mjs"],
+  /* electron-builder.js is loaded in a child by a joined path, and the tools are planted in a scratch copy. */
+  "tests/pack-update.mjs": ["tools/pack-update.cjs", "tools/sellable.mjs", "electron-builder.js", "tools/test-identity.cjs", "tools/electron-builder-test.cjs",
+    "src/update-want.cjs", "tools/engine-modules.txt", "tools/engine-pin", "tests/plant-copy.mjs", "tests/plants-tree.mjs"],
   "tests/flags.mjs": ["src/flags.mjs", "src/studio.mjs", "src/publish.mjs", "src/review.mjs", "src/format-fields.mjs", "src/engine.mjs", "ui/app.js", "tools/engine-modules.txt"],
 };
 

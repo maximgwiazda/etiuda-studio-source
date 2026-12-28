@@ -118,6 +118,12 @@ engine/bubble.css ?build
 # led team's mirror in step with the relay while Studio runs (src/relay.mjs, shell/main.js), and the package ships them.
 shell/relay/
 
+# THE UPDATE NOTE'S ONE READER AND WRITER, which both programs run as it stands and ship: src/update-want.cjs, src/wire.cjs,
+# the licence service's Worker, tools/sign.mjs and tools/release-update.mjs.
+shell/updates/
+# The rules of the two packing variables for updates, which tools/pack-update.cjs runs through the pin; never shipped.
+tools/pack-update.cjs
+
 # The relay's own message bytes: the lead-signed calls to make a team's space, enrol its desks and register an
 # invitation (createBytes, devicesBytes, invitesBytes), taken from the relay that checks them (src/relay.mjs), and shipped.
 relay/core.cjs

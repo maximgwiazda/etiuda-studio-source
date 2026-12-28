@@ -14210,7 +14210,7 @@
       : S.cover === "keys-replace" ? keysReplaceCoverHtml()
       : S.cover === "editors-many" ? editorsManyCoverHtml()
       : S.cover === "studio-close" ? studioCloseCoverHtml()
-      : S.cover === "undo-restore" ? undoAskHtml() : "");
+      : S.cover === "undo-restore" ? undoAskHtml() : S.cover === "about" ? aboutCoverHtml() : "");
     /* a question hung as the blue bubble binds its Polish one-letter words; a cover of another kind is a dialog, not a bubble */
     const dlgHtml = coverHangs() ? plBound(draw) : draw(); /* plant:pl-bind-cover */
     $("#dlg").innerHTML = dlgHtml;
@@ -14269,7 +14269,7 @@
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     bandBtn($("#btnTheme"), dark ? I("theme-light") : I("theme-dark"), T("Theme"));
     bandBtn($("#btnMenu"), I("menu"), T("Menu"));
-    menuDot();
+    updateMarks();
     winMaxSay(winMaxed);
     paintAcctPop();
     paintMenu();
@@ -14291,8 +14291,9 @@
     const v = S.host && S.host.version ? S.host.version : "";
     const row = (act, glyph, said, tail) => '<button type="button" role="menuitem" class="mi" data-act="'
       + act + '" tabindex="-1">' + glyph + "<span>" + esc(said) + "</span>" + (tail || "") + "</button>";
-    /* Nobody signed in: the rows that open a screen or a cover lead nowhere, so the release on offer and Quit are the whole list. */
-    if (signedOut()) return updateMenuRow(row) + row("quit", I("close"), T("Quit Etiuda Studio")); /* plant:so-menu */
+    const about = row("about", I("info"), T("About Etiuda Studio"), updateRowMark() + (v ? '<small class="mono">' + esc(v) + "</small>" : ""));
+    /* Nobody signed in: the rows that open a screen lead nowhere, so About, which needs no one, and Quit are the whole list. */
+    if (signedOut()) return about + '<hr role="separator">' + row("quit", I("close"), T("Quit Etiuda Studio")); /* plant:so-menu */
     /* Administration, for one who may open it, with its key beside it. */
     const admKey = keyLabel("administration", "");
     return row("settings", I("settings"), T("Settings…"))
@@ -14302,8 +14303,7 @@
           ? T("Continue the tour ({N} of {OF})", { N: String(st.at + 1), OF: String(TOUR.length) })
           : T("Show tour…"))
       + '<hr role="separator">'
-      + row("about", I("info"), T("About Etiuda Studio"), v ? '<small class="mono">' + esc(v) + "</small>" : "")
-      + updateMenuRow(row)
+      + about
       + '<hr role="separator">'
       + row("quit", I("close"), T("Quit Etiuda Studio"));
   }
@@ -15054,46 +15054,6 @@
     stxShow('<span class="sb-t">' + esc(text) + "</span>");
   }
 
-  /* ---- the update offer (board 991) ------------------------------------------------------------------------------------
-   *
-   * Each program "offers the update itself". The product designer's ruling
-   * places it and the copywriter's words of that day say it: never a dialog, a toast or anything that takes focus; the new
-   * version, one action that opens the release page in the browser and one way to put it off. On Overview, a strip of one
-   * line above the number cards, in the look of the Library card's strip on a solid accent-soft ground, with "See what's new"
-   * and "Later", which hides it for seven days, or until a still newer version; in the Menu, a
-   * row "{VERSION} available" that opens the page and stays while an offer stands, put off or not; in About, the running
-   * version and the offered one, one above the other, or that this is the newest, or that it could not be checked.
-   *
-   * THE SHELL HOLDS IT (studio:update), the note judged under the root's key there: the page is told the running version,
-   * About's line and the offered version, never an address, and asks for the page by name. With no answer from the shell, as
-   * in a page with no host, nothing is shown anywhere. A look that ends while the window is up repaints the Menu's list alone, if it is open,
-   * so nothing on a screen moves under a person's eyes; the strip and About take it at their next paint.
-   */
-  async function updateAsk() {
-    if (!API || !API.update) return null;
-    try { const r = await API.update(); return r && !r.error && typeof r.about === "string" ? r : null; } catch (_) { return null; }
-  }
-  function updateOffer() { return S.update && S.update.offer && S.update.offer.version ? S.update.offer : null; }
-  function updateSeeHtml(cls) {
-    return '<button type="button" class="' + cls + '" data-act="update-open" title="' + esc(T("Opens the page of this release")) + '">'
-      + esc(T("See what's new")) + "</button>";
-  }
-  /** The Menu button wears the amber dot of the Administration tab while an offer stands, so it is seen without opening the Menu. */
-  function menuDot() {
-    const b = $("#btnMenu");
-    if (b && b.classList) b.classList.toggle("up", !!updateOffer());
-  }
-  /** The offer's quiet row in the Menu, there for as long as an offer stands, put off or not; the status bar's mark had this place. */
-  function updateMenuRow(row) {
-    const o = updateOffer();
-    return o ? row("update-open", I("forward"), T("{VERSION} available", { VERSION: o.version })) : "";
-  }
-  async function updateTook() {
-    const u = await updateAsk();
-    if (u) S.update = u;
-    menuDot();
-    if (S.menu) paintMenu();
-  }
   /** A publish of the catalog on screen as one mark, whose change is an event of the line; "" where there was none. */
   const stxPubKey = (dir) => (S.published && S.published.dir === dir ? dir + "|" + S.published.rev + "|" + (S.published.edition || "") + "|" + stxSent() : "");
   function paintStatus() {
@@ -16934,9 +16894,9 @@
      and shows them again when the tab is opened after the sign-in, which lands on the Overview.
      "door" is a home of its own, so a read the Overview or Team still waits for paints nothing over the door. */
   let outStands = false;
-  const OUT_COVERS = ["reset-unfinished", "saved-newer", "studio-close", "switch-unmade"];
+  const OUT_COVERS = ["reset-unfinished", "saved-newer", "studio-close", "switch-unmade", "about"];
   const OUT_ACTS = ["lic-signin", "signin-again", "signin-stop", "signin-link-copy", "signin-link-select", "door-more", "door-open", "buy-open",
-    "theme", "menu", "quit", "update-open", "win-min", "win-max", "win-close", "cover-close", "studio-close-go",
+    "theme", "menu", "quit", "about", "about-licence", "win-min", "win-max", "win-close", "cover-close", "studio-close-go",
     "reset-unfinished-again", "reset-unfinished-stop", "switch-again"];
   /** The covers that still stand over the door: the start's two notices and the close's own question. */
   function signedOutCover() {
@@ -17329,6 +17289,7 @@
      `go`, once that is on disk, lets the window go; `stays` takes both back. */
   let leaveTurn = 0;
   const upSending = () => pbSending() || imSending() || piSending();
+  const sendingNow = () => pbSending() ? "publish" : imSending() ? "import" : rvSending > 0 || stkSending > 0 ? "answers" : piSending() ? "invitations" : "";
   async function updateLeave() {
     if (!edStarted) { upLeft = true; return "starting"; } /* plant:up-start-keeps */
     const mine = ++leaveTurn;
@@ -17421,6 +17382,8 @@
     flush: async () => (await sendAll()) && !(S.saving > 0), /* plant:esv-hold-flush */
     hidden: () => { if (edCloseOk) { edCloseOk = false; edKept.go(); } return true; }, /* plant:es-hidden */
     shown: (r) => shownHold(r), /* plant:esv-hold-shown */
+    /* what is still being sent, asked before a Restart for an update, which answers "busy" for it */
+    busy: () => sendingNow(),
     /* the editors' typing, for the shell to keep as Studio restarts for another account */
     aside: () => editorsAsideNow(), /* plant:es-aside */
     leave: () => updateLeave(),
@@ -19958,25 +19921,24 @@
       paint();
     },
     "acct-pop": () => { acctPopShow(!S.acctPop); },
-    /* The About is Settings' About section, as the desk's is. */
+    /* The About is Settings' About section, as the desk's is; while nobody is signed in there is no screen, so the same page is a cover. */
     about: () => {
+      if (signedOut()) { S.cover = "about"; S.err = null; paint(); return; } /* plant:up-about-out */
       S.sx.sec = "about"; S.sx.q = ""; S.err = null;
       screenOpen("settings");
     },
     /* THE AGREEMENT'S FOLD: opened, its text is read once per language and kept, being the program's own file, which cannot
        change while the program runs. A read that fails says so on the page and the fold stays shut. */
     "about-licence": async () => {
-      const l = aboutLang();
+      const l = aboutLang(), again = () => (S.cover === "about" ? paint() : sxPagePaint());
       if (!S.aboutLicOpen && S.agreement[l] == null) {
         const r = API && API.agreement ? await API.agreement(l) : null;
-        if (!r || r.error || !r.text) { S.err = errOf(r); S.aboutLicOpen = false; sxPagePaint(); return; }
+        if (!r || r.error || !r.text) { S.err = errOf(r); S.aboutLicOpen = false; again(); return; }
         S.agreement[l] = r.text;
       }
       S.aboutLicOpen = !S.aboutLicOpen; S.err = null;
-      sxPagePaint();
+      again();
     },
-    /* THE UPDATE OFFER (board 991): the release page by name, and Later, which hides the strip for seven days. */
-    "update-open": () => { if (API && API.updateOpen) API.updateOpen(); },
     /* The status text's two buttons: the held changes sent again, as every way out of a screen sends them; a refusal put away. */
     "stx-retry": async () => { await flush(); await flushTag(); await flushProject(); await flushFacts(); paintStatus(); },
     "stx-close": () => { stxClosed = true; paintStatus(); },
@@ -21216,9 +21178,8 @@
     /* The engine's own variables.js, for the Variables page and the card editor's chips, and polish.js for a default team name's
        genitive; until it has loaded those paint without values, and the paint after it has them. */
     varsLoad().then((v) => { if (v && S.screen === "project") paintMain(); });
-    /* What the shell keeps of a newer version, before the first paint; a look that ends later repaints the status bar. */
-    S.update = await updateAsk();
-    if (API.onUpdate) API.onUpdate(() => { updateTook(); });
+    /* What the shell says of the update, before the first paint; each later change is painted as it comes. */
+    await updateLoad();
     /* Whether an AI service is set decides whether the drafting jobs draw anything at all (board 992). Reads a file and the
        policy, and sends nothing. */
     try { await aiLoad(); } catch {}
@@ -21261,6 +21222,7 @@
     if (API.onLicenceChanged) API.onLicenceChanged(licenceChanged); /* plant:licence-heard */
     relayLapseAsk();
     ordersAsk();
+    updateStart();
   }
 
   /* THE SCREENS IN FILES OF THEIR OWN, loaded before this file (ui/index.html). Each is one function of the names of this closure it
@@ -21278,8 +21240,8 @@
     namedHtml, namedIn, pageErrHtml, pathObject, plBound, rowWalked, run, savedCard, shown, tags, text, tkTokens,
     aiJobHtml, cards, edsClear, editHtml, flush, label, langName, langSaid, langs, paintUndo, shelves, stkLoad, tookBulk, undoAway,
     handLetGo, onDir, openDir, worded, typingSoon: () => edKept.soon(), replyCardHtml, varPlain,
-    signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
-    updateSeeHtml, CUT_EPS,
+    signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn,
+    CUT_EPS,
     EDP: () => EDP(), EDS, PR_NOTELESS, aiDrafts, cardOpen, chgBrings, chgNoteHtml, chgRead, chgUndo, edCatalog, edEl, edFrame, edHeadHtml, edHeldIn, edJumpTag, edKeyOf, edMoved, edOpenTag, edRec, edsHere,
     faultCopyBtn: (cls, type) => faultCopyBtn(cls, type), faultSeen, findingLine, firstText, focusFinding, fullNameOf, handHeld, hhmm, langCode, listMissed, listedTook, newerShutSaid, notelessSaid, paintEds,
     phraseHtml, prInitials, prLater, prNothing, prOwedSaid, prRows, prSavedSaid, prStateOf, prTally, prUndoWords, publishQuiet, saveState, statusEvent, titleShown, undoRestoreHtml, unsentSaid, vnOpen,
@@ -21312,8 +21274,15 @@
     HOME_ACTS, draftWords, homeAsks, homeCounting, homeWaiting, libLeave, ovBack, ovChord, ovFit, ovKey, ovRowSoon, ovShutPress, paintLibrary, paintOverview
   } = Object.assign(CORE, window.STUDIO_SCREENS.home(CORE));
   Object.assign(ACTS, HOME_ACTS);
+  /* The update (ui/update-offer.js), wired before Settings, whose About reads it. */
+  const { updateAbout, updateLoad, updateMarks, updateRowMark, updateStart } = Object.assign(CORE, window.STUDIO_SCREENS.update({
+    $, API, T, esc, bubbleModule, menuShow, onScreen, lang: () => window.STUDIO_T.lang(), platform: () => (S.host && S.host.platform) || "",
+    /* What is being sent refuses a Restart, an AI answer still being prepared is asked about, and a window over the page holds the bubble. */
+    sending: () => window.STUDIO_HOLD.busy(), drafting: () => Object.keys(S.aiJob || {}).some((k) => S.aiJob[k] && S.aiJob[k].state === "drafting"),
+    windowOpen: () => !!S.cover || edsModal(), tourOn: () => S.tour != null,
+  }));
   const {
-    COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
+    COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutCoverHtml, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, doorFocus, doorHtml,
     doorProvs, doorShown, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,

@@ -628,8 +628,8 @@ const SHELL_SLICES = ".shell-slices.js";
 /* THE INSTALLER HOOKS AND SWAP HELPERS STUDIO'S INSTALLER RUNS, cut from the pin's shell/installer.nsh.
  * From engine 071aa623 that file also defines the desk's customInit and customWelcomePage.
  * Including the file whole would compile those, and Studio's own customInit would then be skipped
- * because the desk's welcome macro is already defined. The cut is the five hooks (with the cache-dir
- * guard between them) plus the staged-upgrade swap macros and board-995 helpers, up to the heading of
+ * because the desk's welcome macro is already defined. The cut is the five hooks plus the
+ * staged-upgrade swap macros and board-995 helpers, with the defines between them, up to the heading of
  * the desk's own init and pages. Those stay in the pinned file, which the package does not ship, and
  * out of the NSIS build. */
 const INSTALLER_HOOKS = ".installer-hooks.nsh";
@@ -687,8 +687,8 @@ function installerHooksFrom(src, pin) {
     + body + "\n";
   if (/!macro[ \t]+customInit\b/.test(text) || /!include\b/.test(text) || /customWelcomePage/.test(text))
     throw new Error("the installer hooks cut still carries the desk's own init or pages");
-  if (text.indexOf("UPDATER_CACHE_DIR") < 0)
-    throw new Error("the installer hooks cut lost the updater cache guard");
+  if (!/^!define ETIUDA_FILES "/m.test(text))
+    throw new Error("the installer hooks cut lost the defines between its macros");
   return text;
 }
 function shellSlicesFrom(src, pin) {

@@ -113,7 +113,7 @@ const PROXY_AUTH = { isProxy: true, scheme: "basic", host: "proxy.example.test",
 const CALLS = (wire) => [
   ["relay", () => wire.relayRequest("POST", "https://etiuda.dev/relay/v1/teams", { "content-type": "application/json" }, Buffer.from("{}")), "https://etiuda.dev/relay/v1/teams"],
   ["licence", () => wire.licenceRequest("check", Buffer.from("{}")), "https://etiuda.dev/licence/v1/check"],
-  ["note", () => wire.licenceNote(), "https://etiuda.dev/licence/v1/note/studio"],
+  ["update", () => wire.updateRequest("https://etiuda.dev/licence/v1/note/studio"), "https://etiuda.dev/licence/v1/note/studio"],
   ["ai", () => wire.customerAiRequest("https://ai.example.test/v1/", "messages", { "content-type": "application/json" }, Buffer.from("{}")), "https://ai.example.test/v1/messages"],
   ["sign-in", () => wire.identityRequest("https://login.microsoftonline.com/common/oauth2/v2.0/token", Buffer.from("a=b")), "https://login.microsoftonline.com/common/oauth2/v2.0/token"],
 ];

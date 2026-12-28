@@ -180,7 +180,8 @@ if (inside(ROOT, RUNS)) refuse("the runs folder is inside the repository: " + RU
 mkdirSync(RUNS, { recursive: true });
 
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-const version = String(pkg.version || "");
+/* The package's own version: ETIUDA_PACK_VERSION where it is given (tools/pack-update.cjs), package.json's otherwise. */
+const version = createRequire(import.meta.url)("./pack-update.cjs").given(process.env).version || String(pkg.version || ""); /* plant:release-version-given */
 
 function git(argv) {
   try { return execFileSync("git", argv, { cwd: ROOT, encoding: "utf8" }).trim(); }

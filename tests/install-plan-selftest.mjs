@@ -458,10 +458,10 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
   const listed = {};
   const docText = fs.existsSync(path.join(ROOT, DOC)) ? fs.readFileSync(path.join(ROOT, DOC), "utf8") : "";
   for (const m of docText.matchAll(/^\|\s*(\d+)\s*\|\s*([^|]+)\|/gm)) listed[m[1]] = m[2].trim();
-  ok(Object.keys(listed).sort().join(",") === "0,1618,2,20,21,22,23,24,25,26,27,28,29,740", "12a the list IT reads (" + DOC + ") gives exactly 0, 1618, 740, 2 and 20 to 29: "
+  ok(Object.keys(listed).sort().join(",") === "0,1618,2,20,21,22,23,24,25,26,27,28,29,30,31,740", "12a the list IT reads (" + DOC + ") gives exactly 0, 1618, 740, 2 and 20 to 31: "
     + Object.keys(listed).join(", "));
-  ok(/still open/.test(listed["1618"] || "") && /another [\w ]*installer/.test(listed["1618"] || "") && /administrator/.test(listed["740"] || ""),
-    "12b and says 1618 for the app still open or another installer running, 740 for no administrator rights");
+  ok(/still open/.test(listed["31"] || "") && !/still open/.test(listed["1618"] || "") && /another [\w ]*installer/.test(listed["1618"] || "") && /administrator/.test(listed["740"] || ""),
+    "12b and says 31 for the app still open, 1618 for another installer running, 740 for no administrator rights");
 
   const patchTool = require(path.join(ROOT, "tools", "patch-nsis.cjs"));
   const lab = fs.mkdtempSync(path.join(osx.tmpdir(), "studio-nsis-codes-"));
@@ -495,14 +495,15 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
   ok(!second(String(one).replace(/\n\s*SetErrorLevel 1618/, "")), "12d control: the code taken out reads red");
   const appOpen = text => {
     const m = (/!macro customCheckAppRunning\r?\n([\s\S]*?)!macroend/.exec(String(text)) || [])[1] || "";
-    return /SetErrorLevel 1618\r?\n\s*Quit\b/.test(m) && (m.match(/SetErrorLevel/g) || []).length === 1;
+    /* Two ends, each its own: 30 for a copy open in another person's session (the engine's installer-mends im21), 31 for this account's own. */
+    return /SetErrorLevel 31\b[^\n]*\n\s*Quit\b/.test(m) && /SetErrorLevel 30\b[^\n]*\n\s*Quit\b/.test(m) && (m.match(/SetErrorLevel/g) || []).length === 2;
   };
   const open = APP_OPEN.text();
   if (!open) skip("12e", APP_OPEN.file + " is not fetched (node tools/engine-fetch.mjs)");
   else {
-    ok(appOpen(open), "12e the app still open after the wait ends a silent run with 1618 (" + APP_OPEN.file + ", customCheckAppRunning,"
+    ok(appOpen(open), "12e the app still open after the wait ends a silent run with 31, or 30 where it is another person's (" + APP_OPEN.file + ", customCheckAppRunning,"
       + " the engine's at the pin)");
-    ok(!appOpen(open.replace("SetErrorLevel 1618", "SetErrorLevel 2")), "12e control: the old 2 put back reads red");
+    ok(!appOpen(open.replace("SetErrorLevel 31", "SetErrorLevel 2")), "12e control: the old 2 put back reads red");
   }
 
   const codes = files => {
@@ -565,7 +566,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     return /^!ifndef BUILD_UNINSTALLER\s+\$\{If\} \$\{Silent\}\s+\$\{AndIf\} \$\{UAC_IsAdmin\}\s/.test(b)
       && /\$\{GetOptions\} \$R0 "\/allusers" \$R1\s+\$\{If\} \$\{Errors\}\s+\$\{GetOptions\} \$R0 "\/currentuser" \$R1\s+\$\{If\} \$\{Errors\}\s+Push \$R2\s+Push \$R3\s+Push \$R4\s+StrCpy \$R4 "0"/.test(b)
       /* Was: /C "$SYSDIR\whoami.exe" ..., which cmd.exe could not parse. Now: the line after /C in one more pair (studio-installer-mends sm6). */
-      && /\/C ""\$SYSDIR\\whoami\.exe" \/user \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/C:"\\"S-1-5-18\\"""`\s+Pop \$R2\s+\$\{If\} \$R2 == "0"\s+StrCpy \$R4 "1"/.test(b)
+      && /\/D \/C ""\$SYSDIR\\whoami\.exe" \/user \/FO CSV \/NH \| "\$SYSDIR\\findstr\.exe" \/C:"\\"S-1-5-18\\"""`\s+Pop \$R2\s+\$\{If\} \$R2 == "0"\s+StrCpy \$R4 "1"/.test(b)
       && /GetCurrentProcessId\(\) i \.R2'\s+System::Call 'kernel32::ProcessIdToSessionId\(i R2, \*i \.R3\) i \.R2'\s+\$\{If\} \$R2 <> 0\s+\$\{AndIf\} \$R3 == "0"\s+StrCpy \$R4 "1"/.test(b)
       && /\$\{If\} \$R4 == "1"\s+StrCpy \$hasPerMachineInstallation "1"\s+StrCpy \$hasPerUserInstallation "0"\s+\$\{EndIf\}\s+Pop \$R4\s+Pop \$R3\s+Pop \$R2\s/.test(b)
       && (b.match(/\$hasPer\w+Installation/g) || []).length === 2 && /!endif\s*$/.test(b);
@@ -601,27 +602,27 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
      move that brings the engine's cross-session check turns this red until the notes follow it. */
   const hooksAt = path.join(ROOT, "engine", "pinned", ".installer-hooks.nsh");
   const hook = fs.existsSync(hooksAt) ? fs.readFileSync(hooksAt, "utf8") : "";
-  const everySession = text => /\$\{If\} \$installMode == "all"\s+StrCpy \$R5 ""/.test(macro(text, "customCheckAppRunning"));
+  const everySession = text => /\$\{If\} \$installMode == "all"\s+\$\{OrIf\} \$etiudaAccount == ""\s+StrCpy \$R5 ""/.test(macro(text, "customCheckAppRunning"));
   const saysEvery = d => /looks for an open copy in every session/.test(d), saysOne = d => /sees only the installing account's open copy/.test(d);
   const notesMatch = (h, d) => (everySession(h) ? saysEvery(d) && !saysOne(d) : saysOne(d) && !saysEvery(d));
   if (!hook) skip("13d", "engine/pinned/.installer-hooks.nsh is not fetched (node tools/engine-fetch.mjs)");
   else {
     ok(notesMatch(hook, doc), "13d the notes say which sessions the close check looks in as the pinned hook does: "
       + (everySession(hook) ? "every session" : "the installing account alone") + " at this pin");
-    const other = everySession(hook) ? hook.replace(/(\$\{If\} \$installMode == "all"\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")
-      : hook.replace(/!macro customCheckAppRunning\r?\n/, '!macro customCheckAppRunning\n  ${If} $installMode == "all"\n    StrCpy $R5 ""\n');
+    const other = everySession(hook) ? hook.replace(/(\$\{If\} \$installMode == "all"\s+\$\{OrIf\} \$etiudaAccount == ""\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")
+      : hook.replace(/!macro customCheckAppRunning\r?\n/, '!macro customCheckAppRunning\n  ${If} $installMode == "all"\n  ${OrIf} $etiudaAccount == ""\n    StrCpy $R5 ""\n');
     ok(!notesMatch(other, doc), "13d control: the pin's close check turned the other way, with the notes unchanged, reads red");
 
     /* 13e. The engine's all-users install looks for another account's copy before it asks or closes anything (the engine's
        13i); a pin move that brings that look turns this red until the notes say so, as 13d does for the sessions. */
-    const lookFirst = text => /\$\{If\} \$R7 == 0\s+\$\{If\} \$installMode == "all"\s+nsExec::Exec `[^\n]*USERNAME ne %USERNAME%[^\n]*`[^\n]*\n\s*Pop \$R8\s+\$\{If\} \$R8 == 0\s+StrCpy \$R7 20\s+\$\{EndIf\}\s+\$\{EndIf\}\s+\$\{EndIf\}\s+\$\{If\} \$R7 == 0\s+DetailPrint "\$R6"/
+    const lookFirst = text => /\$\{If\} \$R7 == 0\s+\$\{If\} \$installMode == "all"\s+nsExec::Exec `[^\n]*USERNAME ne \$etiudaAccount[^\n]*`[^\n]*\n\s*Pop \$R8\s+\$\{If\} \$R8 == 0\s+StrCpy \$R7 20\s+StrCpy \$R4 "other"[^\n]*\s+\$\{EndIf\}\s+\$\{EndIf\}\s+\$\{EndIf\}\s+\$\{If\} \$R7 == 0\s+DetailPrint "\$R6"/
       .test(macro(text, "customCheckAppRunning"));
     const saysFirst = d => /That\s+look\s+comes\s+first,\s+before\s+anything\s+is\s+asked\s+or\s+closed/.test(d);
     const firstMatch = (h, d) => lookFirst(h) === saysFirst(d);
     ok(firstMatch(hook, doc), "13e the notes say whether another account's copy is looked for before anything is closed as the pinned hook does: "
       + (lookFirst(hook) ? "first" : "not first") + " at this pin");
-    const turned = lookFirst(hook) ? hook.replace(/(USERNAME )ne( %USERNAME%" \/FI "IMAGENAME eq)/, "$1eq$2")
-      : hook.replace(/(!macro customCheckAppRunning\r?\n)/, "$1  ${If} $R7 == 0\n    ${If} $installMode == \"all\"\n      nsExec::Exec `x /FI \"USERNAME ne %USERNAME%\"`\n      Pop $R8\n      ${If} $R8 == 0\n        StrCpy $R7 20\n      ${EndIf}\n    ${EndIf}\n  ${EndIf}\n  ${If} $R7 == 0\n    DetailPrint \"$R6\"\n  ${EndIf}\n");
+    const turned = lookFirst(hook) ? hook.replace(/(USERNAME )ne( \$etiudaAccount" \/FI "IMAGENAME eq)/, "$1eq$2")
+      : hook.replace(/(!macro customCheckAppRunning\r?\n)/, "$1  ${If} $R7 == 0\n    ${If} $installMode == \"all\"\n      nsExec::Exec `x /FI \"USERNAME ne $etiudaAccount\"`\n      Pop $R8\n      ${If} $R8 == 0\n        StrCpy $R7 20\n        StrCpy $R4 \"other\"\n      ${EndIf}\n    ${EndIf}\n  ${EndIf}\n  ${If} $R7 == 0\n    DetailPrint \"$R6\"\n  ${EndIf}\n");
     ok(!firstMatch(turned, doc), "13e control: the pin's look for another account's copy turned the other way, with the notes unchanged, reads red");
   }
 }
@@ -918,8 +919,8 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     const counted = Object.values(mine).reduce((n, t) => n + code(t).filter(l => RUNS.test(l) && !/^!(define|macro)\b/.test(l)).length, 0);
     ok(named.length === 0 && counted >= 4, "14e every program Studio's include runs is named by its full path, after /C and"
       + " after each pipe too: " + counted + " lines in " + Object.keys(mine).join(", ") + ", unnamed " + (named.join("; ") || "none"));
-    /* The hook's taskkill line as the pin writes it, wrapped in cmd.exe's extra pair (engine 9942d4f7) or not. */
-    const kill = (/nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/C ""?\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}"/.exec(HOOKS) || [""])[0];
+    /* The hook's taskkill line as the pin writes it. */
+    const kill = (/nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe" \/IM "\$\{APP_EXECUTABLE_FILENAME\}"/.exec(HOOKS) || [""])[0];
     ok(!!kill && HOOKS.includes(kill) && unnamed(own(NSH, HOOKS.replace(kill, "nsExec::Exec `taskkill /IM \"${APP_EXECUTABLE_FILENAME}\""))).length === 1,
       "14e control: the template's bare taskkill, as its KILL_PROCESS runs it, in place of the hook's reads red");
     ok(unnamed(own(NSH, HOOKS.replace(kill, "nsExec::Exec `\"$SYSDIR\\cmd.exe\" /C taskkill.exe /IM \"${APP_EXECUTABLE_FILENAME}\""))).length === 1,
@@ -1071,7 +1072,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     const noWrite = at(s, "!ifmacrodef etiudaSwap") > -1 && beforeSwap.indexOf("SetOutPath $INSTDIR") < 0;
     const cancel = /\n\s*AbortExtract7za:\n\s*SetErrorLevel 1618\n!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n!endif\n\s*Quit\b/.test(x);
     const retry = /"\$\(appCannotBeClosed\)" \/SD IDCANCEL IDCANCEL AbortExtract7za[\s\S]*?\n!ifmacrodef etiudaStageAbort\n\s*StrCpy \$R1 0\n\s*Goto RetryExtract7za\n!endif\n\s*RMDir \/r "\$PLUGINSDIR\\7z-out"\n/.test(x);
-    const close = /!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif\n\s*SetErrorLevel 1618\n\s*Quit\b/.test(macro(nsh, "customCheckAppRunning"));
+    const close = ["31", "30"].every(c => new RegExp("!ifmacrodef etiudaStageAbort\\n\\s*!insertmacro etiudaStageAbort\\n\\s*!endif\\n\\s*SetErrorLevel " + c + "\\b[^\\n]*\\n\\s*Quit\\b").test(macro(nsh, "customCheckAppRunning")));
     return noWrite && cancel && retry && close;
   };
   ok(untouched(S, X, NSH), "16c nothing writes the install folder before the swap, and the three ways out before it (Cancel on a locked"
@@ -1081,20 +1082,20 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     "16c control: Cancel on a locked extract leaving the stage reads red");
   ok(!untouched(S, X.replace(/\n!ifmacrodef etiudaStageAbort\n\s*StrCpy \$R1 0\n\s*Goto RetryExtract7za\n!endif/, ""), NSH),
     "16c control: Retry falling through to the in-place overwrite that ignores errors reads red");
-  ok(!untouched(S, X, NSH.replace(/(\n\s*)!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif(\n\s*SetErrorLevel 1618)/, "$2")),
+  ok(!untouched(S, X, NSH.replace(/(\n\s*)!ifmacrodef etiudaStageAbort\n\s*!insertmacro etiudaStageAbort\n\s*!endif(\n\s*SetErrorLevel 31)/, "$2")),
     "16c control: the app still open leaving the stage reads red");
   const onlyStage = nsh => {
     const ab = code(macro(nsh, "etiudaStageAbort"));
     const gone = ab.match(/\b(RMDir|Delete|Rename|CopyFiles)\b[^\n]*|!insertmacro etiudaRemoveTree [^\n]*/g) || [];
     const b = code(macro(nsh, "etiudaStageBegin"));
     const touched = (b.match(/\b(RMDir|Delete|Rename|CopyFiles)\b[^\n]*|!insertmacro etiudaRemoveTree [^\n]*/g) || []).sort();
-    return gone.length === 3 && gone[0] === "!insertmacro etiudaRemoveTree \"$etiudaStage\"" && gone.slice(1).every(l => l.indexOf("$LOCALAPPDATA\\") > -1)
+    return gone.length === 1 && gone[0] === "!insertmacro etiudaRemoveTree \"$etiudaStage\""
       /* Was: the stage's start also removed the copy aside whole. Now (LISTED) it is cleared by its own list at the swap. */
       && JSON.stringify(touched) === JSON.stringify((LISTED ? [] : ["!insertmacro etiudaRemoveTree \"$etiudaAside\""])
         .concat(["!insertmacro etiudaRemoveTree \"$etiudaStage\"", "RMDir \"$etiudaBase\""]))
       && (b.match(/!insertmacro etiudaRenameRetry [^\n]*/g) || []).join() === "!insertmacro etiudaRenameRetry \"$etiudaAside\" \"$etiudaBase\"";
   };
-  ok(onlyStage(NSH), "16c taking the stage back removes the stage and the updater's setup copy and nothing else, and the stage's start"
+  ok(onlyStage(NSH), "16c taking the stage back removes the stage and nothing else, and the stage's start"
     + " clears only what an earlier run left beside the folder, after moving an older copy back where a swap was cut short");
   ok(!onlyStage(NSH.replace("    SetOutPath $PLUGINSDIR\n    !insertmacro etiudaRemoveTree \"$etiudaStage\"", "    SetOutPath $PLUGINSDIR\n    !insertmacro etiudaRemoveTree \"$INSTDIR\"")),
     "16c control: taking the stage back by removing the install folder reads red");
@@ -1601,10 +1602,9 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
      $INSTDIR's program alone. */
   const closeSeg = nsh => {
     const m = code(macro(nsh, "customCheckAppRunning"));
-    const own = at(m, "/FI \"USERNAME eq %USERNAME%\" /FI \"IMAGENAME eq");
+    const own = at(m, "/FI \"USERNAME eq $etiudaAccount\" /FI \"IMAGENAME eq");
     const from = own < 0 ? -1 : m.indexOf("${If} ${FileExists} \"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\"", own);
-    /* The taskkill line, wrapped in cmd.exe's extra pair from engine 9942d4f7 or not. */
-    const k = /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/C ""?\$SYSDIR\\taskkill\.exe"/.exec(from < 0 ? "" : m.slice(from));
+    const k = /nsExec::Exec `"\$SYSDIR\\cmd\.exe" \/D \/C ""\$SYSDIR\\taskkill\.exe"/.exec(from < 0 ? "" : m.slice(from));
     const to2 = k ? from + k.index : -1;
     return from > -1 && to2 > from ? m.slice(from, to2) : "";
   };

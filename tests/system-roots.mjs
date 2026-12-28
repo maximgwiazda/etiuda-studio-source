@@ -66,9 +66,10 @@ const utc = (d) => tlv(0x17, Buffer.from(d.toISOString().replace(/[-:T]/g, "").s
 const name = (cn) => seq(set(seq(oid("2.5.4.3"), tlv(0x0c, Buffer.from(cn)))));
 const ext = (id, critical, value) => seq(oid(id), critical ? tlv(0x01, Buffer.from([0xff])) : Buffer.alloc(0), tlv(0x04, value));
 const ECDSA_SHA256 = seq(oid("1.2.840.10045.4.3.2"));
+/* The serial never begins with a zero byte: a number written with one it does not need is refused when it is read. */
 function cert(subject, pub, issuer, signKey, exts) {
   const now = Date.now();
-  const tbs = seq(tlv(0xa0, int(Buffer.from([2]))), int(crypto.randomBytes(8)), ECDSA_SHA256, name(issuer),
+  const tbs = seq(tlv(0xa0, int(Buffer.from([2]))), int(Buffer.concat([Buffer.from([1]), crypto.randomBytes(7)])), ECDSA_SHA256, name(issuer),
     seq(utc(new Date(now - 3600e3)), utc(new Date(now + 86400e3))), name(subject), pub.export({ type: "spki", format: "der" }), tlv(0xa3, seq(...exts)));
   const der = seq(tbs, ECDSA_SHA256, tlv(0x03, Buffer.concat([Buffer.from([0]), crypto.sign("sha256", tbs, signKey)])));
   return "-----BEGIN CERTIFICATE-----\n" + der.toString("base64").match(/.{1,64}/g).join("\n") + "\n-----END CERTIFICATE-----\n";

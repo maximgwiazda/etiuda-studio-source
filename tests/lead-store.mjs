@@ -1934,7 +1934,7 @@ function workListCheck() {
   const list = /const WORK_NAMES = \[([\s\S]*?)\];\r?\nconst WORK_FIELDS = \[([^\]]*)\]/.exec(mod) || ["", "", ""];
   const names = [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).concat(["STATE_NAME", "OWN_NAME", "MIRROR_DIR", "LEAD_STATE_NAME", "LEAD_MIRROR_DIR"].filter((k) => list[1].indexOf("leadStoreLib." + k) >= 0).map((k) => LS[k]));
   const fields = [...list[2].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  const STAYS = ["Dictionaries", "studio.json", "licence-service.json", "signin-token.json", "ai-service.json", "ai-key.json", "ai-key-managed.json", "update-note.json", "key-end-owed-", ".reset-pending",
+  const STAYS = ["Dictionaries", "studio.json", "licence-service.json", "signin-token.json", "ai-service.json", "ai-key.json", "ai-key-managed.json", "updates" /* the downloaded setup, this computer's */, "key-end-owed-", ".reset-pending",
     consts.WORK_NAME, "tray-trace.txt", "signing-key.json",
     "people-pictures" /* a copy of what the service holds, removed at a sign-out, at another account and at a start with nobody signed in */], ROW_STAYS = ["adminLicence",
     "offersEnding" /* each row names its own account, and only that account ends what it names */];

@@ -578,14 +578,7 @@ async function heldStores() {
     check(took.join() === "10,1,10,1,10",
       "hs33 a file waited for once is asked once for the next five seconds, then waited for again, and one that answers is forgotten: " + took.join());
 
-    const wire = nodeRequire("../src/wire.cjs");
-    wire.licenceNote = () => Promise.reject(new Error("no network"));
     seatState(at("licence-service.json"), { by: "signin", provider: "microsoft" });
-    const putOff = { note: null, putOff: { version: "9.9.9", until: 9000000000000000 }, looked: null };
-    let later = null;
-    await kept("hs41 the version note's state, met by Later", at("update-note.json"), putOff, async () => { later = await lab.ask("studio:update-later"); });
-    check(!!later && !!later.said && /^Could not read \{P\}/.test(later.said.frame), "hs42 and Later says it could not be done: " + JSON.stringify(later && later.said && later.said.frame));
-    await kept("hs43 the version note's state, met by a look", at("update-note.json"), putOff, () => M.noteOnce());
 
     const reset = at("reset"), mark2 = put(path.join(reset, ".reset-pending"), { v: 1, held: true, blocked: ["a"] }), since = put(path.join(reset, "made-since.txt"), "kept");
     await momentHeld(mark2, () => M.performPendingReset(reset), Infinity);
@@ -603,10 +596,6 @@ async function heldStores() {
     stands.push(!fs.existsSync(mark3) && text(work3) === "kept");
     check(stands.join() === "true,true,true,true",
       "hs61 a reset mark that cannot be read or is damaged removes nothing by itself, and Stop clears it: " + stands.join());
-    folded(at("update-note.json"));
-    const again = await lab.ask("studio:update-later");
-    check(!!again && !again.said && !again.error && text(at("update-note.json")) !== null && movedAside(at("update-note.json")),
-      "hs62 a damaged version note is moved aside and written anew: " + JSON.stringify(again && (again.said || again.error)));
 
     const Engine = await import("../src/engine.mjs"), Join = await import("../src/join.mjs"), J = Engine.joinRules();
     const raw = (k) => k.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");

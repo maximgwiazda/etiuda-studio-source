@@ -33,6 +33,13 @@
  *       and the codes 28 and 29 used nowhere else and listed in docs/silent-install.md
  *   sm9 EACH PICTURE IS A STILL, shown by NSIS itself (the engine's installer-mends im20): electron-builder.js names the sidebar and
  *       header bitmaps, and neither Studio's include nor the cut starts a timer or loads a picture by hand
+ *   sm10 THE PATCHED TEMPLATE'S cmd.exe LINE CARRIES /D, so an account's own AutoRun command never runs with administrator rights
+ *       (the engine's installer-mends im22), and the tool takes either earlier form of it to the current one, once
+ *   sm11 THE SETUP LEAVES NO COPY OF ITSELF in the person's folder (im24): the patched template has no such step
+ *   sm12 ONE SETUP AT A TIME ON THE WHOLE COMPUTER (im25): the mutex is Global\, and another account's refusal reads as running
+ *   sm13 A CUT OF AN ENGINE SCRIPT WITH NOTHING TO CLEAN AFTER THE SETUP'S COPY is taken (src/engine.mjs installerHooksFrom)
+ *   sm14 THE PIN'S HOOKS CARRY THE SAME MENDS into Studio's installer: a code of its own for a copy open in another person's session,
+ *       listed in docs/silent-install.md, /D on every cmd.exe line, the account named as Windows gives it, the filter made at each look, nothing cleaned after a copy
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone. */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -369,7 +376,7 @@ else {
   const w6 = whoamiRuns(PATCH);
   check(w6.ok, "sm6 tools/patch-nsis.cjs fix 5's account test, run through cmd.exe as nsExec passes it, hands whoami's SID to findstr:"
     + " this account's SID put in the system account's place is found, and one nobody holds is not", JSON.stringify(w6));
-  const bare = PATCH.replace(/(nsExec::Exec `\\"\$SYSDIR\\\\cmd\.exe\\" \/C )\\"(\\"\$SYSDIR\\\\whoami\.exe[^`]*)\\"`/, "$1$2`");
+  const bare = PATCH.replace(/(nsExec::Exec `\\"\$SYSDIR\\\\cmd\.exe\\" \/D \/C )\\"(\\"\$SYSDIR\\\\whoami\.exe[^`]*)\\"`/, "$1$2`");
   check(bare !== PATCH && !whoamiRuns(bare).ok, "sm6 control: the line without the outer pair of quotes cmd.exe takes away reads red");
 }
 
@@ -499,7 +506,104 @@ check(st.ok, "sm9 the sidebar and header are electron-builder's three still pict
 check(!stills(PAGES + "\nnsDialogs::CreateTimer $0 33\n", BUILD).ok, "sm9 control: a script that starts a timer reads red");
 check(!stills(PAGES, BUILD && { ...BUILD, nsis: { ...BUILD.nsis, installerHeader: undefined } }).ok, "sm9 control: no header picture named reads red");
 
-const EXPECTED = 44 - notRun;
+/* ---- sm10 to sm13: the setup's own mends, in Studio's half (the engine's installer-mends im22, im24, im25) ---- */
+const CMD_LINES = text => String(text).split("\n").filter(l => /cmd\.exe/.test(l) && /nsExec::|\bExec(?:Wait|Shell)?\b/.test(l) && !/^\s*[#;]/.test(l));
+const TOOL = require(path.join(ROOT, "tools", "patch-nsis.cjs"));
+/* A copy of node_modules' templates in a folder of its own, `before` run on it and the tool applied; `file` read back. */
+const patchedCopy = (file, before) => {
+  const copyLab = fs.mkdtempSync(path.join(os.tmpdir(), "studio-installer-mends-copy-"));
+  try {
+    const dir = path.dirname(TOOL.getPaths(copyLab).multiUserUi);
+    fs.cpSync(path.dirname(TOOL.getPaths(ROOT).multiUserUi), dir, { recursive: true });
+    TOOL.applyNsisPatches(copyLab);
+    if (before) before(dir);
+    const unapplied = TOOL.verifyNsisPatches(copyLab).applied, state = TOOL.applyNsisPatches(copyLab);
+    return { unapplied, state, text: fs.readFileSync(path.join(dir, file), "utf8").replace(/\r\n/g, "\n") };
+  } catch (e) { return { why: e.message, state: {}, text: "" }; } finally { fs.rmSync(copyLab, { recursive: true, force: true }); }
+};
+const swapText = (file, to) => dir => { const p = path.join(dir, file); fs.writeFileSync(p, to(fs.readFileSync(p, "utf8")), "utf8"); };
+const patchNoAutoRun = patch => {
+  /* The tool's earlier forms of the line (WHOAMI_WAS) are read to be replaced, never written. */
+  const wrote = CMD_LINES(patch.replace(/\nconst WHOAMI_WAS = \[[\s\S]*?\];\n/, "\n"));
+  return { ok: wrote.length === 1 && /cmd\.exe\\" \/D \/C /.test(wrote[0]) && CMD_LINES(PAGES + "\n" + FOLDER).length === 0, wrote: wrote.length };
+};
+check(patchNoAutoRun(PATCH).ok, "sm10a the one cmd.exe line the patch tool writes carries /D before /C, and Studio's own scripts have none", JSON.stringify(patchNoAutoRun(PATCH)));
+{
+  const p = PATCH.replace(/(\n[^\n]*cmd\.exe\\" )\/D (\/C [^\n]*plant:patch-whoami-runs)/, "$1$2");
+  check(p !== PATCH && !patchNoAutoRun(p).ok, "sm10a control: /D taken out reads red");
+  const forms = { first: l => l.replace("/D /C \"\"", "/C \"").replace(/""`$/, "\"`"), second: l => l.replace("/D /C ", "/C ") };
+  const got = Object.entries(forms).map(([k, was]) => {
+    const r = patchedCopy("assistedInstaller.nsh", swapText("assistedInstaller.nsh", t => t.replace(/nsExec::Exec `[^`]*whoami\.exe[^`]*`/, was)));
+    const said = r.text.match(/nsExec::Exec `[^`]*whoami\.exe[^`]*`/g) || [];
+    return { k, ok: r.unapplied === false && r.state.applied === true && said.length === 1 && /cmd\.exe" \/D \/C ""/.test(said[0]), was: r.unapplied, lines: said.length, why: r.why };
+  });
+  check(got.every(g => g.ok), "sm10b a template patched with either earlier form of the account test takes the current line in its place, once", JSON.stringify(got));
+}
+const noSetupCopy = r => {
+  const c = code(r.text), copies = c.filter(l => /\$LOCALAPPDATA|\$EXEPATH|SetShellVarContext/.test(l));
+  return { ok: copies.length === 0 && c.filter(l => l === "!insertmacro extractEmbeddedAppPackage").length === 1 && r.state.applied === true && r.state.setupCopyGone === true,
+    copies, applied: r.state.applied, why: r.why };
+};
+const nc = noSetupCopy(patchedCopy("include/installer.nsh"));
+check(nc.ok, "sm11 the patched template unpacks the program and copies the setup nowhere, with no switch of context left behind", JSON.stringify(nc));
+{
+  const COPY_LINE = "      !insertmacro copyFile \"$EXEPATH\" \"$LOCALAPPDATA\\${APP_INSTALLER_STORE_FILE}\"\n";
+  const back = patchedCopy("include/installer.nsh", swapText("include/installer.nsh", t => t.replace(/(!insertmacro extractEmbeddedAppPackage\r?\n)/, "$1" + COPY_LINE)));
+  check(back.unapplied === false && back.state.applied === false && !noSetupCopy(back).ok,
+    "sm11 control: a template that copies the setup in a shape the tool does not know is refused, so the build stops", JSON.stringify({ was: back.unapplied, now: back.state.applied, why: back.why }));
+}
+const oneOnComputer = nsh => {
+  const m = code(macro(nsh, "etiudaOneSetup")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+  const at = m.indexOf("System::Call 'kernel32::CreateMutex(p 0, i 0, t \"Global\\${APP_GUID}.etiuda-setup\") p .r1 ?e'");
+  return at > -1 && m.slice(at + 1, at + 4).join("\n") === "Pop $0\n${If} $0 = 183\n${OrIf} $0 = 5" && m.slice(at).join("\n").includes("SetErrorLevel 1618\nQuit\n${EndIf}")
+    && (nsh.match(/CreateMutex/g) || []).length === 1;
+};
+check(oneOnComputer(PAGES), "sm12 the guard against a second Studio setup names its mutex for the whole computer, not one session, and reads another account's"
+  + " refusal (error 5) as running");
+check(!oneOnComputer(PAGES.replace("t \"Global\\${APP_GUID}.etiuda-setup\"", "t \"${APP_GUID}.etiuda-setup\"")), "sm12 control: a mutex of one session reads red");
+check(!oneOnComputer(PAGES.replace(/\n[^\n]*# plant:one-setup-denied/, "")), "sm12 control: error 5 let through reads red");
+{
+  const PIN_NSH = read("engine/pinned/shell/installer.nsh");
+  const { installerHooksFrom } = await import("../src/engine.mjs");
+  const cutOf = src => { try { return installerHooksFrom(src, "a pin"); } catch (e) { return "refused: " + e.message; } };
+  /* The engine's script with and without the clean-up of the setup's copy, whose define stood between the hooks. */
+  const without = PIN_NSH.replace(/\n!searchreplace UPDATER_CACHE_DIR [\s\S]*?\n!endif\n/, "\n").split("\n").filter(l => !/UPDATER_CACHE_DIR|APP_INSTALLER_STORE_FILE/.test(l)).join("\n");
+  const kept = t => /^!define ETIUDA_FILES "/m.test(t) && !/^refused/.test(t);
+  check(PIN_NSH !== "" && kept(cutOf(PIN_NSH)) && kept(cutOf(without)), "sm13 the cut is taken from an engine script with or without the clean-up of the setup's copy, the lines"
+    + " between its macros kept", cutOf(without).slice(0, 120));
+  check(/^refused/.test(cutOf(PIN_NSH.replace(/\n!define ETIUDA_FILES "[^\n]*/, ""))), "sm13 control: a cut that lost the install's own list between the macros is refused");
+}
+
+/* ---- sm14: the pin's hooks, as Studio's installer compiles them; the engine's installer-mends im21 to im24 run them ---- */
+const pinMends = (cut, doc) => {
+  const m = code(macro(cut, "customCheckAppRunning")).join("\n"), row = c => (new RegExp("^\\| " + c + " \\|([^\\n]*)$", "m").exec(doc) || [])[1] || "";
+  const out = {
+    code: /\nSetErrorLevel 30\b[^\n]*\nQuit\n/.test(m) && /\nSetErrorLevel 31\b[^\n]*\nQuit\b/.test(m),
+    listed: /another person's session/.test(row(30)) && /Retry later/.test(row(30)) && /still open/.test(row(31)) && /Retry later/.test(row(31)) && !/another person's session|still open/.test(row(1618)) && /\b1618, 30 and 31 to a\s+retry\b/.test(doc),
+    autoRun: CMD_LINES(cut).length === 4 && CMD_LINES(cut).every(l => /cmd\.exe" \/D \/C /.test(l)),
+    filter: /\n\$\{Do\}\nStrCpy \$R5 `\/FI "USERNAME eq \$etiudaAccount" `\n\$\{If\} \$installMode == "all"\n\$\{OrIf\} \$etiudaAccount == ""\nStrCpy \$R5 ""\n\$\{EndIf\}\nnsExec::Exec /.test(m),
+    account: /GetUserNameW/.test(m) && !/%USERNAME%/.test(m) && /^Var etiudaAccount$/m.test(cut),
+    noCopy: !code(cut).some(l => /UPDATER_CACHE_DIR|APP_INSTALLER_STORE_FILE/.test(l) || (/\$LOCALAPPDATA/.test(l) && !/^\s*(Push "[^"]*\\updates"|RMDir "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}")$/.test(l))),
+    /* The uninstaller takes the downloaded update too, unless it runs for an update. */
+    updates: /\$\{IfNot\} \$\{isUpdated\}[^\n]*\n(?:[^\n]*\n){0,3}?\s*Push "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}\\updates"\n\s*Call un\.etiudaRemoveTree\b/.test(code(cut).join("\n")),
+  };
+  return Object.assign({ ok: Object.values(out).every(Boolean) }, out);
+};
+const pm = pinMends(CUT, SILENT_DOC);
+check(pm.ok, "sm14 the pin's hooks end an all-users run at a copy open in another person's session with 30, listed in docs/silent-install.md as retry"
+  + " later, run no AutoRun command, name the account as Windows gives it, make the user-name filter at each look, clean after no copy of the setup and clear a downloaded update at an uninstall that is no update's", JSON.stringify(pm));
+{
+  const ctl = (cut, doc, what) => check((cut !== CUT || doc !== SILENT_DOC) && !pinMends(cut, doc).ok, "sm14 control: " + what + " reads red");
+  ctl(CUT.replace("SetErrorLevel 30 # plant:other-person-code", "SetErrorLevel 1618"), SILENT_DOC, "another person's copy ending 1618");
+  ctl(CUT.replace("SetErrorLevel 31 # plant:not-closed-code", "SetErrorLevel 1618"), SILENT_DOC, "this account's open copy ending 1618");
+  ctl(CUT.replace("Push \"$LOCALAPPDATA\\${APP_PACKAGE_NAME}\\updates\"", "Push \"$LOCALAPPDATA\\${APP_PACKAGE_NAME}\""), SILENT_DOC, "the updates folder left to stand");
+  ctl(CUT, SILENT_DOC.replace(/^\| 30 \|[^\n]*\n/m, ""), "30 missing from docs/silent-install.md");
+  ctl(CUT.replace("cmd.exe\" /D /C ", "cmd.exe\" /C "), SILENT_DOC, "one cmd.exe line without /D");
+  ctl(CUT.replace(/(\n  \$\{Do\}\n)([\s\S]*?)(\n    StrCpy \$R5 `[^\n]*\n)/, "$3$1$2\n"), SILENT_DOC, "the filter made once, before the first look");
+  ctl(CUT.replace(/(taskkill\.exe" [^\n]*USERNAME eq )\$etiudaAccount/, "$1%USERNAME%"), SILENT_DOC, "one line naming the account from the environment");
+}
+
+const EXPECTED = 62 - notRun;
 if (asserted !== EXPECTED) { failed++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("studio-installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

@@ -3,7 +3,7 @@
  * and tests/no-model.mjs 11 holds it to its exact statements. It holds four routes and nothing else: the relay at etiuda.dev
  * (board 900, board 936, by ruling), the licence service, which a
  * lead asks from Settings for a licence and a relay grant and which the quiet check asks now and then, and from which Studio
- * reads its version note (board 991, below), the customer's own AI service (board 992, below), which only the person or
+ * reads its version note and the file it names (board 991, below), the customer's own AI service (board 992, below), which only the person or
  * their organisation names, and the sign-in services a lead signs in with (board 980, below), at their fixed hosts, with the
  * signed-in account's picture at its provider's one host each (THE ACCOUNT'S PICTURE, below).
  *
@@ -22,7 +22,8 @@
  * content.
  *
  * TWO ADDRESSES. A call to any other origin or path is refused before anything is sent, so a team file naming another relay
- * reaches nothing from Studio. The relay's door admits a URL only when its resolved protocol, host and path begin with the
+ * reaches nothing from Studio. The update's file is the one path beside them, under etiuda.dev/files/studio/ (files-staging in
+ * a test service build), judged by the note's own reader. The relay's door admits a URL only when its resolved protocol, host and path begin with the
  * relay's one path, with no port, no user, no query and no fragment, and the URL as given holds no "." or ".." segment,
  * plain or written with %2e. The socket is judged the same way. The licence door takes a route's name, not an address, so
  * the same traversal cannot be written there. THE RELAY ANSWERS AT etiuda.dev/relay/v1/. RELAY_ORIGIN below is the one value that names
@@ -360,19 +361,35 @@ async function licenceRequest(route, body) {
   return dated(Date.now(), bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body));
 }
 
-/* THE VERSION NOTE (by, board 991 ruling, each program reads a small signed version note from etiuda.dev). One
- * GET of Studio's own note under the licence service's one address, with no body, no argument and no header of its own, so
- * nothing of this Studio travels; the answer is read to NOTE_MAX bytes and no further, and a longer one throws. What it says is
- * judged by src/update-note.mjs under the root's key, never here. */
-const NOTE_MAX = 1024;
-async function licenceNote() {
-  return bounded("the licence service", "GET", LICENCE_AT + "note/studio", {}, null, 0, NOTE_MAX);
+/* THE UPDATE'S TWO READS (board 991, each program reads a small signed version note from etiuda.dev and updates from it): the
+ * note under the licence service's one address, and a file a note of this build's may name, judged by the note's own reader
+ * (the pinned engine's shell/updates/note.cjs). A GET that carries nothing of this Studio, at most a Range, answered as the
+ * stream it is: the pinned shell/updates/updates.cjs holds the note to its cap, the file to its signed size and sum, and both
+ * to a time and an idle limit. */
+const UPDATE_NOTE_AT = LICENCE_AT + "note/studio";
+const UPDATE_RANGE = /^bytes=[1-9][0-9]{0,9}-$/;
+function updateFile(url) {
+  const N = require("../engine/pinned/shell/updates/note.cjs");
+  const version = url.split("/").slice(-2)[0];
+  return N.KINDS.some((kind) => {
+    try {
+      N.makeNote({ app: "studio", service: TESTING ? "test" : "live", serial: 1, version, released: "2020-01-01", page: "https://etiuda.dev/new/1.0.0/",
+        files: [{ for: kind, url, size: 1, sha256: "0".repeat(64) }] }, "any", () => "0".repeat(128));
+      return true;
+    } catch { return false; }
+  });
+}
+async function updateRequest(url, init) {
+  const at = String(url);
+  if (at !== UPDATE_NOTE_AT && !updateFile(at)) throw new Error("Studio fetches its version note and the file the note names, and nothing else"); /* plant:wire-update-admit */
+  const range = String((init && init.headers && init.headers.Range) || "");
+  return wireFetch(at, { method: "GET", headers: UPDATE_RANGE.test(range) ? { Range: range } : {}, redirect: "error", cache: "no-store", credentials: "omit", signal: init && init.signal }); /* plant:wire-update-omit */
 }
 
 /* THE ONE CALL, bounded as above, for every door. `what` names the service in the sentence a cut call throws. `wait`, where
    given, is the wait for the answer to begin in place of the one the body's size sets, and `cap` the most of the answer
    read before the call is cut, past which the call is aborted and throws; the relay and the licence service's POST give
-   neither, and the version note gives a cap alone. */
+   neither, and the account's picture gives a cap alone. */
 /* THE ONE FETCH: Chromium's request with the proxy's sign-in listener where the runtime has it, as every Electron Studio ships
    on does; Electron's fetch where the runtime offers only that, as a leg's stand-in does. */
 function wireFetch(url, init) {
@@ -451,4 +468,4 @@ function relaySocket(url, headers, on) {
   return { opens: true, send: (text) => { if (ws.readyState === 1) ws.send(text); }, close: () => { try { ws.close(); } catch { /* gone */ } } }; /* plant:wire-opens */
 }
 
-module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };
+module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, updateRequest, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_AT, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, IDENTITY_HOSTS, PICTURE_MAX };

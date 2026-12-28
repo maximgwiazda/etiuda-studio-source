@@ -99,6 +99,8 @@ const contextOf = opts => contextFor(opts, process.env, PACKAGED, signinLab.lab)
 /** The root's public half this copy checks a licence and a revoked keys' list against: the embedded one when packaged, and in a
  *  development tree STUDIO_VENDOR_KEY's where a gate sets it. */
 const trustedKeyNow = () => contextOf({}).trustedKey;
+/** The root an update note is judged under: trustedKeyNow's, never the sign-in lab's own, which signs other things. */
+const noteRootNow = () => contextFor({}, process.env, PACKAGED, null).trustedKey; /* plant:note-root-no-lab */
 
 /* WHY A LICENCE IS NOT ACCEPTED, as a code: "unreadable" (its kind or its shape), "format", "nokey" (this copy holds no root to
    check with), "signature", "delegation" (`via` does not let its key sign it on that day), "delegator" (`via` is not the
@@ -425,7 +427,7 @@ function createTestDelegation(fields, rootPrivateKey, rootKeyId) {
 
 export {
   verifyLicence, viaHolds, createTestLicence, createTestDelegation, createTestTrialLicence,
-  contextFor, packagedAt, trustedKeyNow,
+  contextFor, packagedAt, trustedKeyNow, noteRootNow,
   revocationsHold, readRevocations, laterRevocations, revokedFileFor, revokedCopyFor, keptRevocations, diskRevocations, createTestRevocations,
   seenNow, seenFrom, onSeen, seenSign, seenHolds, seenDigest, clockFor,
   LICENCE_KIND, LICENCE_FORMAT, DEVICES_PER_SEAT, TRIAL_DAYS, TRIAL_KIND, TRIAL_FORMAT, REVOCATIONS_KIND, REVOKED_FILE,

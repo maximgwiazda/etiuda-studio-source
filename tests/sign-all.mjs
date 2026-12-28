@@ -58,7 +58,7 @@ const put = (file, bytes) => { fs.mkdirSync(path.dirname(file), { recursive: tru
 const BUILDER = path.join(ROOT, 'electron-builder.js');
 const BUILDER_TEXT = fs.readFileSync(BUILDER, 'utf8');
 const QUIET = SIGNING_VARS.concat(['CSC_KEY_PASSWORD', 'WIN_CSC_KEY_PASSWORD', 'ETIUDA_GOOGLE_CLIENT_SECRET', 'ETIUDA_PACK_TEST_SERVICE',
-  'ETIUDA_PACK_SELLER_ADDRESS']);
+  'ETIUDA_PACK_SELLER_ADDRESS', 'ETIUDA_PACK_VERSION', 'ETIUDA_PACK_UPDATE_ROOT']);
 function config(text, out, cert) {
   const was = {};
   for (const k of QUIET.concat(['ETIUDA_STUDIO_DIST'])) { was[k] = process.env[k]; delete process.env[k]; }
@@ -128,6 +128,7 @@ async function build(name, text, { cert = true, door = null } = {}) {
     put(path.join(app, f === 'electron.exe' ? EXE : f), head.toString('latin1') === 'MZ' ? PE() : 'not code');
   }
   put(path.join(app, 'resources', 'app.asar'), 'an archive, not code');
+  put(path.join(out, '.update-helper', 'update-helper.exe'), PE()); /* what beforePack compiles */
   const handed = [];
   const stub = Object.create(EB.WinPackager.prototype);
   Object.assign(stub, { platformSpecificBuildOptions: cfg.win, info: { config: cfg },
@@ -169,10 +170,10 @@ try {
     const top = real.pe.filter(f => /^[^/]+\.dll$/i.test(f));
     check(!unsigned.length && !msHanded.length && real.signed.every(f => real.pe.includes(f)) && top.some(f => !isMs(f)) && top.some(isMs)
       && real.pe.includes(EXE) && real.reads === real.pe.length
-      && fs.existsSync(path.join(real.app, 'resources', 'policy', 'etiuda.admx')) && ESCAPES.length === 0,
+      && fs.existsSync(path.join(real.app, 'resources', 'policy', 'etiuda.admx')) && real.signed.includes('resources/update-helper.exe') && ESCAPES.length === 0,
       '1a electron-builder, given the real electron-builder.js and a certificate, hands its signer ' + real.signed.length + ' of the ' + real.pe.length
       + ' PE files the gate\'s walk finds, each read once at the door (' + real.reads + '), ' + real.pe.filter(isMs).length
-      + ' of them signed by their maker and to be kept from it, the policy template copied beside them, nothing escaping the seal ('
+      + ' of them signed by their maker and to be kept from it, the policy template and the update\'s helper copied beside them, nothing escaping the seal ('
       + ESCAPES.length + '): signed ' + real.signed.join(', ') + (unsigned.length ? '; NOT HANDED: ' + unsigned.join(', ') : '')
       + (msHanded.length ? '; MICROSOFT\'S HANDED: ' + msHanded.join(', ') : ''));
     const bare = await build('no-cert', BUILDER_TEXT, { cert: false });

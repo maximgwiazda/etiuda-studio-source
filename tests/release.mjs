@@ -121,6 +121,8 @@ function setupLab(kind, testScript) {
   /* tools/sellable.mjs reads a package's asar through it (the test service build). */
   const TS_TOOL = path.join(ROOT, "tools", "test-service.cjs");
   if (fs.existsSync(TS_TOOL)) fs.copyFileSync(TS_TOOL, path.join(lab, "tools", "test-service.cjs"));
+  /* tools/release.mjs and electron-builder.js require the packing's update rules. */
+  fs.copyFileSync(path.join(ROOT, "tools", "pack-update.cjs"), path.join(lab, "tools", "pack-update.cjs"));
   /* tools/release.mjs asks its plan of tools/release-linux.mjs, which names the Linux test build's mark from tools/linux-test.cjs. */
   for (const f of ["release-linux.mjs", "linux-test.cjs"]) fs.copyFileSync(path.join(ROOT, "tools", f), path.join(lab, "tools", f));
   /* It and electron-builder.js require the eSigner route's module (tools/esigner.cjs). */

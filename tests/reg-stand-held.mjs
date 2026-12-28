@@ -75,8 +75,7 @@ let shells = 0;
 function shellOn(around) {
   const ud = path.join(SCRATCH, "profile-" + (++shells));
   fs.mkdirSync(ud, { recursive: true });
-  /* A look that read the newest note, so About says "newest" unless the policy turns the look off ("unchecked"). */
-  fs.writeFileSync(path.join(ud, "update-note.json"), JSON.stringify({ looked: { at: 1, read: true } }) + "\n");
+  let fetches = 0;
   const handlers = {};
   class Win {
     constructor() { this.webContents = { id: 1, on() {}, once() {}, send() {}, setWindowOpenHandler() {}, getURL: () => "", reload() {} }; }
@@ -85,7 +84,7 @@ function shellOn(around) {
   }
   const display = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workAreaSize: { width: 1920, height: 1032 } };
   const electron = {
-    net: { fetch: async () => { throw new Error("no network in this leg"); } },
+    net: { fetch: async () => { fetches++; throw new Error("no network in this leg"); } },
     app: { commandLine: { appendSwitch() {}, hasSwitch: () => false, removeSwitch() {} }, getPath: () => ud, getVersion: () => "0.0.0",
       getLocale: () => "en-GB", requestSingleInstanceLock: () => true, whenReady: () => new Promise(() => {}), on() {}, quit() {}, exit() {}, isPackaged: false },
     BrowserWindow: Object.assign(Win, { fromWebContents: () => null, getAllWindows: () => [] }),
@@ -104,6 +103,7 @@ function shellOn(around) {
   for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; process.env[k] = v; }
   const main = path.join(ROOT, "shell", "main.js"), load = Module._load;
   dropEntry(path.join(ROOT, "src", "ai-policy.cjs"));
+  let main_;
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (/studio-thread\.cjs$/.test(req)) return { call: () => Promise.resolve({}) };
@@ -115,29 +115,38 @@ function shellOn(around) {
     const m = new Module(main, null);
     m.filename = main; m.paths = Module._nodeModulePaths(path.dirname(main));
     m._compile(fs.readFileSync(main, "utf8"), main);
+    main_ = m.exports;
   } finally {
     Module._load = load;
     for (const [k, v] of Object.entries(was)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
   const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(ROOT, "ui", "index.html")).href }, sender: null };
-  return async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
+  const ask = async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
+  /* One look, and how often it asked the service; its downloads folder kept in this run's scratch. */
+  ask.looks = async () => {
+    const was = fetches, local = process.env.LOCALAPPDATA;
+    process.env.LOCALAPPDATA = path.join(SCRATCH, "local");
+    try { await main_.noteOnce(); return fetches - was; }
+    finally { if (local === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = local; }
+  };
+  return ask;
 }
 const SCRIPTED = queryText([["Managed", "REG_DWORD", "0x1"], ["AiProvider", "REG_SZ", "anthropic"], ["StudioNoUpdateCheck", "REG_DWORD", "0x1"]]);
 async function readsHold(around) {
   const before = regStand.calls.query;
   regStand.setPolicy(null);
   const none = shellOn(around);
-  const lic0 = await none("studio:licence"), ai0 = await none("studio:ai-settings"), up0 = await none("studio:update");
+  const lic0 = await none("studio:licence"), ai0 = await none("studio:ai-settings"), up0 = await none.looks();
   regStand.setPolicy(SCRIPTED);
   const set = shellOn(around);
-  const lic1 = await set("studio:licence"), ai1 = await set("studio:ai-settings"), up1 = await set("studio:update");
+  const lic1 = await set("studio:licence"), ai1 = await set("studio:ai-settings"), up1 = await set.looks();
   regStand.setPolicy(null);
   const asked = regStand.calls.query - before;
   return {
-    unset: !!lic0 && !("policy" in lic0) && !!ai0 && ai0.managed && ai0.managed.provider !== true && !!up0 && up0.about === "newest",
+    unset: !!lic0 && !("policy" in lic0) && !!ai0 && ai0.managed && ai0.managed.provider !== true && up0 === 1,
     licence: !!lic1 && !!lic1.policy && lic1.policy.managed === true,
     ai: !!ai1 && !!ai1.managed && ai1.managed.provider === true && ai1.provider === "anthropic",
-    update: !!up1 && up1.about === "unchecked" && up1.offer === null,
+    update: up1 === 0,
     asked: asked >= 6, held: regStand.held(),
   };
 }

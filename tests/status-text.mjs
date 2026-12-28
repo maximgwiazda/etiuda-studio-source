@@ -23,7 +23,6 @@
  *   st11 the ticked replies' bar lifts the words by its height
  *   st12 a screen reader hears what it did: the polite region says the two states that need a person and is empty after, the
  *        lines are no live region
- *   st14 while an update waits the Menu button carries the amber dot of the Administration tab, and the Menu has the offer's row; with none, neither
  *   st13 in Polish and in the dark theme the same lines, with the colours of the dark
  *   st15 the signature once at opening (board 1081): the credit shows in the event's place for six seconds, a little dimmer than an
  *        event, in both languages and with no "v" before the version; any event or problem replaces it at once and it never returns
@@ -107,7 +106,6 @@ const bridge = (o) => `(() => {
       return { card: c, edited: new Date().toISOString(), draft: CATALOG.draft, counts: CATALOG.counts, lint: CATALOG.lint };
     },
     saveFacts: async (dir, text) => (window.__mode === "disk" ? { error: "disk", disk: true } : { facts: text, lint: CATALOG.lint }),
-    update: async () => (O.update ? { running: "0.1.0", about: "offer", offer: { version: "0.2.0", strip: true } } : { running: "0.1.0", about: "newest", offer: null }),
     /* one reply retired since rev 1: the publish window counts it and lists it with its Undo */
     publishPlan: async () => ({ next: 2, rev: 1, strip: { first: false, groups: [{ cards: ["r"] }] } }),
     changesSince: async () => ({ rev: 1, next: 2, list: [{ n: 1, at: "2026-12-16T14:06:00", did: { kind: "retire", cards: 1 },
@@ -188,7 +186,7 @@ async function eventSpan(page) {
   return { save, ln, sp: spansOf(ln).find((s) => !s.rec.sig && s.on >= save) || null };
 }
 async function boot(browser, o) {
-  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false, sig: false, restore: false, nav: true }, o || {});
+  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, sig: false, restore: false, nav: true }, o || {});
   const page = await slowed(await browser.newPage());
   page.__errs = [];
   page.on("pageerror", (e) => page.__errs.push(e.message));
@@ -639,28 +637,6 @@ async function main() {
     await pl.close();
   })));
 
-  /* st14: the update's dot on the Menu button. */
-  legs.push(guard("st14 (the Menu button's dot)", withBrowser(async (browser) => {
-    if (!want("st14")) return;
-    const look = (page) => page.evaluate(() => {
-      const b = document.querySelector("#btnMenu"), a = getComputedStyle(b, "::after"), r = b.getBoundingClientRect();
-      const probe = document.createElement("i"); probe.style.color = "var(--state-look)"; document.body.appendChild(probe);
-      const amber = getComputedStyle(probe).color; probe.remove();
-      return { content: a.content, w: a.width, h: a.height, bg: a.backgroundColor, amber, radius: a.borderTopLeftRadius, inside: parseFloat(a.right) >= 0 && r.width > 0 };
-    });
-    const withIt = await boot(browser, { update: true });
-    await sleep(500);
-    const on = await look(withIt);
-    await withIt.click("#btnMenu"); await sleep(300);
-    const row = await withIt.evaluate(() => (document.querySelector('#menuList [data-act="update-open"]') || {}).textContent || "");
-    const without = await boot(browser, { update: false });
-    await sleep(500);
-    const off = await look(without);
-    check("st14", on.content !== "none" && on.w === "8px" && on.h === "8px" && on.bg === on.amber && /^(50%|4px)$/.test(on.radius) && /0\.2\.0 available/.test(row)
-      && (off.content === "none" || off.content === "normal"),
-      "while an update waits the Menu button carries an 8px amber dot like the Administration tab's, and the Menu has the offer's row; with none, no dot", { on, row, off });
-  })));
-
   /* st15: the signature once at opening, in the event's place. */
   const YEAR = new Date().getFullYear();
   const SIG = { en: "Created by Max Gwiazda © " + YEAR + " · Etiuda Studio 0.1.0 · Etiuda Source-Available Licence 1.0",
@@ -684,7 +660,7 @@ async function main() {
     const page = await slowed(await browser.newPage());
     await page.setViewport({ width: 1280, height: 820 });
     await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
-    await page.evaluateOnNewDocument(bridge({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, update: false }));
+    await page.evaluateOnNewDocument(bridge({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR }));
     await page.evaluateOnNewDocument(lineLogScript);
     /* the sampler runs from the document's first frame, so the line's whole life is seen */
     await page.evaluateOnNewDocument(`(() => { window.__seen = []; const t0 = performance.now();

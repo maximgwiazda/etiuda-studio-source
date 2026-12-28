@@ -119,7 +119,7 @@ async function probe(spec) {
     try { await wire.identityRequest(u, form); tokenAsk.push("sent"); } catch (e) { tokenAsk.push(/only at its token address/.test(String(e && e.message)) ? "refused" : "threw " + String(e && e.message)); }
   }
   try { await wire.licenceRequest("check", Buffer.from("{}")); } catch { /* the stand-in's answer is not the point */ }
-  try { await wire.licenceNote(); } catch { /* nor here */ }
+  try { await wire.updateRequest(wire.LICENCE_AT + "note/studio"); } catch { /* nor here */ }
   const out = {
     shipped: JSON.stringify(C.SIGN_IN_PROVIDERS), now: JSON.stringify(C.PROVIDERS_NOW), same: C.PROVIDERS_NOW === C.SIGN_IN_PROVIDERS,
     offered: C.signInProviders().map((p) => p.id), hosts: JSON.stringify(wire.IDENTITY_HOSTS),
@@ -186,7 +186,7 @@ const goodFile = labAt("good", GOOD);
 
 /* The installed copy: what an installed Studio loads from inside app.asar, the sign-in's modules and what they import. */
 const INSTALLED = path.join(SCRATCH, "installed", "resources", "app.asar");
-for (const rel of ["src", "service", "shell", path.join("engine", "pinned", "relay")]) fs.cpSync(path.join(ROOT, rel), path.join(INSTALLED, rel), { recursive: true });
+for (const rel of ["src", "service", "shell", path.join("engine", "pinned", "relay"), path.join("engine", "pinned", "shell", "updates")]) fs.cpSync(path.join(ROOT, rel), path.join(INSTALLED, rel), { recursive: true });
 
 const treeBare = run(ROOT, "");
 const PRODUCTION = ["https://etiuda.dev/licence/v1/check", "https://etiuda.dev/licence/v1/note/studio"];

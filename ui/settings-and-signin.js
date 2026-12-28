@@ -14,8 +14,7 @@ let doorButtonsWere = false;
     $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, aiLoad, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
     doorDown, edUnsavedAll, errOf, errText, esc, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, paintUndo, proxyAskHang,
-    saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
-    updateSeeHtml
+    saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateAbout
   } = core;
 
   /* ---- SETTINGS, A SCREEN TAB OF SECTIONS (board 965, S1) ---------------------------------------------------------------
@@ -2028,17 +2027,20 @@ let doorButtonsWere = false;
     return window.STUDIO_T.lang() === "pl" && window.STUDIO_T.ready("about") ? "pl" : "en";
   }
 
-  /** About's version, the desk's way: the number large, its day and what the shell says of a newer one beside it, and See
-   *  what's new at the row's end where one is offered. */
+  /** About's version, the desk's way: the number large, the day it was built and what the update says of itself beside it, and its
+   *  acts at the row's end. */
   function aboutVersionHtml(h, day) {
-    const u = S.update, o = u ? updateOffer() : null;
-    const lines = [day ? T("Released on {DATE}", { DATE: day }) : ""];
-    if (o) lines.push(T("Newest available: {VERSION}", { VERSION: o.version }));
-    else if (u) lines.push(u.about === "newest" ? T("This is the newest version.")
-      : T("Whether a newer version exists could not be checked just now."));
-    const cap = lines.filter(Boolean).map(esc).join("<br>");
-    return '<div class="ab-ver"><span class="ab-num">' + esc(h.version || "") + "</span>"
-      + (cap ? '<span class="ab-cap">' + cap + "</span>" : "") + (o ? updateSeeHtml("btn sm ab-see") : "") + "</div>";
+    const up = updateAbout();
+    const cap = esc(day ? T("the version on this computer, built on {DATE}", { DATE: day }) : T("the version on this computer"))
+      + (up ? '<br><span class="ab-up">' + esc(up.line) + "</span>" : "");
+    return '<div class="ab-ver"><span class="ab-num">' + esc(h.version || "") + '</span><span class="ab-cap">' + cap + "</span>"
+      + (up ? '<span class="up-ab" data-k="' + esc(up.key) + '">' + up.buttons + "</span>" : "") + "</div>";
+  }
+  /** About while nobody is signed in, over the door: the same page, with Close. */
+  function aboutCoverHtml() {
+    onScreen("about");
+    return '<div class="body ab-cover">' + aboutPageHtml() + '</div><div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">'
+      + esc(T("Close")) + "</button></div>";
   }
 
   /* THE ACTS ONLY SETTINGS, THE DOOR, ACCOUNT, BUY AND ABOUT WRITE, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
@@ -2342,7 +2344,7 @@ let doorButtonsWere = false;
   };
 
   return {
-    COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
+    COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutCoverHtml, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, doorFocus, doorHtml,
     doorProvs, doorShown, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, newComputerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,

@@ -130,8 +130,45 @@ body:not(.s-max) #winMax .win-g-restore,body.s-max #winMax .win-g-max{display:no
   background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink);font:13px var(--sans);
   display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;cursor:default}
 .tbtn .ic{width:16px;height:16px}
-.tbtn.up{position:relative}
-.tbtn.up::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--state-look)}
+/* THE UPDATE (ui/update-offer.js). A violet dot on the Menu button's corner and on the Menu's About row while something waits, a ring
+   that fills while it downloads; the mark takes no room on the button. Where the button already shows amber, amber has it. */
+#btnMenu{position:relative}
+.up-m{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--mark)}
+.up-m.ring{top:2px;right:2px;width:11px;height:11px;background:conic-gradient(var(--mark) calc(var(--got,0)*1turn),color-mix(in srgb,var(--mark) 24%,transparent) 0);-webkit-mask:radial-gradient(closest-side,transparent 56%,#000 62%);mask:radial-gradient(closest-side,transparent 56%,#000 62%)}
+.up-m[hidden]{display:none}
+#btnMenu.adm-ask-dot .up-m{display:none} /* plant:up-amber-wins */
+.menu-list .mi .up-m.in-row{position:static;flex:none;margin-left:2px}
+/* The update's bubble, in the family's own: one width in every state, the room for the line that fills always kept, and the last
+   button at the right, so the three of them stand in one place. */
+.bub.up-bub{z-index:235;width:min(344px,calc(100vw - 24px));box-sizing:border-box;animation:up-fade var(--m-surface) var(--m-ease) both}
+.bub.up-bub.e-gone{opacity:0;pointer-events:none;animation:none;transition:opacity var(--m-dismiss)}
+.up-bub h3{margin:0 0 3px;font:600 15px/21px var(--sans);color:var(--bub-ink)}
+.up-bub p{margin:0 0 9px;font:13.5px/20px var(--sans);color:var(--bub-ink);font-variant-numeric:tabular-nums;text-wrap:pretty}
+.upb-bar{display:block;height:3px;margin:0 0 10px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.upb-bar[data-off]{visibility:hidden}
+.upb-bar>i{display:block;height:100%;border-radius:2px;background:#fff;transition:width var(--m-tone) linear}
+.upq-a{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.upq{height:30px;padding:0 13px;border-radius:8px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font:600 13px var(--sans);cursor:default;white-space:nowrap}
+.upq:hover{background:rgba(255,255,255,.14)}
+.upq.main,.upq.main:hover{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
+.upq.main:hover{filter:brightness(.94)}
+.upq-see{margin:0 auto 0 0;padding:4px 0;border:0;background:none;color:#fff;font:13px/20px var(--sans);text-decoration:underline;text-decoration-color:rgba(255,255,255,.5);text-underline-offset:3px;cursor:default;white-space:nowrap}
+.upq-see:hover{text-decoration-color:#fff}
+.upq:focus-visible,.upq-see:focus-visible{outline:2px solid var(--bub-ink);outline-offset:2px;border-radius:8px}
+/* From the press on Restart until the program closes: the page under the window's own bar is covered, and the line runs. */
+.up-cover{position:fixed;left:0;right:0;bottom:0;z-index:9000;display:grid;place-items:center;background:color-mix(in srgb,var(--mark) 5%,var(--bg));animation:up-fade var(--m-surface) ease both}
+.up-cover>div{width:300px;text-align:center}
+.up-cover b{display:block;font:600 18px/26px var(--sans);color:var(--ink)}
+.up-cover p{margin:4px 0 18px;font:14px/21px var(--sans);color:var(--dim)}
+.up-cover i{display:block;height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.up-cover i>i{width:34%;background:var(--mark);animation:up-run var(--m-nudge) ease-in-out infinite alternate}
+:root.e-still .up-cover i{display:none}
+@media (prefers-reduced-motion:reduce){ .up-cover i{display:none} .bub.up-bub{animation:none} }
+@keyframes up-fade{from{opacity:0}to{opacity:1}}
+@keyframes up-run{from{transform:translateX(0)}to{transform:translateX(194%)}}
+/* Said once at the new version's first start, in the Undo's own pill. */
+.up-toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:26px;z-index:300;padding:10px 18px;border-radius:999px;background:#0a7d4a;color:#fff;font:600 14px/20px var(--sans);transition:opacity .3s;animation:up-fade var(--m-surface) var(--m-ease) both}
+.up-toast.off{opacity:0}
 .field{height:32px;border:1px solid var(--field-line);border-bottom-color:var(--line-strong);
   border-radius:var(--radius-sm);background:var(--field);padding:0 10px;display:flex;
   align-items:center;color:var(--dim);font-size:13.5px;min-width:0}
@@ -380,9 +417,10 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .ab-top canvas{width:40px;height:40px;color:var(--mark);flex:0 0 auto}
 .ab-name{font:350 37px var(--sans-display);letter-spacing:.8px;line-height:1.1}
 .ab-ver{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 14px;margin:4px 0 10px}
-.ab-ver .ab-see{margin-left:auto;align-self:center;white-space:nowrap}
+.ab-ver .up-ab{margin-left:auto;align-self:center;display:inline-flex;gap:8px;white-space:nowrap}
 .ab-num{font-size:54px;font-weight:300;line-height:1;letter-spacing:.5px;color:var(--ink);font-variant-numeric:tabular-nums}
-.ab-cap{font-size:13px;line-height:1.55;color:var(--dim)}
+.ab-cap{flex:1 1 220px;min-width:0;font-size:13px;line-height:1.55;color:var(--dim)}
+.dlg .body.ab-cover{padding:16px 20px 4px}
 .kv.ab-kv{grid-template-columns:150px minmax(0,1fr) auto;align-items:start;column-gap:14px}
 .kv.ab-kv .k{padding-top:3px}
 .kv.ab-kv .ab-v{display:grid;gap:2px}
@@ -432,15 +470,6 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 /* The list of pages and the page end 28px lower than their last row, so what lies under a lasting problem can be scrolled clear. */
 .rail{padding-bottom:28px}
 .va .main{padding-bottom:12px} /* with the page's own 16px: 28px below the last row */
-/* THE UPDATE OFFER (board 991; the product designer's ruling): Overview's strip, one line across the page
-   above the number cards, in the look of the Library card's strip (button.lw-rc.more under the cards) on a solid accent-soft
-   ground, the selected section's tint; and the Menu's row for it, an ordinary button. */
-.up-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px;margin:0 0 14px;border:1px solid var(--sx-sel-ring);
-  border-radius:var(--radius);background:var(--sx-sel-bg);font-size:13.5px}
-/* The words are never cut: where the window is too narrow for one line, the two buttons go under them. */
-.up-strip b{font:600 14px var(--sans);color:var(--mark)}
-.up-strip .sp{flex:1 1 auto}
-
 /* .miss CLEARS 4.5:1 ON A SELECTED ROW IN BOTH THEMES AND STAYS QUIETER THAN --dim: the canvas's
    #9aa4b2 is 2.52:1 on white, and louder than --dim on the dark panel. */
 :root{--miss:#646e7e}
@@ -1160,7 +1189,7 @@ body[data-discs] #main > .pad.st-pad{padding-bottom:calc(var(--disc-inset) + var
 /* THE COUNTING PERIOD (board 559). The band sits under the head. Presets take Settings' tint.
    Handle and fill positions are percentages, set from the page.
    THE PANEL IS THE SECTION'S, NOT THE CLASS'S: "sp" is also the name four spacers and a line of text go by (the status bar's,
-   the update strip's, the publishing head's, a note's), and the panel's white ground, edge, corners and padding went to each of
+   the publishing head's, a note's), and the panel's white ground, edge, corners and padding went to each of
    them, so the status bar carried a white rounded band across all its free width, like the top of a window coming up from below.
    The rule names the element it is for. */
 section.sp{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 18px 10px;margin:12px 0 0; /* plant:sm18-panel */
@@ -4514,6 +4543,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 </div>
 <script src="icons.js"></script>
 <script src="lang.js"></script>
+<script src="update-offer.js"></script>
 <script src="strength.js"></script>
 <script src="turning.js"></script>
 <script src="logo.js"></script>

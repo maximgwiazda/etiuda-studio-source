@@ -430,13 +430,13 @@ function rhsOf(src, name, before) {
 }
 /* openPath, openExternal and trashItem may be fed only by folderAt, samplePath or keyFileNow, trashItem also by keptFileAt
    (shell/main.js: a regular file in the folder of a move's kept catalog in Studio's own data, null otherwise; tests/shell-guards.mjs 26), or by a
-   literal (the maker's address), or, for openExternal alone, by src/update-note.mjs releasePage (board 991: the kept version
-   note's release page, verified under the root and admitted again as https://etiuda.dev/ and nothing else; tests/update-note.mjs
-   un9 holds what it admits), or by src/wire.cjs identityAuthorize (board 980, stage 2: a sign-in provider's page, admitted as
+   literal (the maker's address), or, for openExternal alone, by the pinned update machine's pageUrl (board 991: the kept version
+   note's own page, which the pinned note reader passed, on etiuda.dev and nothing else; tests/update-studio.mjs us7 opens it),
+   or by src/wire.cjs identityAuthorize (board 980, stage 2: a sign-in provider's page, admitted as
    https at the door's fixed hosts and "" otherwise; tests/no-model.mjs 5z3 and 11am to 11ay, tests/sign-in.mjs si5 hold what it
    admits), or by src/buy-path.cjs buyAddress (board 1020: Buy's portal or order page from the kept state alone, "" otherwise;
    tests/studio-buy-path.mjs sbuy2 holds what it admits). A parameter guarded somewhere else does not feed them. */
-const FED = /^(?:await\s+)?(?:folderAt|samplePath|keyFileNow)\s*\(/, KEPT_FED = /^keptFileAt\s*\(/, RELEASE_FED = /^(?:U\.releasePage|wire\.identityAuthorize|BUY\.buyAddress)\s*\(/;
+const FED = /^(?:await\s+)?(?:folderAt|samplePath|keyFileNow)\s*\(/, KEPT_FED = /^keptFileAt\s*\(/, RELEASE_FED = /^(?:\(await updates\(\)\)\.pageUrl|wire\.identityAuthorize|BUY\.buyAddress)\s*\(/;
 function shellArgOk(src, callAt, arg, sink) {
   const one = arg.trim();
   if (FED.test(one) || (sink === "openExternal" && RELEASE_FED.test(one))) return true;

@@ -744,8 +744,8 @@ const PLANTS = [
     to: "    const line = PAY_HELD_LINES.review; /* plant:buy-held-line */", reds: ["sbuy6"] },
   { mark: "buy-open-name", file: "app", from: "    \"buy-open\": () => { if (API && API.buyOpen) API.buyOpen(); }, /* plant:buy-open-name */",
     to: "    \"buy-open\": () => { if (API && API.buyOpen) API.buyOpen(\"" + ORDER_EN + "\"); }, /* plant:buy-open-name */", reds: ["sbuy5"] },
-  { mark: "buy-stopped", file: "main", from: "\"studio:update\", \"studio:update-later\", \"studio:update-open\", \"studio:buy-open\",",
-    to: "\"studio:update\", \"studio:update-later\", \"studio:update-open\",", reds: ["sbuy7"] },
+  { mark: "buy-stopped", file: "main", from: "\"studio:update-state\", \"studio:update-act\", \"studio:update-open\", \"studio:buy-open\",",
+    to: "\"studio:update-state\", \"studio:update-act\", \"studio:update-open\",", reds: ["sbuy7"] },
   /* C6: a checkout pending hides Buy, and the door shows its held line in Buy's place. */
   /* Moved with the test architect's F3: buy-pending-hides retired (a pending checkout no longer hides Buy); buy-pending-line now the line beside
      Buy at the door; buy-pending-running the running trial's Account with no second Buy. */

@@ -99,9 +99,10 @@ check(fpmDeps.length > 0 && JSON.stringify(linux.deb.depends) === JSON.stringify
 const output = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist");
 check(JSON.stringify(linux.linux.extraResources) === JSON.stringify([{ from: path.join(output, ".dictionaries"), to: "dictionaries" }])
       && win.extraResources === undefined && win.nsis.extraResources === undefined
-      && JSON.stringify(win.win.extraResources) === JSON.stringify([{ from: "engine/pinned/shell/policy", to: "policy" }]),
+      && JSON.stringify(win.win.extraResources) === JSON.stringify([{ from: path.join(output, ".update-helper"), to: ".", filter: ["update-helper.exe"] },
+        { from: "engine/pinned/shell/policy", to: "policy" }]),
   "3a the Linux block copies the output folder's .dictionaries into resources/dictionaries, and the Windows block copies"
-  + " the Group Policy template alone (tests/strength-and-policy.mjs sp2g): " + JSON.stringify(linux.linux.extraResources)
+  + " the update's helper and the Group Policy template (tests/strength-and-policy.mjs sp2g), the Linux block no helper: " + JSON.stringify(linux.linux.extraResources)
   + " " + JSON.stringify(win.win.extraResources));
 const shellFiles = (/files: (\[[^\]]*\])/.exec(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8")) || [])[1] || "";
 check(shellFiles === JSON.stringify(FILES.filter(f => /\.bdic$/.test(f.name)).map(f => f.name)).replace(/,/g, ", ")

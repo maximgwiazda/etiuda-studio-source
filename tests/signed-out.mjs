@@ -15,7 +15,8 @@
  *        written
  *   so3  no key opens anything behind the door (the tabs', the Overview's, Maintenance's, Administration's, find's, Undo's, Escape), the
  *        window's size keeps its own; nor an act, the tray, the taskbar's tasks or a catalog opened from the system
- *   so4  the Menu at the door offers Quit alone, and Quit asks over an editor still held behind it
+ *   so4  the Menu at the door offers About and Quit; About opens over the door with no sign-in, and Quit asks over an editor still held
+ *        behind it
  *   so5  a sign-in from the door lands on the Overview, the catalogs listed again, and the catalog's tab opens with its editor and what was
  *        typed, still unsaved
  *   so6  Sign out from Settings with nothing unsaved asks the shell once and lands on the door, its first button in hand
@@ -141,6 +142,7 @@ const handlers = {
   editorsKept: async () => ({ kept: true }),
   licenceSignOut: async (how) => { const r = OUTS(how); LIC = Object.assign({}, r); delete LIC.signOut; return r; },
   teams: async () => ({ ok: true, teams: [] }), proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
+  agreement: async () => ({ text: "Agreement\n\nSeats. One each." }),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
   cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   saveFacts: async (d, text) => (NOFACTS && NOFACTS.then ? NOFACTS.then(() => wire(S.saveFacts(d, text))) : NOFACTS ? wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: path.join(dir, "draft.json") }))))
@@ -305,7 +307,7 @@ leg("so3", async (id) => {
   await page.keyboard.down("Control"); await page.keyboard.press("Equal"); await page.keyboard.up("Control");
   const sized = await page.evaluate(() => window.__keys.splice(0));
   CALLS.length = 0;
-  for (const [a, v] of [["settings"], ["to-screen", "maintenance"], ["about"], ["licence"], ["new-tab"], ["to-projects"], ["home", "library"], ["home", "team"], ["tour-show"], ["acct-open"], ["acct-signout"], ["to-admin"], ["open-catalog"], ["bring"]]) {
+  for (const [a, v] of [["settings"], ["to-screen", "maintenance"], ["licence"], ["new-tab"], ["to-projects"], ["home", "library"], ["home", "team"], ["tour-show"], ["acct-open"], ["acct-signout"], ["to-admin"], ["open-catalog"], ["bring"]]) {
     await act(page, a, v); await still(a + (v || "")); }
   const asked = CALLS.slice();
   for (const [n, a] of [["onTrayGo", "settings"], ["onTrayGo", { where: "proposals", dir }], ["onTrayGo", { where: "desks", dir }], ["onTask", "settings"], ["onTask", "library"], ["onTask", "new-catalog"], ["onOpenDir", dir]]) {
@@ -325,12 +327,19 @@ leg("so4", async (id) => {
   await tap(page, "#btnMenu"); await settle(page);
   const rows = await page.evaluate(() => [...document.querySelectorAll("#menuList [data-act]")].map((e) => e.getAttribute("data-act")));
   CALLS.length = 0;
+  await tap(page, '#menuList [data-act="about"]'); await settle(page, 300);
+  const about = await page.evaluate(() => { const c = document.querySelector("#dlg .ab-ver"), d = document.querySelector("#dlg"); return { up: !!c && c.getClientRects().length > 0, licence: !!d.querySelector('[data-act="about-licence"]'), rail: !!document.querySelector("#rail [data-act]"), door: !!document.querySelector(".si-door") }; });
+  await tap(page, '#dlg [data-act="about-licence"]'); await settle(page, 300);
+  const fold = await page.evaluate(() => !!document.querySelector("#dlg .ab-legal"));
+  await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300);
+  const shut = await page.evaluate(() => document.querySelector("#scrim").hidden);
+  await tap(page, "#btnMenu"); await settle(page);
   await tap(page, '#menuList [data-act="quit"]'); await settle(page, 300);
   const ask = await cover(page), head = await T(page, "Quit Etiuda Studio?");
   await page.keyboard.press("Escape"); await settle(page);
   const after = await beside(page);
-  check(id, J(rows) === J(["quit"]) && ask && ask.h === head && !called("closeQuit").length && !after.length,
-    "the Menu at the door offers Quit alone, and Quit asks over an editor held behind the door", { rows, ask, after });
+  check(id, J(rows) === J(["about", "quit"]) && about.up && about.licence && !about.rail && about.door && fold && shut && ask && ask.h === head && !called("closeQuit").length && !after.length,
+    "the Menu at the door offers About and Quit; About opens with no sign-in and closes; Quit asks over an editor held behind the door", { rows, about, fold, shut, ask, after });
   await page.close();
 });
 leg("so5", async (id) => {
@@ -785,6 +794,7 @@ const PLANTS = [
   { mark: "so-door-keys", leg: "so3", line: "    void 0;" },
   { mark: "so-door-acts", leg: "so3", line: "    void OUT_ACTS;" },
   { mark: "so-menu", leg: "so4", line: "    void 0;" },
+  { mark: "up-about-out", leg: "so4", line: "      void 0;" },
   { mark: "so-door-keeps", leg: "so5", line: "      void 0;" },
   { mark: "so-in-list", leg: "so19", line: "    void loadProjects;" },
   { mark: "so-out-door", leg: "so18", line: "    const out = \"\";" },

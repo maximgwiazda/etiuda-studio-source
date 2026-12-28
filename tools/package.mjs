@@ -190,6 +190,12 @@ if (r.status === 0) {
     + exeAt + " as asked");
 }
 
+/* 3b2. Windows only: the update's helper beside the asar. A pack made where no C# compiler was carries none. */
+if (!LINUX && r.status === 0 && !existsSync(join(DIST, "win-unpacked", "resources", "update-helper.exe"))) {
+  console.error("npm run package: resources/update-helper.exe is missing, so no update could be installed from inside Studio");
+  process.exit(1);
+}
+
 /* 3c. Linux only: the dictionaries as the unpacked app carries them, the pinned bytes and the notice, where the shell
        looks (process.resourcesPath). electron-builder copies a folder that is not there as nothing, in silence. */
 if (LINUX && r.status === 0) {
@@ -240,6 +246,14 @@ if (r.status === 0) {
     process.exit(1);
   }
   console.log("npm run package: " + serviceSaid);
+  /* THE VERSION AND THE TEST NOTE KEY, read back out of the asar (tools/pack-update.cjs). */
+  const packUpdate = createRequire(import.meta.url)("./pack-update.cjs");
+  const back = packUpdate.packUpdateBack(process.env, packUpdate.asarReader(resDir));
+  if (back.bad.length) {
+    console.error("npm run package: " + back.bad.join("; "));
+    process.exit(1);
+  }
+  console.log("npm run package: " + back.line);
 }
 
 /* 4. the refusal. --dir writes no installer by definition, so the check there is the unpacked

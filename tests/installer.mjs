@@ -16,14 +16,13 @@
  * survives an uninstall on a customer's machine. This one's subject is the packaging, so it
  * installs into a scratch folder and launches into a scratch profile.
  *
- * BUT THE INSTALLER WRITES THREE THINGS OF THIS DESK'S OWN BY NAME, and this gate must not touch
+ * BUT THE INSTALLER WRITES THINGS OF THIS DESK'S OWN BY NAME, and this gate must not touch
  * anything else. What the installer does, whoever runs it:
- *   - it copies itself over %LOCALAPPDATA%\etiuda-studio-updater\installer.exe and then deletes
- *     it (the desk's shell/installer.nsh, customInstall), so a cached installer already there is
- *     destroyed by the install;
+ *   - electron-builder's own template would copy it to %LOCALAPPDATA%\etiuda-studio-updater\installer.exe,
+ *     a step tools/patch-nsis.cjs takes out (fix 10), so a build that lost the patch writes there;
  *   - it writes "Etiuda Studio.lnk" on the Desktop and in the Start Menu over any file of that
  *     name, and the uninstall deletes both.
- * In a scratch home planted with all three, a naive gate would go green while
+ * In a scratch home planted with all of them, a naive gate would go green while
  * all three planted files were gone. So they are PARKED before the install - renamed, whole,
  * into a folder beside the updater's own - and put back after the uninstall, and 4f holds every
  * file that went aside against its sha256 when it comes back. A parking folder already standing
@@ -613,14 +612,13 @@ async function main() {
 
   /* THE DESK'S NSIS ADDITIONS REACHED THIS INSTALLER (sense pass item 41), read back from what
      an install leaves: the folder on the uninstall key, and no copy of the setup in the
-     updater's cache, which electron-builder's own script always writes. */
+     updater's cache, which electron-builder's own script writes unless patched. */
   const location = key ? ps("(Get-ItemProperty -Path '" + UNINSTALL_KEY + "\\" + key
     + "' -ErrorAction SilentlyContinue).InstallLocation").trim() : "";
   check(!!location && path.resolve(location).toLowerCase() === path.resolve(INSTALL).toLowerCase(),
     "1e the uninstall key names the install folder as InstallLocation: " + JSON.stringify(location));
   /* Where Windows says, which is where the installer wrote it (0g). The desk's own folder is
-     parked, so the whole folder must be gone too: customInstall removes it when it is empty, and
-     after the park it holds nothing but the copy the install made. */
+     parked, so the whole folder must be absent: nothing makes it. */
   const cacheDir = path.join(places.shell.LocalApplicationData, T.packageName + "-updater");
   const cached = path.join(cacheDir, "installer.exe");
   check(!fs.existsSync(cached) && !fs.existsSync(cacheDir),

@@ -121,4 +121,15 @@ function managedPolicyFrom(text) {
   return Object.freeze({ any: true, managed, shared, personal, provider: provider || kind, tenant, closed, contact });
 }
 
-module.exports = { managedPolicyFrom, queryForm, tenantKind, NONE, MSA_TENANT };
+/** Whether the key's own switch `name` (in lower case) is on: off where absent, empty or 0. */
+function switchOn(text, name) {
+  let own = false, on = false;
+  for (const line of String(text || "").split(/\r?\n/)) {
+    if (/^HKEY_/i.test(line)) { own = /^HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda$/i.test(line.trim()); continue; }
+    const m = own ? /^ {4}(\S(?:.*?\S)?) {4}(REG_[A-Z_]+)(?: {4}(.*))?$/.exec(line) : null;
+    if (m && m[1].toLowerCase() === name) on = !offValue(String(m[3] || "").trim()); /* plant:mp-switch */
+  }
+  return on;
+}
+
+module.exports = { managedPolicyFrom, queryForm, switchOn, tenantKind, NONE, MSA_TENANT };

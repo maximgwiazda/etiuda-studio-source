@@ -1,0 +1,30 @@
+# The files' Worker (worker.mjs): `wrangler deploy --env staging` or `--env live`, on an operator's deploy. No account id, no secret.
+# One private bucket (no public access, no r2.dev address, no custom domain); tools/release-update.mjs writes it and reads
+# bucket_name here. The blank is no bucket name, so a deploy fails until one is written. A jurisdiction bucket adds `jurisdiction`.
+# Workers Caching stays off (no [cache] block): the Worker answers a Range itself.
+name = "etiuda-files"
+main = "worker.mjs"
+compatibility_date = "2026-09-01"
+workers_dev = false
+
+# Nothing is logged: not who asks, nor for what.
+[observability]
+enabled = false
+
+[env.staging]
+name = "etiuda-files-staging"
+routes = [{ pattern = "etiuda.dev/files-staging/*", zone_name = "etiuda.dev" }]
+vars = { FILES_PREFIX = "files-staging/" }
+
+[[env.staging.r2_buckets]]
+binding = "FILES"
+bucket_name = "BLANK_NAME_THE_BUCKET"
+
+[env.live]
+name = "etiuda-files-live"
+routes = [{ pattern = "etiuda.dev/files/*", zone_name = "etiuda.dev" }]
+vars = { FILES_PREFIX = "files/" }
+
+[[env.live.r2_buckets]]
+binding = "FILES"
+bucket_name = "BLANK_NAME_THE_BUCKET"

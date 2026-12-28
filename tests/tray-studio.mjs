@@ -318,14 +318,14 @@ async function run() {
 
   /* Leg 2: --update-close with the window hidden ends the process */
   check(/app\.on\("second-instance", \(e, argv\) => \{ onSecondInstance\(argv\); \}\);/.test(mainText)
-        && /if \(updateClose\(args\)\) return updateCloses\(\);/.test(mainText),
+        && /if \(updateClose\(args\)\) return updateCloses\(true\);/.test(mainText),
     "ts2a the second-instance handler hands --update-close to updateCloses");
 
   /* Leg 2b on: THE INSTALLER'S CLOSE (shell/main.js updateCloses) over the real askPage, closeHeld, window close listener and typing
      record, the page a stand-in whose hooks answer as each case says. */
   {
     const nodeTyping = nodeRequire("../src/typing-kept.cjs");
-    const from = mainText.indexOf("const UPDATE_HELD_MS"), fnAt = mainText.indexOf("async function updateCloses()", from);
+    const from = mainText.indexOf("const UPDATE_HELD_MS"), fnAt = mainText.indexOf("async function updateCloses(asked)", from);
     const updateSrc = from < 0 || fnAt < 0 ? "" : mainText.slice(from, mainText.indexOf("\n}", fnAt) + 2);
     const listenAt = mainText.indexOf('win.on("close", (e) => {');
     const listenSrc = listenAt < 0 ? "" : mainText.slice(listenAt, mainText.indexOf("\n  });", listenAt) + 6);
@@ -342,9 +342,9 @@ async function run() {
       const api = new Function("theWindow", "app", "showStudio", "typingKept", "keptPicks", "HIDE_WAIT_MS", "Date", "decideClose", "createTray",
         "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems", "maybeFirstClose", "readQuitOnClose", "console", "hideToTray", "savePlaceNow", "win", [
           "let quitting = false;", "let studioTray = null;", "function trayHostShown() { return true; }", ensureTraySrc, closeHeldSrc,
-          extractFunction(mainText, "trayQuit"), "async " + extractFunction(mainText, "askPage"), updateSrc,
+          "const updateCore = null, updatePreparing = () => false;", extractFunction(mainText, "trayQuit"), "async " + extractFunction(mainText, "askPage"), updateSrc,
           listenSrc,
-          "return { close: () => updateCloses(), second: () => updateCloses(), quitting: () => quitting };"].join("\n"));
+          "return { close: () => updateCloses(), second: () => updateCloses(true), quitting: () => quitting };"].join("\n"));
       const made = api(o.none ? null : win, { quit() { out.quit++; out.log.push("quit"); } }, () => { out.shown++; }, kept, (x) => x, 150,
         { now: () => Date.now() + out.clock }, decideClose, createTray, fakeElec.Tray, fakeElec.Menu, () => ({ isEmpty: () => false }),
         () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, () => false, { error() {}, log() {}, warn() {} },

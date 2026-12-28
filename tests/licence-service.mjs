@@ -2314,13 +2314,15 @@ async function legs(K, ck) {
     ck(dk.status === 200 && dk.bytes.equals(Buffer.from(deskNote, "utf8")), "s37b note/desk answers NOTE_DESK, not Studio's: " + dk.status);
     const post = await raw("note/studio", { method: "POST", body: "{}" }), query = await raw("note/studio", { query: "?v=1" });
     const other = await raw("note/linux");
-    const w2 = world(K, { env: { NOTE_STUDIO: "x".repeat(1025) } });
+    const full = world(K, { env: { NOTE_STUDIO: "x".repeat(4096) } });
+    const whole = await full.service.fetch(new Request("https://licence.test/licence/v1/note/studio", { method: "GET", headers: { "cf-connecting-ip": freshIp() } }), full.env);
+    const w2 = world(K, { env: { NOTE_STUDIO: "x".repeat(4097) } });
     const big = await w2.service.fetch(new Request("https://licence.test/licence/v1/note/studio", { method: "GET", headers: { "cf-connecting-ip": freshIp() } }), w2.env);
     const w3 = world(K, {});
     const none = await w3.service.fetch(new Request("https://licence.test/licence/v1/note/studio", { method: "GET", headers: { "cf-connecting-ip": freshIp() } }), w3.env);
     ck(post.status === 404 && post.bytes.length === 0 && query.status === 404 && other.status === 404
-      && big.status === 404 && none.status === 404, "s37c a POST, a query, another note's path, a note over 1024 bytes and an unset note are not there: "
-      + [post.status, query.status, other.status, big.status, none.status].join(" "));
+      && whole.status === 200 && big.status === 404 && none.status === 404, "s37c a POST, a query, another note's path, a note over 4096 bytes and an unset note are not there, and one of 4096 is served: "
+      + [post.status, query.status, other.status, whole.status, big.status, none.status].join(" "));
     /* The looks before, as a count: the address's bucket one short of its ceiling; then the ceiling's own look and one past it. */
     const ip = freshIp(), NOTE_IP = C.LIMITS["note/studio"].ip;
     w.db.raw.prepare("INSERT INTO hits (bucket, slot, n) VALUES (?, ?, ?)").run("note/studio:ip:" + hmac(HASHK, "etiuda-licence-ip", ip), Math.floor(w.clock.now / HOUR), NOTE_IP - 1);
@@ -2331,9 +2333,9 @@ async function legs(K, ck) {
     const w4 = world(K, { hashKey: "short", env: { NOTE_STUDIO: studioNote } });
     const unconf = await w4.service.fetch(new Request("https://licence.test/licence/v1/note/studio", { method: "GET", headers: { "cf-connecting-ip": freshIp() } }), w4.env);
     ck(unconf.status === 503, "s37e a service without its configuration serves no note: " + unconf.status);
-    ck(C.NOTES && Object.keys(C.NOTES).sort().join() === "note/desk,note/studio" && C.NOTE_MAX === 1024
+    ck(C.NOTES && Object.keys(C.NOTES).sort().join() === "note/desk,note/studio" && W.RULES.noteMax === 4096
       && C.LIMITS["note/desk"].ip === 12000 && C.LIMITS["note/studio"].ip === 1200,
-      "s37f two note routes, the format's 1024 bytes, and per IP an hour 12,000 desk notes and 1,200 Studio notes, the ruled ceilings: "
+      "s37f two note routes, the note reader's 4096 bytes, and per IP an hour 12,000 desk notes and 1,200 Studio notes, the ruled ceilings: "
       + C.LIMITS["note/desk"].ip + " and " + C.LIMITS["note/studio"].ip);
   });
 
@@ -30697,7 +30699,7 @@ const PLANTS = [
   { name: "note-rate", reds: ["s37d"], subs: [["core.mjs",
     "if (await overLimit(env.DB, name, [[\"ip\", ip]], now)) return slowDown(); /* plant:note-rate */", ""]] },
   { name: "note-max", reds: ["s37c"], subs: [["core.mjs",
-    "if (bytes.length > NOTE_MAX) return missing(); /* plant:note-max */", ""]] },
+    "if (bytes.length > rules.noteMax) return missing(); /* plant:note-max */", ""]] },
   /* The sign-in bug hunt, findings 15 and 9: a named lead's desk held from a co-lead, and which leads stay the owner's alone. */
   { name: "free-named-lead", reds: ["CR4"], subs: [["core.mjs", "if (!admin && await c.db.prepare(\"SELECT \" + leadsOn(\"?1\", \"?2\") + \" AS l\").bind(P, mine.licence).first().then(r => r.l === 1)) /* plant:free-named-lead */", "if (false) /* plant:free-named-lead */"]] },
   { name: "seat-stay-chooser", reds: ["CR5", "SS2g"], subs: [["core.mjs",

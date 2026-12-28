@@ -65,6 +65,8 @@ const testService = require("./tools/test-service.cjs");
 const sellerAddress = require("./tools/seller-address.cjs");
 // THE LINUX TEST BUILD (tools/linux-test.cjs): only where ETIUDA_PACK_LINUX_TEST is set for the packaging command, which tools/release.mjs does on Linux.
 const linuxTest = require("./tools/linux-test.cjs");
+// THE VERSION AND THE TEST NOTE KEY A PACKING IS GIVEN (tools/pack-update.cjs): only where ETIUDA_PACK_VERSION or ETIUDA_PACK_UPDATE_ROOT is set.
+const packUpdate = require("./tools/pack-update.cjs");
 
 // THE SIGNING HOOK, the engine's unchanged: one route or none, chosen by which variables are set.
 // With none the block is absent and electron-builder packages unsigned. No route holds a secret
@@ -90,6 +92,21 @@ const signing = cert ? { signtoolOptions: { certificateFile: cert, ...SIGN_TIMES
   : artifact.length ? { azureSignOptions: Object.fromEntries(Object.entries(ARTIFACT).map(([key, name]) => [key, given(name)])) }
   : esigner.esignerSigning(process.env, __dirname, output) || {};
 
+// THE UPDATE'S HELPER, the pinned shell/updates/update-helper.cs, compiled for every Windows pack by the C# compiler Windows
+// carries and put beside the asar. Without the compiler the pack carries none, which tools/package.mjs refuses for an installer.
+const UPDATE_HELPER = path.resolve(output, ".update-helper", "update-helper.exe");
+function updateHelper() {
+  const csc = path.join(process.env.WINDIR || "C:/Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
+  if (process.platform !== "win32" || !fs.existsSync(csc)) {
+    console.log("update helper: no C# compiler at " + csc + ", so none is built and an update is run by hand");
+    return;
+  }
+  fs.mkdirSync(path.dirname(UPDATE_HELPER), { recursive: true });
+  require("node:child_process").execFileSync(csc, ["-noconfig", "-nologo", "-optimize", "-target:winexe", "-platform:anycpu",
+    "-r:System.dll", "-r:System.Drawing.dll", "-r:System.Windows.Forms.dll", "-r:System.Web.Extensions.dll",
+    "-out:" + UPDATE_HELPER, path.join(__dirname, "engine", "pinned", "shell", "updates", "update-helper.cs")], { stdio: "inherit" });
+}
+
 // THE INSTALL'S OWN LIST, etiuda-files.ini at the root of the program's folder: every file the package holds at its size, written by
 // the pinned engine's shell/install-files.cjs, as the desk's own build writes it. From engine 22d3af9c the installer hooks Studio
 // includes read it three ways (an update swaps in a stage only when every listed file is there at its size, moves back whatever
@@ -113,7 +130,7 @@ function installList(context, pinned) {
   return n;
 }
 
-module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
+module.exports = packUpdate.packUpdateConfig(linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
   // A DIFFERENT appId FROM THE ENGINE'S app.etiuda.desktop, on purpose. The two products install
   // side by side on one machine, and NSIS derives the uninstall registry key and the per-user
   // install folder from this; sharing it would make installing one uninstall the other.
@@ -164,8 +181,11 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     "!engine/pinned/shell/picker-host.cjs",
     "!engine/pinned/shell/policy-read.cjs",
     "!engine/pinned/.installer-hooks.nsh",
-    // The install's list writer is the build's (installList above), never the program's.
+    // The install's list writer is the build's (installList above), never the program's; so are the packing's update rules.
     "!engine/pinned/shell/install-files.cjs",
+    // The update's helper is compiled from its source for the pack (updateHelper above) and ships beside the asar.
+    "!engine/pinned/shell/updates/update-helper.cs",
+    "!engine/pinned/tools/pack-update.cjs",
     "!engine/pinned/tools/catalog-v2/selftest.mjs",
     // The relay itself (board 900) is fetched for the relay legs to run in memory and is the server's, not Studio's:
     // only its message bytes, relay/core.cjs, ship, for the lead-signed calls src/relay.mjs makes.
@@ -214,7 +234,11 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     // THE DESK'S GROUP POLICY TEMPLATE beside the program, resources/policy holding the pinned engine's etiuda.admx and
     // its ADML in each language, as the desk's own installer carries it. The Desks screen saves a
     // copy filled in for the team (src/studio.mjs savePolicy) from the same pinned bytes inside the asar. Windows only.
-    extraResources: [{ from: "engine/pinned/shell/policy", to: "policy" }, ...SIGNIN_SECRET],
+    // The helper as a folder, not as a file: electron-builder signs what it copies out of a folder and copies a lone file
+    // unsigned (tests/sign-all.mjs).
+    extraResources: [
+      { from: path.dirname(UPDATE_HELPER), to: ".", filter: [path.basename(UPDATE_HELPER)] }, /* plant:sign-update-helper */
+      { from: "engine/pinned/shell/policy", to: "policy" }, ...SIGNIN_SECRET],
     // EVERY LIBRARY SIGNED AS THE PROGRAM IS: Electron's DLLs beside the exe, each of which a publisher rule judges on
     // its own, and any Node addon (tests/sign-all.mjs); afterExtract below spares one its maker signed.
     signExts: [".dll", ".node"], /* plant:sign-exts */
@@ -236,6 +260,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   beforePack: async context => {
     const plat = context.electronPlatformName;
     if (plat === "win32") {
+      updateHelper();
       const { applyNsisPatches, verifyNsisPatches } = require("./tools/patch-nsis.cjs");
       applyNsisPatches();
       const status = verifyNsisPatches();
@@ -245,6 +270,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
       console.log(signinSecret.signinSecretStep(process.env, output));
       console.log(testService.testServiceStep(process.env, __dirname, plat));
       console.log(sellerAddress.sellerStep(process.env, module.exports.directories.buildResources));
+      console.log(packUpdate.packUpdateStep(process.env, context.packager && context.packager.config, version));
     }
   },
   nsis: {
@@ -252,7 +278,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     perMachine: false,
     allowToChangeInstallationDirectory: true,
     // THE DESK'S HOOKS THROUGH THE PIN, not a copy: the licence page
-    // once on an all-users install, InstallLocation written, the updater's setup copy taken back.
+    // once on an all-users install, InstallLocation written.
     // packaging/installer-pages.nsh includes the five-hook cut of that pinned file, not the file
     // itself, and then Studio's welcome page. The pin is not edited, and tests/installer-writes.mjs
     // leg 1e still reads both.
@@ -331,4 +357,4 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // NO fileAssociations. The engine claims .ec because a catalog is the desk's document; Studio
   // edits projects and publishes .ec files, and two apps claiming one extension is a fight the
   // customer sees. If Studio is ever to own .ec, the engine has to give it up in the same change.
-}, process.env, __dirname), process.env, __dirname, output), process.env);
+}, process.env, __dirname), process.env, __dirname, output), process.env), process.env);

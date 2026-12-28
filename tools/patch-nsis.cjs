@@ -15,6 +15,7 @@
  *    into a folder ordinary users can change asks first (MACHINE_WIDE).
  * 6. Nothing a non-administrator can write is run, or removed by a walk that follows a link, elevated (AS_ITS_OWNER).
  * 9. The uninstaller's own reading of --delete-app-data is held off where the hook file reads it itself (OWN_DATA_FLAG).
+ * 10. The setup leaves no copy of itself in the person's folder (OWN_FOLDER_COPY).
  */
 "use strict";
 const fs = require("node:fs");
@@ -125,7 +126,7 @@ function unansweredBoxes(nsisDir) {
 /* 4. Exit codes a deployment tool can act on, listed for IT in docs/silent-install.md: 740, Windows' code for elevation required,
  *    where an all-users run could not get administrator rights (declined, failed, or the elevated copy was not an
  *    administrator); 1618, Windows' code for another installation in progress, where another copy of this installer is
- *    running. The app still open is 1618 too, set by the installer's own customCheckAppRunning. Each row is [template,
+ *    running. The app still open is 31, set by the installer's own customCheckAppRunning. Each row is [template,
  *    the line the lines follow, once in that file, the lines], indented as the line after the anchor. */
 const ELEVATION_CODE = ["${If} $0 <> 0", "  SetErrorLevel 740", "${ElseIf} $1 = 3", "  SetErrorLevel 740",
   "${ElseIf} $1 = 1", "${AndIf} $2 = 0x666666", "  SetErrorLevel 740", "${EndIf}"];
@@ -248,8 +249,9 @@ const MACHINE_WIDE = [
     "      Push $R3",
     "      Push $R4",
     "      StrCpy $R4 \"0\"",
-    /* Everything after /C in one more pair of quotes, which cmd.exe takes away (tests/studio-installer-mends.mjs sm6). */
-    "      nsExec::Exec `\"$SYSDIR\\cmd.exe\" /C \"\"$SYSDIR\\whoami.exe\" /user /FO CSV /NH | \"$SYSDIR\\findstr.exe\" /C:\"\\\"S-1-5-18\\\"\"\"`", /* plant:patch-whoami-runs */
+    /* Everything after /C in one more pair of quotes, which cmd.exe takes away (tests/studio-installer-mends.mjs sm6). /D: the account's own AutoRun command
+       never runs with administrator rights. */
+    "      nsExec::Exec `\"$SYSDIR\\cmd.exe\" /D /C \"\"$SYSDIR\\whoami.exe\" /user /FO CSV /NH | \"$SYSDIR\\findstr.exe\" /C:\"\\\"S-1-5-18\\\"\"\"`", /* plant:patch-whoami-runs */
     "      Pop $R2",
     "      ${If} $R2 == \"0\"",
     "        StrCpy $R4 \"1\"",
@@ -299,6 +301,22 @@ const OWN_DATA_FLAG = [["uninstaller.nsh",
   ["${GetOptions} $R0 \"--delete-app-data\" $R1", "${if} ${Errors}", "!ifdef DELETE_APP_DATA_ON_UNINSTALL", "${ifNot} ${isUpdated}",
     "StrCpy $isDeleteAppData \"1\"", "${endif}", "!endif", "${else}", "StrCpy $isDeleteAppData \"1\"", "${endIf}"],
   ["!ifdef ETIUDA_OWN_DELETE_APP_DATA", "!else"], ["!endif"]]];
+
+/* 10. NO COPY OF THE SETUP IN THE PERSON'S FOLDER. For an updater neither program has, the template copies the setup, or moves a downloaded
+ *    package, into the account's own LOCALAPPDATA, with administrator rights in an all-users install. The step goes whole, its two
+ *    context switches with it, from both branches; a template that still names that folder is refused, so a build stops. */
+const OWN_FOLDER_COPY = /^[ \t]*# electron always uses per user app data[ \t]*\n[ \t]*\$\{if\} \$installMode == "all"[ \t]*\n[ \t]*SetShellVarContext current[ \t]*\n[ \t]*\$\{endif\}[ \t]*\n\s*!insertmacro (?:copyFile|moveFile) "[^"\n]+" "\$LOCALAPPDATA\\[^"\n]+"[ \t]*\n\s*\$\{if\} \$installMode == "all"[ \t]*\n[ \t]*SetShellVarContext all[ \t]*\n[ \t]*\$\{endif\}[ \t]*\n/gm;
+function applyNoSetupCopy(nsisDir) {
+  const p = path.join(nsisDir, "include", "installer.nsh");
+  if (!fs.existsSync(p)) return;
+  const raw = fs.readFileSync(p, "utf8"), crlf = raw.indexOf("\r\n") > -1, t = raw.replace(/\r\n/g, "\n");
+  const s = t.replace(OWN_FOLDER_COPY, "");
+  if (s !== t) fs.writeFileSync(p, crlf ? s.replace(/\n/g, "\r\n") : s, "utf8");
+}
+function setupCopyGone(nsisDir) {
+  const p = path.join(nsisDir, "include", "installer.nsh"), t = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+  return /^[ \t]*!insertmacro extractEmbeddedAppPackage[ \t]*\r?$/m.test(t) && !/\$LOCALAPPDATA|\$EXEPATH/i.test(t);
+}
 
 /* The row's lines as an index, "done" when already wrapped, or why it cannot be read. */
 function wrapRowAt(lines, own, before, after) {
@@ -383,6 +401,7 @@ function verifyNsisPatches(rootDir) {
   const retryMissing = retryWindowMissing(nsisDir);
   const ownerMissing = wrapRowsMissing(nsisDir);
   const ownFlagMissing = wrapRowsMissing(nsisDir, OWN_DATA_FLAG);
+  const copyGone = setupCopyGone(nsisDir);
   const swapMissing = swapSectionMissing(nsisDir).concat(exitCodesMissing(nsisDir, STAGE_EXTRACT));
   return {
     multiUserUiPatched: !!multiUserUiPatched,
@@ -400,22 +419,26 @@ function verifyNsisPatches(rootDir) {
     ownerMissing,
     ownDataFlagPatched: ownFlagMissing.length === 0,
     ownFlagMissing,
+    setupCopyGone: copyGone,
     swapPatched: swapMissing.length === 0,
     swapMissing,
     applied: !!(multiUserUiPatched && installSectionPatched) && silentMissing.length === 0 && unanswered.length === 0
       && exitMissing.length === 0 && machineWideMissing.length === 0 && retryMissing.length === 0 && ownerMissing.length === 0
-      && ownFlagMissing.length === 0
+      && ownFlagMissing.length === 0 && copyGone
       && swapMissing.length === 0,
   };
 }
 
-/* 5's account test as first written, which cmd.exe could not parse: a template patched with it takes the current line in its
-   place, so the block is not written twice. */
-const WHOAMI_WAS = "nsExec::Exec `\"$SYSDIR\\cmd.exe\" /C \"$SYSDIR\\whoami.exe\" /user /FO CSV /NH | \"$SYSDIR\\findstr.exe\" /C:\"\\\"S-1-5-18\\\"\"`";
+/* 5's account test as written before: first a line cmd.exe could not parse, then one without /D. A template patched with either
+   takes the current line in its place, so the block is not written twice. */
+const WHOAMI_WAS = [
+  "nsExec::Exec `\"$SYSDIR\\cmd.exe\" /C \"$SYSDIR\\whoami.exe\" /user /FO CSV /NH | \"$SYSDIR\\findstr.exe\" /C:\"\\\"S-1-5-18\\\"\"`",
+  "nsExec::Exec `\"$SYSDIR\\cmd.exe\" /C \"\"$SYSDIR\\whoami.exe\" /user /FO CSV /NH | \"$SYSDIR\\findstr.exe\" /C:\"\\\"S-1-5-18\\\"\"\"`",
+];
 function applyWhoamiWas(nsisDir) {
   const p = path.join(nsisDir, "assistedInstaller.nsh");
   if (!fs.existsSync(p)) return;
-  const lines = fs.readFileSync(p, "utf8").split("\n"), at = lines.findIndex(l => l.trim() === WHOAMI_WAS);
+  const lines = fs.readFileSync(p, "utf8").split("\n"), at = lines.findIndex(l => WHOAMI_WAS.includes(l.trim()));
   if (at < 0) return;
   const now = MACHINE_WIDE[0][2].find(l => l.indexOf("whoami.exe") > -1).trim();
   lines[at] = /^\s*/.exec(lines[at])[0] + now + (lines[at].endsWith("\r") ? "\r" : "");
@@ -478,6 +501,7 @@ function applyNsisPatches(rootDir) {
   applyWrapRows(path.dirname(uiPath));
   applyWrapRows(path.dirname(uiPath), OWN_DATA_FLAG);
   applySwapSection(path.dirname(uiPath));
+  applyNoSetupCopy(path.dirname(uiPath));
   applyExitCodes(path.dirname(uiPath), STAGE_EXTRACT);
   return verifyNsisPatches(rootDir);
 }

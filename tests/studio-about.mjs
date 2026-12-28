@@ -91,7 +91,7 @@ const DRAFT = [
   ["A1", "Etiuda Studio", "Etiuda Studio"],
   ["A2", "Version", "Wersja"],
   ["A3", "{VERSION}", "{VERSION}"],
-  ["A4", "Released on {DATE}", "z {DATE}"],
+  ["A4", "the version on this computer, built on {DATE}", "wersja na tym komputerze, z {DATE}"],
   ["A5", "Publishes for", "Zgodność"],
   ["A6", "Etiuda Desk {ENGINE} and later", "Etiuda Desk od wersji {ENGINE}"],
   ["A7", "Every revision this Studio publishes opens on a desk running that version or a newer one.",
@@ -216,9 +216,9 @@ async function main(argv) {
     aboutEn = aboutOf(P);
     const by = Object.fromEntries(aboutRows(aboutEn).map(r => [r.k, r]));
     const v = verOf(aboutEn);
-    check(v.num === "0.1.0" && v.cap === "" && (by["Publishes for"] || {}).v === "Etiuda Desk " + S.MIN_ENGINE + " and later" && S.MIN_ENGINE === "2.0.0",
+    check(v.num === "0.1.0" && v.cap === "the version on this computer" && (by["Publishes for"] || {}).v === "Etiuda Desk " + S.MIN_ENGINE + " and later" && S.MIN_ENGINE === "2.0.0",
       "2b the version is the host's and the engine is src/studio.mjs's MIN_ENGINE (" + S.MIN_ENGINE + "); with no release day"
-      + " in the host the line beside the version is left out, never filled from the clock");
+      + " in the host the line beside the version names no day, never one from the clock");
     const fold = (/<details class="ab-acc"[^>]*><summary data-act="about-licence">(.*?)<\/summary>/.exec(aboutEn) || [])[1] || "";
     check(text((/<b>(.*?)<\/b>/.exec(fold) || [])[1] || "") === DRAFT.find(r => r[0] === "A9")[1]
           && text((/<small>(.*?)<\/small>/.exec(fold) || [])[1] || "") === DRAFT.find(r => r[0] === "A10")[1]
@@ -241,7 +241,9 @@ async function main(argv) {
     const plp = pageIn("pl", { released: "2026-10-05" }).P;
     plp.paint();
     aboutDatedPl = aboutOf(plp);
-    check(verOf(aboutDated).cap === "Released on\u00a0" + dayWords("2026-10-05", false, true) && verOf(aboutDatedPl).cap === "z\u00a0" + dayWords("2026-10-05", true, true),
+    const flat = (x) => x.replace(/\u00a0/g, " ");
+    check(flat(verOf(aboutDated).cap) === "the version on this computer, built on " + flat(dayWords("2026-10-05", false, true))
+      && flat(verOf(aboutDatedPl).cap) === "wersja na tym komputerze, z " + flat(dayWords("2026-10-05", true, true)),
       "2g with the release day a packaged build carries, the line beside the version, in each language: "
       + JSON.stringify(verOf(aboutDated).cap) + " and " + JSON.stringify(verOf(aboutDatedPl).cap));
     const pp = pageIn("pl").P;

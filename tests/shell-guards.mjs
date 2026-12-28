@@ -3903,7 +3903,7 @@ async function main() {
   {
     const wireMod = require(path.join(ROOT, "src", "wire.cjs"));
     const wireCalls = [], wireWas = {};
-    for (const n of ["relayRequest", "relayConnect", "licenceRequest", "licenceNote", "customerAiRequest", "identityAuthorize", "identityRequest", "identityListen"]) if (typeof wireMod[n] === "function") {
+    for (const n of ["relayRequest", "relayConnect", "licenceRequest", "updateRequest", "customerAiRequest", "identityAuthorize", "identityRequest", "identityListen"]) if (typeof wireMod[n] === "function") {
       wireWas[n] = wireMod[n];
       wireMod[n] = function () { wireCalls.push(n); return Promise.reject(new Error("no network in this leg")); };
     }

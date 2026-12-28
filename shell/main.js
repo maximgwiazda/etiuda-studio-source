@@ -76,7 +76,7 @@ if (PACKAGED) { try { signinPacked = signinSecretRead(fs.readFileSync(path.join(
 /* A development Studio takes it from ETIUDA_GOOGLE_CLIENT_SECRET at start instead (src/signin-lab.cjs devGoogleSecret), so Google can
    be signed in with from a tree; an installed one never reads the variable. */
 else { const lab = require(path.join(ROOT, "src", "signin-lab.cjs")); const g = lab.devGoogleSecret(process.env, lab.PACKAGED, SIGNIN_SECRET_SHAPE); if (g) signinPacked = g; }
-const { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn, readSound, setAside } = require(path.join(ROOT, "src", "whole-write.cjs"));
+const { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn, readSound, setAside, heldRead } = require(path.join(ROOT, "src", "whole-write.cjs"));
 const RootHold = require(path.join(ROOT, "src", "root-hold.cjs"));
 const Saved = require(path.join(ROOT, "src", "saved-format.cjs"));
 const Kept = require(path.join(ROOT, "src", "kept-work.cjs"));
@@ -1085,6 +1085,8 @@ function createWindow() {
 
   win.on("close", (e) => {
     if (updateHolds(win)) { e.preventDefault(); return; }
+    /* The setup's second way of closing, while an update is made ready: the keeping close, never a hide to the tray. */
+    if (!quitting && !win.etiudaSessionEnd && updatePreparing()) { e.preventDefault(); setImmediate(updateCloses); return; } /* plant:update-quits */
     if (closeHeld(win, e)) return;
     savePlaceNow();
   });
@@ -1181,7 +1183,7 @@ const IPC = require("electron").ipcMain;
 function answer(channel, fn) {
   const go = HELD_BY_NEWER.has(channel) ? heldByNewer(fn) : fn;
   IPC.handle(channel, async (e, ...a) => {
-    if (!ownFrame(e.senderFrame, UI)) return null;
+    if (!ownFrame(e.senderFrame, UI)) return null; /* plant:ipc-frame */
     if (!OPEN_STOPPED.has(channel) && !(await worksNow())) return stoppedAnswer(); /* plant:s1b-answer */
     verbsRunning++;
     try { return await asTeamLead(AS_KEY_HERE.has(channel) ? "" : teamNamedBy(a), () => go(e, ...a)); } finally { verbsRunning--; }
@@ -1279,7 +1281,7 @@ const OPEN_STOPPED = new Set([
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
-  "studio:update", "studio:update-later", "studio:update-open", "studio:buy-open", "studio:proxy-asks", "studio:proxy-answer", "studio:copy",
+  "studio:update-state", "studio:update-act", "studio:update-open", "studio:buy-open", "studio:proxy-asks", "studio:proxy-answer", "studio:copy",
   /* Acts that only take away and give no one anything: a person off a team. It still answers to its own refusals where there is
      nothing to do. */
   "studio:member-remove",
@@ -2391,6 +2393,12 @@ function writeResetHeld(marker, blocked) {
   fs.writeFileSync(marker, JSON.stringify({ v: 1, held: true, blocked: blocked || [] }), "utf8");
 }
 
+/* The downloaded setup goes with a Reset where it lies outside this folder. A running helper's copy is swept at a later start. */
+function dropUpdates(ud) {
+  if (ud !== path.resolve(app.getPath("userData"))) return;
+  try { fs.rmSync(updateFolder(), { recursive: true, force: true }); } catch { /* what stays is swept */ } /* plant:update-reset */
+}
+
 function performPendingReset(userDataDir) {
   const ud = path.resolve(userDataDir || app.getPath("userData"));
   const marker = path.join(ud, ".reset-pending");
@@ -2407,6 +2415,7 @@ function performPendingReset(userDataDir) {
   } catch {
     result = { ok: false, blocked: [] };
   }
+  dropUpdates(ud);
   const ok = result.ok === true;
   let canUnlink = ok; /* plant:reset-marker-kept-on-fail */
   if (canUnlink) {
@@ -10213,7 +10222,9 @@ answer("studio:ai-job-line", async (e, dir, job, card, lang, text, shelf) => gua
 }));
 /* THE LEAD'S SEND. The one ask of a drafting job, made here and nowhere else; a failure keeps nothing and leaves the card as
    it was, and says which of the failure lines it is and whether anything left the computer. */
-answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp) => guard(async () => {
+/* An AI ask under way is what a Restart would lose. */
+async function aiSendHeld(fn) { aiSending++; try { return await fn(); } finally { aiSending--; } }
+answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp) => aiSendHeld(() => guard(async () => {
   const j = String(job || ""), home = projectDir(dir), c = String(card || ""), l0 = String(lang || ""), t0 = String(text || ""), s0 = String(shelf || ""), st0 = String(stamp || "");
   if (AI_JOBS_HERE.indexOf(j) < 0) return { draft: null, failed: { why: "unset", said: null, sent: false } };
   /* Made before the first wait, so a Cancel pressed while the line and the service are still read reaches this run. */
@@ -10235,7 +10246,7 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   const kept = await thread.call("modelDraftKeep", home, Object.assign({ job: j, service: went.cfg.provider, model: went.cfg.model,
     host: got.line.host, fields }, j === "language" ? { card: got.parts.card, lang: got.parts.to } : {}));
   return { draft: kept.draft, failed: null };
-}));
+})));
 /** A refusal of the ask as the page's failure: which line it is, whether the text may have left, and the host. A drop names no
  *  cause in its title but the network's own word: "could not be reached" would be untrue there. */
 function aiFailed(C, said, host) {
@@ -10514,67 +10525,88 @@ function armLicenceCheck() {
   licenceTick = tick;
 }
 
-/* THE UPDATE OFFER (board 991; each program reads a small signed version note (form B) from
- * etiuda.dev and offers the update itself). A look a minute in, then hourly, the licence check's rhythm, whether or not this
- * Studio is activated: wire.cjs's one GET of Studio's note, judged by src/update-note.mjs under the root's public half (the
- * embedded one when packaged), and the outcome kept in update-note.json beside the store, which holds the note last taken, a
- * "Later" and whether the latest look read a note; nothing of a person's. The page asks what stands (studio:update), puts it
- * off (studio:update-later) and asks for the release page by name (studio:update-open), never handing an address: the one
- * opened is the kept note's, admitted again by releasePage, which answers "" for anything but https://etiuda.dev/. Until the
- * production service holds a note, every look is "not there", and nothing is offered. */
-const updateNote = lazy("update-note.mjs");
+/* THE UPDATE (board 991; each program reads a small signed version note from etiuda.dev and updates from it): the Desk's one state
+ * machine, the pinned engine's shell/updates/updates.cjs, handed Studio's own things. It looks a minute in and then hourly, whether
+ * or not this Studio is activated, keeps update.json beside the store, downloads to a folder in Local, and leaves a Restart to its
+ * helper (src/update-run.cjs). The page asks what stands (studio:update-state), presses an act by its name (studio:update-act) and
+ * asks for the release page (studio:update-open); it never hands an address, a path or a version. */
 const NOTE_FIRST_MS = 60000;
 const NOTE_TICK_MS = 3600000;
-let noteFirst = null, noteTick = null, noteRun = null;
-function updateStateAt() { return path.join(app.getPath("userData"), "update-note.json"); }
-function readUpdateState() {
-  try { const s = JSON.parse(readSound(updateStateAt(), "utf8", true)); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; }
-  catch (e) { return unreadAs({}, e); }
-}
-/** `next` written whole; `was` is the reading it was made from, and one the system would not give is never written over. */
-function writeUpdateState(next, was) {
-  mayWrite(updateStateAt(), was);
-  fs.mkdirSync(path.dirname(updateStateAt()), { recursive: true });
-  writeWhole(updateStateAt(), JSON.stringify(next, null, 1) + "\n");
-}
+const UPDATE_ROOM = 1.1 * 1000 * 1000 * 1000;
+const PAGE_BUSY_MS = 5000;
+let noteFirst = null, noteTick = null, updatesMade = null, updateCore = null, updatesStarted = null, updateBusy = "", aiSending = 0;
 /** The running version, as the About and the status bar say it. */
 function runningVersion() { return app.getVersion() || require("../package.json").version || ""; }
-/** What stands, for the page: the running version, About's line ("offer", "newest" or "unchecked") and the offer, with no address. */
-async function updateNow() {
-  const U = await updateNote(), L = await licenceLib();
-  /* Machine policy's StudioNoUpdateCheck turns the look off (decision 10): then nothing is offered. */
-  const off = noUpdateNow(U);
-  const a = U.aboutOf(readUpdateState(), runningVersion(), Date.now(), "studio", L.trustedKeyNow());
-  return { running: runningVersion(), about: off ? "unchecked" : a.said, offer: !off && a.offer ? { version: a.offer.version, strip: a.offer.strip } : null };
+function updateHelper() {
+  return app.isPackaged ? path.join(process.resourcesPath, "update-helper.exe") : path.join(ROOT, "dist", ".update-helper", "update-helper.exe");
 }
-/** One look at the service at a time; the page is told when it ends. */
-function noteOnce() {
-  if (noteRun) return noteRun;
-  noteRun = (async () => {
-    const U = await updateNote(), L = await licenceLib();
-    if (noUpdateNow(U)) return; /* machine policy turns the look off: the service is never asked */
-    const was = readUpdateState();
-    const got = await U.look({ app: "studio", root: L.trustedKeyNow(), running: runningVersion(), now: Date.now(), state: was, get: () => wire.licenceNote() });
-    try { writeUpdateState(got.state, was); }
-    catch (err) { process.stderr.write("studio  the update state could not be written: " + String(err && err.message || err) + "\n"); }
-    if (got.why) process.stderr.write("studio  the version note was not taken: " + got.why + "\n");
-    const win = theWindow;
-    if (win && !win.isDestroyed()) win.webContents.send("studio:update-looked");
-  })().catch((err) => { process.stderr.write("studio  the version note could not be looked at: " + String(err && err.message || err) + "\n"); })
-    .finally(() => { noteRun = null; });
-  return noteRun;
+/* Never the roaming profile; a start aimed at a user-data folder of its own keeps its downloads there too. */
+function updateFolder() {
+  const ud = app.getPath("userData"), local = process.platform === "win32" && !process.argv.some((a) => /^--user-data-dir(=|$)/.test(String(a))) ? process.env.LOCALAPPDATA : "";
+  return local ? path.join(local, path.basename(ud), "updates") : path.join(ud, "updates"); /* plant:update-local */
 }
-/* Machine policy's StudioNoUpdateCheck, read at most once in ten minutes: updateNow is asked whenever the page paints About,
-   and each read starts reg.exe (the test architect's note). A change of policy is seen within ten minutes. */
+/* A record another program holds is said to be held, so the machine asks again and never writes over it. */
+function updateRead(f) {
+  try { return readOwn(f, "utf8"); }
+  catch (e) { if (heldRead(e)) e.held = true; throw e; } /* plant:update-held */
+}
+function updateKind() { return process.platform === "win32" ? "win" : process.platform === "linux" ? (process.env.APPIMAGE ? "appimage" : "deb") : ""; }
+/* What the helper says in a box of its own where Studio cannot: its file is not there after the setup, or the version just installed,
+   or the one it had where nothing was installed, did not start. */
+function updateBoxWords(version) {
+  const w = trayWords(), close = w.trayBubbleOk, put = (s) => s.split("{VERSION}").join(version).split("{OLD}").join(runningVersion());
+  return { missing: { caption: "Etiuda Studio", title: w.updateMissing, text: w.updateMissingText, run: w.updateRunInstaller, close },
+    silent: { caption: "Etiuda Studio", title: put(w.updateSilent), text: w.updateSilentText, close },
+    back: { caption: "Etiuda Studio", title: put(w.updateBack), text: put(w.updateBackText), close } };
+}
+/* Machine policy's StudioNoUpdateCheck, read at most once in ten minutes: the state is computed at every tell, and each read
+   starts reg.exe. A change of policy is seen within ten minutes; an unread policy turns the look off. */
 const NO_UPDATE_READ_MS = 600000;
 let noUpdateRead = { at: 0, off: false };
-function noUpdateNow(U) {
+function updateLookOff() {
   const now = Date.now();
-  if (!noUpdateRead.at || now - noUpdateRead.at >= NO_UPDATE_READ_MS) noUpdateRead = { at: now, off: policyWaits() || U.noUpdateFrom(aiPolicyText()) };
+  if (!noUpdateRead.at || now - noUpdateRead.at >= NO_UPDATE_READ_MS) noUpdateRead = { at: now, off: policyWaits() || managedPolicy.switchOn(aiPolicyText(), "studionoupdatecheck") }; /* plant:update-policy */
   return noUpdateRead.off;
 }
-function armNoteCheck() {
-  if (relayClosed) return;
+function updates() { return updatesMade || (updatesMade = updatesMake().catch((err) => { updatesMade = null; throw err; })); }
+async function updatesMake() {
+  const L = await licenceLib();
+  const { createUpdates, installKey } = require("../engine/pinned/shell/updates/updates.cjs");
+  let pkg = {};
+  try { pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")); } catch { pkg = {}; }
+  const want = require(path.join(ROOT, "src", "update-want.cjs")).wantOf({ testService: require(path.join(ROOT, "src", "signin-lab.cjs")).testService === true,
+    pkg, vendor: L.noteRootNow(), licenceAt: wire.LICENCE_AT });
+  const helper = require(path.join(ROOT, "src", "update-run.cjs"));
+  return updateCore = createUpdates({
+    app: "studio", service: want.service, root: want.root, noteUrl: want.noteUrl, kind: updateKind(), room: UPDATE_ROOM,
+    userData: app.getPath("userData"), updatesDir: updateFolder(), downloadsDir: () => app.getPath("downloads"),
+    program: process.env.APPIMAGE || process.execPath, programArgs: ["--after-update"],
+    installKey: installKey(pkg.etiudaTestBuild || APP_IDS.studio), helper: updateHelper(),
+    version: runningVersion, built: () => String(pkg.released || ""), lookOff: updateLookOff,
+    nonPersistent: () => policyWaits() || managedPolicy.switchOn(policyTextRead, "nonpersistent"), /* plant:update-pooled */
+    busy: () => !!updateBusy, /* plant:update-busy */
+    /* An AI answer being prepared is lost with the program: the page asks before the Restart. */
+    wouldLose: () => aiSending > 0, mayLose: () => {}, /* plant:update-lose */
+    fetch: (url, init) => wire.updateRequest(url, init),
+    ask: (args) => helper.ask(updateHelper(), args), spawn: (file, args, options) => helper.run(file, args[1], options.cwd),
+    words: updateBoxWords, read: updateRead, write: (f, text) => writeWhole(f, text),
+    showFolder: (f) => shell.showItemInFolder(f),
+    tell: (state) => { const win = theWindow; if (win && !win.isDestroyed()) win.webContents.send("studio:update-changed", state); },
+  });
+}
+/* From a Restart to the program's end. */
+function updatePreparing() { return !!updateCore && updateCore.state().is === "preparing"; }
+const updateFailed = (what) => (err) => { process.stderr.write("studio  " + what + ": " + String(err && err.message || err) + "\n"); };
+/* How the last Restart ended, and what it left cleared. */
+function startUpdates() { updatesStarted = updates().then((U) => U.start()).catch(updateFailed("the last update could not be settled")); }
+/** One look at the service; machine policy turns it off, and then the service is never asked. */
+async function noteOnce() {
+  try { const U = await updates(); if (!updateLookOff()) await U.look(); } /* plant:update-look-off */
+  catch (err) { updateFailed("the version note could not be looked at")(err); }
+}
+/* Never from a harness start, so no leg asks etiuda.dev. */
+function armNoteLook() {
+  if (relayClosed || harnessLaunch()) return; /* plant:update-harness */
   const first = setTimeout(() => { noteOnce(); }, NOTE_FIRST_MS);
   if (first && first.unref) first.unref();
   noteFirst = first;
@@ -10582,13 +10614,34 @@ function armNoteCheck() {
   if (tick && tick.unref) tick.unref();
   noteTick = tick;
 }
-answer("studio:update", async () => guard(async () => updateNow()));
-answer("studio:update-later", async () => guard(async () => {
-  const U = await updateNote(), L = await licenceLib();
-  const was = readUpdateState();
-  writeUpdateState(U.putOff(was, runningVersion(), Date.now(), "studio", L.trustedKeyNow()), was);
-  return updateNow();
-}));
+/** What the page is still sending, as its own word ("publish", "import", "answers", "invitations"), "" where nothing or no page. */
+async function pageBusy() {
+  const w = theWindow;
+  if (!w || (typeof w.isDestroyed === "function" && w.isDestroyed())) return "";
+  const why = await askPage(w, "busy", PAGE_BUSY_MS);
+  return typeof why === "string" ? why : "";
+}
+/* One act by its name, with at most Restart's yes or the step closed. Before a Restart the page says what it is still sending,
+   which Restart then answers "busy" for. */
+async function updateAct(name, arg) {
+  const U = await updates(), { STEPS } = require("../engine/pinned/shell/updates/updates.cjs");
+  if (typeof name !== "string" || !(arg === undefined || arg === null || typeof arg === "boolean" || STEPS.includes(arg))) return "no"; /* plant:update-bare */
+  if (name === "restart") updateBusy = await pageBusy();
+  return U.act(name, arg);
+}
+/* The page asks once it is up, which is what the helper of a Restart waits to hear. */
+answer("studio:update-state", async () => {
+  try {
+    await updatesStarted;
+    const U = await updates(), state = U.state();
+    setImmediate(() => U.opened()); /* plant:update-opened */
+    return state;
+  } catch (err) { updateFailed("the update's state could not be read")(err); return null; }
+});
+answer("studio:update-act", async (e, name, arg) => {
+  try { return await updateAct(name, arg); }
+  catch (err) { updateFailed("the update's " + String(name) + " failed")(err); return "failed"; }
+});
 hear("studio:update-open", () => { updateOpen(); });
 /* BUY (board 1020), asked by name as the release page is: the address is built here from what the service last said of this person's
    payments, never handed by the page. An owner who already pays for a team licence goes to the provider's portal, or nowhere where there
@@ -10603,10 +10656,9 @@ function buyOpen() {
 }
 async function updateOpen() {
   try {
-    const U = await updateNote(), L = await licenceLib();
-    const page = U.releasePage(U.offerOf(readUpdateState(), runningVersion(), Date.now(), "studio", L.trustedKeyNow()));
+    const page = (await updates()).pageUrl(recoveryLang() === "pl" ? "pl" : "en");
     if (page) shell.openExternal(page);
-  } catch (err) { process.stderr.write("studio  the release page could not be opened: " + String(err && err.message || err) + "\n"); }
+  } catch (err) { updateFailed("the release page could not be opened")(err); }
 }
 
 answer("studio:proposal-revert", async (e, dir, file, reverts) => guard(async () => {
@@ -11607,6 +11659,13 @@ const SHELL_TRAY_WORDS = {
     trayProposalsWaiting: "Proposals waiting: {N}",
     trayRequestsWaiting: "Requests to join waiting: {N}",
     trayTipWaiting: "Etiuda Studio: waiting: {N}",
+    updateMissing: "Etiuda Studio could not be opened after the update",
+    updateMissingText: "Its data is untouched. Running the installer again puts it right once no other program is using its files.",
+    updateRunInstaller: "Run installer",
+    updateSilent: "Etiuda Studio {VERSION} did not start",
+    updateSilentText: "Installing it did not change its data. An earlier version can be installed by running that version's installer.",
+    updateBack: "Etiuda Studio {OLD} did not start",
+    updateBackText: "Version {VERSION} was not installed.",
   },
   pl: {
     trayOpen: "Otwórz Etiudę Studio",
@@ -11626,6 +11685,13 @@ const SHELL_TRAY_WORDS = {
     trayProposalsWaiting: "Czekające propozycje: {N}",
     trayRequestsWaiting: "Czekające prośby o dołączenie: {N}",
     trayTipWaiting: "Etiuda Studio: czeka: {N}",
+    updateMissing: "Po aktualizacji nie udało się otworzyć Etiudy Studio",
+    updateMissingText: "Dane pozostały nienaruszone. Ponowne uruchomienie instalatora przywróci działanie programu, gdy żaden inny program nie będzie używał jego plików.",
+    updateRunInstaller: "Uruchom instalator",
+    updateSilent: "Etiuda Studio {VERSION} nie uruchomiła się",
+    updateSilentText: "Instalacja nie zmieniła danych programu. Można zainstalować wcześniejszą wersję, uruchamiając jej instalator.",
+    updateBack: "Etiuda Studio {OLD} nie uruchomiła się",
+    updateBackText: "Wersja {VERSION} nie została zainstalowana.",
   },
 };
 
@@ -11758,7 +11824,9 @@ if (TRAY_QUIT_TEST) fs.watchFile(TRAY_QUIT_TEST, { interval: 100 }, (now, was) =
 const UPDATE_HELD_MS = 5000;
 let updateGoing = false, updateHeldUntil = 0;
 const updateHolds = (win) => !quitting && !(win && win.etiudaSessionEnd) && (updateGoing || Date.now() < updateHeldUntil); /* plant:up-holds */
-async function updateCloses() {
+async function updateCloses(asked) {
+  /* Refused where the setup works on and nobody is left to open Studio again (updates.cjs); only the setup's own request (`asked`) counts there. */
+  if (updateCore && updateCore.refuses(asked === true)) return; /* plant:update-close-refused */
   const w = theWindow, wc = w && !(typeof w.isDestroyed === "function" && w.isDestroyed()) && w.webContents;
   /* a page still loading has nothing to hand over, and a crashed one cannot answer */
   if (!wc || (typeof wc.isLoading === "function" && wc.isLoading()) || (typeof wc.isCrashed === "function" && wc.isCrashed())) return trayQuit(); /* plant:up-starting */
@@ -12387,7 +12455,7 @@ function parseTaskArg(argv) {
 
 async function onSecondInstance(argv) {
   const args = Array.isArray(argv) ? argv : [];
-  if (updateClose(args)) return updateCloses();
+  if (updateClose(args)) return updateCloses(true); /* plant:update-close-asked */
   const dir = parseOpenArg(args);
   if (dir) {
     if (await isOpenedRecently(dir)) {
@@ -12481,7 +12549,8 @@ if (studioRuns) app.whenReady().then(async () => {
   relaySync();
   replaceGoes();
   armLicenceCheck();
-  armNoteCheck();
+  startUpdates();
+  armNoteLook();
 });
 
 /* A stand-in timer from a test has no hasRef, and clearTimeout would throw on it. A real timer does. */
@@ -12564,6 +12633,7 @@ if (typeof module !== "undefined" && module.exports) {
     forgetTyped, catalogTheirs, othersCatalogs, teamPersons, replaceKey, signOutHere, readLanded, writeLanded, computerFor, computerKeep, workOwned, signInKeyFor,
     teamKeysNow: () => teamKeysRun,
     noteOnce,
+    startUpdates, updates,
     signinsOlderGone,
     signInLandingHtml,
     signInLanding,

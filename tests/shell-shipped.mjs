@@ -22,5 +22,8 @@ export const SHELL_SHIPPED = [
      alone; now twelve, the store and its sync shipped and read. */
   { file: "engine/pinned/shell/sync/store.cjs", reader: "src/engine.mjs", reads: 'at("shell", "sync", "store.cjs")' },
   { file: "engine/pinned/shell/sync/sync.cjs", reader: "src/engine.mjs", reads: 'at("shell", "sync", "sync.cjs")' },
+  /* The Desk's one update machine and its note reader, which Studio runs as they stand. */
+  { file: "engine/pinned/shell/updates/updates.cjs", reader: "shell/main.js", reads: 'require("../engine/pinned/shell/updates/updates.cjs")' },
+  { file: "engine/pinned/shell/updates/note.cjs", reader: "src/update-want.cjs", reads: 'require("../engine/pinned/shell/updates/note.cjs")' },
 ];
 export const SHELL_KEPT_OUT = ["engine/pinned/shell/main.js", "engine/pinned/shell/clip-suggest.cjs", "engine/pinned/shell/installer.nsh", "engine/pinned/shell/desk-ai.cjs"];

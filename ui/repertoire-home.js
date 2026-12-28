@@ -14,7 +14,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   const {
     $, ACTS, API, I, S, T, dated, edDay, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, revTitle, saidOn, samePath, searchFold, stateHtml,
-    onlyOf, saidText, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
+    onlyOf, teamCarries, teamName, teamOwnName, tickCell, travelIn, fieldCount, fieldHtml
   } = core;
 
   const isPublished = (p) => !!(p.rev | 0);
@@ -467,7 +467,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     if (ovFront && !S.tabs.some((t) => samePath(t.dir, ovFront))) ovFront = "";
 
     if (overviewAsks()) {
-      $("#main").innerHTML = '<div class="pad projects ov">' + updateStripHtml() + core.ctAskedHtml() + emptyBlockHtml() + fileToastHtml() + "</div>";
+      $("#main").innerHTML = '<div class="pad projects ov">' + core.ctAskedHtml() + emptyBlockHtml() + fileToastHtml() + "</div>";
       ovFill++;
       return;
     }
@@ -532,7 +532,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const m = $("#main");
     const focused = keepFocus && document.activeElement && m.contains(document.activeElement) ? document.activeElement : null;
     const back = focused ? (focused.getAttribute("data-dir") ? '[data-cv][data-dir="' + CSS.escape(focused.getAttribute("data-dir")) + '"]' : focused.getAttribute("data-cv") === "team" ? '[data-cv="team"][data-i="' + focused.getAttribute("data-i") + '"]' : "") : "";
-    m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + core.ctAskedHtml()
+    m.innerHTML = '<div class="pad projects ov">' + head + core.ctAskedHtml()
       + (q && !left.length && !teamsShown.length ? '<p class="sx-none" data-ov-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
       + '<div class="canvas' + (few ? " few" : "") + '"><div class="ccol">' + leftHtml + '</div><div class="cgap"></div><div class="tcol">' + rightHtml + "</div></div>"
       + keys + fileToastHtml()
@@ -845,15 +845,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   function fileToastHtml() {
     return S.fileToast ? '<div class="after" data-toast style="margin-top:14px">' + esc(S.fileToast) + "</div>" : "";
   }
-  function updateStripHtml() {
-    const o = updateOffer();
-    if (!o || !o.strip) return "";
-    return '<div class="up-strip"><b>' + esc(T("Etiuda Studio {VERSION} is available", { VERSION: o.version })) + "</b>"
-      + '<span class="sp"></span>' + updateSeeHtml("btn sm")
-      + '<button type="button" class="btn sm" data-act="update-later">' + esc(T("Later")) + "</button></div>"
-      + (S.laterSaid ? '<div class="dashed" role="alert" style="margin-top:8px">' + esc(saidText(S.laterSaid)) + "</div>" : "");
-  }
-
   /* THE ACTS ONLY THE OVERVIEW AND THE LIBRARY WRITE, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
   const HOME_ACTS = {
     /* THE CANVAS'S WAYS OUT (the Overview, handoff section 4): a chip opens its catalog at the section where that thing is done,
@@ -870,15 +861,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       S.teamTab = Math.max(0, (S.teams || []).indexOf(t));
       const p = listedProjects().find((x) => teamCarries(t, x));
       return openHomeTeam(p ? p.dir : undefined);
-    },
-    "update-later": async () => {
-      if (!API || !API.updateLater) return;
-      const r = await API.updateLater();
-      if (r && !r.error && typeof r.about === "string") S.update = r;
-      S.laterSaid = r && r.error ? r.said || r.error : null;
-      paint();
-      /* The strip and its buttons are gone, so the keyboard's place goes to the Menu's button, where the offer's row stays while the offer does. */
-      try { const menu = document.querySelector("#btnMenu"); if (menu) menu.focus({ preventScroll: true }); } catch { /* no button: nothing to hold */ }
     },
   };
 

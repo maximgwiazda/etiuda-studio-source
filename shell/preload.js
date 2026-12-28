@@ -194,13 +194,14 @@ contextBridge.exposeInMainWorld("STUDIO", {
   personConfirm: (dir, ask) => ipcRenderer.invoke("studio:person-confirm", dir, ask),
   personDecline: (dir, ask) => ipcRenderer.invoke("studio:person-decline", dir, ask),
   seatStay: (dir, codes) => ipcRenderer.invoke("studio:seat-stay", dir, codes),
-  /* The update offer (board 991): what stands, its "Later", and the release page asked by name, with no address handed over. */
-  update: () => ipcRenderer.invoke("studio:update"),
-  updateLater: () => ipcRenderer.invoke("studio:update-later"),
+  /* The update (board 991): what stands, one act by its name with at most Restart's yes or the step closed, and the release page
+     asked by name. The page hands over no address, path or version. */
+  updateState: () => ipcRenderer.invoke("studio:update-state"),
+  updateAct: (name, arg) => ipcRenderer.invoke("studio:update-act", name, arg),
   updateOpen: () => ipcRenderer.send("studio:update-open"),
   /* Buy (board 1020), asked by name: the shell builds the address from what the service last said, so the page hands over none. */
   buyOpen: () => ipcRenderer.send("studio:buy-open"),
-  onUpdate: (fn) => ipcRenderer.on("studio:update-looked", (_e, v) => fn(v)),
+  onUpdate: (fn) => ipcRenderer.on("studio:update-changed", (_e, state) => fn(state)),
   /* Where each team on the relay stands past working inside its grant, and the steps not yet given as a notice (board 935, G2);
      the shell says when one is due, and the page then asks; a step counts as told once the lead closes its notice. */
   peopleOrders: () => ipcRenderer.invoke("studio:people-orders"),

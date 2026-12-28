@@ -99,7 +99,7 @@ legs.stop = async () => {
   check(r.ok, "the author's next revision reaches the desk by itself", { replies: await ada.replies(), says: await ada.says(), row: await row(c), led: await led(boris, c) });
   check((await row(c)).rev === 2 && !(await row(c)).owed, "the author sees which revision that team is on", await row(c));
   const seen = JSON.stringify([await offers(anna), await row(c)]);
-  check(!/ada/i.test(seen) && !seen.includes(B.catalog) && !/"key"|"box"|"rt"|https:/.test(seen), "and nothing else of the team", seen);
+  check(!/\bada\b/i.test(seen) && !seen.includes(B.catalog) && !/"key"|"box"|"rt"|https:/.test(seen), "and nothing else of the team", seen);
   const l = await led(boris, c);
   check(l && l.rev === 2 && l.back === 1 && l.keep && !l.ended, "the leader sees it and what would go back", l);
   const stop = good(await boris.ask("studio:author-stop", B.id, A.catalog, "back"), "the stop");
@@ -375,7 +375,7 @@ legs.review = async () => {
   r = await w.until(async () => { stats = await boris.ask("studio:stats", at.dir); return (stats.rows || []).length > 0; }, { within: 26 * HOUR, step: HOUR });
   check(r.ok && !stats.error && !stats.refusal && JSON.stringify(stats.views).includes("Warm opening"), "the leader reads the team's statistics for it", stats);
   const hers = good(await anna.ask("studio:proposals", A.dir), "the author's review"), said = JSON.stringify([hers, await anna.ask("studio:stats", A.dir)]);
-  check(!(hers.proposals || []).some((p) => p.pending) && !/ada/i.test(said), "and the author's Studio has nothing of it", hers);
+  check(!(hers.proposals || []).some((p) => p.pending) && !/\bada\b/i.test(said), "and the author's Studio has nothing of it", said);
   await anna.publishes(A, "Second line");
   r = await w.until(async () => ((await listed()) || {}).rev === 2);
   check(r.ok && (await waits(at.dir)) === 0, "the author's next revision takes its place there, and what was put aside stays aside", await listed());

@@ -169,3 +169,35 @@ No timestamping, no certificate authority, no chain, no key fetching, no expiry,
 certificate store. What a desk trusts instead is its lead's key once it has joined a team, and the
 ring in its own folder until then. Revocation was left out with the rest originally and ruled in
 later: the list of withdrawn keys, which is planned and not built.
+
+## The version note
+
+This part is the vendor's: a lead and an administrator need nothing from it.
+
+Each program learns of a newer version from a small signed note at etiuda.dev, one for each program,
+desk or studio, and each service, live or test. The note holds the program, the service, a serial,
+the version, the release day, the page about it and, for each package (Windows, `.deb`, AppImage),
+its address, size and sha256. The vendor's root key signs it. A program takes only a note of its
+own name and service, and never one with a lower serial or an older version than the note it keeps.
+
+**Make it** from the package files themselves. The command works out each file's size, sha256 and
+address, refuses whatever a program would refuse before it asks for the passphrase, and writes the
+note to `--out`:
+
+```
+node tools/sign.mjs note --root <root key file> --app studio --service live --serial 4 \
+  --version 2.0.1 --released 2027-01-15 --page https://etiuda.dev/new/2.0.1/ \
+  --win <setup.exe> --deb <package.deb> --appimage <package.AppImage> --out <note file>
+```
+
+A test note (`--service test`) may name a version such as `2.0.1-test.1`, and `https://etiuda.dev/`
+as its page.
+
+**Put it out** with `node tools/release-update.mjs`, giving the same package files. It sends the
+files and reads each back, asks the page where the note is a live one, and puts the note last.
+`--withdraw` takes the note away and leaves the files. The head of that file lists its options.
+
+**Test builds.** A Test Service build asks its own service for the test note. Two packing variables
+serve the tests: `ETIUDA_PACK_VERSION` gives the package its version, and `ETIUDA_PACK_UPDATE_ROOT`
+gives a test build one stand-in key its notes may be signed under, beside the root. An ordinary
+build takes neither a test number nor a stand-in key, and no build carrying either is released.

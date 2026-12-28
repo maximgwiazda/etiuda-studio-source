@@ -50,7 +50,6 @@ async function installWrites(cfg) {
   /* A preprocess-only run reads an include without a BOM in the system code page and refuses its
      Polish; the real compile reads it as UTF-8 under -INPUTCHARSET UTF8, so /CHARSET says so here. */
   const script = ["Unicode true", "!include LogicLib.nsh",
-    "!define APP_INSTALLER_STORE_FILE \"etiuda-studio-updater\\installer.exe\"",
     "!define UNINSTALL_REGISTRY_KEY \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\app\"",
     "!define PROJECT_DIR \"" + ROOT.replace(/\\/g, "/") + "\"",
     "!include /CHARSET=UTF8 \"" + include + "\""]
@@ -122,7 +121,7 @@ async function main() {
      hidden in the tray included, quits so the installer can replace it (board 969, S5). */
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   check(/const studioRuns = theOnlyOne && !updateClose\(process\.argv\);/.test(mainText) && /if \(studioRuns\) app\.whenReady\(\)/.test(mainText)
-        && /if \(updateClose\(args\)\) return updateCloses\(\);/.test(mainText),
+        && /if \(updateClose\(args\)\) return updateCloses\(true\);/.test(mainText),
     "1e2 Studio reads the --update-close the pin's hook sends: no window for a first copy, and a running one closes (updateCloses) rather than coming forward");
   /* The build includes the five-hook cut, not the desk's whole script. The pin's shell/installer.nsh also
      defines the desk's own init and pages. A macro beyond that list, or a hook whose body changed, turns 1e red to be read again. The behaviours below are
@@ -169,7 +168,9 @@ async function main() {
     /* A pin whose installer catches a run NSIS ends itself: the macro customHeader compiles .onInstFailed and etiudaUserAbort from. */
     nsh.indexOf("!macro etiudaCatchAllFunctions") > -1 ? ["etiudaCatchAllFunctions"] : []).concat(
     /* A pin whose stage carries a mark, so a person's folder of that name is left: the mark, and its return after a removal cut short. */
-    nsh.indexOf("!macro etiudaStageMark") > -1 ? ["etiudaStageMark", "etiudaStageLeft"] : []);
+    nsh.indexOf("!macro etiudaStageMark") > -1 ? ["etiudaStageMark", "etiudaStageLeft"] : []).concat(
+    /* A pin whose uninstall clears an update's downloads as their owner. */
+    nsh.indexOf("!macro etiudaUpdatesRun") > -1 ? ["etiudaUpdatesClear", "etiudaUpdatesRun"] : []);
   const INCLUDED_HOOKS = HOOKS.concat(SWAP_HOOKS);
   /* The desk's own init and pages, past the cut's last heading: none of them in the cut. The two etiudaDeskData macros are
      named only by the desk's data step, which Studio's OWN_UNINSTALL_DATA_STEP leaves out. */
@@ -249,17 +250,19 @@ async function main() {
     const a = bodyOf(nsh, name), b = bodyOf(hookText, name);
     return !!a && !!b && a.join("\n") === b.join("\n");
   });
+  /* What the cut inserts it also defines, or makensis stops; the desk's data step alone stands under a define of Studio's that skips it. */
+  const lost = [...new Set((hookText.match(/!insertmacro[ \t]+etiuda\w+/g) || []).map(l => l.split(/[ \t]+/)[1]))].filter(m => hookDefined.indexOf(m) < 0);
   check(cut && hookText === cut && same
         && defined.length === KNOWN.length && KNOWN.every(m => defined.indexOf(m) > -1)
         && hookDefined.length === INCLUDED_HOOKS.length && INCLUDED_HOOKS.every(m => hookDefined.indexOf(m) > -1)
         && included.length === 1 && /allusers-folder\.nsh/.test(included[0])
         && !/!include\b/.test(hookText.replace(/^#.*$/gm, ""))
-        && runOk && rmOk && unOk && dataOk,
+        && runOk && rmOk && unOk && dataOk && lost.join() === "etiudaDeskDataClear",
     "1e the pin's script defines the five hooks, the swap macros and the desk's own init and pages, and the build's cut includes the hooks and the swap,"
     + " customCheckAppRunning asks ${APP_EXECUTABLE_FILENAME} to close and never with /F (" + runOk + "),"
     + " customRemoveFiles removes $INSTDIR only on a fresh install, through the walk (" + rmOk + "), customUnInstall writes the"
     + " registry only under !ifmacrodef unregisterFileAssociations, which Studio never defines (" + unOk + "),"
-    + " and the desk's data step only under OWN_UNINSTALL_DATA_STEP, which Studio defines (" + dataOk + "): "
+    + " and the desk's data step only under OWN_UNINSTALL_DATA_STEP, which Studio defines (" + dataOk + "), inserted and not in the cut: " + lost.join() + ": "
     + (defined.join(", ") || "no macro read") + (included.length ? "; " + included.join("; ") : ""));
 
   process.stdout.write("installer-writes  " + asserted + " assertion(s), " + failed + " failure(s)\n");

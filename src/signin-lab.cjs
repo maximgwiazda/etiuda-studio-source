@@ -19,7 +19,7 @@
  * name (the shipped table names none, and no id of Etiuda's reaches the lab's service), their own https
  * addresses unchanged; src/wire.cjs admits the lab provider's own authorize and token addresses, over http at 127.0.0.1 and
  * nowhere else, and sends the licence door's calls (the version note's too) to `service`; src/licence.mjs judges a licence, a
- * revoked keys' list, a version note and a seat certificate under `root`, and the shell's relayRootsNow judges a grant under
+ * revoked keys' list and a seat certificate under `root` (a version note never), and the shell's relayRootsNow judges a grant under
  * it, each in place of the shipped root as STUDIO_VENDOR_KEY and STUDIO_RELAY_ROOT already do in a development tree. The lab
  * provider's authorize and token addresses, the two Studio sends to, must be http at 127.0.0.1 with a port, in their canonical
  * form, with no user, query or fragment (its issuer and key set may also be https at a .localhost name); the service that, or

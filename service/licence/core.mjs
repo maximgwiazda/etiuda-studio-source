@@ -122,9 +122,9 @@
  * THE VERSION NOTES (board 991; each program reads a small signed version note (form B) from
  * etiuda.dev). The vendor signs a note offline with the root (tools/sign.mjs note) and the deploy puts it as a Worker secret,
  * NOTE_DESK or NOTE_STUDIO, as REVOKED is put. note/desk and note/studio serve it as it was handed, byte for byte, to a GET with
- * no query, rate limited per IP like every route; one that is unset, empty or longer than NOTE_MAX bytes is "not there" (404).
+ * no query, rate limited per IP like every route; one that is unset, empty or longer than rules.noteMax bytes is "not there" (404).
  * The service signs nothing in a note and judges nothing of it, and no route writes one: each program verifies it under the
- * root's public half by the format the office keeps, so a service
+ * root's public half with the pinned engine's reader, so a service
  * that serves a wrong note, an old one or none changes nothing an app shows but "not there".
  *
  * THE REVOKED KEYS (audit 6; S6) reach Studio through the quiet check, and a desk through signin/desk (its 200s and its 403
@@ -821,9 +821,8 @@ const NO_KEY = "signin:";
 const PERSON = "person:", PERSONAL = "personal";
 /* The unit a desk's own trial is had by, beside the person's keyed hash (Studio's is PERSON's, or the organisation's). */
 const DESK_TRIAL = "desk:";
-/* THE VERSION NOTES' ROUTES, each to the Worker secret it serves, and the most bytes a note is (the format's 1024). */
+/* THE VERSION NOTES' ROUTES, each to the Worker secret it serves; the most bytes a note is, rules.noteMax, is its reader's. */
 const NOTES = Object.freeze({ "note/desk": "NOTE_DESK", "note/studio": "NOTE_STUDIO" });
-const NOTE_MAX = 1024;
 /* What a keyed hash is taken of: a line naming the kind, then the value, so one kind never stands for another. */
 const KEYED = Object.freeze({
   ip: "etiuda-licence-ip", seen: "etiuda-licence-seen",
@@ -1073,7 +1072,7 @@ const fault = () => answer(500, { ok: false, reason: "fault" });
 
 /**
  * The service over `o.rules` (the pinned forms: licenceBytes, grantBytes, delegationBytes, grantWhy, callSkewMs,
- * grantMaxMs, delegationMaxMs), `o.roots` (the root public halves a delegation must trace to; worker.mjs passes the
+ * grantMaxMs, delegationMaxMs, noteMax), `o.roots` (the root public halves a delegation must trace to; worker.mjs passes the
  * vendor's root and only a leg passes another) and `o.clock` (ms).
  */
 function makeService(o) {
@@ -1083,8 +1082,8 @@ function makeService(o) {
   const trialOncePer = o.trialOncePer || TRIAL_ONCE_PER;
   if (trialOncePer !== "organisation" && trialOncePer !== "person") throw new Error("a trial is had once per organisation or per person");
   if (!rules || typeof rules.licenceBytes !== "function" || typeof rules.grantBytes !== "function"
-      || typeof rules.delegationBytes !== "function" || typeof rules.grantWhy !== "function")
-    throw new Error("the licence service needs the pinned engine's licence, grant and delegation forms");
+      || typeof rules.delegationBytes !== "function" || typeof rules.grantWhy !== "function" || !Number.isSafeInteger(rules.noteMax))
+    throw new Error("the licence service needs the pinned engine's licence, grant and delegation forms, and its note's limit");
   if (!Array.isArray(roots) || roots.length < 1 || !roots.every(r => HEX64.test(String(r))))
     throw new Error("the licence service needs the root public halves a delegation must trace to");
   const skew = rules.callSkewMs, grantMax = rules.grantMaxMs;
@@ -9208,7 +9207,7 @@ function makeService(o) {
     const text = env[NOTES[name]];
     if (typeof text !== "string" || !text) return missing();
     const bytes = new TextEncoder().encode(text);
-    if (bytes.length > NOTE_MAX) return missing(); /* plant:note-max */
+    if (bytes.length > rules.noteMax) return missing(); /* plant:note-max */
     return new Response(bytes, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
 
@@ -9627,7 +9626,7 @@ async function purgeRetention(db, now) {
   ]));
 }
 
-export { studioAsks, makeService, purgeRetention, ordersErased, keyedHash, KEYED, API, API_STAGING, relayOf, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, LIST_ROWS, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
+export { studioAsks, makeService, purgeRetention, ordersErased, keyedHash, KEYED, API, API_STAGING, relayOf, LIMITS, NOTES, LIST_PAGE, LIST_PAGES, LIST_ROWS, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
   LICENCE_KIND, LICENCE_FORMAT, TRIAL_KIND, TRIAL_FORMAT, PAID_ENDED,
   PROVIDER_DEFAULTS, CONSUMERS_TENANT, TRIAL_ONCE_PER, TRIAL_SEATS, TRIAL_PERSONAL_SEATS, RETENTION_DAYS, RETENTION_MS, KID_REFRESH_MS, KEYS_TTL_MIN,
   KEYS_TTL_MAX, NO_KEY, PERSON, PERSONAL, DESK_TRIAL, DESKS_PER_PERSON, PROOF_DAYS, PROOF_ASK_DAYS, RENEW_IAT_MS, CERT_KIND, CERT_FORMAT,

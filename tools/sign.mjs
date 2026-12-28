@@ -13,8 +13,9 @@
  *                              [--cf-keyring <service>/<user> --cf-account <id>]
  *     node tools/sign.mjs stripe [--staging] [--config <wrangler.toml>] [--wrangler <wrangler.js>]
  *                              [--cf-keyring <service>/<user> --cf-account <id>]
- *     node tools/sign.mjs note --root <root key file> --app desk|studio --serial N --version X.Y.Z --released YYYY-MM-DD
- *                              --url https://etiuda.dev/... --out <file> [--passphrase-file <f>]
+ *     node tools/sign.mjs note --root <root key file> --app desk|studio --service live|test --serial N --version X.Y.Z[-test.N]
+ *                              --released YYYY-MM-DD --page https://etiuda.dev/new/X.Y.Z/ [--win <setup>] [--deb <file>]
+ *                              [--appimage <file>] --out <file> [--passphrase-file <f>]
  *
  * --out IS REQUIRED AND IS NOT GUESSED. The file Studio reads is `signing-key.json` in Studio's
  * own settings folder, which on Windows is %APPDATA%\etiuda-studio and is Electron's answer
@@ -98,15 +99,15 @@
  * its own and signs nothing, so it asks no passphrase, and the passphrase is taken out of wrangler's environment as for `secrets`.
  *
  * `note` makes the version note a program reads to offer its update (by, board 991 ruling, each program
- * reads a small signed version note from etiuda.dev): the root key's signature over the app it is for, a serial that
- * never goes back, the version, its release day and the release page's https address on etiuda.dev, in the format
- * src/update-note.mjs reads. Every bound is checked before
- * the root is opened, the note made is read back under the root's public half by that same reader, and only then written. The
- * root key file in --root is opened with its passphrase exactly as `grant` opens it, for one signature, and is never printed,
- * written or put anywhere. --out is required; a file already there is replaced only if it is itself a version note, and only by
- * one with a higher serial for the same app, so a note that went out cannot be overwritten by an older one by mistake. The
- * note goes to the licence service as the Worker secret NOTE_DESK or NOTE_STUDIO, its JSON on wrangler's stdin:
- * `wrangler secret put NOTE_STUDIO --config service/licence/wrangler.toml < <file>`. Nothing here sends it.
+ * reads a small signed version note from etiuda.dev): the root key's signature over the app and the service it is for, a serial
+ * that never goes back, the version, its release day, the page about it, and each package file's size, sha256 and address,
+ * worked out here from the file, so nobody types one. What a note is and what a reader refuses is the pinned engine's
+ * shell/updates/note.cjs, which makes it, and which reads it back under the root's public half before it is written
+ * (docs/signing-keys.md, The version note). Every refusal of the note comes before the root is opened. The root key file in
+ * --root is opened with its passphrase exactly as `grant` opens it, for one signature, and is never printed, written or put
+ * anywhere. --out is required; a file already there is replaced only if it is itself a version note, and only by one with a
+ * higher serial for the same app and service, so a note that went out cannot be overwritten by an older one by mistake.
+ * tools/release-update.mjs puts the files and then the note out. Nothing here sends anything.
  *
  * THE PASSPHRASE NEVER ARRIVES AS AN ARGUMENT, for the reason tools/publish.mjs gives: an
  * argument list is readable by every other process while this one runs. STUDIO_KEY_PASSPHRASE
@@ -132,7 +133,6 @@ import * as Engine from "../src/engine.mjs";
 import { readJson, jsonText } from "../src/plain-json.mjs";
 import { parse } from "./publish.mjs";
 import { wranglerArgv, readKeyring } from "./wrangler.mjs";
-import * as Note from "../src/update-note.mjs";
 
 const TREE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -538,35 +538,58 @@ export async function stripeMain(args, o) {
 }
 
 /* THE VERSION NOTE (board 991). Every refusal is one line of this tool's own words and exits 2; nothing is written before the
-   last of them has passed, and the root is opened only once every field is known to be one the readers take. */
+   last of them has passed, and the root is opened only once the reader's own maker has taken every field. */
+const NOTE_SAID = { app: "--app", service: "--service", serial: "--serial", version: "--version", released: "--released",
+  page: "--page", url: "a package file's name", size: "a package file's size" };
+function noteRefused(e) {
+  const m = /^the update note's (\S+) would be refused$/.exec(e.message);
+  return (m && NOTE_SAID[m[1]] ? NOTE_SAID[m[1]] + " is not one every reader takes" : e.message) + ", so no note was made";
+}
+/* A package file's size and sha256, read as it is sent: up to a gigabyte, so never whole. */
+async function packageSum(file) {
+  const hash = crypto.createHash("sha256");
+  let size = 0;
+  for await (const chunk of fs.createReadStream(file)) { hash.update(chunk); size += chunk.length; }
+  return { size, sha256: hash.digest("hex") };
+}
 async function noteMain(args) {
   const C = Engine.relayRules().core;
   needCore(C, [], ["ROOT_PUB"]);
-  if (typeof args.out !== "string") die("--out <file> is required: the note is written there, and put as the Worker secret NOTE_DESK or NOTE_STUDIO from it");
+  const NOTE = createRequire(import.meta.url)("../engine/pinned/shell/updates/note.cjs");
+  if (typeof args.out !== "string") die("--out <file> is required: the note is written there, and tools/release-update.mjs puts it out from it");
   if (typeof args.root !== "string") die("--root <file> is required: the root key file that signs the note");
   if (args.app !== "desk" && args.app !== "studio") die("--app is desk or studio: a note offers one program's update, and the other refuses it");
-  if (typeof args.serial !== "string" || !/^[1-9][0-9]{0,8}$/.test(args.serial))
-    die("--serial is a whole number from 1 to " + Note.SERIAL_MAX + ", higher than the last note's for this app: a reader takes no note older than one it has seen");
-  if (typeof args.version !== "string" || !Note.VERSION_RE.test(args.version))
-    die("--version is three whole numbers from 0 to 999 with no leading zeros, such as 2.0.1");
+  if (args.service !== "live" && args.service !== "test") die("--service is live or test: a build takes the notes of its own service alone");
+  if (typeof args.serial !== "string" || !/^[0-9]+$/.test(args.serial))
+    die("--serial is a whole number, higher than the last note's for this app: a reader takes no note older than one it has seen");
+  if (typeof args.version !== "string") die("--version is the version offered, such as 2.0.1");
   if (typeof args.released !== "string") die("--released is the release day, YYYY-MM-DD");
-  if (typeof args.url !== "string" || args.url.length > Note.URL_MAX || !Note.URL_RE.test(args.url))
-    die("--url is the release page, https://etiuda.dev/ and a path of letters, digits, dots, hyphens and underscores,"
-      + " with no query, no fragment and at most " + Note.URL_MAX + " characters");
-  const fields = { app: args.app, serial: Number(args.serial), version: args.version, released: args.released, url: args.url };
-  const fieldsSaid = Note.fieldsWhy(fields);
-  if (fieldsSaid) die(fieldsSaid);
+  if (typeof args.page !== "string") die("--page is the page about the release, https://etiuda.dev/new/<version>/");
+  const at = "https://etiuda.dev/" + (args.service === "test" ? "files-staging/" : "files/") + args.app + "/" + args.version + "/";
+  const files = [];
+  for (const kind of NOTE.KINDS) {
+    if (args[kind] === undefined) continue;
+    if (typeof args[kind] !== "string") die("--" + kind + " needs the package file");
+    const file = path.resolve(args[kind]);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) die("there is no file at " + file);
+    files.push(Object.assign({ for: kind, url: at + path.basename(file) }, await packageSum(file)));
+  }
+  if (!files.length) die("a note offers at least one package file: --win, --deb or --appimage");
+  const fields = { app: args.app, service: args.service, serial: Number(args.serial), version: args.version, released: args.released,
+    page: args.page, files };
+  /* A signature has one length, so the maker refuses here all it would refuse signed, before the root is opened. */
+  try { NOTE.makeNote(fields, "etiuda-root", () => "0".repeat(128)); } catch (e) { die(noteRefused(e)); }
   const out = path.resolve(args.out), rootAt = path.resolve(args.root);
   if (out === rootAt) die("--out is the file the note is written to, and is not a key file");
-  /* An existing file at --out is replaced only by a newer note for the same app. */
+  /* An existing file at --out is replaced only by a newer note for the same app and service. */
   if (fs.existsSync(out)) {
     let held = null;
     try { held = readJson(out); } catch { held = null; }
-    if (!held || typeof held !== "object" || held.kind !== Note.NOTE_KIND)
+    if (!held || typeof held !== "object" || held.kind !== NOTE.NOTE_KIND)
       die("there is already a file at " + out + " that is not a version note; move it aside yourself if you mean to replace it");
-    if (held.app !== fields.app || !(Number(held.serial) < fields.serial))
-      die("the note at " + out + " is for " + JSON.stringify(held.app) + " with serial " + JSON.stringify(held.serial)
-        + "; a note replaces only an older one for the same app, so give a higher --serial or another --out");
+    if (held.app !== fields.app || held.service !== fields.service || !(Number(held.serial) < fields.serial))
+      die("the note at " + out + " is for " + JSON.stringify(held.app) + " on the " + JSON.stringify(held.service) + " service with serial "
+        + JSON.stringify(held.serial) + "; a note replaces only an older one for the same app and service, so give a higher --serial or another --out");
   }
   let passphrase;
   try { passphrase = passphraseOf(args); }
@@ -579,20 +602,22 @@ async function noteMain(args) {
     die("the key file at " + rootAt + " is the one the operating system keeps and has no passphrase; the root key is a passphrase key");
   let open;
   try { open = unlockKey(root, passphrase); } catch (e) { die("the root key file at " + rootAt + " does not open: the passphrase is wrong, or the file has been altered"); }
-  let note;
-  try { note = Note.makeNote(fields, open.privateKey, root.keyId || "etiuda-root"); }
-  catch (e) { die(e.message); }
-  const written = JSON.stringify(note) + "\n";
-  const back = Note.readNote(written, fields.app, root.public);
-  if (!back.ok) die("the note made is not read back under the root key (" + back.why + "), so nothing was written");
+  let written;
+  try { written = NOTE.makeNote(fields, root.keyId || "etiuda-root", (bytes) => crypto.sign(null, bytes, open.privateKey).toString("hex")); }
+  catch (e) { die(noteRefused(e)); }
+  const back = NOTE.readNote(written, { app: fields.app, service: fields.service, root: root.public });
+  if (!back.note) die("the note made is not read back under the root key (" + back.why + "), so nothing was written");
+  const note = back.note;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, written, "utf8");
   say("wrote " + out);
-  say("app      " + note.app);
+  say("app      " + note.app + ", the " + note.service + " service");
   say("serial   " + note.serial);
   say("version  " + note.version + ", released " + note.released);
-  say("page     " + note.url);
-  say("put it with: wrangler secret put " + (note.app === "desk" ? "NOTE_DESK" : "NOTE_STUDIO") + " --config service/licence/wrangler.toml < " + out);
+  say("page     " + note.page);
+  for (const f of note.files) say("file     " + f.url + ", " + f.size + " bytes");
+  say("put it out with: node tools/release-update.mjs --app " + note.app + " --service " + note.service + " --note " + out
+    + " " + note.files.map((f) => "--" + f.for + " <file>").join(" ") + ", and the Cloudflare options");
   if (root.public !== C.ROOT_PUB)
     process.stderr.write("sign  note: this root key is not the vendor root the programs trust, so the note holds only under another root\n");
 }
@@ -613,8 +638,8 @@ async function main(argv) {
       + " [--config <wrangler.toml>] [--wrangler <wrangler.js>] [--passphrase-file <f>] [--cf-keyring <service>/<user> --cf-account <id>]"
       + "   |   node tools/sign.mjs stripe [--staging] [--config <wrangler.toml>] [--wrangler <wrangler.js>]"
       + " [--cf-keyring <service>/<user> --cf-account <id>]"
-      + "   |   node tools/sign.mjs note --root <root key file> --app desk|studio --serial N --version X.Y.Z --released YYYY-MM-DD"
-      + " --url https://etiuda.dev/... --out <file> [--passphrase-file <f>]");
+      + "   |   node tools/sign.mjs note --root <root key file> --app desk|studio --service live|test --serial N --version X.Y.Z"
+      + " --released YYYY-MM-DD --page <url> [--win <file>] [--deb <file>] [--appimage <file>] --out <file> [--passphrase-file <f>]");
   if (what === "grant") return grantMain(args);
   if (what === "note") return noteMain(args);
   if (what === "secrets") return secretsMain(args);
