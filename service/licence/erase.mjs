@@ -44,6 +44,14 @@ const FREED_UNTIL_MERGED = "until = CASE WHEN freed_desks.until = 0 OR excluded.
 const NAMES_LEFT = "DELETE FROM team_names WHERE team IN (SELECT team FROM teams WHERE person IS NULL) AND team NOT IN (SELECT team FROM admitted_by WHERE team IS NOT NULL) "
   + "AND team NOT IN (SELECT team FROM teams_left) AND team NOT IN (SELECT team FROM move_orders WHERE whole = 1 AND to_team IS NULL)";
 
+/* SOMEBODY WITH NO SEAT ON LICENCE `l`, admitted there by name and still on a trial of its owner's, or seated there since, whose place for the computer `k` is that
+   trial's: the computer is theirs too, until they are admitted there no more. Their seat says so, since the departure is kept for a month alone. `also`
+   narrows the place `w`. */
+const PLACE_LEFT = (l, k, also) => "EXISTS (SELECT 1 FROM desk_keys w JOIN licences wt ON wt.id = w.licence AND wt.trial_ends IS NOT NULL "
+  + "AND wt.owner = (SELECT wl.owner FROM licences wl WHERE wl.id = " + l + ") " /* plant:erase-left-owner */
+  + "JOIN seats ws ON ws.person = w.person AND ws.licence IN (w.licence, " + l + ") "
+  + "JOIN admits wa ON wa.licence = " + l + " AND wa.org = '" + PERSON_PREFIX + "' || w.person WHERE w.desk_key = " + k + (also || "") + ")";
+
 function eraseStatements(o) {
   if (!Number.isSafeInteger(o.keyUntil)) throw new Error("eraseStatements needs keyUntil, a freed Studio key's end");
   const P = o.person;
@@ -52,17 +60,25 @@ function eraseStatements(o) {
   const OFFERED = q => "(author_person = " + P(q) + " OR author IN (" + leads(q) + "))"; /* plant:erase-offers-person */
   /* A desk key is a computer's, and two people may sign in from one (review 3 of erasure, finding 1; the ruling):
      where another person has a desk_keys row for it on that licence, signed out or not, it is theirs too, so it is neither named to
-     that licence's leads nor taken off its freed list; a held-back row (until = 0) waits in erasures until the last other person's row
-     for that computer on that licence goes. */
-  const nobodyElse = (q, l, k) => "NOT EXISTS (SELECT 1 FROM desk_keys o WHERE o.licence = " + l + " AND o.desk_key = " + k + " AND o.person <> " + P(q) + ")"; /* plant:erase-shared */
+     that licence's leads nor taken off its freed list, and so where a colleague that licence has no seat for has one on the trial (PLACE_LEFT);
+     a held-back row (until = 0) waits in erasures until the last other person's row for that computer on that licence goes. */
+  const nobodyElse = (q, l, k) => "(NOT EXISTS (SELECT 1 FROM desk_keys o WHERE o.licence = " + l + " AND o.desk_key = " + k + " AND o.person <> " + P(q) + ")" /* plant:erase-shared */
+    + " AND NOT " + PLACE_LEFT(l, k, " AND w.person <> " + P(q)) /* plant:erase-shared-left */
+    + ")";
+  /* Their computers on a trial that the licence bought after it had no seat for them on, whose teams are on that licence now (departures 'no-seat'), read
+     before the departures go: theirs alone where nobody else has a row for one on either licence. */
+  const LEFT = q => " FROM departures d JOIN desk_keys m ON m.licence = d.licence AND m.person = d.person WHERE d.person = " + P(q) + " AND d.why = 'no-seat'";
+  const LEFT_ALONE = q => "(" + nobodyElse(q, "m.licence", "m.desk_key") + " AND " + nobodyElse(q, "d.to_licence", "m.desk_key") + ")";
   return [
-    /* Each desk to the leads of the licence it held a place on (desk_keys, signed out or freed included), and to no other: a licence the person was only admitted to never had that computer on its teams, and a key placed on no
-       licence was on none. */
+    /* Each desk to the leads of the licence it held a place on (desk_keys, signed out or freed included), and of the one its teams went to (LEFT), and to no
+       other: a licence the person was only admitted to never had that computer on its teams, and a key placed on no licence was on none. */
     statement(q => "INSERT INTO erasures (licence, desk_key, until) SELECT m.licence, m.desk_key, " + q(o.until) + " FROM desk_keys m WHERE m.person = " + P(q)
       + " AND " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-pairs */
+      + " UNION ALL SELECT d.to_licence, m.desk_key, " + q(o.until) + LEFT(q) + " AND " + LEFT_ALONE(q) /* plant:erase-left-named */
       + " ON CONFLICT (licence, desk_key) DO UPDATE SET until = MAX(erasures.until, excluded.until)"), /* plant:erase-relay */
     statement(q => "INSERT INTO erasures (licence, desk_key, until) SELECT m.licence, m.desk_key, 0 FROM desk_keys m WHERE m.person = " + P(q)
       + " AND NOT " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-shared-hold */
+      + " UNION ALL SELECT d.to_licence, m.desk_key, 0" + LEFT(q) + " AND NOT " + LEFT_ALONE(q)
       + " ON CONFLICT (licence, desk_key) DO NOTHING"),
     /* A team that waits for them, or its members, is as before the order, which ends as one that ran out of time (core.mjs restoreMoved): first, so
        that what it puts back under them meets every statement below. */
@@ -240,4 +256,4 @@ function eraseStatements(o) {
   ];
 }
 
-export { eraseStatements, oneInvite, NAMES_LEFT, FREED_UNTIL_MERGED };
+export { eraseStatements, oneInvite, NAMES_LEFT, FREED_UNTIL_MERGED, PLACE_LEFT };
