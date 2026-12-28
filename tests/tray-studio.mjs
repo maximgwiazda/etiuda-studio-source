@@ -337,7 +337,7 @@ async function run() {
       const kept = nodeTyping.typingKept({ dir: () => ud, write: (at, text) => { if (o.diskRefuses) throw Object.assign(new Error("held"), { code: "EBUSY" }); fs.writeFileSync(at, text); out.log.push("written"); } });
       const hooks = page && Object.fromEntries(Object.keys(page).map((k) => [k, () => { out.log.push(k); return page[k](); }]));
       const win = { isDestroyed: () => !!o.destroyed, hide() { out.hidden++; },
-        webContents: { isLoading: () => !!o.loading, executeJavaScript: async (src) => new Function("window", "return (" + src + ");")(hooks ? { STUDIO_HOLD: hooks } : {}) } };
+        webContents: { isLoading: () => !!o.loading, isCrashed: () => !!o.crashed, executeJavaScript: async (src) => new Function("window", "return (" + src + ");")(hooks ? { STUDIO_HOLD: hooks } : {}) } };
       let listener = null;
       const api = new Function("theWindow", "app", "showStudio", "typingKept", "keptPicks", "HIDE_WAIT_MS", "Date", "decideClose", "createTray",
         "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems", "maybeFirstClose", "readQuitOnClose", "console", "hideToTray", "savePlaceNow", "win", [
@@ -388,7 +388,7 @@ async function run() {
 
     const early = {};
     const starts = { noWindow: [good(), { none: true }], destroyed: [good(), { destroyed: true }], loading: [good(), { loading: true }],
-      noHooks: [null, {}], notStarted: [Object.assign(good(), { leave: () => "starting" }), {}] };
+      noHooks: [null, {}], crashed: [Object.assign(good(), { leave: () => new Promise(() => {}) }), { crashed: true }], notStarted: [Object.assign(good(), { leave: () => "starting" }), {}] };
     for (const name of Object.keys(starts)) {
       try {
         const x = studio(starts[name][0], starts[name][1]);
@@ -397,7 +397,7 @@ async function run() {
       } catch (e) { early[name] = { why: e.message }; }
     }
     check(Object.values(early).every((x) => x.quit === 1 && x.shown === 0 && x.written === "" && !x.go),
-      "ts9c with no window, a window gone or loading, or a page not yet started, Studio quits at once and writes nothing: " + JSON.stringify(early));
+      "ts9c with no window, a window gone, loading or crashed, or a page not yet started, Studio quits at once and writes nothing: " + JSON.stringify(early));
 
     let d = null;
     try {

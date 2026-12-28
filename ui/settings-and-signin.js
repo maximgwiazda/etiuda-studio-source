@@ -1260,6 +1260,8 @@ let doorButtonsWere = false;
     S.soBusy = false;
     if (!r || r.error) { S.err = errOf(r); paint(); return; }
     edDropUnsaved(); /* plant:so-drop-confirmed */
+    /* situations and corrections go with the editors, or the next account's record would take them */
+    S.aiSituation = ""; S.aiEdit = {}; S.tabs.forEach((t) => { if (t.place) t.place.situation = ""; });
     S.lic = r; S.err = null; S.signFail = null; S.acctPop = false; S.acctUnreached = false; S.acctCheckSaid = null;
     S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.og = null; S.cover = null;
     paint();

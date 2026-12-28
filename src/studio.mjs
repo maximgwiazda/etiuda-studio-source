@@ -8445,7 +8445,7 @@ async function modelImportKeep(dir, catalog, report) {
   return { file: w.at, name };
 }
 /** The drafts waiting in the project at `dir`. */
-async function modelDrafts(dir) { return { drafts: Drafts.draftsRead(path.resolve(String(dir || ""))) }; }
+async function modelDrafts(dir) { return { drafts: Drafts.draftsOrThrow(path.resolve(String(dir || ""))) }; } /* plant:up-drafts-read */
 /** A model's answer kept as a draft; the working copy is not touched. */
 async function modelDraftKeep(dir, draft) { return { draft: Drafts.draftKeep(path.resolve(String(dir || "")), draft) }; }
 /** Discard: the draft goes and the card stays as it was. */

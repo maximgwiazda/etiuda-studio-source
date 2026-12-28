@@ -16641,7 +16641,9 @@
       if (!r || r.error) { refuse(x, r); continue; }
       if (x.verdict === "no" && r.discarded === false) { refuse(x, null, "discard-gone"); continue; }
       wrote(x, r);
-      if (Array.isArray(r.drafts)) { S.aiDrafts = { dir, drafts: r.drafts }; aiEditsOf(dir, r.drafts); }
+      delete S.aiEdit[x.draft.id];
+      edKept.soon();
+      if (Array.isArray(r.drafts)) S.aiDrafts = { dir, drafts: r.drafts };
     }
     for (const x of act.recs.filter((r) => r.kind === "flag")) {
       /* ONLY THE FLAGS THE LEAD WAS SHOWN ARE SETTLED: one a desk raised on the card since goes back to the pile, marked as sent again. */
@@ -17291,6 +17293,7 @@
   function leaveWindow(e) {
     /* EDITORS HOLDING UNSAVED CHANGES ASK FIRST, in the shape of the desk's own close (tabs.js askClose); Confirm closes after all. */
     if (!closeSent && !edCloseOk && !edsClear(null, "quit")) { /* plant:es-close-asks */
+      upLeft = false; /* the window stays, so a close after this one drops what a close drops */
       e.preventDefault(); e.returnValue = false;
       return;
     }
@@ -17302,9 +17305,11 @@
        the sentence was on screen only for as long as the window stayed (the editing review of 2026-11-22). The close after it goes. */
     if (closeSent || !(waiting || (saveRefused && !closeForced))) { closeDrops(); return; } /* plant:esv-close-refused */
     e.preventDefault(); e.returnValue = false;
-    const anyway = closeForced, refused = saveRefused;
+    const anyway = closeForced, refused = saveRefused, turn = leaveTurn;
     (async () => {
       const gone = await leaveSent(anyway, T("The passages you put back are still being saved. Close the window again to close it anyway."));
+      /* the installer's close came meanwhile: this one is dropped, or closeSent would stand over a window that stays */
+      if (turn !== leaveTurn) return; /* plant:up-close-turn */
       if ((gone && !refused) || anyway) { closeSent = true; API.close(); return; }
       refusalAgain(refused); /* plant:so-close-said */
       closeForced = true; edCloseOk = false; /* the Confirm is spent: editors changed after the disk stopped the close ask again */ /* plant:es-close-spent */
@@ -17323,10 +17328,11 @@
      waits as a close does and hands over what the editors hold, false where Studio must stay and "starting" before its start is done;
      `go`, once that is on disk, lets the window go; `stays` takes both back. */
   let leaveTurn = 0;
+  const upSending = () => pbSending() || imSending() || piSending();
   async function updateLeave() {
-    if (!edStarted) return "starting";
+    if (!edStarted) { upLeft = true; return "starting"; } /* plant:up-start-keeps */
     const mine = ++leaveTurn;
-    while (pbSending() || imSending() || piSending()) { /* plant:up-sending */
+    while (upSending()) { /* plant:up-sending */
       await new Promise((r) => setTimeout(r, 50));
       if (mine !== leaveTurn) return false;
     }
@@ -17338,8 +17344,11 @@
   }
   async function updateGo() {
     const mine = leaveTurn;
-    /* a removal waiting on the Undo bar is made as a close makes it */
+    /* the saves first: a removal waiting on the Undo bar is not made where Studio then stays */
+    if (upSending() || !(await sendAll()) || mine !== leaveTurn || S.saving > 0) return false; /* plant:up-saved-first */
+    /* that removal is made as a close makes it, and what was started while it went is asked about again */
     if (!(await leaveSent(true, "")) || mine !== leaveTurn || S.saving > 0) return false;
+    if (upSending()) return false; /* plant:up-sent-again */
     closeSent = edCloseOk = upLeft = true; /* plant:up-asks-nothing */
     return true;
   }

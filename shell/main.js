@@ -11760,7 +11760,8 @@ let updateGoing = false, updateHeldUntil = 0;
 const updateHolds = (win) => !quitting && !(win && win.etiudaSessionEnd) && (updateGoing || Date.now() < updateHeldUntil); /* plant:up-holds */
 async function updateCloses() {
   const w = theWindow, wc = w && !(typeof w.isDestroyed === "function" && w.isDestroyed()) && w.webContents;
-  if (!wc || (typeof wc.isLoading === "function" && wc.isLoading())) return trayQuit(); /* plant:up-starting */
+  /* a page still loading has nothing to hand over, and a crashed one cannot answer */
+  if (!wc || (typeof wc.isLoading === "function" && wc.isLoading()) || (typeof wc.isCrashed === "function" && wc.isCrashed())) return trayQuit(); /* plant:up-starting */
   if (updateGoing) return;
   updateGoing = true;
   updateHeldUntil = Date.now() + UPDATE_HELD_MS;

@@ -463,6 +463,8 @@ async function heldStores() {
     await kept("hs27 the drafts waiting in a project, at one put back", draftsAt, undefined, () => Drafts.draftRestore(proj, { id: "d-000000000000", job: "card" }));
 
     const Studio = await import("../src/studio.mjs"), Travel = nodeRequire("../src/catalog-travel.cjs"), cats = at("cats"), mine = Travel.accountMark(ID("a"));
+    const draftsUnheard = await momentHeld(draftsAt, () => Studio.modelDrafts(proj));
+    check(!!draftsUnheard && draftsUnheard.code === "EBUSY", "hs27b the drafts asked for while their file is held are an error, never none waiting: " + (draftsUnheard ? draftsUnheard.code : "answered"));
     const catalog = async (name, account) => {
       const made = await Studio.newProject(cats, name, [{ code: "en", name: "English" }]), file = path.join(made.dir, "project.json");
       const doc = JSON.parse(fs.readFileSync(file, "utf8"));

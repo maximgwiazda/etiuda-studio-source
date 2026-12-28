@@ -46,6 +46,12 @@
  *   esv21c Review's answers or put-backs still being saved past a close's wait keep Studio
  *   esv21d a publish or an import being sent is waited for, the wait ended when Studio is told to stay
  *   esv21e invitations still being sent, one address or a list, are waited for in the same way
+ *   esv21f a drafts file that cannot be read for a moment keeps what was typed over its drafts
+ *   esv21g a publish, an import or invitations started while a removal is being made keep Studio
+ *   esv21h a save the disk refuses as Studio is told to go keeps it, the waiting removal not made
+ *   esv21i an ordinary close that ends after Studio is told to stay closes nothing
+ *   esv21j a close for the installer while Studio is starting keeps what was given back, until a close is asked about
+ *   esv21k a sign-out leaves no situation and no corrections in the page for the next account
  *   esv6  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: two Studios on two computers over a share (the lock is one directory made at
@@ -74,7 +80,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 65;
+const EXPECTED = 75;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -680,6 +686,115 @@ async function main(argv) {
       "esv21e invitations still being sent are waited for, one address or a list to its last row: " + J({ one, list }));
   }
 
+  {
+    /* a model's draft waiting, what was typed over it held by the page, and the drafts file then unreadable */
+    const pr = await mk("Drafts unread"), page = pageOver(root, {}), { P } = page;
+    await P.openDir(pr.dir);
+    const d = (await S.modelDraftKeep(pr.dir, { job: "language", card: pr.card, lang: "pl", fields: { body: { pl: "Z modelu." } } })).draft;
+    P.__get("API").aiDrafts = (at) => wire(S.modelDrafts(at));
+    const peek = () => P.__get("aiPeek")(pr.dir), typed = () => ((P.S.aiEdit[d.id] || {}).body || {}).pl || "";
+    await peek();
+    P.S.aiEdit = { [d.id]: { dir: pr.dir, body: { pl: "Poprawione." } } };
+    const file = path.join(pr.dir, "model-drafts.json");
+    fs.renameSync(file, file + ".aside");
+    fs.mkdirSync(file);
+    await peek();
+    const unread = typed(), listed = P.S.aiDrafts.drafts.length;
+    fs.rmdirSync(file);
+    fs.renameSync(file + ".aside", file);
+    await peek();
+    check(unread === "Poprawione." && listed === 1 && typed() === "Poprawione.",
+      "esv21f a drafts file that cannot be read for a moment keeps the list and what was typed over its drafts: " + J({ unread, listed, after: typed() }));
+  }
+
+  {
+    const over = async (name, knob) => {
+      const pr = await mk(name), page = pageOver(root, knob), { P } = page;
+      await P.openDir(pr.dir);
+      P.S.sel = pr.card;
+      P.__set("edStarted", true);
+      const held = () => { const e = closeEvent(); P.__get("leaveWindow")(e); return e.prevented; };
+      return { pr, P, hold: P.__get("window.STUDIO_HOLD"), held, closed: page.closed };
+    };
+    const within = (p, ms) => Promise.race([p, sleep(ms).then(() => "still waiting")]);
+    const until = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await sleep(20); return cond(); };
+    {
+      const x = await over("Sent while the removal went");
+      let free = null;
+      x.P.__get("API").removeProject = () => new Promise((r) => { free = () => r({ error: null, removed: true }); });
+      x.P.S.removing = { dir: "a catalog off the list", name: "Off", offered: false };
+      const list = await x.hold.leave(), going = x.hold.go();
+      const under = await until(() => !!free);
+      x.P.S.imps = { sent: { busy: true } };
+      if (free) free();
+      const gone = await within(going, 8000), closing = x.P.__get("closeSent");
+      x.P.S.imps = {};
+      check(Array.isArray(list) && under && gone === false && closing === false,
+        "esv21g an import, a publish or invitations started while a removal is being made keep Studio: " + J({ list: Array.isArray(list), under, gone, closing }));
+    }
+    {
+      let fault = false, removed = 0;
+      const x = await over("Refused after leaving", { card: () => (fault ? wire(Promise.resolve(refusedDisk)) : null) });
+      x.P.__get("API").removeProject = async () => { removed++; return { error: null, removed: true }; };
+      x.P.S.removing = { dir: "a catalog off the list", name: "Off", offered: false };
+      const list = await x.hold.leave();
+      fault = true;
+      x.P.queueSave(x.pr.card, { body: { en: "Typed after leaving and refused." } });
+      const gone = await within(x.hold.go(), 15000);
+      check(Array.isArray(list) && gone === false && removed === 0 && !!x.P.S.removing,
+        "esv21h a save the disk refuses as Studio is told to go keeps it, the waiting removal not made: "
+        + J({ list: Array.isArray(list), gone, removed, waits: !!x.P.S.removing }));
+    }
+    {
+      let slow = true, free = null;
+      const x = await over("Closing when told to stay", { card: (d, i, p) => (slow ? new Promise((r) => { free = () => r(wire(S.saveCard(d, i, p))); }) : null) });
+      x.P.queueSave(x.pr.card, { body: { en: "A slow save under an ordinary close." } });
+      const first = x.held(), under = await until(() => !!free), leaving = x.hold.leave();
+      await sleep(100);
+      x.hold.stays();
+      slow = false;
+      if (free) free();
+      const left = await within(leaving, 8000);
+      await sleep(500);
+      const closing = x.P.__get("closeSent"), closed = x.closed();
+      x.P.queueFacts("Facts typed after Studio stayed.");
+      const next = x.held();
+      check(first && under && left === false && closing === false && closed === 0 && next,
+        "esv21i an ordinary close that ends after Studio is told to stay closes nothing, and the next close waits for its saves: "
+        + J({ first, under, left, closing, closed, next }));
+    }
+    {
+      const x = await over("Asked while starting");
+      const ai = () => (x.P.__get("editorsAsideNow")() || []).filter((e) => typeof e.ai === "string" || e.ad).length;
+      x.P.__set("edStarted", false);
+      x.P.S.aiSituation = "A situation given back at this start.";
+      x.P.S.aiEdit = { "d-000000000000": { dir: x.pr.dir, body: { pl: "Poprawione." } } };
+      const early = await x.hold.leave(), goes = !x.held(), kept = ai();
+      /* one asked to close while editors stand is asked, and the close after that drops what a close drops */
+      const clear = x.P.__get("edsClear");
+      x.P.__set("edsClear", () => false);
+      const asked = x.held();
+      x.P.__set("edsClear", clear);
+      x.held();
+      const dropped = ai();
+      check(early === "starting" && goes && kept === 2 && asked && dropped === 0,
+        "esv21j a close for the installer while Studio is starting keeps the situation and the corrections given back, until a close is asked about: "
+        + J({ early, goes, kept, asked, dropped }));
+    }
+    {
+      const x = await over("Signed out with the mark unwritten");
+      const ai = () => (x.P.__get("editorsAsideNow")() || []).filter((e) => typeof e.ai === "string" || e.ad).length;
+      x.P.__get("API").licenceSignOut = async () => ({ error: null, state: "signedOut" });
+      x.P.S.aiSituation = "A situation of the account signing out.";
+      x.P.S.aiEdit = { "d-000000000000": { dir: x.pr.dir, body: { pl: "Poprawione." } } };
+      x.P.S.tabs.push({ dir: "another catalog", place: { cat: "c", situation: "Another of its situations." } });
+      const before = ai();
+      await x.P.__get("signOutAsk")();
+      check(before === 3 && ai() === 0,
+        "esv21k a sign-out leaves no situation and no corrections in the page for the next account: " + J({ before, after: ai() }));
+    }
+  }
+
   /* ---- 9. THE WINDOW IS SHOWN AFTER ANOTHER STUDIO TOOK THE FOLDER: an open catalog says so at once ---------------------------------- */
   {
     const pr = await mk("Taken meanwhile");
@@ -938,6 +1053,10 @@ async function main(argv) {
       { mark: "up-refused", leg: "esv21b", rel: "ui/app.js", line: "    if (mine !== leaveTurn) return false;" },
       { mark: "up-sending", leg: "esv21d", rel: "ui/app.js", line: "    while (false) {" },
       { mark: "up-invites", leg: "esv21e", rel: "ui/app.js", line: "  const piSending = () => false;" },
+      { mark: "up-drafts-read", leg: "esv21f", rel: "src/studio.mjs", line: "async function modelDrafts(dir) { return { drafts: Drafts.draftsRead(path.resolve(String(dir || \"\"))) }; }" },
+      { mark: "up-sent-again", leg: "esv21g", rel: "ui/app.js", line: "    void 0;" },
+      { mark: "up-close-turn", leg: "esv21i", rel: "ui/app.js", line: "      void turn;" },
+      { mark: "up-start-keeps", leg: "esv21j", rel: "ui/app.js", line: "    if (!edStarted) return \"starting\";" },
     ],
   });
 
