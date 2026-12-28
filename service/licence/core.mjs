@@ -289,7 +289,7 @@ import { makePayRoute, inForceCol, inForceOf, buyerFacts, payingWhere, paidDayOf
 import { paddleProvider } from "./pay-paddle.mjs";
 import { stripeProvider, stripePortal } from "./pay-stripe.mjs";
 import { keepOf, keepVersions, sealKeep, openKeep, storeKeysBound, teamKeyBound, teamNameBound, catalogNameBound } from "./keep.mjs";
-import { eraseStatements, oneInvite, NAMES_LEFT, FREED_UNTIL_MERGED } from "./erase.mjs";
+import { eraseStatements, oneInvite, NAMES_LEFT, FREED_UNTIL_MERGED, PLACE_LEFT } from "./erase.mjs";
 import { REMOVED_LEAD, LEFT_BY, tookOver, TOOK_ACTS, statement } from "./attach.mjs";
 import { mailSetup, mailSends, sendable, listed as mailListed, countedAs, plainName, invitationMail, ownerAskedMail, asciiDomain, publicDomain, domainList, sendOne, LANGS, PER_DAY, PERSONAL_PER_DAY, SENDER_NAME } from "./mail.mjs";
 
@@ -1875,8 +1875,11 @@ function makeService(o) {
     /* o.release: the licence that follows Entra whose seat this is, for an assigned person: their seats before the turn released, only
        where this batch took the seat (releaseBefore). */
     if (opt.release) for (const build of releaseBefore(s.person, opt.release, q => taken(q, true), now)) stmts.push(statement(build)); /* plant:release-taken */
-    /* A person proved back onto a seat they were removed from is no longer removed from it: a later removal counts its days afresh. */
-    stmts.push(statement(q => "DELETE FROM removals WHERE licence = " + q(licence) + " AND person IN (" + q(s.person) + ", '" + AWAITED + "' || " + q(s.person) + ")"
+    /* A person proved back onto a seat they were removed from is no longer removed from it, nor from the trial it was bought after: a later removal counts its
+       days afresh. */
+    stmts.push(statement(q => "DELETE FROM removals WHERE (licence = " + q(licence)
+      + " OR licence IN (" + TRIAL_BEFORE(q(licence)) + ")" /* plant:removal-cleared-trial */
+      + ") AND person IN (" + q(s.person) + ", '" + AWAITED + "' || " + q(s.person) + ")"
       + " AND " + taken(q, true))); /* plant:removal-cleared */
     /* THE PLACE TAKEN FROM THE ONE SEEN LONGEST AGO, in the batch that seats the desk, as the pooled branch below takes over a pooled place:
        of the places this desk counts against (others), the DESKS_PER_PERSON - 1 seen latest stay and the rest stop counting, only where
@@ -3858,8 +3861,42 @@ function makeService(o) {
     return answer(200, { ok: true });
   }
 
+  /* The trials person ?1 may have been left on for want of a seat on licence ?2: the one they wait after (departures 'no-seat', kept for a month alone), and
+     its owner's, once over, unless they wait after it for another licence; while it runs a seat there is their own. A wait for another licence older than that
+     month is not seen here, and ends with this removal. The owner themselves is never taken off a licence of theirs. */
+  const LEFT_ON = now => "licence IN (SELECT d.licence FROM departures d WHERE d.person = ?1 AND d.to_licence = ?2 AND d.why = 'no-seat'"
+    + " UNION " + TRIAL_BEFORE("?2") /* plant:left-after-month */
+    + " AND bt.trial_ends <= " + now /* plant:left-trial-over */
+    + " AND NOT EXISTS (SELECT 1 FROM departures o WHERE o.licence = bt.id AND o.person = ?1 AND o.why = 'no-seat' AND o.to_licence <> ?2)" /* plant:left-other-wait */
+    + ")";
+  /* WHAT A PERSON TAKEN OFF LICENCE ?2 LEFT ON A TRIAL IT HAD NO SEAT FOR THEM AFTER (LEFT_ON, read before the departures go): their computers' places and
+     Studio keys there, seated since or not, named freed on ?2, where the trial's teams are now; every team there is told of a computer with no place on ?2. One
+     with a place of theirs there is named by that place's own freeing while they are seated there, at its own instant, and never at an earlier one; one
+     somebody else holds a place on, on either licence, by none. */
+  const freedLeft = (db, P, L, now) => [
+    db.prepare("INSERT INTO freed_desks (licence, desk_key, at, until) SELECT ?2, desk_key, " + FREED_AT("?3") + ", " + deskFreedUntil(FREED_AT("?3")) + " FROM desk_keys WHERE person = ?1 AND " + LEFT_ON("?3") + " AND " + NOBODY_ELSE_ON_KEY
+      + " AND NOT EXISTS (SELECT 1 FROM desk_keys h WHERE h.licence = ?2 AND h.desk_key = desk_keys.desk_key AND ((h.person = ?1 AND EXISTS (SELECT 1 FROM seats e WHERE e.person = ?1 AND e.licence = ?2)) " /* plant:remove-left-seated */
+      + "OR (h.person <> ?1 AND h.seen_at > 0)))" /* plant:remove-left-shared */
+      + " UNION ALL SELECT ?2, lead, " + KEY_FREED_AT("?3") + ", " + KEY_FREED_AT("?3") + " + " + KEY_FREED_MS + " FROM bindings WHERE person = ?1 AND " + LEFT_ON("?3") /* plant:remove-left-studio */
+      + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = MAX(freed_desks.at, excluded.at), " + FREED_UNTIL_MERGED).bind(P, L, now),
+    /* Then their seat and places there end: a later order would carry them back (attach.mjs step 5), and two people with no seat who share a computer would
+       each keep the other's from being named. */
+    db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND " + LEFT_ON("?3")).bind(P, L, now), /* plant:left-seat-ends */
+    db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND " + LEFT_ON("?3")).bind(P, L, now), /* plant:left-places-end */
+    /* And the day of the removal on the trial, where that freed seat is: signed in since, they take a seat as they are accepted (placeStatements' FREED). */
+    db.prepare("INSERT INTO removals (licence, person, at) SELECT licence, ?1, ?3 FROM (SELECT licence FROM departures WHERE person = ?1 AND to_licence = ?2 AND why = 'no-seat' "
+      + "UNION SELECT licence FROM seats WHERE person = ?1 AND " + LEFT_ON("?3") + ") WHERE 1"
+      + " ON CONFLICT (licence, person) DO NOTHING").bind(P, L, now), /* plant:left-removal */
+  ];
+  /* Then the proofs of their Studio keys there, and the wait itself; after removedLead too, which reads the proofs to name an instant past them. */
+  const leftOver = (db, P, L, now) => [
+    db.prepare("UPDATE bindings SET proved_at = 0 WHERE person = ?1 AND " + LEFT_ON("?3")).bind(P, L, now), /* plant:left-keys-end */
+    db.prepare("DELETE FROM departures WHERE person = ?1 AND to_licence = ?2 AND why = 'no-seat'").bind(P, L), /* plant:left-wait-ends */
+  ];
+
   /* A PERSON REMOVED, the batch person/remove writes for P on L after the seat freed (`stmts`, seatFreeStatements); `key` their address keyed. */
   const removeStatements = (c, admin, L, P, stmts, key) => stmts.concat([
+    ...freedLeft(c.db, P, L, c.now), /* plant:remove-left */
     c.db.prepare("DELETE FROM admits WHERE licence = ?1 AND org = ?2").bind(L, PERSON + P), /* plant:remove-admits */
     c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2").bind(L, P), /* plant:remove-admitted-by */
     statementOf(c.db, stayGone(P, L)), /* with no seat row here too */
@@ -3877,7 +3914,7 @@ function makeService(o) {
     c.db.prepare("DELETE FROM asks WHERE licence = ?1 AND person = ?2 AND state IN ('open', 'offered')").bind(L, P), /* plant:remove-asks */
     c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND became_at IS NULL AND address = ?2").bind(L, key), /* plant:remove-pending-coadmin */
     /* A trial's person kept waiting for a seat here waits no longer. */
-    c.db.prepare("DELETE FROM departures WHERE person = ?2 AND to_licence = ?1 AND why = 'no-seat'").bind(L, P), /* plant:remove-no-seat-wait */
+    ...leftOver(c.db, P, L, c.now), /* plant:remove-no-seat-wait */
     /* A team they had left themselves they ask for no more (againOf). */
     c.db.prepare("UPDATE people_orders SET left_at = 0, by = 'left' WHERE licence = ?1 AND person = ?2 AND left_at > 0").bind(L, P), /* plant:again-licence */
   ]);
@@ -4529,6 +4566,9 @@ function makeService(o) {
   const PUT_ON = a => "COALESCE((SELECT json_extract(h.value, '$[5]') FROM json_each(" + a + ".came_from) h WHERE json_extract(h.value, '$[3]') > " + a + ".put_at ORDER BY h.key DESC LIMIT 1), " + a + ".put_at)";
   const PUT_LATEST = "placed_at = CASE WHEN team IS excluded.team THEN MAX(placed_at, excluded.placed_at) ELSE excluded.placed_at END, put_at = MAX(put_at, excluded.put_at)"; /* plant:put-latest */
 
+  /* The trial of the owner of licence `L`: where somebody it had no seat for was removed, their day is kept there too (freedLeft), and goes as they are seated.
+     Found by its unit, which is its owner, since a sign-in reads this and `owner` has no index. */
+  const TRIAL_BEFORE = L => "SELECT bt.id FROM licences bl JOIN licences bt ON bt.trial_unit = '" + PERSON + "' || bl.owner WHERE bl.id = " + L + " AND bt.trial_ends IS NOT NULL";
   /* THE PLACE TAKEN, IN ONE BATCH (ruled 22:15: "A seat is taken at Accept, or at the person's own sign-in when invited by address"): person P
      seated by a desk seat on licence L, counted as takeSeat counts (P excluded), their one desk seat moved here from wherever it was; admitted
      there by name, on `lead`'s `team`, any other lead's team on L left (a desk is on one team at a time, 21:35); an invitation to their address
@@ -4574,6 +4614,7 @@ function makeService(o) {
       statementOf(db, q => "DELETE FROM admits WHERE org = " + q(PERSON + P) + " AND licence <> " + q(L) + " AND licence IN (" + LEFT(q) + ") AND " + done(q)), /* plant:place-left-admits */
       statementOf(db, q => "DELETE FROM admitted_by WHERE person = " + q(P) + " AND licence <> " + q(L) + " AND licence IN (" + LEFT(q) + ") AND " + done(q)), /* plant:place-left-teams */
       statementOf(db, q => "DELETE FROM seat_stays WHERE person = " + q(P) + " AND licence <> " + q(L) + " AND licence IN (" + LEFT(q) + ") AND " + done(q)),
+      statementOf(db, q => "DELETE FROM removals WHERE person = " + q(P) + " AND licence IN (" + TRIAL_BEFORE(q(L)) + ") AND " + go(q) + " AND " + TAKEN(q)), /* plant:place-removal-cleared */
     ];
     /* `o.lifts`: a removal from L is lifted where the place is taken, read right after the seat, before anything below spends what `go` reads. */
     if (o.lifts) stmts.splice(1, 0, statementOf(db, q => "DELETE FROM licence_exclusions WHERE licence = " + q(L) + " AND person = " + q(P) + " AND " + done(q)));
@@ -6098,6 +6139,7 @@ function makeService(o) {
         const frees = byOrg ? [] : [
           c.db.prepare("INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, desk_key, " + FREED_AT("?3") /* plant:withdraw-freed-at */ + ", " + deskFreedUntil(FREED_AT("?3")) + " FROM desk_keys WHERE person = ?1 AND licence = ?2 AND " + NOBODY_ELSE_ON_KEY + " " /* plant:withdraw-shared */
             + "ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(person, mine.licence, c.now), /* plant:withdraw-freed */
+          ...freedLeft(c.db, person, mine.licence, c.now), /* plant:withdraw-left */
           c.db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(person, mine.licence), /* plant:withdraw-seat */
           c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2").bind(person, mine.licence), /* plant:withdraw-desks */
           statementOf(c.db, stayGone(person, mine.licence)),
@@ -6113,7 +6155,8 @@ function makeService(o) {
           c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2").bind(mine.licence, person),
         ], byOrg ? [] : [removalStamp(c.db, mine.licence, person, c.now)]) /* plant:removal-withdraw */
           .concat(byOrg ? [] : [freedLeadKeys(c.db, person, mine.licence, c.now, "1", []), removedLead(c.db, person, mine.licence, c.now, "1", []), /* plant:withdraw-removed */
-            endedLeadKeys(c.db, person, mine.licence, c.now, "1", [])])); /* plant:withdraw-ends-keys */
+            endedLeadKeys(c.db, person, mine.licence, c.now, "1", []), /* plant:withdraw-ends-keys */
+            ...leftOver(c.db, person, mine.licence, c.now)])); /* plant:withdraw-no-seat-wait */
         } catch (e) { if (!changedSince(e)) throw e; return slowDown(); }
         break;
       }
@@ -9480,7 +9523,10 @@ async function purgeRetention(db, now) {
     /* A freed key whose own end has passed goes with it, as freedEnded reads it, so an erased person's desks leave the list with their erasures rows. */
     db.prepare("DELETE FROM freed_desks WHERE until > 0 AND until <= ?1").bind(now), /* plant:freed-ended-purge */
     /* A shared computer held back at erasure (until = 0) starts its ERASURE_DAYS once the last other person's row on that licence goes. */
-    db.prepare("UPDATE erasures SET until = ?1 WHERE until = 0 AND NOT EXISTS (SELECT 1 FROM desk_keys k WHERE k.licence = erasures.licence AND k.desk_key = erasures.desk_key)").bind(now + ERASURE_MS), /* plant:erase-shared-wake */
+    /* That other person may be one this licence had no seat for, whose row is on the trial (PLACE_LEFT). */
+    db.prepare("UPDATE erasures SET until = ?1 WHERE until = 0 AND NOT EXISTS (SELECT 1 FROM desk_keys k WHERE k.licence = erasures.licence AND k.desk_key = erasures.desk_key) "
+      + "AND NOT " + PLACE_LEFT("erasures.licence", "erasures.desk_key") /* plant:erase-left-wake */
+      ).bind(now + ERASURE_MS), /* plant:erase-shared-wake */
     /* A held row's freed row is moved first, as the erasure's end is: the row ends at the later of its own end and the erasure's, and an Entra
        grant read may drop it sooner. */
     db.prepare("UPDATE freed_desks SET until = MAX(until, ?1) WHERE until > 0 AND (licence, desk_key) IN (SELECT licence, desk_key FROM (SELECT licence, desk_key, "

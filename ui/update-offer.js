@@ -295,6 +295,8 @@
     const fill = bub.querySelector(".upb-bar>i");
     if (fill && w.bar) fill.style.width = (now.size ? 100 * now.got / now.size : 0).toFixed(1) + "%";
   }
+  /* A double click's second press would land on the button the first one put there; a key's press has detail 0. */
+  const twice = (e) => e.detail > 1; /* plant:up-twice */
   function wireBubble(el) {
     /* A press inside is no press outside the Menu or a question, or the Menu would shut and the bubble leave from under the pointer. */
     el.addEventListener("pointerdown", (e) => e.stopPropagation()); /* plant:up-bubble-press */
@@ -302,7 +304,7 @@
     el.addEventListener("click", (e) => {
       e.stopPropagation(); /* plant:up-bubble-click */
       const b = e.target.closest ? e.target.closest("[data-up]") : null;
-      if (b) bubblePress(b.getAttribute("data-up"));
+      if (b && !twice(e)) bubblePress(b.getAttribute("data-up"));
     });
     /* Keys on its buttons are its own, not the list's or the tabs'. */
     el.addEventListener("keydown", (e) => { if (/^(Tab|Enter| |Arrow|Home|End|Page)/.test(e.key)) e.stopPropagation(); });
@@ -533,7 +535,7 @@
     document.addEventListener("focusout", (e) => { if (e.target === typedIn) typedIn = null; });
     document.addEventListener("click", (e) => {
       const b = e.target && e.target.closest ? e.target.closest(".up-ab [data-up]") : null;
-      if (b) aboutPress(b.getAttribute("data-up"));
+      if (b && !twice(e)) aboutPress(b.getAttribute("data-up"));
     });
     watch();
   }

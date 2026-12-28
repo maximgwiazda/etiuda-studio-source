@@ -563,8 +563,9 @@ async function staleProject(w, name) {
 const lookAt = (w, s, skip) => {
   const all = JSON.parse(snap({ ud: w.ud, old: path.dirname(path.dirname(s.old)) }));
   /* The licence record (licence-service.json) is the shell's own, kept as soon as it has seen the licence file (the seen record, a
-     coalescing chain since fold 97, no longer a 2 s delay that outlived these legs); a team's let-go never writes it. */
-  for (const k of Object.keys(all)) if ((skip && skip.test(k)) || /licence-service\.json$/.test(k) || isHoldPath(k)) delete all[k];
+     coalescing chain since fold 97, no longer a 2 s delay that outlived these legs); a team's let-go never writes it. The update's (update.json) is the shell's own
+     too, kept once the start has settled. */
+  for (const k of Object.keys(all)) if ((skip && skip.test(k)) || /(licence-service|ud\/update)\.json$/.test(k) || isHoldPath(k)) delete all[k];
   return JSON.stringify(all);
 };
 const noMark = (p) => { const q = Object.assign({}, p); delete q.teams; return q; };

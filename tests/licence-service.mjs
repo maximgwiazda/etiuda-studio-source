@@ -412,7 +412,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 3008; /* the invitation email says who a team leader confirms, and none where the invitation names the account: 3006 + 2; an awaited leader's role back with no seat free, MM101 and two plants: 3003 + 3; an order an administrator's act ends, two plants: 3001 + 2; an awaited leader's seat gone to another licence, MM100 and three plants: 2997 + 4; the day an order's leader lost every role, MM99 and three plants: 2993 + 4; an order put back reads its own licence's rows, MM98 and its plant: 2991 + 2; an order put back in the act that takes the role of the one a team waits for, MM93 to MM97's six for MM55, MM57, MM58, MM87, MM91 and MM92, and twelve plants for eight: 2987 + 4; team/list gone with TL1 to TL5 and their seven plants: 2999 - 12; the log of a removal, the name held to a race, TP5r and three plants: 2995 + 4; the readers' seven: TP5s, LV8, FL12, FL13 and their plants: 2981 + 14; one more plant of the same piece: 2980 + 1; a key's proof and an administrator's written as the token is spent, SR1p and SR1q, with their plants: 2974 + 6; the licence of one's own first at a desk's fresh sign-in, OKS15 and its plant: 2972 + 2; a placing withdrawn with the name it wrote, TP5n and two plants: 2969 + 3; a Join after a leaving whose word came late, LV7 and four plants: 2964 + 5; a former leader moved by name once the move is forgotten, FL11 and three plants: 2960 + 4; a leader whose role goes while the change of leader waits, FL10 and three plants: 2956 + 4; every request on a licence counted for its owner and a co-administrator, OA1k and three plants: 2952 + 4; that choice carried to a paid licence, STP3a, STP3b and its two plants; that choice where the seats follow Entra, STP2a to STP2c and its three plants; the company's choice of whose figures team leaders see, STP1a to STP1d and its four plants: 2934 + 4 + 4; an owner whose seat stays where it was, OKS1 to OKS14, and its 25 plants: 2895 + 14 + 25; and the 47 plants of a team leader removed, RML1 to RML17, LT10 and s50e: 2848 + 47; a licence handed over unasked and a team none of whose keys was kept, RML16 and RML17: 2846 + 2; a team left behind by a move taken up again, RML15, and the longest purchase, s50e: 2844 + 2; a leader another licence takes on, a word written in flight, a second account on the team's key and every key a team was set under, RML11 to RML14: 2840 + 4; a former key's renewal, its month with no door, and doors closed under a key just taken up, KC15 to KC17: 2837 + 3; a team leader removed, told apart from any other freeing, and given the role back, RML1 to RML10: 2825 + 12; the day a licence is paid to, PD1: 2822 + 3; a former key's doors closed beside the key in place, KC14: 2821 + 1; with the freed teams, SO10, SO9 and ORL5: 2818 + 3; the choice to seat everyone turned off, WO7b: 2816 + 1 and a plant; a guest the owner put on a team, WO7a: 2814 + 1 and a plant; an invitation from the licence that removed them, WO6: 2812 + 1 and a plant; a removed person's renewals while an invitation waits, WO1e: 2810 + 1 and a plant; an administrator's key still bound to a licence they left, WO5: 2806 + 3 and a plant; where Google vouches an address, WO4: 2803 + 2 and a plant; a guest of a company's directory, WO3: 2795 + 3 and five plants; an administrator whose proof ended, WO2: 2790 + 3 and two plants; removed from one licence and invited to another, WO1: 2784 + 4 and two plants; an invoice's days of grace, IG1: 2781 + 3; an erasure tells each team at once, FE1: 2780 + 1; whom a removed co-administrator left waiting, CA21: 2779 + 1; a stopped leader's key freed, ORL4: 2778 + 1; a computer not opened since its person changed licence, SO8a and SO8b: 2776 + 2; a removal takes the choice to stay, SS4a to SS4c, E5b, Q13e and OB1c: 2770 + 6; the picture of a request to join again where seats follow a directory: 2768 + LV3b and its plant; a payer whose new owner is erased keeps the subscription's way: 2766 + AW10c and its plant; asking again met by a list read in pages, MG1: 2765 + 1; the standing offers' cap, SP8, and the plants held-room and held-stale; the gate by case and a licence's count of its seats, GT1 and GT2; a large licence: SP4 to SP7, SP6b and MJ5b, SP3 one check for two, less the plant seat-page-released; beside them, counted from 2726, who left first and is then taken off, an unconfirmed address's Join after a leaving, and a request over a change of leader: 2751 + LV6 and four plants; asking for a team left again, how long a leaving is kept and a late word whose role is gone: 2735 + 5 and eleven plants; a removal no longer the asker's to make: 2734 + its plant; a person's own leaving of a team: 2726 + LV1's two and six plants; a team leader whose role was taken away: 2701 + FL1 to FL9 and sixteen plants; two invitations to one address, WL3 and WL4 and six plants: 2693 + 8; no member key: 2736 less 45, and WL1 and WL2; an owner who does not sign in: 2678 + AW1 to AW12's 37 and their 21 plants; a personal account's owner may invite any address, and a public mail service is on no list: 2659 + IM5f, IM5g, IM12a to e, IM13a to c, IM14, IM15, IM16, IM17, IM18, IM19, IM20, IM21 and IM22; one the new leader had admitted by name: 2655 + RM6 and the plants carried-by-name, carried-since, carried-kept; a removal heard after its leader took the team up: 2653 + RM5 and the plant withdraw-not-carried; every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 3093; /* somebody who waits for one of an owner's two licences and is removed from the other, a check and a plant: 3091 + 2; somebody taken off after a month with no seat, and a co-administrator added again on the trial after a refund, three checks and four plants: 3084 + 7; somebody let in again on the trial after a refund, each list from its own latest licence, and a computer a colleague had on a trial of their own, three checks and five plants: 3076 + 8; a removal's day on the trial, and a computer a colleague with no seat shares with somebody erased, LIFE4's three more and five plants: 3068 + 8; whom a licence keeps out and who runs it, read from its owner's latest one before it, LIFE5's six and eight plants: 3054 + 14; a role, an erasure, a Studio key, a wait and a way back of somebody the licence bought after a trial had no seat for, LIFE4's six and nine plants, for one of LIFE3f's: 3040 + 14; what stands on the trial of somebody taken off the licence ends with it, LIFE3i to LIFE3k and two plants: 3035 + 5; the same person seated since, withdrawn or erased, LIFE3g and LIFE3h and four plants more, one of LIFE3f's for another: 3029 + 6; somebody the licence bought after a trial had no seat for, removed from it, LIFE3's six and four plants: 3019 + 10; whose people may still knock on whose teams as a trial is paid for, LIFE2's three and six plants: 3010 + 9; a licence's life from trial to transfer: 3008 + 2; the invitation email says who a team leader confirms, and none where the invitation names the account: 3006 + 2; an awaited leader's role back with no seat free, MM101 and two plants: 3003 + 3; an order an administrator's act ends, two plants: 3001 + 2; an awaited leader's seat gone to another licence, MM100 and three plants: 2997 + 4; the day an order's leader lost every role, MM99 and three plants: 2993 + 4; an order put back reads its own licence's rows, MM98 and its plant: 2991 + 2; an order put back in the act that takes the role of the one a team waits for, MM93 to MM97's six for MM55, MM57, MM58, MM87, MM91 and MM92, and twelve plants for eight: 2987 + 4; team/list gone with TL1 to TL5 and their seven plants: 2999 - 12; the log of a removal, the name held to a race, TP5r and three plants: 2995 + 4; the readers' seven: TP5s, LV8, FL12, FL13 and their plants: 2981 + 14; one more plant of the same piece: 2980 + 1; a key's proof and an administrator's written as the token is spent, SR1p and SR1q, with their plants: 2974 + 6; the licence of one's own first at a desk's fresh sign-in, OKS15 and its plant: 2972 + 2; a placing withdrawn with the name it wrote, TP5n and two plants: 2969 + 3; a Join after a leaving whose word came late, LV7 and four plants: 2964 + 5; a former leader moved by name once the move is forgotten, FL11 and three plants: 2960 + 4; a leader whose role goes while the change of leader waits, FL10 and three plants: 2956 + 4; every request on a licence counted for its owner and a co-administrator, OA1k and three plants: 2952 + 4; that choice carried to a paid licence, STP3a, STP3b and its two plants; that choice where the seats follow Entra, STP2a to STP2c and its three plants; the company's choice of whose figures team leaders see, STP1a to STP1d and its four plants: 2934 + 4 + 4; an owner whose seat stays where it was, OKS1 to OKS14, and its 25 plants: 2895 + 14 + 25; and the 47 plants of a team leader removed, RML1 to RML17, LT10 and s50e: 2848 + 47; a licence handed over unasked and a team none of whose keys was kept, RML16 and RML17: 2846 + 2; a team left behind by a move taken up again, RML15, and the longest purchase, s50e: 2844 + 2; a leader another licence takes on, a word written in flight, a second account on the team's key and every key a team was set under, RML11 to RML14: 2840 + 4; a former key's renewal, its month with no door, and doors closed under a key just taken up, KC15 to KC17: 2837 + 3; a team leader removed, told apart from any other freeing, and given the role back, RML1 to RML10: 2825 + 12; the day a licence is paid to, PD1: 2822 + 3; a former key's doors closed beside the key in place, KC14: 2821 + 1; with the freed teams, SO10, SO9 and ORL5: 2818 + 3; the choice to seat everyone turned off, WO7b: 2816 + 1 and a plant; a guest the owner put on a team, WO7a: 2814 + 1 and a plant; an invitation from the licence that removed them, WO6: 2812 + 1 and a plant; a removed person's renewals while an invitation waits, WO1e: 2810 + 1 and a plant; an administrator's key still bound to a licence they left, WO5: 2806 + 3 and a plant; where Google vouches an address, WO4: 2803 + 2 and a plant; a guest of a company's directory, WO3: 2795 + 3 and five plants; an administrator whose proof ended, WO2: 2790 + 3 and two plants; removed from one licence and invited to another, WO1: 2784 + 4 and two plants; an invoice's days of grace, IG1: 2781 + 3; an erasure tells each team at once, FE1: 2780 + 1; whom a removed co-administrator left waiting, CA21: 2779 + 1; a stopped leader's key freed, ORL4: 2778 + 1; a computer not opened since its person changed licence, SO8a and SO8b: 2776 + 2; a removal takes the choice to stay, SS4a to SS4c, E5b, Q13e and OB1c: 2770 + 6; the picture of a request to join again where seats follow a directory: 2768 + LV3b and its plant; a payer whose new owner is erased keeps the subscription's way: 2766 + AW10c and its plant; asking again met by a list read in pages, MG1: 2765 + 1; the standing offers' cap, SP8, and the plants held-room and held-stale; the gate by case and a licence's count of its seats, GT1 and GT2; a large licence: SP4 to SP7, SP6b and MJ5b, SP3 one check for two, less the plant seat-page-released; beside them, counted from 2726, who left first and is then taken off, an unconfirmed address's Join after a leaving, and a request over a change of leader: 2751 + LV6 and four plants; asking for a team left again, how long a leaving is kept and a late word whose role is gone: 2735 + 5 and eleven plants; a removal no longer the asker's to make: 2734 + its plant; a person's own leaving of a team: 2726 + LV1's two and six plants; a team leader whose role was taken away: 2701 + FL1 to FL9 and sixteen plants; two invitations to one address, WL3 and WL4 and six plants: 2693 + 8; no member key: 2736 less 45, and WL1 and WL2; an owner who does not sign in: 2678 + AW1 to AW12's 37 and their 21 plants; a personal account's owner may invite any address, and a public mail service is on no list: 2659 + IM5f, IM5g, IM12a to e, IM13a to c, IM14, IM15, IM16, IM17, IM18, IM19, IM20, IM21 and IM22; one the new leader had admitted by name: 2655 + RM6 and the plants carried-by-name, carried-since, carried-kept; a removal heard after its leader took the team up: 2653 + RM5 and the plant withdraw-not-carried; every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -22765,8 +22765,8 @@ async function legs(K, ck) {
     if (edit) edit(body);
     return w.call("team/key", body);
   };
-  const teamKeyWorld = async (label, members) => {
-    const T = await moveTeam(label, members), { w, kl, pl, lic, door } = T;
+  const teamKeyWorld = async (label, members, o) => {
+    const T = await moveTeam(label, members, o), { w, kl, pl, lic, door } = T;
     w.env.KEEP_KEYS = KEEP_1;
     const computer = computerIn(w, kl, pl), outs = Object.values(T.seated).map(x => personOn(w, lic.id, x.p));
     return Object.assign(T, { computer, outs, give: (o, edit) => teamKeyAsk(w, kl, computer, Object.assign({ team: door.team, people: outs }, o), edit),
@@ -24452,6 +24452,635 @@ async function legs(K, ck) {
     }
     ck(JSON.stringify(got) === JSON.stringify({ one: ["done", "done", "200 ok", "", 1], two: ["done", "done", "done", "200 ok", "done", "", 1] }),
       "TP5r nor does a withdrawal under way as the switch is turned off take that name, at once or by the earlier placing it brings back: " + JSON.stringify(got));
+  });
+
+  await leg("LIFE1", async () => {
+    /* ONE WALK THROUGH A LICENCE'S LIFE: a trial, paid for, renewed, and passed to a co-administrator, each by its own act. What the programs are told
+       of the teams and what stands on them is asked at every step, and is what it was on the trial. LIFE1b holds every table that names a licence to an
+       answer, so a new one with none turns it red: does its row follow the trial's purchase, or stay with the trial, and why. */
+    const FOLLOWS = ["admitted_by", "asks", "bindings", "catalog_offers", "desk_keys", "doors", "invites", "lead_names", "move_ended", "move_orders", "people_orders", "seats", "team_ends", "teams", "teams_ended", "teams_left"];
+    /* Copied too: the ties, since a key freed on the trial that a relay has not been told of is told by the trial's own (LIFE2b), and the erasures, whose
+       rows on the trial go on to their own end there though nobody is told of them (LIFE4b). */
+    const COPIED = ["admits", "co_admins", "coadmin_revokes", "erasures", "licence_exclusions", "team_ties"];
+    const STAYS = {
+      admin_acts: "the log of what was done there", admin_lapses: "said of a co-administrator of that licence", admin_proofs: "made again by the next sign-in", author_ends: "told to a relay by its own row",
+      departures: "who left that licence", directory_cards: "a directory's licence alone", entra_keys: "a directory's licence alone",
+      freed_desks: "told to the relay as it was made", freed_notices: "told to a relay by its own row", orders: "an order is its own licence's", owner_notes: "a paid licence's alone", ownership_moves: "a paid licence's alone",
+      pay_subs: "a paid licence's alone", releases: "a key let go there", removals: "the day of a removal, for the deletion that follows it", seat_stays: "chosen for that licence's seats",
+      store_keys: "taken over at the store's next look (core.mjs STORE_MOVES)", stores: "taken over at the store's next look (core.mjs STORE_MOVES)" };
+    const T = await teamKeyWorld("life1", ["n", "c", "x", "d1", "d2", "d3", "d4"], { leadSeats: 6, seats: 14 }), { w, ko, kl, kb, lic, door, doorB, tn } = T, P = who => T.seated[who].p, trial = lic.id, set = [];
+    w.db.raw.prepare("UPDATE licences SET trial_ends = ?, paid_until = 0 WHERE id = ?").run(w.clock.now + 14 * DAY, trial);
+    const kc = await secondKey(w, "life1-c", newKey()), put = r => { set.push(reason(r)); return r; };
+    put(await T.give({ epoch: 1, name: NAME_1 }));
+    put(await addCo(w, ko, personOn(w, trial, P("c"))));
+    put(await signedCall(w, ko, "licence/set", RQ.statsPeopleBytes, { statsPeople: false, t: ct(w) }));
+    put(await inviteAddr(w, kl, "newcomer.life1@contoso.example", door.team));
+    put(await coSigned(w, ko, "person/remove", RQ.personRemoveBytes, { person: personOn(w, trial, P("x")) }));
+    const offer = catalog => teamCall(w, kb, "catalog/offer", RQ.catalogOfferBytes, { catalog, name: "Harbour lamps", team: door.team, box: "7a".repeat(32), t: mt(w) });
+    put(await teamCall(w, kl, "catalog/answer", RQ.catalogAnswerBytes, { offer: put(await offer("lamps-one")).body.offer, say: "accept", t: mt(w) }));
+    put(await offer("lamps-two"));
+    set.push(didOf(await people(w, ko, "move", door.team, [personOn(w, trial, P("n"))], { into: doorB.team })) === "done" ? "200 ok" : "not moved");
+    /* A member signed out everywhere by whoever owns the licence by then, and whether the relay of the team they are on is told their computer's key. */
+    const shut = async (key, who) => reason(await signOut(w, key, [personOn(w, w.bound(key), P(who))], { t: mt(w) })) + (namedAt(w, door.rt).includes(deskOf("life1-" + who).pub) ? ", told" : ", not told");
+    const said = async (key, who) => {
+      const L = w.bound(key), org = await orgRead(w, key, "org/teams"), orders = async k => (await ordersOf(w, k)).map(o => o.kind).sort().join("+");
+      const offers = async k => { const b = (await teamCall(w, k, "catalog/offers", RQ.catalogOffersBytes, { t: mt(w) })).body || {}; return ["made", "got"].map(x => (b[x] || []).map(o => o.catalog + (o.ended ? " over" : o.accepted ? " taken" : " open")).sort().join("+")).join("/"); };
+      return { teams: (org.rows || [reason(org)]).map(t => t.name + (t.lead ? " led " : " - ") + t.size).sort().join(), stats: (await check_(w, kl, { t: tn() })).body.statsPeople, ordersNorth: await orders(kl), ordersSouth: await orders(kb),
+        offersNorth: await offers(kl), offersSouth: await offers(kb), invites: has(w, "invites WHERE licence = ?", L), coAdmins: has(w, "co_admins WHERE licence = ?", L), removed: has(w, "licence_exclusions WHERE licence = ?", L),
+        seats: has(w, "seats WHERE licence = ? AND proved_at > 0", L), signedOut: await shut(key, who) };
+    };
+    /* Somebody who left the trial is not on it any more: their freed seat and their computers' places stay there. */
+    const LIVE = { seats: " AND proved_at > 0", desk_keys: " AND person IN (SELECT person FROM seats WHERE proved_at > 0)" };
+    const rowsOn = id => Object.fromEntries(w.db.raw.prepare("SELECT m.name AS t FROM sqlite_master m WHERE m.type = 'table' AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) i WHERE i.name = 'licence') ORDER BY 1").all()
+      .map(x => [x.t, has(w, x.t + " WHERE licence = ?" + (LIVE[x.t] || ""), id)]));
+    const pay = order => attach(w, { team: true, tenant: TENANT_A, leadSeats: 2, seats: 14, order, owner: codeOfOwner(w, w.bound(ko)) }), at = { trial: await said(ko, "d1") }, before = rowsOn(trial);
+    w.clock.now += DAY;
+    const paid = await pay("INV-life1-a"), left = rowsOn(trial), now = rowsOn(paid.id);
+    at.paid = await said(ko, "d2");
+    w.clock.now += 20 * DAY;
+    for (const [k, sub] of [[ko, "owner"], [kl, "lead"], [kb, "b"], [kc, "c"]]) put(await signin(w, k, MS, msToken(w, { sub: "life1-" + sub }), { t: mt(w) }));
+    const again = await pay("INV-life1-b");
+    at.renewed = await said(ko, "d3");
+    put(await transferTo(w, ko, personOn(w, paid.id, P("c"))));
+    w.clock.now += HOUR;
+    put(await check_(w, kc, { t: mt(w) }));
+    const passed = paid.id !== trial && again.id === paid.id && ownerOfLic(w, paid.id) === P("c");
+    at.passed = await said(kc, "d4");
+    const first = at.trial, lost = ["paid", "renewed", "passed"].flatMap(step => Object.keys(first).filter(k => at[step][k] !== first[k]).map(k => step + " " + k + ": " + JSON.stringify(first[k]) + " is " + JSON.stringify(at[step][k])));
+    const stood = first.ordersNorth === "off" && first.ordersSouth === "on" && first.offersNorth === "/lamps-one taken+lamps-two open" && first.offersSouth === "lamps-one taken+lamps-two open/" && first.stats === false
+      && first.invites === 1 && first.coAdmins === 1 && first.removed === 1 && first.signedOut === "200 ok, told" && first.teams.includes(NAME_1 + " led ");
+    ck(set.length === 15 && set.every(x => x === "200 ok") && passed && stood && lost.length === 0,
+      "LIFE1a a trial paid for, renewed and passed to a co-administrator keeps its teams and their names, the people ordered from one team to another, the catalogs offered and taken, the invitation, the co-administrator, the removal, the choice of"
+      + " statistics and the seats, and a member signed out everywhere is told to their team's relay at every step: " + JSON.stringify({ lost, set: set.filter(x => x !== "200 ok"), acts: set.length, passed, stood }));
+    const tables = Object.keys(before), answered = FOLLOWS.concat(COPIED, Object.keys(STAYS));
+    const none = tables.filter(t => !answered.includes(t)), gone = answered.filter(t => !tables.includes(t)), behind = FOLLOWS.filter(t => left[t] > 0), short = FOLLOWS.concat(COPIED).filter(t => now[t] < before[t]);
+    const walked = FOLLOWS.concat(COPIED).filter(t => before[t] > 0);
+    ck(tables.length > 30 && none.length === 0 && gone.length === 0 && behind.length === 0 && short.length === 0 && walked.length >= 15,
+      "LIFE1b every table that names a licence (" + tables.length + ") has its answer to a trial paid for, and what follows left no row on the trial: " + JSON.stringify({ unanswered: none, gone, behind, short, walked: walked.length }));
+  });
+
+  await leg("LIFE2", async () => {
+    /* WHOSE PEOPLE MAY STILL KNOCK ON WHOSE TEAMS (team_ties) as a trial is paid for: what the two licences say of one person and leader is one, the longer. */
+    const lifeOf = async (label, members) => { const T = await moveTeam(label, members, { leadSeats: 6, seats: 14 }); T.w.db.raw.prepare("UPDATE licences SET trial_ends = ?, paid_until = 0 WHERE id = ?").run(T.w.clock.now + 14 * DAY, T.lic.id); return T; };
+    const payFor = (T, order, o) => attach(T.w, Object.assign({ team: true, tenant: TENANT_A, leadSeats: 2, seats: 14, order, owner: codeOfOwner(T.w, T.w.bound(T.ko)) }, o));
+    const tieOn = (T, id, p) => (T.w.db.raw.prepare("SELECT ended FROM team_ties WHERE licence = ? AND person = ? AND lead = ?").get(id, p, T.pl) || {}).ended;
+    const T = await lifeOf("life2", ["m", "n", "o"]), { w, ko, kl, lic, door } = T, P = who => T.seated[who].p, trial = lic.id;
+    const paid = await payFor(T, "INV-life2-a"), was = w.clock.now - 3 * DAY, old = w.clock.now - 60 * DAY;
+    /* [the trial's end, the paid licence's, what stands]; the first two are real members, whose sign-out everywhere is told by it. */
+    const CASES = [[0, old, 0], [old, 0, 0], [0, -1, 0], [-1, 0, 0], [-1, was, -1], [was, -1, -1], [was, old, was], [old, was, was], [was, null, was], [null, was, was]];
+    const who = CASES.map((x, i) => (i < 2 ? P(["m", "n"][i]) : "life2-case-" + i)), put = w.db.raw.prepare("INSERT OR REPLACE INTO team_ties (licence, person, lead, ended) VALUES (?, ?, ?, ?)");
+    w.db.raw.prepare("DELETE FROM team_ties WHERE person <> ?").run(P("o"));
+    CASES.forEach(([t, p], i) => { if (t !== null) put.run(trial, who[i], T.pl, t); if (p !== null) put.run(paid.id, who[i], T.pl, p); });
+    w.clock.now += HOUR;
+    const more = await payFor(T, "INV-life2-b"), got = who.map(p => tieOn(T, paid.id, p)), told = [];
+    for (const x of ["m", "n"]) told.push(reason(await signOut(w, ko, [personOn(w, paid.id, P(x))], { t: mt(w) })) + (namedAt(w, door.rt).includes(deskOf("life2-" + x).pub) ? ", told" : ", not told"));
+    ck(paid.id !== trial && more.id === paid.id && JSON.stringify(got) === JSON.stringify(CASES.map(x => x[2])) && told.every(x => x === "200 ok, told"),
+      "LIFE2a where the trial and the paid licence both hold a person's tie to a team leader the one that lasts longer stands, whichever holds it: a live one over one ended, one ended and not stamped yet over one stamped, and the later end over the"
+      + " earlier; and the member's sign-out is told to that team's relay by it: " + JSON.stringify({ got, want: CASES.map(x => x[2]), told }));
+    /* A relay that was down as a member was signed out on the trial, whose leader the paid licence then has no seat for. */
+    const D = await lifeOf("life2d", ["m"]), dw = D.w, key = deskOf("life2d-m").pub, waits = () => has(dw, "freed_notices WHERE rt = ? AND desk_key = ?", D.door.rt, key), named = () => namedAt(dw, D.door.rt).includes(key);
+    dw.hooks.notice = () => { throw new TypeError("fetch failed"); };
+    const out = await signOut(dw, D.ko, [personOn(dw, D.lic.id, D.seated.m.p)], { t: mt(dw) }), down = [waits(), named()];
+    const bought = await payFor(D, "INV-life2d-a", { leadSeats: 0, seats: 1 }), left = dw.bound(D.kl) === D.lic.id && D.lic.id !== bought.id && has(dw, "teams WHERE team = ? AND licence = ?", D.door.team, bought.id) === 1;
+    delete dw.hooks.notice;
+    dw.clock.now += 2 * HOUR;
+    await dw.service.freedEnds(dw.env);
+    ck(out.status === 200 && down.join() === "1,false" && left && named() && waits() === 0,
+      "LIFE2b a member signed out everywhere on the trial while their team's relay was down is told to it after the purchase, though the paid licence had no seat for their team leader: " + JSON.stringify({ out: reason(out), down, left, told: named(), waits: waits() }));
+    /* A member taken off the team on the paid licence, and then more seats. */
+    const L = await lifeOf("life2l", ["m"]), lp = L.seated.m.p, first = await payFor(L, "INV-life2l-a"), live = tieOn(L, first.id, lp);
+    const off = await withdrawPerson(L.w, L.kl, personOn(L.w, first.id, lp), { t: mt(L.w) }), ended = tieOn(L, first.id, lp);
+    L.w.clock.now += HOUR;
+    const again = await payFor(L, "INV-life2l-b"), then = tieOn(L, first.id, lp);
+    ck(live === 0 && off.status === 200 && ended !== 0 && again.id === first.id && typeof then === "number" && then !== 0,
+      "LIFE2c a member taken off a team on the paid licence stays off it as seats are added: what the trial said of them brings nothing back: " + JSON.stringify({ live, off: reason(off), ended, then }));
+  });
+
+  /* A TRIAL OF A TEAM, PAID FOR WITH FEWER SEATS THAN ITS PEOPLE (LIFE3, LIFE4), and the pinned relay holding the team. */
+  const SHORT = (() => {
+    const lifeOf = async (label, members, last) => {
+      const T = await moveTeam(label, members, { leadSeats: 6, seats: 14 }), w = T.w;
+      w.db.raw.prepare("UPDATE licences SET trial_ends = ?, paid_until = 0 WHERE id = ?").run(w.clock.now + 14 * DAY, T.lic.id);
+      /* The owner's one trial, as its unit says. */
+      w.db.raw.prepare("UPDATE licences SET trial_unit = NULL WHERE owner = ? AND id <> ?").run(T.po, T.lic.id);
+      w.db.raw.prepare("UPDATE licences SET trial_unit = 'person:' || owner WHERE id = ?").run(T.lic.id);
+      /* The one seated last is the one a licence of a seat fewer has none for. */
+      w.db.raw.prepare("UPDATE seats SET seated_at = seated_at + 1 WHERE person = ?").run(last ? T.seated[last].p : T.pl);
+      const sit = (who, desk) => deskSignin(w, msToken(w, { sub: label + "-" + who }), { desk: desk || label + "-" + who, t: mt(w) });
+      const pay = (tag, n) => attach(w, { team: true, tenant: TENANT_A, leadSeats: 0, seats: n, order: "INV-" + label + tag, owner: codeOfOwner(w, w.bound(T.ko)) });
+      const freedOn = id => w.db.raw.prepare("SELECT desk_key FROM freed_desks WHERE licence = ? ORDER BY desk_key").all(id).map(r => r.desk_key).join();
+      return Object.assign(T, { sit, pay, freedOn, key: (who, desk) => deskOf(desk || label + "-" + who).pub, short: (id, who) => has(w, "departures WHERE person = ? AND why = 'no-seat' AND to_licence = ?", T.seated[who].p, id) === 1 });
+    };
+    /* The pinned relay itself, holding the team on the trial's grant: whom it lets in is asked of it, not of the notice. */
+    const kid = k => "k-" + sha(Buffer.from(k.pub, "hex")).slice(0, 16), studio = async (T, label) => (await signin(T.w, T.kl, MS, msToken(T.w, { sub: label + "-lead" }), { t: mt(T.w) })).body;
+    const relayOf = async w => {
+      const relay = await storeRelay();
+      relay.clockOf = () => w.clock.now;
+      w.hooks.notice = n => relay.fetch(relay.base + "t/" + n.rt + "/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ notice: n }) });
+      return relay;
+    };
+    const makes = (relay, T, grant) => { const t = T.w.clock.now, keyId = kid(T.kl);
+      return relay.call("POST", "/teams", { rt: T.door.rt, lead: { keyId, pub: T.kl.pub }, t, grant, sig: T.kl.sign(RELAY.create2Bytes(T.door.rt, keyId, t, grant)) }); };
+    return { lifeOf, kid, studio, relayOf, makes };
+  })();
+
+  await leg("LIFE3", async () => {
+    /* SOMEBODY THE LICENCE BOUGHT AFTER THE TRIAL HAD NO SEAT FOR, REMOVED FROM IT: their computer's place and their Studio's key are still the trial's, and are shut out as anybody's. */
+    const { lifeOf, kid, studio, relayOf, makes } = SHORT;
+    const T = await lifeOf("life3", ["m"], "m"), { w, ko, kl, door, seated } = T, m = seated.m.p, desk = deskOf("life3-m"), relay = await relayOf(w), id = kid(desk);
+    const old = (await T.sit("m")).body.certificate, s0 = await studio(T, "life3"), t0 = w.clock.now, keys = [{ id, pub: desk.pub, desk: id }];
+    const made = [await makes(relay, T, s0.grant),
+      await relay.call("POST", "/t/" + door.rt + "/devices", { keys, rev: 1, t: t0, sig: kl.sign(RELAY.devicesBytes(door.rt, 1, t0, keys)), seat: (s0.certificates || {}).studio })].map(r => r.status).join();
+    const opens = cert => relay.opens(door.rt, desk, cert), on = [await opens(old)];
+    w.clock.now += HOUR;
+    const paid = await T.pay("-a", 3), out = personOn(w, paid.id, m), left = T.short(paid.id, "m");
+    on.push(await opens(old));
+    const off = await removePerson(w, ko, out, { t: mt(w) });
+    on.push(await opens(old));
+    ck(made === "200,200" && paid.id !== T.lic.id && left && off.status === 200 && on.join() === "open,open,session 403 seat-lapsed" && namedAt(w, door.rt).includes(desk.pub) && T.freedOn(paid.id) === desk.pub,
+      "LIFE3a a member the paid licence had no seat for, removed from it, is shut out of their team's relay at once, on the certificate the trial gave them and before the relay holds the paid licence's grant: "
+      + JSON.stringify({ made, left, off: reason(off), on, named: namedAt(w, door.rt).includes(desk.pub), freed: T.freedOn(paid.id) === desk.pub }));
+    w.clock.now += HOUR;
+    const back = await admitByPerson(w, ko, out, { t: mt(w) });
+    await T.pay("-b", 6);
+    w.clock.now += HOUR;
+    const again = (await T.sit("m")).body.certificate, g1 = (await check_(w, kl, { t: mt(w) })).body.grant, renewed = await relay.call("POST", "/t/" + door.rt + "/grant", { grant: g1 });
+    const then = [await opens(again), await opens(old)];
+    ck(back.status === 200 && !!again && again.licence === refFor(w, paid.id) && renewed.status === 200 && then.join() === "open,session 403 seat-lapsed" && T.freedOn(paid.id) === "" && !JSON.stringify(g1.freed || []).includes(desk.pub),
+      "LIFE3b the same person let in again, once a seat is free, opens their team by signing in, and the trial's certificate still does not: "
+      + JSON.stringify({ back: reason(back), cert: !!again && again.licence === refFor(w, paid.id), renewed: renewed.status, then, freed: T.freedOn(paid.id) }));
+
+    /* A team leader with no seat: the Studio key that signed the catalog offered to another team. */
+    const S = await lifeOf("life3s", ["m"]), sw = S.w, sr = await relayOf(sw), was = await studio(S, "life3s"), ready = (await makes(sr, S, was.grant)).status, leads = b => sr.opens(S.door.rt, S.kl, (b.certificates || {}).studio), led = [await leads(was)];
+    const offer = await teamCall(sw, S.kl, "catalog/offer", RQ.catalogOfferBytes, { catalog: "lamps", name: "Harbour lamps", team: S.doorB.team, box: "7a".repeat(32), t: mt(sw) });
+    const bought = await S.pay("-a", 3), bound = sw.bound(S.kl) === S.lic.id, open = has(sw, "catalog_offers WHERE author = ? AND licence = ? AND ended_at = 0", S.kl.pub, bought.id);
+    const gone = await removePerson(sw, S.ko, personOn(sw, bought.id, S.pl), { t: mt(sw) });
+    led.push(await leads(was));
+    ck(offer.status === 200 && bound && open === 1 && gone.status === 200 && S.freedOn(bought.id) === S.kl.pub && namedAt(sw, S.door.rt).includes(S.kl.pub) && has(sw, "catalog_offers WHERE author = ? AND ended_at = 0", S.kl.pub) === 0,
+      "LIFE3c a team leader the paid licence had no seat for, removed from it, has their Studio's key named freed there, their team's relay is told, and the catalog they offered to another team is offered no more: "
+      + JSON.stringify({ offer: reason(offer), bound, open, gone: reason(gone), freed: S.freedOn(bought.id) === S.kl.pub, told: namedAt(sw, S.door.rt).includes(S.kl.pub), still: has(sw, "catalog_offers WHERE author = ? AND ended_at = 0", S.kl.pub) }));
+    sw.clock.now += HOUR;
+    const lets = [await admitByPerson(sw, S.ko, personOn(sw, bought.id, S.pl), { t: mt(sw) })];
+    await S.pay("-b", 6);
+    lets.push(await nameLead(sw, S.ko, was.me, { t: mt(sw) }));
+    sw.clock.now += HOUR;
+    const now = await studio(S, "life3s"), grants = await sr.call("POST", "/t/" + S.door.rt + "/grant", { grant: now.grant, seat: (now.certificates || {}).studio });
+    led.push(await leads(now), await leads(was));
+    ck(ready === 200 && lets.every(r => r.status === 200) && led.join() === "open,session 403 seat-lapsed,open,session 403 seat-lapsed",
+      "LIFE3d that team leader let in again, given a seat and made a team leader, opens their own team by signing in, and the trial's certificate still does not: " + JSON.stringify({ ready, lets: lets.map(reason), grants: grants.status, led }));
+
+    /* A computer shared with somebody who has a seat, and a person seated since on one of their two computers. */
+    const D = await lifeOf("life3d", ["m", "n"], "n"), dw = D.w, shared = "life3d-m";
+    await D.sit("n", shared);
+    await D.sit("n", "life3d-n2");
+    await D.sit("m", shared);
+    const p1 = await D.pay("-a", 4), none = D.short(p1.id, "n") && !D.short(p1.id, "m"), offN = await removePerson(dw, D.ko, personOn(dw, p1.id, D.seated.n.p), { t: mt(dw) });
+    const want = [D.key("n"), D.key("n", "life3d-n2")].sort().join();
+    ck(none && offN.status === 200 && D.freedOn(p1.id) === want && !namedAt(dw, D.door.rt).includes(deskOf(shared).pub),
+      "LIFE3e every computer of the person removed is named, and not one a colleague with a seat is signed in on too: " + JSON.stringify({ none, off: reason(offN), freed: D.freedOn(p1.id) === want, shared: namedAt(dw, D.door.rt).includes(deskOf(shared).pub) }));
+    const E = await lifeOf("life3e", ["m"]), ew = E.w, l1 = E.key("lead", "life3e-l1"), l2 = E.key("lead", "life3e-l2");
+    await E.sit("lead", "life3e-l1");
+    await E.sit("lead", "life3e-l2");
+    const p2 = await E.pay("-a", 3), waited = has(ew, "departures WHERE person = ? AND why = 'no-seat' AND to_licence = ?", E.pl, p2.id) === 1;
+    await E.pay("-b", 6);
+    ew.clock.now += HOUR;
+    /* The second order carried nobody: a sign-in on one of their computers seats them, and their Studio, not opened since, is on the trial still. */
+    const sat = await E.sit("lead", "life3e-l1"), seatOn = has(ew, "seats WHERE person = ? AND licence = ? AND proved_at > 0", E.pl, p2.id), behind = ew.bound(E.kl) === E.lic.id;
+    /* A renewal whose batch ran first at a later clock: its certificate is from before the removal all the same. */
+    ew.db.raw.prepare("UPDATE desk_keys SET seen_at = ? WHERE licence = ? AND desk_key = ?").run(ew.clock.now + 5000, p2.id, l1);
+    const offE = await removePerson(ew, E.ko, personOn(ew, p2.id, E.pl), { t: mt(ew) }), after = k => (ew.db.raw.prepare("SELECT at FROM freed_desks WHERE licence = ? AND desk_key = ?").get(p2.id, k) || { at: NaN }).at - ew.clock.now;
+    ck(waited && certHolds(sat.body.certificate) && seatOn === 1 && behind && offE.status === 200 && [after(l1), after(l2), after(E.kl.pub)].join() === "5001,0,0",
+      "LIFE3f a person seated since on one of their two computers, and removed, has both named freed and their Studio's key, each at the removal, or past the sign-in their seat took where that is later: "
+      + JSON.stringify({ waited, sat: reason(sat), seatOn, behind, off: reason(offE), after: [after(l1), after(l2), after(E.kl.pub)] }));
+
+    /* The two other acts that end such a person here: their team leader's withdrawal, and their own erasure. */
+    const V = await lifeOf("life3v", ["m"], "m"), vw = V.w, p3 = await V.pay("-a", 3), noneV = V.short(p3.id, "m"), offV = await withdrawPerson(vw, V.kl, personOn(vw, p3.id, V.seated.m.p), { t: mt(vw) });
+    const letIn = has(vw, "admits WHERE licence = ? AND org = ?", p3.id, "person:" + V.seated.m.p);
+    ck(noneV && offV.status === 200 && letIn === 0 && V.freedOn(p3.id) === V.key("m") && namedAt(vw, V.door.rt).includes(V.key("m")),
+      "LIFE3g a member the paid licence had no seat for, taken off it by their team leader, is named freed there and told to the team's relay: "
+      + JSON.stringify({ none: noneV, off: reason(offV), letIn, freed: V.freedOn(p3.id) === V.key("m"), told: namedAt(vw, V.door.rt).includes(V.key("m")) }));
+    const X = await lifeOf("life3x", ["m", "n"], "m"), xw = X.w;
+    await X.sit("m", "life3x-n");
+    xw.db.raw.prepare("UPDATE seats SET seated_at = seated_at + 1 WHERE person = ?").run(X.pl);
+    const p4 = await X.pay("-a", 3), noneX = X.short(p4.id, "m") && !X.short(p4.id, "n") && xw.bound(X.kl) === X.lic.id;
+    const gonM = await eraseMe(xw, deskOf("life3x-m"), msToken(xw, { sub: "life3x-m" })), gonL = await eraseMe(xw, X.kl, msToken(xw, { sub: "life3x-lead" })), wantX = [X.key("m"), X.kl.pub].sort().join();
+    ck(noneX && gonM.status === 200 && gonL.status === 200 && X.freedOn(p4.id) === wantX && namedAt(xw, X.door.rt).includes(X.key("m")) && !namedAt(xw, X.door.rt).includes(X.key("n")),
+      "LIFE3h a member and a team leader the paid licence had no seat for, erased, have their computer and their Studio's key named freed there and the team's relay told, and not the computer a colleague shares: "
+      + JSON.stringify({ none: noneX, erased: [reason(gonM), reason(gonL)], freed: X.freedOn(p4.id) === wantX, told: namedAt(xw, X.door.rt).includes(X.key("m")), shared: namedAt(xw, X.door.rt).includes(X.key("n")) }));
+
+    /* MORE SEATS BOUGHT AFTER IT carry whoever still holds a seat on the trial: nobody removed or withdrawn is among them, until they are let in again. */
+    const seatedOn = (T, id) => has(T.w, "seats WHERE person = ? AND licence = ? AND proved_at > 0", T.seated.m.p, id), certOf = r => (r.body && r.body.certificate) || null;
+    const R = await lifeOf("life3r", ["m"], "m"), rw = R.w, p5 = await R.pay("-a", 3), outR = personOn(rw, p5.id, R.seated.m.p), noneR = R.short(p5.id, "m"), offR = await removePerson(rw, R.ko, outR, { t: mt(rw) });
+    rw.clock.now += HOUR;
+    await R.pay("-b", 6);
+    const taken = seatedOn(R, p5.id), refused = await R.sit("m");
+    const backR = await admitByPerson(rw, R.ko, outR, { t: mt(rw) });
+    rw.clock.now += HOUR;
+    const inR = certOf(await R.sit("m"));
+    ck(noneR && offR.status === 200 && taken === 0 && !certOf(refused) && reason(refused).endsWith("removed") && backR.status === 200 && !!inR && inR.licence === refFor(rw, p5.id) && seatedOn(R, p5.id) === 1,
+      "LIFE3i a person removed with no seat takes none as more are bought and is refused still, and let in again after it is seated by signing in: "
+      + JSON.stringify({ none: noneR, off: reason(offR), taken, refused: reason(refused), back: reason(backR), seated: seatedOn(R, p5.id) }));
+    const G = await lifeOf("life3g", ["m"], "m"), gw = G.w, gd = deskOf("life3g-m"), gr = await relayOf(gw), gOld = certOf(await G.sit("m")), gs = await studio(G, "life3g"), gKeys = [{ id: kid(gd), pub: gd.pub, desk: kid(gd) }], gt = gw.clock.now;
+    const gMade = [await makes(gr, G, gs.grant), await gr.call("POST", "/t/" + G.door.rt + "/devices", { keys: gKeys, rev: 1, t: gt, sig: G.kl.sign(RELAY.devicesBytes(G.door.rt, 1, gt, gKeys)), seat: (gs.certificates || {}).studio })].map(r => r.status).join();
+    const gOpens = cert => gr.opens(G.door.rt, gd, cert || gOld), way = [await gOpens(gOld)];
+    gw.clock.now += HOUR;
+    const p6 = await G.pay("-a", 3), outG = personOn(gw, p6.id, G.seated.m.p), noneG = G.short(p6.id, "m"), offG = await withdrawPerson(gw, G.kl, outG, { t: mt(gw) });
+    gw.clock.now += HOUR;
+    await G.pay("-b", 6);
+    const held = [seatedOn(G, p6.id), has(gw, "admits WHERE licence = ? AND org = ?", p6.id, "person:" + G.seated.m.p)].join();
+    const gNew = certOf(await G.sit("m")), renews = await gr.call("POST", "/t/" + G.door.rt + "/grant", { grant: (await check_(gw, G.kl, { t: mt(gw) })).body.grant }), paidCert = c => !!c && c.licence === refFor(gw, p6.id), shutG = !paidCert(gNew);
+    way.push(await gOpens(gNew), await gOpens(gOld));
+    const backG = await admitByPerson(gw, G.ko, outG, { t: mt(gw) });
+    gw.clock.now += HOUR;
+    const gBack = certOf(await G.sit("m"));
+    way.push(await gOpens(gBack));
+    ck(gMade === "200,200" && noneG && offG.status === 200 && held === "0,0" && shutG && renews.status === 200 && backG.status === 200 && paidCert(gBack) && way.join() === "open,session 403 seat-lapsed,session 403 seat-lapsed,open",
+      "LIFE3j a person withdrawn with no seat is neither seated nor admitted as more are bought, gets no certificate of the paid licence by signing in and opens nothing at the team's relay, and let in again after it opens it: "
+      + JSON.stringify({ made: gMade, none: noneG, off: reason(offG), held, shut: shutG, renews: renews.status, back: reason(backG), way }));
+
+    /* One computer two people signed in on, neither with a seat: it is named once nobody holds a place on it. */
+    const H = await lifeOf("life3h", ["m", "n"], "m"), hw = H.w;
+    hw.db.raw.prepare("UPDATE seats SET seated_at = seated_at + 1 WHERE person = ?").run(H.seated.n.p);
+    await H.sit("n", "life3h-m");
+    const p7 = await H.pay("-a", 3), noneH = H.short(p7.id, "m") && H.short(p7.id, "n"), offs = [], sharedNow = [];
+    for (const x of ["m", "n"]) {
+      offs.push(reason(await removePerson(hw, H.ko, personOn(hw, p7.id, H.seated[x].p), { t: mt(hw) })));
+      sharedNow.push(H.freedOn(p7.id).includes(H.key("m")) + "/" + namedAt(hw, H.door.rt).includes(H.key("m")));
+      hw.clock.now += HOUR;
+    }
+    ck(noneH && offs.join() === "200 ok,200 ok" && sharedNow.join() === "false/false,true/true",
+      "LIFE3k a computer two people with no seat share is not named as the first of them is removed, and is as the second is: " + JSON.stringify({ none: noneH, offs, sharedNow }));
+  });
+
+  await leg("LIFE4", async () => {
+    /* THE SAME PERSON'S ROLE, ERASURE, STUDIO KEY AND WAY BACK, each as it is for anybody on the licence. */
+    const { lifeOf, studio, relayOf, makes } = SHORT, rowOn = (w, sql, ...v) => w.db.raw.prepare(sql).get(...v) || {};
+    const seatOn = (T, id, p) => has(T.w, "seats WHERE person = ? AND licence = ? AND proved_at > 0", p, id), waits = (T, id, p) => has(T.w, "departures WHERE person = ? AND why = 'no-seat' AND to_licence = ?", p, id);
+    /* Of two people with no seat, both are seated last. */
+    const lastToo = (T, p) => T.w.db.raw.prepare("UPDATE seats SET seated_at = seated_at + 1 WHERE person = ?").run(p);
+
+    const A = await lifeOf("life4a", ["m"]), aw = A.w, ar = await relayOf(aw), a0 = await studio(A, "life4a"), made = (await makes(ar, A, a0.grant)).status;
+    const roles = (T, id) => T.w.db.raw.prepare("SELECT licence FROM lead_names WHERE person = ?").all(T.pl).map(r => (r.licence === id ? "paid" : "trial")).join() || "none";
+    const pA = await A.pay("-a", 3), noneA = waits(A, pA.id, A.pl), role = [roles(A, pA.id)];
+    aw.clock.now += HOUR;
+    await studio(A, "life4a");
+    await A.pay("-b", 6);
+    aw.clock.now += HOUR;
+    const a1 = await studio(A, "life4a"), put = await ar.call("POST", "/t/" + A.door.rt + "/grant", { grant: a1.grant, seat: (a1.certificates || {}).studio });
+    const opened = await ar.opens(A.door.rt, A.kl, (a1.certificates || {}).studio), listA = await listPeople(aw, A.kl);
+    role.push(roles(A, pA.id));
+    /* Removed instead, and let in again: a member, whatever is bought after. */
+    const A2 = await lifeOf("life4r", ["m"]), p2 = await A2.pay("-a", 3), out2 = personOn(A2.w, p2.id, A2.pl), off2 = await removePerson(A2.w, A2.ko, out2, { t: mt(A2.w) });
+    role.push(roles(A2, p2.id));
+    const back2 = await admitByPerson(A2.w, A2.ko, out2, { t: mt(A2.w) });
+    await A2.pay("-b", 6);
+    role.push(roles(A2, p2.id));
+    ck(made === 200 && noneA === 1 && role.join() === "paid,paid,none,none" && put.status === 200 && opened === "open" && listA.status === 200 && off2.status === 200 && back2.status === 200,
+      "LIFE4a a team leader the paid licence had no seat for is a team leader still once more are bought: their own team opens at its relay, and their people are listed; removed and let in again they are a member: "
+      + JSON.stringify({ made, none: noneA, role, put: put.status, opened, list: reason(listA), off: reason(off2), back: reason(back2) }));
+
+    /* The computers of somebody erased, as their team leader's check names them: one of their own, and one a colleague signs in on too. */
+    const B = await lifeOf("life4b", ["m", "n"], "n"), bw = B.w, own = B.key("m", "life4b-m2"), both = B.key("m"), ofN = B.key("n"), sorted = (...k) => k.sort().join(), told = [];
+    const tell = async () => told.push(((await check_(bw, B.kl, { t: mt(bw) })).body.erased || []).slice().sort().join());
+    await B.sit("m", "life4b-m2");
+    await B.sit("n", "life4b-m");
+    const goneM = await eraseMe(bw, deskOf("life4b-m2"), msToken(bw, { sub: "life4b-m" })), ends = rowOn(bw, "SELECT until FROM erasures WHERE desk_key = ?", own).until;
+    await tell();
+    bw.clock.now += DAY;
+    const pB = await B.pay("-a", 3), noneB = waits(B, pB.id, B.seated.n.p);
+    await tell();
+    await purge(bw);
+    await tell();
+    const kept = rowOn(bw, "SELECT until FROM erasures WHERE licence = ? AND desk_key = ?", pB.id, own).until, held = rowOn(bw, "SELECT until FROM erasures WHERE licence = ? AND desk_key = ?", pB.id, both).until;
+    const goneN = await eraseMe(bw, deskOf("life4b-n"), msToken(bw, { sub: "life4b-n" }));
+    await tell();
+    bw.clock.now += 31 * DAY;
+    await purge(bw);
+    const over = has(bw, "erasures WHERE desk_key IN (?, ?, ?)", own, both, ofN);
+    ck(goneM.status === 200 && goneN.status === 200 && noneB === 1 && told.join(" ") === [own, own, own, sorted(own, both, ofN)].join(" ") && kept === ends && held === 0 && over === 0,
+      "LIFE4b a computer of somebody erased on the trial is named to their team leader after the purchase too, to the same day, and so are those of somebody erased with no seat; one a colleague with no seat signs in on is not named until they go: "
+      + JSON.stringify({ gone: [reason(goneM), reason(goneN)], none: noneB, told: told.map(x => x.split(",").map(k => ({ [own]: "own", [both]: "both", [ofN]: "n" }[k] || k)).join("+")), sameEnd: kept === ends, held, over }));
+
+    /* Their Studio's key: ended as it is named, past its own last proof, for a removal and a withdrawal. */
+    const C = await lifeOf("life4c", ["m"]), cw = C.w, pC = await C.pay("-a", 3), outC = personOn(cw, pC.id, C.pl), ahead = cw.clock.now + 5000;
+    cw.db.raw.prepare("UPDATE bindings SET proved_at = ? WHERE lead = ?").run(ahead, C.kl.pub);
+    const noneC = waits(C, pC.id, C.pl), offC = await removePerson(cw, C.ko, outC, { t: mt(cw) }), proofs = [rowOn(cw, "SELECT proved_at FROM bindings WHERE lead = ?", C.kl.pub).proved_at];
+    const past = [rowOn(cw, "SELECT at FROM freed_desks WHERE licence = ? AND desk_key = ?", pC.id, C.kl.pub).at, Math.abs(rowOn(cw, "SELECT removed FROM teams WHERE team = ?", C.door.team).removed)].every(x => x > ahead);
+    await admitByPerson(cw, C.ko, outC, { t: mt(cw) });
+    await C.pay("-b", 6);
+    cw.clock.now += HOUR;
+    await C.sit("lead");
+    const seatC = seatOn(C, pC.id, C.pl), quiet = await renew(cw, C.kl, MS, msToken(cw, { sub: "life4c-lead" }), { t: mt(cw) }), fresh = await signin(cw, C.kl, MS, msToken(cw, { sub: "life4c-lead" }), { t: mt(cw) });
+    const V = await lifeOf("life4v", ["m"], "m"), vw = V.w, km = await secondKey(vw, "life4v-m", newKey()), pV = await V.pay("-a", 3), outV = personOn(vw, pV.id, V.seated.m.p), wasV = rowOn(vw, "SELECT proved_at FROM bindings WHERE lead = ?", km.pub).proved_at > 0;
+    const leftOn = async () => ((await listPeople(vw, V.ko)).body.left || []).filter(x => x.person === outV).map(x => x.why).join() + "/" + waits(V, pV.id, V.seated.m.p), left = [await leftOn()];
+    const offV = await withdrawPerson(vw, V.kl, outV, { t: mt(vw) });
+    proofs.push(rowOn(vw, "SELECT proved_at FROM bindings WHERE lead = ?", km.pub).proved_at);
+    left.push(await leftOn());
+    ck(noneC === 1 && offC.status === 200 && past && seatC === 1 && reason(quiet) === "403 signin" && fresh.status === 200 && wasV && offV.status === 200 && proofs.join() === "0,0",
+      "LIFE4c the Studio key of somebody with no seat asks a sign-in once they are removed or withdrawn, seated again since or not, and is named freed past its last proof all the same: "
+      + JSON.stringify({ none: noneC, off: [reason(offC), reason(offV)], past, seat: seatC, quiet: reason(quiet), fresh: reason(fresh), wasV, proofs }));
+    ck(offV.status === 200 && left.join() === "no-seat/1,/0",
+      "LIFE4d somebody with no seat, withdrawn by their team leader, is no longer listed to the owner as waiting for one: " + JSON.stringify({ off: reason(offV), left }));
+
+    /* The licence bought is one they used the same computer on before, with no seat there since. */
+    const E = await lifeOf("life4e", ["x", "m", "n"], "n"), ew = E.w, colleague = E.key("x");
+    lastToo(E, E.seated.m.p);
+    await E.sit("m", "life4e-x");
+    const pE = await E.pay("-a", 4), noneE = waits(E, pE.id, E.seated.m.p) + waits(E, pE.id, E.seated.n.p), before = ew.db.raw.prepare("INSERT INTO desk_keys (licence, person, desk_key, seen_at) VALUES (?, ?, ?, ?)");
+    ew.clock.now += HOUR;
+    before.run(pE.id, E.seated.m.p, E.key("m"), ew.clock.now - 40 * DAY);
+    before.run(pE.id, E.seated.n.p, E.key("n"), ew.clock.now + 5000);
+    const offE = [await removePerson(ew, E.ko, personOn(ew, pE.id, E.seated.m.p), { t: mt(ew) }), await withdrawPerson(ew, E.kl, personOn(ew, pE.id, E.seated.n.p), { t: mt(ew) })];
+    const atOf = k => rowOn(ew, "SELECT at FROM freed_desks WHERE licence = ? AND desk_key = ?", pE.id, k).at - ew.clock.now;
+    ck(noneE === 2 && offE.every(r => r.status === 200) && E.freedOn(pE.id) === sorted(E.key("m"), E.key("n")) && atOf(E.key("m")) === 0 && atOf(E.key("n")) === 5001 && namedAt(ew, E.door.rt).includes(E.key("m")) && !E.freedOn(pE.id).includes(colleague),
+      "LIFE4e a computer somebody with no seat had used on that licence before is named freed as they are removed or withdrawn, no earlier than its last sign-in there, and not one a colleague is signed in on: "
+      + JSON.stringify({ none: noneE, off: offE.map(reason), at: [atOf(E.key("m")), atOf(E.key("n"))], told: namedAt(ew, E.door.rt).includes(E.key("m")), colleague: E.freedOn(pE.id).includes(colleague) }));
+
+    /* Taken off, and back by their own press: withdrawn, they ask and are accepted; removed, they are invited and join. Their own trial is over. */
+    const F = await lifeOf("life4f", ["m", "n"], "n"), fw = F.w, addr = "life4f-n@contoso.example";
+    lastToo(F, F.seated.m.p);
+    const pF = await F.pay("-a", 3), P = who => F.seated[who].p, noneF = waits(F, pF.id, P("m")) + waits(F, pF.id, P("n"));
+    fw.clock.now += 15 * DAY;
+    const offF = [await withdrawPerson(fw, F.kl, personOn(fw, pF.id, P("m")), { t: mt(fw) }), await removePerson(fw, F.ko, personOn(fw, pF.id, P("n")), { t: mt(fw) })];
+    await F.pay("-b", 8);
+    fw.clock.now += HOUR;
+    const mail = await inviteAddr(fw, F.ko, addr), sat = [await F.sit("m"), await deskSignin(fw, msToken(fw, { sub: "life4f-n", claims: { email: addr, xms_edov: true } }), { desk: "life4f-n", t: mt(fw) })];
+    fw.clock.now += 60000;
+    const asked = await askFor(fw, "desk", "life4f-m", { licence: refFor(fw, pF.id), lead: personOn(fw, pF.id, F.pl), team: F.door.team }), row = ((await listPeople(fw, F.kl)).body.asks || []).find(a => a.person === personOn(fw, pF.id, P("m")));
+    const took = await acceptAsk(fw, F.kl, (row || {}).ask, F.door.team), joined = await askFor(fw, "desk", "life4f-n", { licence: refFor(fw, pF.id), lead: personOn(fw, pF.id, F.po), team: null });
+    const seats = [seatOn(F, pF.id, P("m")), seatOn(F, pF.id, P("n"))].join();
+    ck(noneF === 2 && offF.every(r => r.status === 200) && mail.status === 200 && asked.status === 200 && took.status === 200 && joined.status === 200 && seats === "1,1",
+      "LIFE4f somebody with no seat, withdrawn or removed, who signs in and is accepted, or joins on an invitation, takes the free seat there and then: "
+      + JSON.stringify({ none: noneF, off: offF.map(reason), mail: reason(mail), sat: sat.map(reason), asked: [reason(asked), asked.body], took: [reason(took), took.body], joined: [reason(joined), joined.body], seats }));
+
+    /* Removed with no seat, let in again and seated, by a sign-in or by joining, and made a team leader again: their Studio stays shut past the removal's thirty days. */
+    const shut = [];
+    for (const how of ["signs in", "joins"]) {
+      const G = await lifeOf("life4g" + how.length, ["m"]), gw = G.w, at = "lead.life4g@contoso.example", pG = await G.pay("-a", 3), outG = personOn(gw, pG.id, G.pl), was = [waits(G, pG.id, G.pl)];
+      const keys = () => [has(gw, "bindings WHERE lead = ?", G.kl.pub), has(gw, "doors WHERE lead = ?", G.kl.pub)].join("+"), set = [await removePerson(gw, G.ko, outG, { t: mt(gw) })];
+      gw.clock.now += HOUR;
+      await G.pay("-b", 8);
+      if (how === "signs in") { set.push(await admitByPerson(gw, G.ko, outG, { t: mt(gw) })); gw.clock.now += HOUR; set.push(await G.sit("lead")); }
+      else {
+        set.push(await inviteAddr(gw, G.ko, at), await deskSignin(gw, msToken(gw, { sub: "life4g" + how.length + "-lead", claims: { email: at, xms_edov: true } }), { desk: "life4g-lead", t: mt(gw) }));
+        gw.clock.now += 60000;
+        set.push(await askFor(gw, "desk", "life4g-lead", { licence: refFor(gw, pG.id), lead: personOn(gw, pG.id, G.po), team: null }));
+      }
+      was.push(seatOn(G, pG.id, G.pl));
+      set.push(await nameLead(gw, G.ko, rowOn(gw, "SELECT code FROM persons WHERE person = ?", G.pl).code, { t: mt(gw) }));
+      const before = keys();
+      gw.clock.now += 31 * DAY;
+      await purge(gw);
+      shut.push([how, was.join("+"), set.every(r => r.status === 200) || set.map(reason).join("+"), before, keys()].join(" "));
+    }
+    ck(shut.join("; ") === "signs in 1+1 true 1+1 1+1; joins 1+1 true 1+1 1+1",
+      "LIFE4g a team leader removed with no seat, let in again, seated by a sign-in or by joining and made a team leader again keeps their Studio key and their team's door though Studio stays shut for a month: " + JSON.stringify(shut));
+
+    /* A computer of somebody erased that a colleague with no seat uses too: held while they wait, past the month they are listed for, and once they are seated; ended after they go. */
+    const H = await lifeOf("life4h", ["m", "n"], "n"), hw = H.w, desk = H.key("m"), end = (T, id, k) => { const u = rowOn(T.w, "SELECT until FROM erasures WHERE licence = ? AND desk_key = ?", id, k).until; return u === undefined ? "none" : u === 0 ? "held" : "ends"; };
+    await H.sit("n", "life4h-m");
+    const goneH = await eraseMe(hw, deskOf("life4h-m"), msToken(hw, { sub: "life4h-m" })), pH = await H.pay("-a", 3), holds = [waits(H, pH.id, H.seated.n.p) + " " + end(H, pH.id, desk)];
+    const days = async (T, n) => { T.w.clock.now += n * DAY; await purge(T.w); await purge(T.w); };
+    await days(H, 31);
+    holds.push(waits(H, pH.id, H.seated.n.p) + " " + end(H, pH.id, desk));
+    await H.pay("-b", 8);
+    hw.clock.now += HOUR;
+    await H.sit("n", "life4h-n");
+    await days(H, 1);
+    holds.push(seatOn(H, pH.id, H.seated.n.p) + " " + end(H, pH.id, desk));
+    await signin(hw, H.ko, MS, msToken(hw, { sub: "life4h-owner" }), { t: mt(hw) });
+    const offH = await removePerson(hw, H.ko, personOn(hw, pH.id, H.seated.n.p), { t: mt(hw) });
+    await days(H, 31);
+    holds.push(end(H, pH.id, desk));
+    await days(H, 32);
+    holds.push(end(H, pH.id, desk));
+    ck(goneH.status === 200 && offH.status === 200 && holds.join() === "1 held,0 held,1 held,ends,none",
+      "LIFE4h a computer of somebody erased on the trial that a colleague with no seat uses is held back while they wait, more than a month on and once they are seated, and ends after they are removed: "
+      + JSON.stringify({ set: [reason(goneH), reason(offH)], holds }));
+
+    /* The other way round: the one erased has a seat, and the colleague who uses their computer waits. */
+    const J = await lifeOf("life4j", ["m", "n"], "n"), jw = J.w, dj = J.key("m"), oj = J.key("m", "life4j-m2");
+    await J.sit("n", "life4j-m");
+    await J.sit("m", "life4j-m2");
+    const pJ = await J.pay("-a", 4), placed = [seatOn(J, pJ.id, J.seated.m.p), waits(J, pJ.id, J.seated.n.p)].join(), goneJ = await eraseMe(jw, deskOf("life4j-m2"), msToken(jw, { sub: "life4j-m" }));
+    const named = ((await check_(jw, J.kl, { t: mt(jw) })).body.erased || []).map(k => (k === dj ? "shared" : k === oj ? "own" : "?")).join(), one = [end(J, pJ.id, dj)];
+    const offJ = await removePerson(jw, J.ko, personOn(jw, pJ.id, J.seated.n.p), { t: mt(jw) });
+    await days(J, 1);
+    one.push(end(J, pJ.id, dj));
+    ck(placed === "1,1" && goneJ.status === 200 && named === "own" && offJ.status === 200 && one.join() === "held,ends",
+      "LIFE4i a computer of somebody erased on the paid licence that a colleague with no seat uses is not named to their team leader until that colleague is removed: " + JSON.stringify({ placed, set: [reason(goneJ), reason(offJ)], named, one }));
+
+    /* A colleague who once used that computer on a trial of their own, before the owner let them in, and works on another now. */
+    const K = await lifeOf("life4k", ["m"]), kw = K.w, dk = K.key("m"), to = "olga.life4k@contoso.example", pK = await K.pay("-a", 8), olga = msIss(TENANT_A), who = personHash(kw, olga, "life4k-o");
+    const sits = d => deskSignin(kw, msToken(kw, { sub: "life4k-o", claims: { email: to, xms_edov: true } }), { desk: d, t: mt(kw) }), doneK = [await sits("life4k-m")];
+    doneK.push(await inviteAddr(kw, K.ko, to), await sits("life4k-o"));
+    kw.clock.now += 60000;
+    doneK.push(await askFor(kw, "desk", "life4k-o", { licence: refFor(kw, pK.id), lead: personOn(kw, pK.id, K.po), team: null }), await sits("life4k-o"), await K.sit("m"));
+    const ownRow = has(kw, "desk_keys k JOIN licences l ON l.id = k.licence WHERE k.person = ? AND k.desk_key = ? AND l.owner = k.person AND l.trial_ends IS NOT NULL", who, dk), hereRow = has(kw, "desk_keys WHERE licence = ? AND person = ? AND desk_key = ?", pK.id, who, dk);
+    const seatK = seatOn(K, pK.id, who), goneK = await eraseMe(kw, deskOf("life4k-m"), msToken(kw, { sub: "life4k-m" })), saysK = ((await check_(kw, K.kl, { t: mt(kw) })).body.erased || []).includes(dk), freedK = has(kw, "freed_desks WHERE licence = ? AND desk_key = ?", pK.id, dk);
+    ck(doneK.every(r => r.status === 200) && ownRow === 1 && hereRow === 0 && seatK === 1 && goneK.status === 200 && saysK && freedK === 1 && end(K, pK.id, dk) === "ends",
+      "LIFE4j a computer of somebody erased that a colleague once used on a trial of their own alone is named to their team leader and told as freed: "
+      + JSON.stringify({ set: doneK.concat(goneK).map(reason), ownRow, hereRow, seat: seatK, named: saysK, freed: freedK, row: end(K, pK.id, dk) }));
+
+    /* Two with no seat taken off once their wait is no longer kept: one removed, one withdrawn; then more seats, or a refund and another licence. */
+    const months = [], taken = ["m", "n"];
+    for (const how of ["more seats", "a refund"]) {
+      const T = await lifeOf("life4l" + how.length, ["m", "n"], "n"), { w } = T, db = w.db.raw, trial = T.lic.id, P = x => T.seated[x].p;
+      lastToo(T, P("m"));
+      const km = await secondKey(w, "life4l" + how.length + "-m", newKey()), p1 = await T.pay("-a", 3), was = taken.map(x => waits(T, p1.id, P(x))).join("");
+      await days(T, 31);
+      await signin(w, T.ko, MS, msToken(w, { sub: "life4l" + how.length + "-owner" }), { t: mt(w) });
+      await signin(w, T.kl, MS, msToken(w, { sub: "life4l" + how.length + "-lead" }), { t: mt(w) });
+      const then = taken.map(x => waits(T, p1.id, P(x)) + "" + seatOn(T, trial, P(x))).join();
+      const offs = [await removePerson(w, T.ko, personOn(w, p1.id, P("m")), { t: mt(w) }), await withdrawPerson(w, T.kl, personOn(w, p1.id, P("n")), { t: mt(w) })].map(reason).join();
+      /* Their computers, not seen for a month, have no certificate left to name. */
+      const ended = [T.freedOn(p1.id).includes(km.pub), has(w, "removals WHERE licence = ? AND person IN (?, ?)", trial, P("m"), P("n")), rowOn(w, "SELECT proved_at FROM bindings WHERE lead = ?", km.pub).proved_at,
+        has(w, "desk_keys WHERE licence = ? AND person IN (?, ?) AND seen_at > 0", trial, P("m"), P("n"))].join();
+      w.clock.now += HOUR;
+      if (how === "a refund") db.exec("UPDATE licences SET refunded = 1, refunded_at = " + w.clock.now + " WHERE id = " + p1.id);
+      w.clock.now += HOUR;
+      const p2 = how === "a refund" ? await attach(w, { team: true, tenant: TENANT_A, leadSeats: 0, seats: 9, order: "INV-life4l-again", owner: rowOn(w, "SELECT code FROM persons WHERE person = ?", T.po).code }) : await T.pay("-b", 9);
+      months.push([how, (p2.id === p1.id) === (how === "more seats"), was, then, offs, ended, taken.map(x => seatOn(T, p2.id, P(x))).join(""), reason(await T.sit("m"))].join(" "));
+    }
+    ck(months.join("; ") === "more seats true 11 01,01 200 ok,200 ok true,2,0,0 00 403 removed; a refund true 11 01,01 200 ok,200 ok true,2,0,0 00 403 removed",
+      "LIFE4k two people with no seat, one removed and one withdrawn more than a month after the purchase, have their seats, their places and the Studio key's proof on the trial ended, that key named freed, and are seated by no later order, and the one removed cannot sign in: " + JSON.stringify(months));
+
+    /* A trial of the owner's that still runs, as where the licence was handed to them: a colleague's seat there is their own. */
+    const Q = await lifeOf("life4m", ["m"], "m"), qw = Q.w, pQ = await Q.pay("-a", 3), mQ = Q.seated.m.p, waitQ = waits(Q, pQ.id, mQ);
+    await days(Q, 31);
+    qw.db.raw.prepare("UPDATE licences SET trial_ends = ? WHERE id = ?").run(qw.clock.now + 5 * DAY, Q.lic.id);
+    await signin(qw, Q.ko, MS, msToken(qw, { sub: "life4m-owner" }), { t: mt(qw) });
+    const offQ = await removePerson(qw, Q.ko, personOn(qw, pQ.id, mQ), { t: mt(qw) }), stays = [seatOn(Q, Q.lic.id, mQ), has(qw, "removals WHERE licence = ? AND person = ?", Q.lic.id, mQ), Q.freedOn(pQ.id).includes(Q.key("m"))].join();
+    ck(waitQ === 1 && offQ.status === 200 && stays === "1,0,false",
+      "LIFE4l somebody removed from a licence keeps the seat they hold on its owner's trial while that trial runs: " + JSON.stringify({ wait: waitQ, off: reason(offQ), stays }));
+
+    /* The owner's two licences, each bought after the one trial with no seat for a colleague, who waits for the later one: taken off the other, they still wait. */
+    const U = await lifeOf("life4n", ["m"], "m"), uw = U.w, xU = U.seated.m.p, trialU = U.lic.id, kU = await secondKey(uw, "life4n-m", newKey()), buyer = rowOn(uw, "SELECT code FROM persons WHERE person = ?", U.po).code;
+    const qU = await attach(uw, { team: true, provider: GOOG, domain: "second.example", leadSeats: 0, seats: 1, order: "INV-life4n-q", owner: buyer });
+    uw.clock.now += HOUR;
+    const pU = await attach(uw, { team: true, tenant: TENANT_A, leadSeats: 0, seats: 3, order: "INV-life4n-p", owner: buyer });
+    uw.clock.now += HOUR;
+    await signin(uw, U.ko, MS, msToken(uw, { sub: "life4n-owner" }), { t: mt(uw) });
+    const onTrialU = () => [seatOn(U, trialU, xU), has(uw, "desk_keys WHERE licence = ? AND person = ? AND seen_at > 0", trialU, xU), rowOn(uw, "SELECT proved_at FROM bindings WHERE lead = ?", kU.pub).proved_at > 0, has(uw, "removals WHERE licence = ? AND person = ?", trialU, xU)].join();
+    const offFrom = id => signedCall(uw, U.ko, "person/remove", RQ.personRemoveBytes, { person: personOn(uw, id, xU), t: mt(uw) }, { licence: refFor(uw, id) });
+    const setU = [qU.id !== pU.id, waits(U, qU.id, xU), waits(U, pU.id, xU), has(uw, "admits WHERE licence = ? AND org = ?", qU.id, "person:" + xU)].join(), walk = [onTrialU()], offU = [await offFrom(qU.id)];
+    walk.push(onTrialU() + "," + waits(U, pU.id, xU) + "," + U.freedOn(qU.id).includes(kU.pub));
+    uw.clock.now += HOUR;
+    offU.push(await offFrom(pU.id));
+    walk.push(onTrialU() + "," + waits(U, pU.id, xU) + "," + U.freedOn(pU.id).includes(kU.pub));
+    ck(setU === "true,0,1,1" && offU.every(r => r.status === 200) && walk.join(" ") === "1,1,true,0 1,1,true,0,1,false 0,0,false,1,0,true",
+      "LIFE4m somebody who waits for a seat on one of an owner's two licences and is removed from the other keeps their seat, places and Studio key's proof on the trial and waits on; removed from the one they wait for, those end: "
+      + JSON.stringify({ set: setU, off: offU.map(reason), walk }));
+  });
+
+  await leg("LIFE5", async () => {
+    /* A LICENCE REFUNDED AND ANOTHER BOUGHT: whom it keeps out and who runs it come from the owner's latest licence before it, and from no older one. */
+    const runsIt = (w, id, p) => has(w, "co_admins WHERE licence = ? AND person = ? AND became_at IS NOT NULL", id, p) === 1;
+    const lifeOf = async (label, members, o) => {
+      const T = await moveTeam(label, members, { leadSeats: 6, seats: 14 }), { w, ko, lic } = T, db = w.db.raw, P = who => T.seated[who].p;
+      if (o && o.trial) db.prepare("UPDATE licences SET trial_ends = ?, paid_until = 0 WHERE id = ?").run(w.clock.now + 14 * DAY, lic.id);
+      let n = 0;
+      const buy = async more => { w.clock.now += HOUR; const r = await attach(w, Object.assign({ team: true, tenant: TENANT_A, orgDesks: "on", leadSeats: 0, seats: 14, order: "INV-" + label + "-" + (++n), owner: db.prepare("SELECT code FROM persons WHERE person = ?").get(T.po).code }, more)); w.clock.now += HOUR; return r; };
+      /* The operator's refund, its instant the world's in place of the database's own. */
+      const refund = async id => { w.clock.now += HOUR; db.exec(await RF.makeRefundSql(id)); db.prepare("UPDATE licences SET refunded_at = ? WHERE id = ? AND refunded = 1").run(w.clock.now, id); w.clock.now += HOUR; };
+      const studio = (sub, k, claims) => signin(w, k, MS, msToken(w, { sub: label + "-" + sub, claims }), { t: mt(w) });
+      const desk = async (who, id) => { const r = await deskSignin(w, msToken(w, { sub: label + "-" + who }), { desk: label + "-" + who, t: mt(w) }); return r.body && r.body.certificate ? (r.body.certificate.licence === refFor(w, id) ? "seated" : "elsewhere") : reason(r); };
+      const off = (id, who) => removePerson(w, ko, personOn(w, id, P(who)), { t: mt(w) });
+      /* The owner's trial of more than a year ago, deleted by the daily run. */
+      const old = async () => { db.prepare("UPDATE licences SET trial_ends = ? WHERE owner = ? AND trial_ends IS NOT NULL").run(w.clock.now - 400 * DAY, T.po); await purge(w); };
+      return Object.assign(T, { db, P, old, buy, refund, studio, desk, off, owner: () => studio("owner", ko), out: (id, who) => has(w, "licence_exclusions WHERE licence = ? AND person = ?", id, P(who)) === 1, co: (id, who) => runsIt(w, id, P(who)) });
+    };
+    const ok200 = rs => rs.every(r => r.status === 200);
+
+    /* Removed on the paid licence; the owner's one trial long gone, so that opening Studio after the refund starts them another, later by every date. */
+    const seen = [];
+    for (const late of [false, true]) {
+      const T = await lifeOf("life5a" + (late ? "t" : ""), ["m", "n"]), R = T.lic.id, gone = await T.off(R, "n");
+      if (late) await T.old();
+      await T.refund(R);
+      if (late) await T.owner();
+      const trial = T.db.prepare("SELECT id, trial_ends AS ends FROM licences WHERE owner = ? AND trial_ends IS NOT NULL ORDER BY id DESC").get(T.po), N = await T.buy();
+      seen.push([gone.status, N.id !== R, late ? !!trial && trial.id > R && trial.ends > T.w.clock.now : !!trial && trial.id < R, await T.desk("m", N.id), await T.desk("n", N.id)].join());
+    }
+    ck(seen.join("/") === "200,true,true,seated,403 removed/200,true,true,seated,403 removed",
+      "LIFE5a somebody removed from a licence that is refunded cannot sign in on the one bought next, while a colleague can, whether the owner's trial came before it or began after the refund: " + JSON.stringify(seen));
+
+    /* A co-administrator of the trial dismissed on the paid licence, an address of theirs still awaited there. */
+    const D = await lifeOf("life5b", ["c", "m"], { trial: true }), dw = D.w, other = "cleo.life5b@contoso.example", kc = newKey(), byName = await addCo(dw, D.ko, personOn(dw, D.lic.id, D.P("c")));
+    const P1 = await D.buy(), stood = D.co(P1.id, "c"), awaited = await addCoAt(dw, D.ko, other), sacked = await removeCo(dw, D.ko, personOn(dw, P1.id, D.P("c")));
+    await D.refund(P1.id);
+    const N1 = await D.buy(), none = D.co(N1.id, "c"), kept = has(dw, "co_admins WHERE licence = ? AND address IS NOT NULL", N1.id);
+    await D.studio("c", kc, { name: "Cleo", email: other, preferred_username: other, xms_edov: true });
+    await D.desk("m", N1.id);
+    const act = await signedCall(dw, kc, "person/remove", RQ.personRemoveBytes, { person: personOn(dw, N1.id, D.P("m")), t: mt(dw) }, { licence: refFor(dw, N1.id) });
+    ck(ok200([byName, awaited, sacked]) && stood && !none && kept === 1 && !D.co(N1.id, "c") && act.status !== 200 && !D.out(N1.id, "m"),
+      "LIFE5b a co-administrator of a trial, dismissed on the licence bought after it, is none on the one bought after a refund, nor by another address of theirs that was awaited, and may not remove anybody: "
+      + JSON.stringify({ set: [byName, awaited, sacked].map(reason), stood, none, kept, after: D.co(N1.id, "c"), act: reason(act) }));
+
+    /* A removal on the trial, lifted on the paid licence. */
+    const F = await lifeOf("life5c", ["m", "n"], { trial: true }), offT = await F.off(F.lic.id, "n"), P2 = await F.buy(), carried = F.out(P2.id, "n");
+    const let_ = await admitByPerson(F.w, F.ko, personOn(F.w, P2.id, F.P("n")), { t: mt(F.w) }), lifted = !F.out(P2.id, "n");
+    await F.refund(P2.id);
+    const N2 = await F.buy(), again = await F.desk("n", N2.id);
+    ck(ok200([offT, let_]) && carried && lifted && !F.out(N2.id, "n") && again === "seated",
+      "LIFE5c a removal made on a trial and lifted on the licence bought after it stays lifted on the one bought after a refund: " + JSON.stringify({ set: [offT, let_].map(reason), carried, lifted, out: F.out(N2.id, "n"), again }));
+
+    /* Co-administrators as they stand at the refund, one by name and one awaited. */
+    const G = await lifeOf("life5d", ["c", "m"]), gw = G.w, mail = "vera.life5d@contoso.example", kg = newKey(), kv = newKey(), set = [await addCo(gw, G.ko, personOn(gw, G.lic.id, G.P("c"))), await addCoAt(gw, G.ko, mail)];
+    await G.refund(G.lic.id);
+    const N3 = await G.buy();
+    await G.studio("c", kg);
+    await G.studio("vera", kv, { name: "Vera", email: mail, preferred_username: mail, xms_edov: true });
+    const vera = runsIt(gw, N3.id, personHash(gw, msIss(TENANT_A), "life5d-vera"));
+    await G.desk("m", N3.id);
+    const did = await signedCall(gw, kg, "person/remove", RQ.personRemoveBytes, { person: personOn(gw, N3.id, G.P("m")), t: mt(gw) }, { licence: refFor(gw, N3.id) });
+    ck(ok200(set) && G.co(N3.id, "c") && vera && did.status === 200 && G.out(N3.id, "m"),
+      "LIFE5d a co-administrator who stands as a licence is refunded is one on the licence bought next and may remove somebody there, and an address awaited becomes one: " + JSON.stringify({ set: set.map(reason), co: G.co(N3.id, "c"), vera, did: reason(did) }));
+
+    /* Two refunded, the older by its number last; and a licence of the owner's that runs, which neither gives nor takes. */
+    const H = await lifeOf("life5e", ["m", "n"]), R1 = H.lic.id, second = { provider: GOOG, tenant: undefined, domain: "second.example" }, third = { provider: GOOG, tenant: undefined, domain: "third.example" };
+    const S1 = await H.buy(second), S2 = await H.buy(third);
+    await H.owner();
+    H.db.prepare("INSERT INTO licence_exclusions (licence, person, address, by, at) VALUES (?, ?, NULL, ?, ?)").run(S2.id, H.P("m"), H.po, H.w.clock.now);
+    await H.refund(S1.id);
+    const offH = await signedCall(H.w, H.ko, "person/remove", RQ.personRemoveBytes, { person: personOn(H.w, R1, H.P("n")), t: mt(H.w) }, { licence: refFor(H.w, R1) });
+    await H.refund(R1);
+    const more = await H.buy(Object.assign({ seats: 1 }, third)), runs = [more.id === S2.id, H.out(S2.id, "n")].join(), N4 = await H.buy();
+    ck(offH.status === 200 && S1.id > R1 && S2.id > S1.id && runs === "true,false" && H.out(N4.id, "n") && !H.out(N4.id, "m"),
+      "LIFE5e of two licences refunded the one refunded last is read, whichever was bought first, and a licence of the owner's that runs neither gives its removals nor takes any as seats are added: "
+      + JSON.stringify({ off: reason(offH), ids: [R1, S1.id, S2.id, N4.id], runs, n: H.out(N4.id, "n"), m: H.out(N4.id, "m") }));
+
+    /* A trial begun after the refund, on which the owner has removed somebody or dismissed one: it is the latest they ran. */
+    const late = [];
+    for (const how of ["removes", "removes, a month on", "dismisses"]) {
+      const T = await lifeOf("life5f" + how.length, ["c", "m"]), { w, ko, db } = T, R = T.lic.id;
+      await addCo(w, ko, personOn(w, R, T.P("c")));
+      await T.old();
+      await T.refund(R);
+      await T.owner();
+      const t = w.bound(ko), sits = who => { db.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, 'microsoft', ?) ON CONFLICT DO NOTHING").run(t, "person:" + T.P(who)); return T.desk(who, t); };
+      const at = [await sits("m"), await sits("c")];
+      if (how === "dismisses") at.push(reason(await addCo(w, ko, personOn(w, t, T.P("c")))), reason(await removeCo(w, ko, personOn(w, t, T.P("c")))));
+      else at.push(reason(await T.off(t, "m")));
+      if (how === "removes, a month on") { w.clock.now += 40 * DAY; await purge(w); }
+      const N = await T.buy();
+      late.push(how + ": " + at.join() + " | " + [T.out(N.id, "m"), T.co(N.id, "c")].join());
+    }
+    ck(late.join("; ") === "removes: seated,seated,200 ok | true,true; removes, a month on: seated,seated,200 ok | true,true; dismisses: seated,seated,200 ok,200 ok | false,false",
+      "LIFE5f a trial begun after a refund on which the owner removed somebody is the latest for whom is kept out, a month on as well, and leaves the co-administrators as they stood at the refund; one on which they dismissed a co-administrator is the latest for those: " + JSON.stringify(late));
+
+    /* Removed on the refunded licence, and let in again on the trial after it. */
+    const B = await lifeOf("life5g", ["m", "n"]), bw = B.w, inn = "mia.life5g@contoso.example", put = [await B.off(B.lic.id, "m"), await B.off(B.lic.id, "n")];
+    await B.old();
+    await B.refund(B.lic.id);
+    await B.owner();
+    const tB = bw.bound(B.ko);
+    put.push(await inviteAddr(bw, B.ko, inn), await deskSignin(bw, msToken(bw, { sub: "life5g-m", claims: { email: inn, xms_edov: true } }), { desk: "life5g-m", t: mt(bw) }));
+    bw.clock.now += 60000;
+    put.push(await askFor(bw, "desk", "life5g-m", { licence: refFor(bw, tB), lead: personOn(bw, tB, B.po), team: null }));
+    const onTrial = await B.desk("m", tB), N5 = await B.buy(), after = [B.out(N5.id, "m"), await B.desk("m", N5.id), B.out(N5.id, "n"), await B.desk("n", N5.id)].join();
+    ck(ok200(put) && tB > B.lic.id && onTrial === "seated" && after === "false,seated,true,403 removed",
+      "LIFE5g somebody removed from a licence that is refunded and let in again on the trial after it signs in on the licence bought next, and another removed with them does not: " + JSON.stringify({ put: put.map(reason), onTrial, after }));
+
+    /* The two lists are the latest each by itself; and a removal on the trial ends a co-administrator who stood at the refund. */
+    const C = await lifeOf("life5h", ["c", "d", "n"]), cw = C.w, kd = newKey(), laid = [await C.off(C.lic.id, "n"), await addCo(cw, C.ko, personOn(cw, C.lic.id, C.P("d")))];
+    await C.old();
+    await C.refund(C.lic.id);
+    await C.owner();
+    const tC = cw.bound(C.ko), let5 = who => { C.db.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, 'microsoft', ?) ON CONFLICT DO NOTHING").run(tC, "person:" + C.P(who)); return C.desk(who, tC); }, satC = await let5("c");
+    laid.push(await addCo(cw, C.ko, personOn(cw, tC, C.P("c"))));
+    const N6 = await C.buy(), each = [C.out(N6.id, "n"), await C.desk("n", N6.id), C.co(N6.id, "c"), C.co(N6.id, "d")].join();
+    const E = await lifeOf("life5i", ["d", "m"]), ew = E.w, ke = newKey(), laidE = [await addCo(ew, E.ko, personOn(ew, E.lic.id, E.P("d")))];
+    await E.old();
+    await E.refund(E.lic.id);
+    await E.owner();
+    const tE = ew.bound(E.ko);
+    E.db.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, 'microsoft', ?) ON CONFLICT DO NOTHING").run(tE, "person:" + E.P("d"));
+    const satE = await E.desk("d", tE);
+    laidE.push(await E.off(tE, "d"));
+    const N7 = await E.buy();
+    await E.desk("m", N7.id);
+    await E.studio("d", ke);
+    const actE = await signedCall(ew, ke, "person/remove", RQ.personRemoveBytes, { person: personOn(ew, N7.id, E.P("m")), t: mt(ew) }, { licence: refFor(ew, N7.id) });
+    ck(ok200(laid) && ok200(laidE) && satC === "seated" && satE === "seated" && each === "true,403 removed,true,false" && E.out(N7.id, "d") && !E.co(N7.id, "d") && actE.status !== 200,
+      "LIFE5h a co-administrator added on the trial after a refund leaves the refunded licence's removals standing on the licence bought next, and somebody removed on that trial is no co-administrator there though they were one at the refund: "
+      + JSON.stringify({ laid: laid.concat(laidE).map(reason), satC, satE, each, out: E.out(N7.id, "d"), co: E.co(N7.id, "d"), act: reason(actE) }));
+
+    /* Removed on the refunded licence, and made a co-administrator on the trial after it by their address: they open Studio and take no seat. */
+    const J = await lifeOf("life5j", ["x", "m"]), jw = J.w, mail5 = "xena.life5j@contoso.example", kx = newKey(), laidJ = [await J.off(J.lic.id, "x")];
+    await J.old();
+    await J.refund(J.lic.id);
+    await J.owner();
+    const tJ = jw.bound(J.ko);
+    laidJ.push(await addCoAt(jw, J.ko, mail5));
+    await J.studio("x", kx, { name: "Xena", email: mail5, preferred_username: mail5, xms_edov: true });
+    const onJ = [J.co(tJ, "x"), has(jw, "seats WHERE licence = ? AND person = ? AND proved_at > 0", tJ, J.P("x"))].join(), N8 = await J.buy(), cameJ = [J.co(N8.id, "x"), J.out(N8.id, "x")].join();
+    await J.desk("m", N8.id);
+    await J.studio("x", kx);
+    const actJ = await signedCall(jw, kx, "person/remove", RQ.personRemoveBytes, { person: personOn(jw, N8.id, J.P("m")), t: mt(jw) }, { licence: refFor(jw, N8.id) });
+    ck(ok200(laidJ) && onJ === "true,0" && cameJ === "true,false" && actJ.status === 200 && J.out(N8.id, "m"),
+      "LIFE5i somebody removed from a licence that is refunded and made a co-administrator on the trial after it, with no seat there, is one on the licence bought next and may remove somebody: "
+      + JSON.stringify({ laid: laidJ.map(reason), onTrial: onJ, came: cameJ, act: reason(actJ) }));
   });
 
   await leg("TP6", async () => {
@@ -28204,7 +28833,7 @@ async function legs(K, ck) {
     const C = await carryOf("CA19", 2, 3, async (w, ko, people) => {
       trialId = w.bound(ko); pp0 = people[0].pp; pp1 = people[1].pp;
       await addCo(w, ko, personOn(w, trialId, pp0));
-      w.db.raw.prepare("INSERT INTO licence_exclusions (licence, person, address, by, at) VALUES (?, ?, NULL, ?, ?)").run(trialId, pp1, w.db.raw.prepare("SELECT owner FROM licences WHERE id = ?").get(trialId).owner, w.clock.now);
+      await removePerson(w, ko, personOn(w, trialId, pp1));
     });
     const { w, ko, lic } = C;
     const co = () => !!w.db.raw.prepare("SELECT 1 AS x FROM co_admins WHERE licence = ? AND person = ? AND became_at IS NOT NULL").get(lic.id, pp0);
@@ -29797,6 +30426,56 @@ const PLANTS = [
   /* That choice carried from a trial or a refunded licence to the paid one, by the first order alone (STP3). */
   { name: "carry-stats", reds: ["STP3"], subs: [["attach.mjs", "statement(q => \"UPDATE licences SET stats_people = 0 WHERE id = \" + L(q) + \" AND EXISTS (SELECT 1 FROM licences WHERE id IN \" + LEFT(q) + \" AND stats_people = 0) AND \" + FIRST(q) + \" AND \" + G(q)), /* plant:carry-stats */", ""]] },
   { name: "carry-stats-first", reds: ["STP3"], subs: [["attach.mjs", "statement(q => \"UPDATE licences SET stats_people = 0 WHERE id = \" + L(q) + \" AND EXISTS (SELECT 1 FROM licences WHERE id IN \" + LEFT(q) + \" AND stats_people = 0) AND \" + FIRST(q) + \" AND \" + G(q)), /* plant:carry-stats */", "statement(q => \"UPDATE licences SET stats_people = 0 WHERE id = \" + L(q) + \" AND EXISTS (SELECT 1 FROM licences WHERE id IN \" + LEFT(q) + \" AND stats_people = 0) AND \" + G(q)),"]] },
+  /* The orders on a team's people, the catalogs offered to it and its people's ties, as a trial is paid for (LIFE1, LIFE2). */
+  { name: "carry-people-orders", reds: ["LIFE1a", "LIFE1b"], subs: [["attach.mjs", '"move_ended", "people_orders", "catalog_offers"]', '"move_ended", "catalog_offers"]']] },
+  { name: "carry-catalog-offers", reds: ["LIFE1a", "LIFE1b"], subs: [["attach.mjs", '"move_ended", "people_orders", "catalog_offers"]', '"move_ended", "people_orders"]']] },
+  { name: "carry-ties", reds: ["LIFE1a", "LIFE1b"], subs: [["attach.mjs", '", person, lead, ended FROM team_ties WHERE licence IN "', '", person, lead, ended FROM team_ties WHERE 0 AND licence IN "']] },
+  { name: "carry-ties-longer", reds: ["LIFE2a"], subs: [["attach.mjs", "DO UPDATE SET ended = CASE WHEN ended = 0 OR excluded.ended = 0 THEN 0 WHEN MIN(ended, excluded.ended) < 0 THEN -1 ELSE MAX(ended, excluded.ended) END\" /* plant:carry-ties-longer */", "DO NOTHING\""]] },
+  { name: "carry-ties-over", reds: ["LIFE2c"], subs: [["attach.mjs", '" AND ended <= 0 AND " + G(q)), /* plant:carry-ties-over */', '" AND 0 AND ended <= 0 AND " + G(q)),']] },
+  { name: "carry-ties-moved", reds: ["LIFE2b"], subs: [["attach.mjs", 'statement(q => "UPDATE team_ties SET ended = " + q(o.now) + " WHERE licence IN "', 'statement(q => "DELETE FROM team_ties WHERE licence IN "']] },
+  /* What a person with no seat left on the trial, named freed as they are removed or withdrawn from the licence bought after it, or erased (LIFE3). */
+  { name: "remove-left", reds: ["LIFE3a", "LIFE3c", "LIFE3e"], subs: [["core.mjs", "...freedLeft(c.db, P, L, c.now), /* plant:remove-left */", ""]] },
+  { name: "remove-left-studio", reds: ["LIFE3c"], subs: [["core.mjs", '" FROM bindings WHERE person = ?1 AND " + LEFT_ON("?3") /* plant:remove-left-studio */', '" FROM bindings WHERE 0 AND person = ?1 AND " + LEFT_ON("?3")']] },
+  { name: "remove-left-shared", reds: ["LIFE3e"], subs: [["core.mjs", '+ "OR (h.person <> ?1 AND h.seen_at > 0)))" /* plant:remove-left-shared */', '+ "OR 0))"']] },
+  { name: "remove-left-seated", reds: ["LIFE4e"], subs: [["core.mjs", '((h.person = ?1 AND EXISTS (SELECT 1 FROM seats e WHERE e.person = ?1 AND e.licence = ?2)) " /* plant:remove-left-seated */', '(h.person = ?1 "']] },
+  { name: "remove-left-later", reds: ["LIFE4e"], subs: [["core.mjs", '" ON CONFLICT (licence, desk_key) DO UPDATE SET at = MAX(freed_desks.at, excluded.at), " + FREED_UNTIL_MERGED).bind(P, L, now)', '" ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED).bind(P, L, now)']] },
+  { name: "withdraw-left", reds: ["LIFE3g"], subs: [["core.mjs", "...freedLeft(c.db, person, mine.licence, c.now), /* plant:withdraw-left */", ""]] },
+  { name: "left-seat-ends", reds: ["LIFE3i", "LIFE3j"], subs: [["core.mjs", 'db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = ?1 AND " + LEFT_ON("?3")).bind(P, L, now), /* plant:left-seat-ends */', ""]] },
+  { name: "left-places-end", reds: ["LIFE3k"], subs: [["core.mjs", 'db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND " + LEFT_ON("?3")).bind(P, L, now), /* plant:left-places-end */', ""]] },
+  /* Their role and their erasure as the licence is bought, their Studio's key, their wait and their way back as they are taken off it (LIFE4). */
+  { name: "latest-removals", reds: ["LIFE5a", "LIFE5e"], subs: [["attach.mjs", 'licence_exclusions WHERE licence = "' + NL + "      + LATEST(q, REMOVED_AT)", 'licence_exclusions WHERE licence IN "' + NL + "      + TRIALS(q)"]] },
+  { name: "latest-coadmins", reds: ["LIFE5b", "LIFE5d"], subs: [["attach.mjs", 'FROM co_admins WHERE licence = " + LATEST(q, COADMIN_AT)', 'FROM co_admins WHERE licence IN " + TRIALS(q)']] },
+  { name: "latest-one", reds: ["LIFE5a", "LIFE5b", "LIFE5c", "LIFE5e"], subs: [["attach.mjs", 'f.refunded_at ELSE " + ranAt', 'f.refunded_at ELSE 9e15 + " + ranAt']] },
+  { name: "latest-last-refunded", reds: ["LIFE5e"], subs: [["attach.mjs", "f.refunded = 1 THEN f.refunded_at ELSE", "f.refunded = 1 THEN f.id + 1e9 ELSE"]] },
+  { name: "latest-not-running", reds: ["LIFE5e"], subs: [["attach.mjs", "WHERE f.id IN \" + LEFT(q) + \" ORDER BY CASE", "WHERE f.owner = \" + OWNER(q) + \" AND f.id <> \" + L(q) + \" ORDER BY CASE WHEN f.trial_ends IS NULL AND f.refunded = 0 THEN 9e15"]] },
+  { name: "latest-trial-removal", reds: ["LIFE5f"], subs: [["attach.mjs", '"MAX(COALESCE((SELECT MAX(x.at) FROM licence_exclusions x WHERE x.licence = f.id), 0), "', '"MAX(0, "']] },
+  { name: "latest-trial-acts", reds: ["LIFE5f"], subs: [["attach.mjs", 'a.act IN (" + acts + ")', 'a.act IN (" + acts + ") AND 0']] },
+  { name: "latest-removals-own", reds: ["LIFE5h"], subs: [["attach.mjs", `ACT_AT("'person/remove'")`, `ACT_AT("'person/remove', 'coadmin/add', 'coadmin/remove'")`]] },
+  { name: "latest-coadmins-own", reds: ["LIFE5f"], subs: [["attach.mjs", `COADMIN_AT = ACT_AT("'coadmin/add'`, `COADMIN_AT = ACT_AT("'person/remove', 'coadmin/add'`]] },
+  { name: "left-after-month", reds: ["LIFE4k"], subs: [["core.mjs", '    + " UNION " + TRIAL_BEFORE("?2") /* plant:left-after-month */', '    + " UNION " + TRIAL_BEFORE("?2") + " AND 0"']] },
+  { name: "left-trial-over", reds: ["LIFE4l"], subs: [["core.mjs", '" AND bt.trial_ends <= " + now /* plant:left-trial-over */', '" AND 0 < " + now']] },
+  { name: "left-other-wait", reds: ["LIFE4m"], subs: [["core.mjs", "o.to_licence <> ?2)\" /* plant:left-other-wait */", "o.to_licence <> ?2 AND 0)\""]] },
+  { name: "carry-coadmin-again", reds: ["LIFE5i"], subs: [["attach.mjs", 'b.person = licence_exclusions.person" /* plant:carry-coadmin-again */', 'b.person = licence_exclusions.person AND 0"']] },
+  { name: "carry-coadmin-since", reds: ["LIFE5h"], subs: [["attach.mjs", '      + " AND b.added_at > licence_exclusions.at" /* plant:carry-coadmin-since */', ""]] },
+  { name: "carry-let-in", reds: ["LIFE5g"], subs: [["attach.mjs", '|| licence_exclusions.person)" /* plant:carry-let-in */', '|| licence_exclusions.person AND 0)"']] },
+  { name: "carry-coadmins-removed", reds: ["LIFE5h"], subs: [["attach.mjs", 'x.person = co_admins.person)" /* plant:carry-coadmins-removed */', 'x.person = co_admins.person AND 0)"']] },
+  { name: "erase-left-owner", reds: ["LIFE4j"], subs: [["erase.mjs", '  + "AND wt.owner = (SELECT wl.owner FROM licences wl WHERE wl.id = " + l + ") " /* plant:erase-left-owner */', ""]] },
+  { name: "carry-revokes", reds: ["LIFE5b"], subs: [["attach.mjs", '" AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-revokes */', '" AND 0"),']] },
+  { name: "carry-role", reds: ["LIFE4a"], subs: [["attach.mjs", '(t === "lead_names" ? WAITING(q) : "")', '""']] },
+  { name: "carry-erasures", reds: ["LIFE4b"], subs: [["attach.mjs", '", desk_key, until FROM erasures WHERE licence IN "', '", desk_key, until FROM erasures WHERE 0 AND licence IN "']] },
+  { name: "erase-left-named", reds: ["LIFE4b"], subs: [["erase.mjs", '+ " UNION ALL SELECT d.to_licence, m.desk_key, " + q(o.until) + LEFT(q) + " AND " + LEFT_ALONE(q) /* plant:erase-left-named */', ""]] },
+  { name: "erase-left-wake", reds: ["LIFE4b"], subs: [["core.mjs", '+ "AND NOT " + PLACE_LEFT("erasures.licence", "erasures.desk_key") /* plant:erase-left-wake */', ""]] },
+  { name: "erase-left-month", reds: ["LIFE4h"], subs: [["erase.mjs", `ws.licence IN (w.licence, " + l + ") "`, `ws.licence = w.licence AND EXISTS (SELECT 1 FROM departures wd WHERE wd.person = w.person AND wd.to_licence = " + l + ") "`]] },
+  { name: "erase-left-admitted", reds: ["LIFE4i"], subs: [["erase.mjs", `"JOIN admits wa ON wa.licence = " + l + " AND wa.org = '" + PERSON_PREFIX + "' || w.person WHERE`, `"WHERE`]] },
+  { name: "erase-shared-left", reds: ["LIFE4i"], subs: [["erase.mjs", '    + " AND NOT " + PLACE_LEFT(l, k, " AND w.person <> " + P(q)) /* plant:erase-shared-left */', ""]] },
+  { name: "removal-cleared-trial", reds: ["LIFE4g"], subs: [["core.mjs", '      + " OR licence IN (" + TRIAL_BEFORE(q(licence)) + ")" /* plant:removal-cleared-trial */', ""]] },
+  { name: "place-removal-cleared", reds: ["LIFE4g"], subs: [["core.mjs", 'TRIAL_BEFORE(q(L)) + ") AND " + go(q) + " AND " + TAKEN(q)), /* plant:place-removal-cleared */', 'TRIAL_BEFORE(q(L)) + ") AND 0"),']] },
+  { name: "left-keys-end", reds: ["LIFE4c"], subs: [["core.mjs", 'AND " + LEFT_ON("?3")).bind(P, L, now), /* plant:left-keys-end */', 'AND 0 AND " + LEFT_ON("?3")).bind(P, L, now),']] },
+  { name: "withdraw-no-seat-wait", reds: ["LIFE4c", "LIFE4d"], subs: [["core.mjs", "...leftOver(c.db, person, mine.licence, c.now)])); /* plant:withdraw-no-seat-wait */", "]));"]] },
+  { name: "left-removal", reds: ["LIFE4f"], subs: [["core.mjs", 'LEFT_ON("?3") + ") WHERE 1"', 'LEFT_ON("?3") + ") WHERE 0"']] },
+  { name: "erase-left", reds: ["LIFE3h"], subs: [["erase.mjs", 'AND " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-left */', 'AND 0 AND " + nobodyElse(q, "m.licence", "m.desk_key")']] },
+  { name: "erase-left-studio", reds: ["LIFE3h"], subs: [["erase.mjs", `" AND d.why = 'no-seat'" /* plant:erase-left-studio */`, '" AND 0"']] },
+  { name: "erase-left-shared", reds: ["LIFE3h"], subs: [["erase.mjs", '+ " AND " + nobodyElse(q, "d.to_licence", "m.desk_key") /* plant:erase-left-shared */', ""]] },
   /* The company's choice of whose figures team leaders see (STP1). */
   { name: "stats-write", reds: ["STP1"], subs: [["core.mjs", `c.db.prepare("UPDATE licences SET stats_people = ?2 WHERE id = ?1").bind(mine.licence, b.statsPeople ? 1 : 0), /* plant:stats-write */`, ""]] },
   { name: "stats-check", reds: ["STP1"], subs: [["core.mjs", "Object.assign(who, statsOf(h.row)); /* plant:stats-check */", ""]] },
@@ -30016,9 +30695,9 @@ const PLANTS = [
   { name: "seat-list-leader-named", reds: ["MU6"], subs: [["core.mjs", "          you: r.person === mine.person, leader: r.leader === 1 }, r.person === row.owner", "          you: r.person === mine.person, leader: r.leader === 1, name: r.name, address: r.address }, r.person === row.owner"]] },
   { name: "seat-list-leader-coadmin", reds: ["MU6"], subs: [["core.mjs", "co.has(r.person) ? { coadmin: true } : {})); /* plant:seat-list-leader-coadmin */", "{}));"]] },
   { name: "free-coadmin", reds: ["MU5"], subs: [["core.mjs", "if (!admin && await leaderOnAdmin(c.db, mine.licence, mine.person, P)) return aboveLeader(); /* plant:free-coadmin */", ""]] },
-  { name: "carry-exclusions", reds: ["MU1"], subs: [["attach.mjs", "+ TRIALS(q) + \" AND \" + FIRST(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-exclusions */", "+ TRIALS(q) + \" AND 0\"),"]] },
-  { name: "carry-coadmins", reds: ["MU2"], subs: [["attach.mjs", "+ \"FROM co_admins WHERE licence IN \" + TRIALS(q) + \" AND person IS NOT \" + OWNER(q) + \" AND \" + FIRST(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-coadmins */", "+ \"FROM co_admins WHERE 0\"),"]] },
-  { name: "remove-no-seat-wait", reds: ["MU3"], subs: [["core.mjs", `c.db.prepare("DELETE FROM departures WHERE person = ?2 AND to_licence = ?1 AND why = 'no-seat'").bind(L, P), /* plant:remove-no-seat-wait */`, ""]] },
+  { name: "carry-exclusions", reds: ["MU1"], subs: [["attach.mjs", "+ \" AND \" + FIRST(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-exclusions */", "+ \" AND 0\"),"]] },
+  { name: "carry-coadmins", reds: ["MU2"], subs: [["attach.mjs", "+ \" AND \" + FIRST(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-coadmins */", "+ \" AND 0\"),"]] },
+  { name: "remove-no-seat-wait", reds: ["MU3"], subs: [["core.mjs", "...leftOver(c.db, P, L, c.now), /* plant:remove-no-seat-wait */", ""]] },
   { name: "everywhere-admin-proofs", reds: ["MU4"], subs: [["core.mjs", `c.db.prepare("UPDATE admin_proofs SET proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-admin-proofs */`, `c.db.prepare("DELETE FROM admin_proofs WHERE person = ?1 AND licence = ?2").bind(P, L),`]] },
   { name: "admin-proof-ended-stays", reds: ["MU4"], subs: [["core.mjs", `    + " WHERE admin_proofs.proved_at > 0") /* plant:admin-proof-ended-stays */`, `)`]] },
   { name: "remove-pending-coadmin", reds: ["CA11k"], subs: [["core.mjs", `c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND became_at IS NULL AND address = ?2").bind(L, key), /* plant:remove-pending-coadmin */`, ""]] },
@@ -30454,10 +31133,10 @@ const PLANTS = [
       + ") l, (SELECT desk_key FROM desk_keys WHERE person = " + P(q) + " UNION SELECT desk_key FROM person_desks WHERE person = " + P(q) + ") k) m WHERE 1"`]] },
   /* review 3 of erasure, finding 1: a desk key another person holds a place from on that licence, and a freed row of a licence the
      person never held that key on */
-  { name: "erase-shared", reds: ["d10", "d21a"], subs: [["erase.mjs", `const nobodyElse = (q, l, k) => "NOT EXISTS (SELECT 1 FROM desk_keys o WHERE o.licence = "`,
-    `const nobodyElse = (q, l, k) => "NOT EXISTS (SELECT 1 FROM desk_keys o WHERE 0 AND o.licence = "`]] },
+  { name: "erase-shared", reds: ["d10", "d21a"], subs: [["erase.mjs", `const nobodyElse = (q, l, k) => "(NOT EXISTS (SELECT 1 FROM desk_keys o WHERE o.licence = "`,
+    `const nobodyElse = (q, l, k) => "(NOT EXISTS (SELECT 1 FROM desk_keys o WHERE 0 AND o.licence = "`]] },
   { name: "erase-shared-hold", reds: ["d21b"], subs: [["erase.mjs", `      + " AND NOT " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-shared-hold */`, `      + " AND 0"`]] },
-  { name: "erase-shared-wake", reds: ["d21b"], subs: [["core.mjs", `    db.prepare("UPDATE erasures SET until = ?1 WHERE until = 0 AND NOT EXISTS (SELECT 1 FROM desk_keys k WHERE k.licence = erasures.licence AND k.desk_key = erasures.desk_key)").bind(now + ERASURE_MS), /* plant:erase-shared-wake */`, `    db.prepare("SELECT 1"),`]] },
+  { name: "erase-shared-wake", reds: ["d21b"], subs: [["core.mjs", `    db.prepare("UPDATE erasures SET until = ?1 WHERE until = 0 AND NOT EXISTS (SELECT 1 FROM desk_keys k WHERE k.licence = erasures.licence AND k.desk_key = erasures.desk_key) "`, `    db.prepare("UPDATE erasures SET until = ?1 WHERE 0 "`]] },
   { name: "erase-freed-licence", reds: ["d5d"], subs: [["erase.mjs", `SELECT m.licence, m.desk_key, MAX(" + q(o.now) + ", m.seen_at + 1), " /* plant:erase-freed-at */`,
     `SELECT (SELECT MAX(id) FROM licences), m.desk_key, MAX(" + q(o.now) + ", m.seen_at + 1), "`]] },
   { name: "erased-licence", reds: ["d8"], subs: [["core.mjs", `"SELECT desk_key FROM erasures WHERE licence = ?1 AND until > ?2 ORDER BY until, desk_key LIMIT ?3"`,

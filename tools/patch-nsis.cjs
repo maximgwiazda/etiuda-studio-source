@@ -138,11 +138,12 @@ const EXIT_CODES = [
   ["include/extractAppPackage.nsh", "AbortExtract7za:", ["SetErrorLevel 1618"]],
 ];
 
-/* 4a. The uninstaller waits for its elevated copy with its own current folder in the install, where un.onInit put it, and Windows removes no
- *    folder that is some process's current one: the copy then left it behind, said a file in it was in use and ended with 2. The waiting one
- *    stands in the system folder instead. */
+/* 4a. un.onInit leaves the uninstaller's current folder in the install, and one that waits for its elevated copy keeps it there: Windows
+ *    removes no folder that is some process's current one, so the copy left it behind, said a file in it was in use and ended with 2.
+ *    It stands in the system folder from then on; $OUTDIR, which the hook file reads, stays. Not in include/UAC.nsh: the compiler has a
+ *    file of that name of its own, and reads it first. */
 const WAITS_OUTSIDE = [
-  ["include/UAC.nsh", "!macro UAC_RunElevated", ["!ifdef BUILD_UNINSTALLER", "System::Call 'kernel32::SetCurrentDirectory(t \"$SYSDIR\")'", "!endif"]],
+  ["uninstaller.nsh", "!insertmacro initMultiUser", ["System::Call 'kernel32::SetCurrentDirectory(t \"$SYSDIR\")'"], "before"],
 ];
 
 /* 4b. The retry window before a locked extract's 1618: the template tries five times a second apart, then the box; a

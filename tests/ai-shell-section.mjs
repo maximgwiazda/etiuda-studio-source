@@ -25,7 +25,7 @@ export function aiShellSection({ root, scratch, chosen, Studio, policyFn, mainOv
   const sentEvents = [];
   const box = {
     console, Buffer, Date, JSON, Object, Array, String, Number, Promise, URL, process,
-    ROOT, path, fs,
+    ROOT, path, fs, aiSending: 0, /* the update's count of jobs under way, declared beside the update */
     require: (p) => (/ai-policy\.cjs$/.test(String(p)) ? { aiPolicyText: () => (typeof policyFn === "function" ? policyFn() : ""), aiPolicyUnread: () => "" } : requireHere(p)),
     lazy: (file) => { let m = null; return async () => m || (m = await import(pathToFileURL(path.join(ROOT, "src", file)).href)); },
     app: { getPath: () => userData },

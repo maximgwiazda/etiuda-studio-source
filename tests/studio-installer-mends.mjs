@@ -584,8 +584,11 @@ const pinMends = (cut, doc) => {
     filter: /\n\$\{Do\}\nStrCpy \$R5 `\/FI "USERNAME eq \$etiudaAccount" `\n\$\{If\} \$installMode == "all"\n\$\{OrIf\} \$etiudaAccount == ""\nStrCpy \$R5 ""\n\$\{EndIf\}\nnsExec::Exec /.test(m),
     account: /GetUserNameW/.test(m) && !/%USERNAME%/.test(m) && /^Var etiudaAccount$/m.test(cut),
     noCopy: !code(cut).some(l => /UPDATER_CACHE_DIR|APP_INSTALLER_STORE_FILE/.test(l) || (/\$LOCALAPPDATA/.test(l) && !/^\s*(Push "[^"]*\\updates"|RMDir "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}")$/.test(l))),
-    /* The uninstaller takes the downloaded update too, unless it runs for an update. */
-    updates: /\$\{IfNot\} \$\{isUpdated\}[^\n]*\n(?:[^\n]*\n){0,3}?\s*Push "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}\\updates"\n\s*Call un\.etiudaRemoveTree\b/.test(code(cut).join("\n")),
+    /* The uninstaller takes the downloaded update too, unless it runs for an update; an all-users one from the person's own instance. */
+    updates: /\$\{IfNot\} \$\{isUpdated\}[^\n]*\n\$\{If\} \$installMode == "all"\nPush \$R9\n!insertmacro etiudaAsUser etiudaUpdatesRun\nPop \$R9\n\$\{Else\}\n!insertmacro etiudaUpdatesClear\n/
+      .test(code(macro(cut, "customUnInstall")).join("\n"))
+      && code(macro(cut, "etiudaUpdatesClear")).slice(0, 2).join("\n") === "Push \"$LOCALAPPDATA\\${APP_PACKAGE_NAME}\\updates\"\nCall un.etiudaRemoveTree"
+      && code(macro(cut, "etiudaUpdatesRun")).slice(0, 2).join("\n") === "SetShellVarContext current\n!insertmacro etiudaUpdatesClear",
   };
   return Object.assign({ ok: Object.values(out).every(Boolean) }, out);
 };
@@ -597,13 +600,14 @@ check(pm.ok, "sm14 the pin's hooks end an all-users run at a copy open in anothe
   ctl(CUT.replace("SetErrorLevel 30 # plant:other-person-code", "SetErrorLevel 1618"), SILENT_DOC, "another person's copy ending 1618");
   ctl(CUT.replace("SetErrorLevel 31 # plant:not-closed-code", "SetErrorLevel 1618"), SILENT_DOC, "this account's open copy ending 1618");
   ctl(CUT.replace("Push \"$LOCALAPPDATA\\${APP_PACKAGE_NAME}\\updates\"", "Push \"$LOCALAPPDATA\\${APP_PACKAGE_NAME}\""), SILENT_DOC, "the updates folder left to stand");
+  ctl(CUT.replace("!insertmacro etiudaAsUser etiudaUpdatesRun", "!insertmacro etiudaUpdatesClear"), SILENT_DOC, "an all-users uninstall clearing it with administrator rights");
   ctl(CUT, SILENT_DOC.replace(/^\| 30 \|[^\n]*\n/m, ""), "30 missing from docs/silent-install.md");
   ctl(CUT.replace("cmd.exe\" /D /C ", "cmd.exe\" /C "), SILENT_DOC, "one cmd.exe line without /D");
   ctl(CUT.replace(/(\n  \$\{Do\}\n)([\s\S]*?)(\n    StrCpy \$R5 `[^\n]*\n)/, "$3$1$2\n"), SILENT_DOC, "the filter made once, before the first look");
   ctl(CUT.replace(/(taskkill\.exe" [^\n]*USERNAME eq )\$etiudaAccount/, "$1%USERNAME%"), SILENT_DOC, "one line naming the account from the environment");
 }
 
-const EXPECTED = 62 - notRun;
+const EXPECTED = 63 - notRun;
 if (asserted !== EXPECTED) { failed++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("studio-installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

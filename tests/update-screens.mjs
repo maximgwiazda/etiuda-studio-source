@@ -21,6 +21,8 @@
  *   us13 the first start of the new version says it once; an administrator's and a by-hand computer show no mark and no bubble
  *   us14 the Polish of the bubble, the question, the held Restart and About
  *   us15 amber on the Menu's button wins over the mark, and the About row keeps its violet
+ *   us16 the second press of a double click does nothing on the button the first put there, in the bubble and in About's row, signed in
+ *        or not; a key's press counts
  *   usE  no page error
  *   us0  every leg ran
  *
@@ -88,7 +90,8 @@ const bridge = (o) => `(() => {
       tabs: { open: [{ dir: CATALOG.dir, name: CATALOG.name, rev: 1, id: "sample" }], on: CATALOG.dir } }),
     projects: async () => ({ root: "C:/synth", made: true, projects: [{ dir: CATALOG.dir, name: CATALOG.name, counts: CATALOG.counts }] }),
     open: async () => JSON.parse(JSON.stringify(CATALOG)),
-    tabs: async () => [], licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex", works: true }),
+    tabs: async () => [], licence: async () => (O.out ? { ok: true, by: null, works: false, signIn: ["google"], licence: { status: "none", trial: null } }
+      : { ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex", works: true }),
     teams: async () => ({ ok: true, teams: [] }), proposals: async () => [], aiDrafts: async () => [],
     aiSettings: async () => ({ provider: "own", address: "https://model.invalid", model: "m" }),
     aiJobLine: async (dir, job, card, lang, words) => ({ line: { chars: String(words || "").length, parts: 1, host: "model.invalid", model: "m", stamp: "s" } }),
@@ -120,8 +123,8 @@ async function boot(o) {
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   await page.evaluateOnNewDocument(bridge(cfg));
   await page.goto(URL_PAGE, { waitUntil: "load" });
-  await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && !!document.querySelector("#btnMenu svg")
-    && !!document.querySelector('#main tr.pick'), { timeout: 30000 });
+  await page.waitForFunction((out) => !document.querySelector(".e-launch-veil") && !!document.querySelector("#btnMenu svg")
+    && !!document.querySelector(out ? ".si-door" : "#main tr.pick"), { timeout: 30000 }, !!cfg.out);
   await sleep(300);
   return page;
 }
@@ -472,6 +475,52 @@ leg("us15", async (id) => {
   await page.close();
 });
 
+/* Two presses on one spot as a double click sends them, the page's next step arriving between; answers what stood under the second. */
+async function twicePressed(page, sel, next) {
+  const box = await (await page.$(sel)).boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down({ clickCount: 1 });
+  await page.mouse.up({ clickCount: 1 });
+  if (next) await push(page, next);
+  await sleep(150);
+  const under = await page.evaluate((a, b) => { const e = document.elementFromPoint(a, b), t = e && e.closest("[data-up]"); return t ? t.getAttribute("data-up") : ""; }, x, y);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await sleep(250);
+  return under;
+}
+leg("us16", async (id) => {
+  const DOWN = () => ST({ is: "downloading", got: 41 * MB });
+  const page = await boot();
+  await push(page, ST({}));
+  await shown(page);
+  const bubbleUnder = await twicePressed(page, '#eUpdBub [data-up="download"]', DOWN());
+  const bubbleSent = await acts(page);
+  await page.focus('#eUpdBub [data-up="cancel"]');
+  await page.keyboard.press("Enter");
+  await sleep(200);
+  const keyed = await acts(page);
+  const asked = await boot();
+  await push(asked, ST({ is: "ready", got: 256 * MB, loses: true }));
+  await shown(asked);
+  const askUnder = await twicePressed(asked, '#eUpdBub [data-up="restart"]');
+  const q = await bubble(asked);
+  const rows = {};
+  for (const [name, o] of [["in", {}], ["out", { out: true }]]) {
+    const p = await boot(o);
+    await push(p, ST({}));
+    await openAbout(p);
+    const under = await twicePressed(p, '.ab-ver [data-up="download"]', DOWN());
+    rows[name] = { under, sent: await acts(p) };
+    await p.close();
+  }
+  check(id, bubbleUnder === "cancel" && J(bubbleSent) === J(["download"]) && J(keyed) === J(["download", "cancel"]) && askUnder === "unask" && !!q && q.title === "Restart Etiuda Studio?"
+    && Object.values(rows).every((r) => r.under === "cancel" && J(r.sent) === J(["download"])),
+    "a double press starts a download and leaves it going, and leaves the question standing; a key's press on the new button counts", { bubbleUnder, bubbleSent, keyed, askUnder, q: q && q.title, rows });
+  await page.close();
+  await asked.close();
+});
+
 let ran = 0;
 browser = await puppeteer.launch({ executablePath, headless: true, protocolTimeout: 60000, args: ["--hide-scrollbars", "--no-sandbox"] });
 try {
@@ -492,6 +541,7 @@ const PLANTS = [
   { mark: "up-question", leg: "us8", line: "    void 0;" },
   { mark: "up-held", leg: "us9", line: "    void 0;" },
   { mark: "up-inert", leg: "us11", line: "    void 0;" },
+  { mark: "up-twice", leg: "us16", line: "  const twice = () => false;" },
 ].map((p) => Object.assign({ rel: "ui/update-offer.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "update-screens", onlyVar: "UPDATE_SCREENS_ONLY", check, skip, timeout: 120000, plants: PLANTS });
 const EXPECTED = ONLY ? ran : LEGS.length + 1 + PLANTS.length + 1;
